@@ -283,3 +283,5 @@ export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type TimeEntry = S['TimeEntry'];
+export type TimeTrackingSettings = S['TimeTrackingSettings'];

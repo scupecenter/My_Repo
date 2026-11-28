@@ -37,6 +37,8 @@ import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
+import { TimeTrackingController } from './time-tracking/time-tracking.controller';
+import { TimeTrackingService } from './time-tracking/time-tracking.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -296,6 +298,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       PresenceController,
       SavedViewsController,
       RecordTemplatesController, // 0.15.621 (personal record templates)
+      TimeTrackingController, // 0.15.830 (time tracking)
       SearchController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -340,6 +343,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
       RecordTemplatesService, // 0.15.621
+      TimeTrackingService, // 0.15.830
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
