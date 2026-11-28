@@ -3258,6 +3258,8 @@
     "t_you_were_mentioned": "You were mentioned",
     "t_a_task_is_ready_to_start": "A task is ready to start",
     "t_a_followed_site_changed": "A followed site changed",
+    "t_new_photo_on_a_followed_site": "New photo on a followed site",
+    "t_your_photo_export_is_ready": "Your photo export is ready",
     "t_a_followed_record_changed": "A followed record changed",
     "t_a_snag_waits_for_photos_of_the_fix": "A snag waits for photos of the fix",
     "t_photos_of_a_snag_fix_wait_for_your_approval": "Photos of a snag fix wait for your approval",
@@ -3322,7 +3324,8 @@
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_sla_escalation": "SLA escalation: {{x}}",
-    "p_reminder": "Reminder: {{x}}"
+    "p_reminder": "Reminder: {{x}}",
+    "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
   "tis": {
     "tab": "Time",
