@@ -21,6 +21,12 @@ export function RowActions() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement === rowFrom(document.activeElement)) {
+        const here = document.activeElement as HTMLElement;
+        const nx = stepRow(rowsOf(here), here, e.key === 'ArrowDown' ? 1 : -1);
+        if (nx) { e.preventDefault(); if (!nx.hasAttribute('tabindex')) nx.tabIndex = -1; nx.focus(); nx.scrollIntoView?.({ block: 'nearest' }); }
+        return;
+      }
       if (k !== 'j' && k !== 'k') return;
       const here = rowFrom(document.activeElement);
       const any = document.querySelector<HTMLElement>('.gx-row');
@@ -64,6 +70,8 @@ export function RowActions() {
     items.push({ key: 'open', label: t('rowActions.open'), run: () => row.click() });
     if (link) items.push({ key: 'tab', label: t('rowActions.open_tab'), run: () => window.open(link.href, '_blank', 'noopener') });
     if (pick) items.push({ key: 'select', label: pick.checked ? t('rowActions.unselect') : t('rowActions.select'), run: () => pick.click() });
+    const pinCode = row.getAttribute('data-pin-code');
+    if (row.hasAttribute('data-pinnable') && pinCode) items.push({ key: 'pin', label: row.getAttribute('data-pinned') ? t('rowActions.unpin') : t('rowActions.pin'), run: () => window.dispatchEvent(new CustomEvent('row-pin', { detail: pinCode })) });
     items.push({ key: 'copy', label: t('rowActions.copy'), run: () => { void navigator.clipboard?.writeText(rowText(row)).then(() => setNote(t('rowActions.copied'))); } });
   }
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(''), 1800); return () => window.clearTimeout(id); }, [note]);

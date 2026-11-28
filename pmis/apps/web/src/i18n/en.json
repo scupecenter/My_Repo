@@ -37,6 +37,8 @@
     "menu": "Column menu",
     "sort_asc": "Sort A to Z",
     "sort_desc": "Sort Z to A",
+    "then_asc": "Then by, ascending",
+    "then_desc": "Then by, descending",
     "sort_clear": "Clear sort",
     "filter": "Filter by value",
     "filter_search": "Search values",
@@ -8580,6 +8582,8 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
+    "pin": "Pin row to top",
+    "unpin": "Unpin row",
     "copied": "Row copied"
   },
   "records": {
