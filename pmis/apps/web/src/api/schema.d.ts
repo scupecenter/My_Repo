@@ -7241,6 +7241,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a selection of gallery items as a zip with an index (0.15.532)
+         * @description Each chosen item must be in the caller's gallery (422 `not_visible`), the total size must be within `export_max_mb` (422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester's own rights; files that wait for the virus scan are left out and listed in `index.csv`.
+         */
+        post: operations["startMediaExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of one media export (0.15.532)
+         * @description Only the person who started the export sees it (404 otherwise).
+         */
+        get: operations["getMediaExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished media export (0.15.532)
+         * @description A zip of `SITE/NAME` files plus `index.csv`. Audited; available for 7 days (410 `export_expired` after that, 409 `invalid_transition` while it runs).
+         */
+        get: operations["downloadMediaExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity/logo": {
         parameters: {
             query?: never;
@@ -18944,6 +19004,14 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
+        UiFieldPwa: {
+            enabled: boolean;
+            cache_hours: number;
+            max_queue: number;
+            max_photo_mb: number;
+            sync_seconds: number;
+        };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
         UiMap: {
             enabled: boolean;
@@ -18971,6 +19039,7 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -18981,6 +19050,7 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -20800,6 +20870,8 @@ export interface components {
             /** @description Whether withdrawn and rejected items can be listed (they are never deleted). */
             show_withdrawn: boolean;
             page_size: number;
+            /** @description Size cap of an export of a selection (0.15.532). */
+            export_max_mb: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
             /** Format: date-time */
             updated_at?: string | null;
@@ -20819,7 +20891,39 @@ export interface components {
             image_only: boolean;
             show_withdrawn: boolean;
             page_size: number;
+            export_max_mb?: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
+        };
+        MediaExportInput: {
+            items: {
+                /** @enum {string} */
+                kind: "document_file" | "snag_photo";
+                /** Format: uuid */
+                id: string;
+            }[];
+        };
+        MediaExportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "media_export";
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            progress: number;
+            result?: {
+                /** Format: uuid */
+                export_id: string;
+                file_count: number | null;
+                size_bytes: number | null;
+                /** Format: date-time */
+                expires_at: string | null;
+                download_path: string;
+            };
+            error?: components["schemas"]["Problem"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
         };
         MediaItem: {
             /** @enum {string} */
@@ -38325,6 +38429,83 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    startMediaExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaExportInput"];
+            };
+        };
+        responses: {
+            /** @description The job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMediaExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadMediaExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+        };
+    };
     putUiLogo: {
         parameters: {
             query?: never;
@@ -46533,7 +46714,9 @@ export interface operations {
     uploadSnagPhoto: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description Snag. */
                 snag_id: components["parameters"]["SnagId"];
@@ -46604,6 +46787,7 @@ export interface operations {
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Snag. */

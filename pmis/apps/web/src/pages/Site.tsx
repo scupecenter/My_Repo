@@ -4,12 +4,14 @@ import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { SiteGantt } from '@/components/SiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
 import type { TasksExportColumnCode } from '@/api/types';
-import { ArrowLeft, CalendarRange, Layers, Table2 } from 'lucide-react';
+import { ArrowLeft, CalendarRange, Layers, Printer, Table2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useRegions, useSite, useSiteTasks } from '@/api/sites';
+import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
+import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteDocuments } from '@/components/SiteDocuments';
 import { SiteFields } from '@/components/SiteFields';
@@ -111,12 +113,13 @@ export function Site() {
 
   return (
     <div data-testid="page-site">
+      {s && <SiteSheet s={s} region={region} />}
       <Link to={`/sites${new URLSearchParams([...(stream ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`} className="mb-2 inline-flex items-center gap-1 text-sm text-link"><ArrowLeft size={14} className="rtl:rotate-180" />{t('site.back')}</Link>
       {s && (
         <>
           <div className="flex flex-wrap items-start gap-3">
             <div className="flex-1">
-              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /></div>
+              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</button></div>
               {s.name_ar && <p dir="rtl" lang="ar" className="text-lg text-mute" data-testid="site-name-ar">{s.name_ar}</p>}
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
             </div>
@@ -124,6 +127,7 @@ export function Site() {
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
+            <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
