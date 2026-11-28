@@ -27,6 +27,6 @@ describe('public intake forms: database shape (0730)', () => {
 
   it('the data reset keeps both tables', async () => {
     const r = await db.query(`SELECT tbl, action FROM data_reset_plan() WHERE tbl IN ('intake_forms', 'intake_submissions') ORDER BY tbl`);
-    expect(r.rows).toEqual([{ tbl: 'intake_forms', action: 'KEEP' }, { tbl: 'intake_submissions', action: 'KEEP' }]);
+    expect(r.rows).toEqual([{ tbl: 'intake_forms', action: 'keep' }, { tbl: 'intake_submissions', action: 'keep' }]);
   });
 });
