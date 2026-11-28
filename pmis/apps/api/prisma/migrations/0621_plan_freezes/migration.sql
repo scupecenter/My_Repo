@@ -150,15 +150,16 @@ BEGIN
   RETURN res;
 END $$;
 
--- Data reset coverage (0152): a freeze belongs to the project data of the sites (MIXED over the sites part). data_reset_plan() is patched in place and idempotently.
+-- Data reset coverage (0152): the frozen plans belong to the sites part, like the baselines they copy. data_reset_plan() is patched in place and idempotently.
 DO $$
-DECLARE def text;
+DECLARE
+  def text;
+  anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''plan_freezes''' IN def) = 0 THEN
-    IF position('(''levels_conversions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the mixed list anchor was not found'; END IF;
-    def := replace(def, '(''levels_conversions'',',
-      '(''plan_freezes'', ''mixed'', ''*'', ''ARRAY[''''sites'''']''),' || chr(10) || '    (''plan_freeze_rows'', ''mixed'', ''*'', ''ARRAY[''''sites'''']''),' || chr(10) || '    (''levels_conversions'',');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sites delete list anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''plan_freezes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''plan_freeze_rows'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
     EXECUTE def;
   END IF;
 END $$;
