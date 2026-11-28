@@ -88,7 +88,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold">{t('siteAdminEdit.title')}</span>
         {site.admin_override_active && <span className="chip bg-waitBg text-waitInk" data-testid="site-admin-badge" title={t('siteAdminEdit.badge_title')}><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</span>}
-        {site.can_admin_edit && !form && <button className="btn ms-auto" data-testid="site-admin-open" onClick={() => { setErrors([]); setForm(initial()); }}>{t('siteAdminEdit.open')}</button>}
+        {site.can_admin_edit && !form && <button type="button" className="btn ms-auto" data-testid="site-admin-open" onClick={() => { setErrors([]); setForm(initial()); }}>{t('siteAdminEdit.open')}</button>}
       </div>
       {form && (
         <div className="mt-3 flex flex-col gap-3" data-testid="site-admin-form">
@@ -124,8 +124,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} />
-            <button className="btn btn-primary" data-testid="site-admin-apply" disabled={form.reason.trim().length < 3 || !touched || edit.isPending} onClick={send}>{t('siteAdminEdit.apply')}</button>
-            <button className="btn" data-testid="site-admin-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-primary" data-testid="site-admin-apply" disabled={form.reason.trim().length < 3 || !touched || edit.isPending} onClick={send}>{t('siteAdminEdit.apply')}</button>
+            <button type="button" className="btn" data-testid="site-admin-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>
         </div>
       )}
@@ -137,7 +137,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
               <span>{Object.keys(o.after ?? {}).join(', ')}</span>
               <span className="text-mute">{o.reason}</span>
               {o.reverted_at && <span className="chip bg-lockBg text-lockInk">{t('adminOverride.was_reverted')}</span>}
-              {o.revertible && site.can_admin_edit && <button className="btn px-2 py-0.5 text-xs" data-testid={`site-admin-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</button>}
+              {o.revertible && site.can_admin_edit && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`site-admin-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</button>}
             </li>
           ))}
         </ul>
@@ -145,8 +145,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       {rev && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="site-admin-revert-form">
           <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="site-admin-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
-          <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-primary" data-testid="site-admin-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
+          <button type="button" className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
         </div>
       )}
     </section>

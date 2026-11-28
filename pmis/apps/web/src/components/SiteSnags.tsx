@@ -137,9 +137,9 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         <p className="mt-1 text-xs text-lateInk" data-testid={`snag-missing-${snag.id}`}>{snag.photos_missing!.map((m) => m.message ?? m.code).join(' · ')}</p>
       )}
       <div className="mt-2 flex flex-wrap gap-2">
-        {can('reject') && <button className="btn btn-danger" data-testid={`snag-reject-${snag.id}`} disabled={busy} onClick={() => setRejecting(true)}><Undo2 size={14} />{t('approvals.reject')}</button>}
-        {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
-        {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
+        {can('reject') && <button type="button" className="btn btn-danger" data-testid={`snag-reject-${snag.id}`} disabled={busy} onClick={() => setRejecting(true)}><Undo2 size={14} />{t('approvals.reject')}</button>}
+        {can('submit') && <button type="button" className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
+        {can('approve') && <button type="button" className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
@@ -218,7 +218,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
       <TableToolbar testid="site-snags-toolbar" kind="list"
         search={<SearchBox value={search} onChange={setSearch} testid="site-snags-search" placeholder={t('tstd.search_table')} />}
         count={<TableCount testid="site-snags-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setSearch('')} />}
-        primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
+        primary={!raising ? <button type="button" className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
         exporter={<ExportCsvButton testid="site-snags-export" name="site-snags" head={[t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')]}
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>

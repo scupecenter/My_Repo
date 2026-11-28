@@ -133,8 +133,8 @@ function Overrides() {
             <label htmlFor="mx-del-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>
             <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
             <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setTarget(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" data-testid="matrix-override-confirm" disabled={why.trim().length < 3 || del.isPending} onClick={confirm}>{t('matrix.override_delete')}</button>
+              <button type="button" className="btn" onClick={() => setTarget(null)}>{t('common.cancel')}</button>
+              <button type="button" className="btn btn-primary" data-testid="matrix-override-confirm" disabled={why.trim().length < 3 || del.isPending} onClick={confirm}>{t('matrix.override_delete')}</button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -225,8 +225,8 @@ export function MatrixPage() {
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="flex-1"><h2 className="text-lg font-bold">{t('matrix.title')}</h2><p className="text-mute">{t('matrix.subtitle')}</p></div>
         <span className="text-sm text-mute" data-testid="matrix-dirty">{t('matrix.changes', { count: dirty })}</span>
-        <button className="btn" disabled={!dirty} data-testid="matrix-discard" onClick={() => { setCells({}); setRefused([]); setError(''); }}>{t('matrix.discard')}</button>
-        <button className="btn btn-primary" disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</button>
+        <button type="button" className="btn" disabled={!dirty} data-testid="matrix-discard" onClick={() => { setCells({}); setRefused([]); setError(''); }}>{t('matrix.discard')}</button>
+        <button type="button" className="btn btn-primary" disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</button>
       </div>
       <NoGrantsBadge modules={coverage.data?.modules_without_grants} />
       {error && <p role="alert" data-testid="matrix-error" className="mb-3 rounded-md bg-lateBg p-3 text-lateInk">{t('matrixMore.refused')} {error}</p>}
@@ -275,8 +275,8 @@ export function MatrixPage() {
             <label htmlFor="mx-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>
             <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
             <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" data-testid="matrix-publish-confirm" disabled={reason.trim().length < 3 || publish.isPending} onClick={send}>{t('matrix.publish')}</button>
+              <button type="button" className="btn" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
+              <button type="button" className="btn btn-primary" data-testid="matrix-publish-confirm" disabled={reason.trim().length < 3 || publish.isPending} onClick={send}>{t('matrix.publish')}</button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

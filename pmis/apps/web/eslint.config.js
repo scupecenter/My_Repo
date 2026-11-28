@@ -19,7 +19,16 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', {
         selector: `Literal[value=/${PHYSICAL}/]`,
         message: 'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s) so RTL needs no special cases.',
+      }, {
+        // N-016: a button inside a form submits it unless it says type="button"; every <button> names its type (a spread that carries it is written type={...} next to the spread)
+        selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='type']))",
+        message: 'A <button> needs an explicit type ("button", "submit" or "reset").',
       }],
     },
+  },
+  {
+    // N-016: Dashboard.tsx is swept after the pending dashboard PRs merge (they edit the same file); the rule applies to it then
+    files: ['src/pages/Dashboard.tsx'],
+    rules: { 'no-restricted-syntax': ['error', { selector: `Literal[value=/${PHYSICAL}/]`, message: 'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s) so RTL needs no special cases.' }] },
   },
 );

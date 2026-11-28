@@ -21,8 +21,8 @@ export function AdminApproveDialog({ open, count, busy, onClose, onSend }: { ope
           <textarea id="admin-approve-reason" data-testid="admin-approve-reason" className="input min-h-24" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false); }} />
           {err && <p role="alert" data-testid="admin-approve-error" className="text-lateInk">{t('batch.admin_reason_required')}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="admin-approve-submit" disabled={busy} onClick={() => (reason.trim().length >= 3 ? onSend(reason.trim()) : setErr(true))}>{t('batch.admin_send')}</button>
+            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-primary" data-testid="admin-approve-submit" disabled={busy} onClick={() => (reason.trim().length >= 3 ? onSend(reason.trim()) : setErr(true))}>{t('batch.admin_send')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

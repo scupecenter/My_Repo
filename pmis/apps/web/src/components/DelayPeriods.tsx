@@ -92,7 +92,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
                   <span className="chip bg-openBg text-openInk">{p.external_party_name ?? t(`delayp.parties.${p.party}`)}</span>
                   {!p.voided && <span className={`chip ${STATUS_TONE[status]}`} data-testid={`delayp-status-${p.id}`}>{t(`delayp.status.${status}`)}</span>}
                   {p.voided && <span className="chip bg-lockBg text-lockInk">{t('delayp.voided')}</span>}
-                  {canVoid && voiding !== p.id && <button className="btn ms-auto px-2 py-1 text-xs" data-testid={`delayp-void-${p.id}`} onClick={() => { setVoiding(p.id); setVoidReason(''); }}>{t('delayp.void')}</button>}
+                  {canVoid && voiding !== p.id && <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid={`delayp-void-${p.id}`} onClick={() => { setVoiding(p.id); setVoidReason(''); }}>{t('delayp.void')}</button>}
                 </div>
                 <div className="text-mute">{p.reason} · {t('delayp.proposed_by', { name: p.created_by.display_name })}{p.decided_by && <> · {t('delayp.decided_by', { name: p.decided_by.display_name })}</>}</div>
                 {p.evidence && <div className="text-mute">{t('delayp.evidence')}: {p.evidence}</div>}

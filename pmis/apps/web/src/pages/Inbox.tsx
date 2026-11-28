@@ -151,7 +151,7 @@ export function Inbox() {
             ))}
           </ul>
         )}
-      {q.hasNextPage && <div className="mt-3 text-center"><button className="btn" data-testid="inbox-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}
+      {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="inbox-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}
       <TaskDrawer taskId={taskId} onClose={() => setF({ task: '' })} />
     </div>
   );

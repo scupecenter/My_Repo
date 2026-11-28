@@ -18,8 +18,8 @@ export function RejectDialog({ open, title, onClose, onSend }: { open: boolean; 
           <textarea id="reject-note" data-testid="reject-note" className="input min-h-24" value={note} onChange={(e) => { setNote(e.target.value); setErr(false); }} />
           {err && <p role="alert" data-testid="reject-error" className="text-lateInk">{t('approvals.note_required')}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-danger" data-testid="reject-submit" onClick={() => (note.trim() ? onSend(note.trim()) : setErr(true))}>{t('approvals.send')}</button>
+            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-danger" data-testid="reject-submit" onClick={() => (note.trim() ? onSend(note.trim()) : setErr(true))}>{t('approvals.send')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

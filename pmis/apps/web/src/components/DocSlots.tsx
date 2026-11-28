@@ -201,8 +201,8 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
             </ul>
           )}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid="suggest-confirm" disabled={loading || !rows || !rows.some((r) => r.slotId)} onClick={() => rows && onUpload(rows.filter((r) => r.slotId))}>{t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })}</button>
+            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent" data-testid="suggest-confirm" disabled={loading || !rows || !rows.some((r) => r.slotId)} onClick={() => rows && onUpload(rows.filter((r) => r.slotId))}>{t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -27,7 +27,7 @@ export function JobRuns() {
           </tbody>
         </table>{!q.items.length && <EmptyState title={t('logs.empty')} testid="jobs-empty" />}</div>
       )}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="jobs-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><button type="button" className="btn" data-testid="jobs-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function Deployments() {
           </tbody>
         </table>{!q.items.length && <EmptyState title={t('logs.empty')} testid="deployments-empty" />}</div>
       )}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="deployments-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><button type="button" className="btn" data-testid="deployments-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
     </div>
   );
 }
