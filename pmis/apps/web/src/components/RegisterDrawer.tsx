@@ -30,6 +30,7 @@ import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
+import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 
@@ -330,6 +331,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated }: { def: Re
           </ol>
         )}
 
+        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">
@@ -501,7 +503,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
   const isNew = recordId === 'new';
   const q = useRegisterRecord(def.register_key, isNew ? null : recordId);
   return (
-    <DrawerFrame name="register" testid="register-drawer" wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
+    <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key="new" def={def} record={null} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
           : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
