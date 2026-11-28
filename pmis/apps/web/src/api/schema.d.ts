@@ -4611,6 +4611,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/unattended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether scheduled exports may run unattended (export.unattended)
+         * @description 0.15.584 (migration 0659). Every signed-in user may read it. Default OFF. While it is OFF no schedule runs without its owner opening Exports. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getExportUnattended"];
+        /**
+         * Switch unattended scheduled exports on or off (reason, If-Match, audited)
+         * @description 0.15.584. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Saving the value in force is 409 `invalid_transition`. Audited as `export_unattended_update`.
+         */
+        put: operations["setExportUnattended"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules/{id}": {
         parameters: {
             query?: never;
@@ -4716,6 +4740,46 @@ export interface paths {
         get: operations["listSettings"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate site into the site that stays (read only)
+         * @description 0.15.823 (migration 0823, extra item 6). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, and the conflicts (`same_site`, `different_region`, `different_workflow`, `keep_hidden`, `duplicate_already_hidden`, `both_have_row`, `candidate_no_collision`, `choice_needed`, `unknown_site`).
+         */
+        get: operations["getSiteMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate site into the site that stays (reason, audited)
+         * @description 0.15.823. System Admin. Moves the records of the duplicate to the site that stays in one transaction, hides the duplicate (`merged_into_site_id`), and writes the counts to the audit log (`site_merge`). Tasks, document slots and baseline entries move too; where both sites hold the same task or milestone the default winner is the row with progress and, when both have progress, the admin picks per row (`resolutions`). The losing row is never deleted (it stays on, or is swapped to, the hidden duplicate). The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+         */
+        post: operations["mergeSites"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13546,6 +13610,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SiteMergeSite: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+            region_id: number;
+        };
+        SiteMergeCount: {
+            table: string;
+            rows: number;
+        };
+        SiteMergeChoice: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            /** @enum {string} */
+            choice: "keep" | "duplicate" | "progress" | "newest";
+        };
+        SiteMergeClash: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            label: string;
+            /** Format: uuid */
+            keep_row?: string;
+            /** Format: uuid */
+            duplicate_row?: string;
+            keep_state: string;
+            duplicate_state: string;
+            keep_progress: boolean;
+            duplicate_progress: boolean;
+            /** @enum {string} */
+            method: "keep" | "duplicate" | "progress" | "newest";
+            /** @enum {string|null} */
+            winner?: "keep" | "duplicate" | null;
+            needs_choice: boolean;
+        };
+        SiteMergePreview: {
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            ok: boolean;
+            keep?: components["schemas"]["SiteMergeSite"];
+            duplicate?: components["schemas"]["SiteMergeSite"];
+            moves?: components["schemas"]["SiteMergeCount"][];
+            stays?: components["schemas"]["SiteMergeCount"][];
+            conflicts: {
+                code: string;
+                table?: string;
+                rows?: number;
+            }[];
+        };
+        SiteMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["SiteMergeSite"];
+            duplicate: components["schemas"]["SiteMergeSite"];
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            moved: components["schemas"]["SiteMergeCount"][];
+            stays: components["schemas"]["SiteMergeCount"][];
+        };
         RecordTemplateValue: string | number | boolean | string[] | null;
         RecordTemplate: {
             /** Format: uuid */
@@ -13705,8 +13827,14 @@ export interface components {
             spec?: {
                 parts?: string[];
                 regions?: number[];
+                /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts). */
+                view?: Record<string, never>;
             };
             enabled?: boolean;
+            /** @description 0.15.584. Mail the owner when the export is done or failed. */
+            mail?: boolean;
+            /** @description 0.15.584. Start it when due without the owner signed in (only while the system switch is ON). */
+            unattended?: boolean;
         };
         ExportSchedule: {
             /** Format: uuid */
@@ -13719,8 +13847,13 @@ export interface components {
             spec: {
                 parts?: string[];
                 regions?: number[];
+                view?: Record<string, never>;
             };
             enabled: boolean;
+            /** @description 0.15.584. */
+            mail?: boolean;
+            /** @description 0.15.584. */
+            unattended?: boolean;
             created_at: string;
             last_started_at?: string | null;
             /** Format: uuid */
@@ -13729,6 +13862,21 @@ export interface components {
             /** Format: date-time */
             next_due_at: string;
             due: boolean;
+        };
+        /** @description 0.15.584. The system switch `export.unattended`. */
+        ExportUnattended: {
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExportUnattendedInput: {
+            enabled: boolean;
+            reason: string;
         };
         ExportScheduleList: {
             items: components["schemas"]["ExportSchedule"][];
@@ -19024,8 +19172,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
+            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}. */
             params: {
                 [key: string]: unknown;
             };
@@ -19051,7 +19199,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
             params: {
                 [key: string]: unknown;
             };
@@ -19094,6 +19242,13 @@ export interface components {
                     name_en: string;
                     name_ar: string | null;
                     module_key: string;
+                }[];
+                /** @description 0.15.560: the date fields of the active registers that date_approaching rules pick from. */
+                date_fields?: {
+                    register_key: string;
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
                 }[];
                 modules: {
                     key: string;
@@ -21502,6 +21657,14 @@ export interface components {
                 open_disbursed: number;
             } | null;
             open_aging: components["schemas"]["DashboardOpsAging"] | null;
+            /** @description 0.15.540: ages of the open invoices (state not Paid or Cancelled) from the invoices register; null when it has no approved records. */
+            invoices: {
+                /** @description Invoices not yet Paid or Cancelled. */
+                open: number;
+                /** @description Open invoices whose due date is before today. */
+                overdue: number;
+                aging: components["schemas"]["DashboardOpsAging"];
+            } | null;
             achievement: {
                 /** @description Assignments (procurement records) that have an advance. */
                 assignments: number;
@@ -33623,6 +33786,61 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getExportUnattended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportUnattended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExportUnattended: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportUnattendedInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportUnattended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     deleteExportSchedule: {
         parameters: {
             query?: never;
@@ -33782,6 +34000,68 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSiteMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+                /** @description JSON array of {table, key, choice} for the rows both sites have (choice keep, duplicate, progress, newest). */
+                resolutions?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    keep: string;
+                    /** Format: uuid */
+                    duplicate: string;
+                    reason: string;
+                    resolutions?: components["schemas"]["SiteMergeChoice"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
