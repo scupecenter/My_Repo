@@ -176,6 +176,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
+  ['get', '/sites/:siteId/stage-times'],
+  ['get', '/reports/stage-times'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -701,6 +703,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/fleet/availability'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
+  ['get', '/entity-locks'],
+  ['post', '/entity-locks/columns/:x/:x'],
+  ['delete', '/entity-locks/columns/:x/:x'],
+  ['post', '/entity-locks/:x/:x'],
+  ['delete', '/entity-locks/:x/:x'],
   ['get', '/warehouse/item-columns'],
   ['post', '/warehouse/item-columns'],
   ['patch', '/warehouse/item-columns/:code'],
@@ -730,6 +737,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
+  ['get', '/exports/unattended'],
+  ['put', '/exports/unattended'],
   // Contract 0.15.61 (migration 0145; apps/api: settings, calendar): DLP versions, the idle-task alert, the notification policy and its catalogue, and the
   // holidays import (TPL-HOLIDAYS). They answered 501 not_available until the API served them.
   ['get', '/settings/dlp'],
