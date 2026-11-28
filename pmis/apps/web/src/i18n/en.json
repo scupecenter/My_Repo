@@ -5218,6 +5218,10 @@
     "default_note": "Prefilled on a new record and shown as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "default_clear": "Clear the default"
   },
+  "regions": {
+    "sites_count_one": "{{count}} site",
+    "sites_count_other": "{{count}} sites"
+  },
   "lists": {
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",

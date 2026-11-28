@@ -15651,12 +15651,14 @@ export interface components {
         };
         Region: {
             id: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            code: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha";
+            /** @description Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha for the seeded regions; the code of a region added in Lists otherwise. */
+            code: string;
             name_en: string;
             name_ar?: string | null;
             /** @description The caller can see sites of this region in at least one module. */
             visible: boolean;
+            /** @description 0.15.841 (N-044). The sites of the region that the caller can see (shown next to each region choice in Roles, Users, Delegations and invitations). */
+            site_count?: number;
         };
         RailNode: {
             /** @description Stable milestone code. */

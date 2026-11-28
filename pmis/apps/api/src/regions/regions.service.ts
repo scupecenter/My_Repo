@@ -8,6 +8,7 @@ export interface RegionDto {
   name_en: string;
   name_ar: string | null;
   visible: boolean;
+  site_count: number;
 }
 
 /** The contract's display codes of the seven original regions; a region added in Lists (N-109) shows its own code. Hidden regions are not listed. */
@@ -23,6 +24,8 @@ export class RegionsService {
    */
   async list(auth: AuthContext): Promise<{ items: RegionDto[] }> {
     const rows = await this.db.tx.region.findMany({ where: { is_active: true }, orderBy: [{ sort_order: 'asc' }, { id: 'asc' }] });
+    // N-044: the sites of each region that the caller can see (row security limits the count to the caller's regions)
+    const counts = new Map((await this.db.tx.site.groupBy({ by: ['region_id'], _count: { _all: true } })).map((c) => [c.region_id, c._count._all]));
     let all = auth.state.isAdmin;
     const ids = new Set<number>();
     if (!all) {
@@ -38,6 +41,7 @@ export class RegionsService {
         name_en: r.name_en,
         name_ar: r.name_ar,
         visible: all || ids.has(r.id),
+        site_count: counts.get(r.id) ?? 0,
       })),
     };
   }

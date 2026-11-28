@@ -81,6 +81,7 @@ describe('the region scope of an actor is read as before for ids 1..7', () => {
     const items = res.body.items as { id: number; visible: boolean }[];
     expect(items.filter((i) => i.id <= 7).map((i) => i.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(items.filter((i) => i.visible).map((i) => i.id)).toEqual([2, 5]);
+    expect(items.every((i) => typeof (i as { site_count?: number }).site_count === 'number')).toBe(true);
     const r = await db.query('SELECT app_resolve_region_ids($1::uuid) AS v', [a.user.id]);
     expect(r.rows[0].v).toBe('2,5');
   });
