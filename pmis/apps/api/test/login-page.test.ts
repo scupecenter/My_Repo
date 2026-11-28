@@ -151,3 +151,48 @@ describe('card display fields (0658)', () => {
     expect((await pub()).body).toMatchObject({ ...CARD, ...card, animation: false });
   });
 });
+
+describe('screen fields and background images (0828)', () => {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+  const SCREEN = { layout: 'single', panel_side: 'end', panel_title_en: 'Site delivery', panel_bullets_en: ['One place for every site'], bg_mode: 'images', bg_transition: 'zoom', bg_interval_s: 12, overlay_color: 'teal', overlay_opacity: 55, frozen: true, frozen_contact_url: 'mailto:it@example.test' };
+  const upload = (who: Actor, slot: number, tag?: string) => {
+    const t = who.api.call('put', `/settings/login-page/background/${slot}`).field('reason', REASON).attach('file', PNG, { filename: 'bg.png', contentType: 'image/png' });
+    return tag === undefined ? t : t.set('If-Match', tag);
+  };
+  afterAll(async () => {
+    await db.query(`DELETE FROM ui_assets WHERE key LIKE 'login_bg_%'`);
+  });
+
+  it('the screen fields are written with the page, validated, and shown by the public door', async () => {
+    const cur = await read(admin);
+    const ok = await put(admin, { ...DEFAULT, ...SCREEN, reason: REASON }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject(SCREEN);
+    expect((await pub()).body).toMatchObject({ layout: 'single', panel_side: 'end', bg_mode: 'images', overlay_opacity: 55, frozen: true });
+    for (const bad of [{ layout: 'triple' }, { bg_interval_s: 2 }, { bg_interval_s: 61 }, { overlay_opacity: 81 }, { overlay_color: 'pink' }, { panel_bullets_en: ['1', '2', '3', '4', '5'] }, { frozen_contact_url: 'javascript:alert(1)' }]) {
+      expect((await put(admin, { ...DEFAULT, ...bad, reason: REASON }, etag(ok))).status).toBe(422);
+    }
+    const back = await put(admin, { ...DEFAULT, layout: 'split', panel_side: 'start', bg_mode: 'graphic', frozen: false, reason: REASON }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
+  it('an admin uploads an image into a slot (audited), hides it and shows it again; hide never deletes; the bytes are public only while images are the background', async () => {
+    const first = await upload(admin, 1);
+    expect(first.status).toBe(200);
+    expect(first.body.bg_slots).toEqual([expect.objectContaining({ slot: 1, enabled: true })]);
+    const tag = String(first.body.bg_slots[0].version);
+    expect((await upload(admin, 1, '99')).status).toBe(412);
+    expect((await upload(admin, 7)).status).toBeGreaterThanOrEqual(400);
+    const hid = await admin.api.call('patch', '/settings/login-page/background/1', { enabled: false, reason: REASON }, { 'If-Match': tag });
+    expect(hid.status).toBe(200);
+    expect(hid.body.bg_slots[0]).toMatchObject({ slot: 1, enabled: false });
+    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ui_assets WHERE key = 'login_bg_1'`))[0]?.n).toBe(1);
+    expect((await new Api(app).raw('get', '/settings/login-page/background/1')).status).toBe(404);
+  });
+
+  it('a user without the settings right cannot upload or hide', async () => {
+    expect((await upload(plain, 2)).status).toBe(403);
+    expect((await plain.api.call('patch', '/settings/login-page/background/1', { enabled: true, reason: REASON }, { 'If-Match': '1' })).status).toBe(403);
+    expect((await upload(noStep, 2)).status).toBeGreaterThanOrEqual(400);
+  });
+});

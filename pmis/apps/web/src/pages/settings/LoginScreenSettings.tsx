@@ -198,7 +198,7 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
             <I18nextProvider i18n={inst}>
               <LoginPreviewFlag.Provider value>
                 <LoginCfgOverride.Provider value={cfg}>
-                  <AuthShell><div className="card space-y-2 p-6" data-testid="lp-prev-card"><p className="font-bold">{inst.t('auth.sign_in')}</p><div className="input h-9" /><div className="input h-9" /></div></AuthShell>
+                  <AuthShell><div className="card space-y-2 p-6" data-testid="lp-prev-card"><p className="font-bold">{inst.t('loginPage.prev_card')}</p><div className="input h-9" /><div className="input h-9" /></div></AuthShell>
                 </LoginCfgOverride.Provider>
               </LoginPreviewFlag.Provider>
             </I18nextProvider>
