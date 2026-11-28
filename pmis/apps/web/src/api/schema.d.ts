@@ -19122,6 +19122,13 @@ export interface components {
             max_queue: number;
             max_photo_mb: number;
             sync_seconds: number;
+            /** @description 0.15.541. Optional (default true). Field mode shows the distance to each site and offers Nearest first. */
+            show_distance?: boolean;
+            /**
+             * @description 0.15.541. Optional (default km). The unit of the distance in Field mode.
+             * @enum {string}
+             */
+            distance_unit?: "km" | "mi";
         };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
         UiMap: {
