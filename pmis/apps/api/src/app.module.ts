@@ -19,8 +19,17 @@ import { ImportBatchesController, TemplatesController } from './templates/templa
 import { TemplatesService } from './templates/templates.service';
 import { UploadInterceptor } from './templates/upload.interceptor';
 import { RegistersController } from './registers/registers.controller';
-import { RegisterColumnsController, RegisterStateController } from './registers/register-columns.controller';
+import { RegisterColumnsController, RegisterStateController, StructurePolicyController, StructureProposalsController } from './registers/register-columns.controller';
+import { RegisterRulesController } from './registers/register-rules.controller';
+import { RegisterLinksController } from './registers/register-links.controller';
+import { SiteMergeController } from './sites/site-merge.controller';
+import { SiteMergeService } from './sites/site-merge.service';
+import { RegisterRulesService } from './registers/register-rules.service';
+import { RegisterLinksService } from './registers/register-links.service';
 import { RegisterColumnsService } from './registers/register-columns.service';
+import { CustomRegistersController } from './custom-registers/custom-registers.controller';
+import { CustomRegistersService } from './custom-registers/custom-registers.service';
+import { StructureProposalsService } from './registers/structure-proposals.service';
 import { RegistersService } from './registers/registers.service';
 // P5 (migration 0057): the list catalogue
 import { ListCataloguesController } from './registers/list-catalogues.controller';
@@ -28,12 +37,18 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { RecordTemplatesController } from './record-templates/record-templates.controller';
+import { RecordTemplatesService } from './record-templates/record-templates.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
+import { StageTimesController } from './insights/stage-times.controller';
+import { StageTimesService } from './insights/stage-times.service';
 import { NotificationsController } from './notifications/notifications.controller';
+import { NotificationPersonalController } from './notifications/notification-personal.controller';
+import { NotificationPersonalService } from './notifications/notification-personal.service';
 import { NotificationsService } from './notifications/notifications.service';
 import { StatusUpdatesController } from './status-updates/status-updates.controller';
 import { StatusUpdatesService } from './status-updates/status-updates.service';
@@ -83,12 +98,26 @@ import { DashboardService } from './dashboard/dashboard.service';
 import { DashboardCacheInvalidator, DashboardCacheService } from './dashboard/dashboard-cache.service';
 import { DashboardSettingsController } from './dashboard/dashboard-settings.controller';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
+import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
+import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
+import { ProgressRagController } from './dashboard/progress-rag.controller';
+import { ProgressRagService } from './dashboard/progress-rag.service';
+import { OutboundController } from './integrations/outbound.controller';
+import { OutboundService } from './integrations/outbound.service';
+import { ForecastMethodController } from './dashboard/forecast-method.controller';
+import { ForecastMethodService } from './dashboard/forecast-method.service';
+import { ForecastWindowController } from './dashboard/forecast-window.controller';
+import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { SiteMapService } from './dashboard/site-map.service';
 import { DashboardExtrasService } from './dashboard/dashboard-extras.service';
 import { DashboardOpsController } from './dashboard/dashboard-ops.controller';
+import { DashboardTargetPolicyController } from './dashboard/dashboard-target-policy.controller';
+import { DashboardTargetPolicyService } from './dashboard/dashboard-target-policy.service';
 import { DashboardOpsService } from './dashboard/dashboard-ops.service';
+import { DashboardFinanceController } from './dashboard/dashboard-finance.controller';
+import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DashboardViewDefaultsController } from './dashboard/dashboard-view-defaults.controller';
 import { DashboardViewDefaultsService } from './dashboard/dashboard-view-defaults.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
@@ -101,6 +130,8 @@ import { TeamScopeMatchService } from './settings/team-scope-match.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
+import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
+import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
 import { KanbanService } from './kanban/kanban.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
@@ -110,11 +141,15 @@ import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
+import { PartialCreditController } from './settings/partial-credit.controller';
+import { PartialCreditService } from './settings/partial-credit.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { MailKindsService } from './settings/mail-kinds.service';
 import { StructuralFreezeController } from './settings/structural-freeze.controller';
 import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
+import { OpsLimitsController } from './ops/ops-limits.controller';
+import { OpsLimitsService } from './ops/ops-limits.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityLocksService } from './security/security-locks.service';
 import { DownloadLocksController } from './security/download-locks.controller';
@@ -129,8 +164,11 @@ import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
+import { DataQualityController } from './data-quality/data-quality.controller';
+import { DataQualityService } from './data-quality/data-quality.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
+import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
@@ -139,6 +177,7 @@ import { HistoricalWaiverController } from './settings/historical-waiver.control
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
 import { DataResetService } from './settings/data-reset.service';
+import { DataResetArchiveService } from './settings/data-reset-archive.service';
 import { MaintenanceService } from './settings/maintenance.service';
 import { SiteMasterController } from './site-master/site-master.controller';
 import { CustomFieldsController } from './custom-fields/custom-fields.controller';
@@ -217,23 +256,42 @@ import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
+import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
+import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
+import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
+import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { EntityLocksController } from './entity-locks/entity-locks.controller';
+import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
-      DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, MatrixController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController,
-      NotificationsController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
-      DashboardController, DashboardSettingsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardViewDefaultsController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController,
+      DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, RegisterLinksController,
+      NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
+DashboardController, DashboardSettingsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, DashboardViewDefaultsController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController,
+DashboardController, DashboardSettingsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, OpsLimitsController,
+      PartialCreditController, // 0.15.269 progress standards
+      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
+      DataQualityController, // 0.15.538
+      SnapshotWeekdayController, // 0.15.430 (own line)
+      StageTimesController, // 0.15.482 (own line)
+      ProgressRagController, // 0.15.432 (own line)
+      OutboundController, // 0.15.475 (own line)
+      ForecastMethodController, // 0.15.474 (own line)
+      ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
+      TemplateNoticeSettingsController,
       CspReportController, // SEC-3
+      DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
       ListCataloguesController,
@@ -241,7 +299,8 @@ export function appModuleFor(config: AppConfig) {
       ContractorsController,
       PresenceController,
       SavedViewsController,
-      SearchController, // 0.15.17 (F4)
+      RecordTemplatesController, // 0.15.621 (personal record templates)
+      SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
@@ -249,18 +308,33 @@ export function appModuleFor(config: AppConfig) {
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
+      FinanceHubController, // 0.15.361 (0406): Finance hub landing page
     ],
     providers: [
+      CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, UserStateService, StepUpService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
-      AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, MatrixService, WarehouseService, WarehouseConfigService, AsBuiltItemsService,
-      NotificationsService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
-      DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardViewDefaultsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService,
+      AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, WarehouseConfigService, AsBuiltItemsService,
+      NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
+DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService,
+DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardViewDefaultsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, OpsLimitsService,
+      PartialCreditService, // 0.15.269 progress standards
+      MediaExportService, // media export (own line)
+      DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
+      DataQualityService, // 0.15.538
+      SnapshotWeekdayService, // 0.15.430 (own line)
+      StageTimesService, // 0.15.482 (own line)
+      ProgressRagService, // 0.15.432 (own line)
+      OutboundService, // 0.15.475 (own line)
+      ForecastMethodService, // 0.15.474 (own line)
+      ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
+      DuplicateRowsSettingsService,
+      TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
@@ -269,14 +343,16 @@ export function appModuleFor(config: AppConfig) {
       ContractorsService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
+      RecordTemplatesService, // 0.15.621
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)
-      DataResetService, MaintenanceService, // 0.15.62 (0146)
+      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
+      FinanceHubService, // 0.15.361 (0406)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

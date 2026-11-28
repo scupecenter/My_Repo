@@ -20,6 +20,16 @@ describe('FieldValue', () => {
     expect(screen.getByTestId('fv')).not.toHaveAttribute('data-colour');
     expect(screen.getByTestId('fv')).toHaveTextContent('Open');
   });
+  it('V8: colours off draws the plain text, the stored colour untouched', () => {
+    render(<FieldValue f={list('#0e7490')} v="open" colors={false} testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('Open');
+    expect(screen.getByTestId('fv')).not.toHaveAttribute('data-colour');
+  });
+  it('A2: the derived risk level shows as a translated word', () => {
+    const f = { code: 'risk_level', label_en: 'Risk level', type: 'text' } as unknown as RegisterField;
+    render(<FieldValue f={f} v="critical" testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('Critical');
+  });
   it('draws a percentage as a number with one progress bar', () => {
     const f = { code: 'pct', label_en: 'Done', type: 'percentage' } as unknown as RegisterField;
     render(<FieldValue f={f} v={45} testid="fv" />);
@@ -34,6 +44,8 @@ describe('FieldValue', () => {
     expect(screen.getByTestId('fv')).toHaveTextContent('in 3 days');
     expect(screen.getByTestId('fv')).toHaveAttribute('title', plus3);
     expect(screen.getByTestId('fv')).toHaveAttribute('data-rel-days', '3');
+    // the relative plus absolute text truncates inside its cell instead of overflowing onto the neighbour (RTL overlap, 2026-11-27)
+    expect(screen.getByTestId('fv').className).toContain('truncate');
   });
   it('marks a past date late and leaves far dates absolute', () => {
     const f = { code: 'due', label_en: 'Due', type: 'date' } as RegisterField;

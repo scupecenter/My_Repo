@@ -14,13 +14,14 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
+import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
+import { limit } from '../ops/ops-limits';
 
 const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 /** Rows (users x roles) one request may create. The whole request is one transaction with a savepoint per row. */
-const MAX_ROWS = 2000;
 
 const reason = z.string().trim().min(3).max(1000);
 const regionId = z.number().int().min(1).max(7);
@@ -215,8 +216,8 @@ export class AssignmentsService {
   private async runAssign(auth: AuthContext, b: z.infer<typeof bulkAssignSchema>, requestId: string | undefined): Promise<BulkResultDto> {
     const userIds = [...new Set(b.user_ids)];
     const roleIds = [...new Set(b.role_ids)];
-    if (userIds.length * roleIds.length > MAX_ROWS) {
-      throw problems.validation([{ path: '/user_ids', code: 'too_many_rows', message: `One request creates at most ${MAX_ROWS} assignments (users x roles).` }]);
+    if (userIds.length * roleIds.length > limit('assignments.max_rows')) {
+      throw problems.validation([{ path: '/user_ids', code: 'too_many_rows', message: `One request creates at most ${limit('assignments.max_rows')} assignments (users x roles).` }]);
     }
     const d = b.defaults;
     await this.checkScope(d, '/defaults');
@@ -476,7 +477,8 @@ export class AssignmentsService {
   private async checkScope(p: Patch, base: string): Promise<void> {
     const errors: FieldError[] = [];
     if (Array.isArray(p.module_keys)) {
-      p.module_keys.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m)) errors.push({ path: `${base}/module_keys/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
+      const custom = await customModuleKeys(this.db);
+      p.module_keys.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m) && !custom.has(m)) errors.push({ path: `${base}/module_keys/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
     }
     if (p.profile_ids) {
       const ids = [...new Set(p.profile_ids)];

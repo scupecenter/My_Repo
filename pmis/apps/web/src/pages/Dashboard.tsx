@@ -1,3 +1,4 @@
+import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDashboardViewDefaults } from "@/api/settings";
@@ -5,6 +6,7 @@ import { useDownloadGate } from '@/lib/downloadGate';
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { fmtDate } from "@/lib/time";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import {
@@ -12,6 +14,7 @@ import {
   useDashboard,
   useDashboardExtras,
   useDashboardOps,
+  useProjectStatusByPhase,
   useProjectStatusSnapshots,
   type Dashboard as Dash,
   type DashboardExtras,
@@ -42,6 +45,9 @@ import {
   signed,
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
+import { PsDetailTable } from "./dashboardPsTable";
+import { OpsPhaseCard } from "./dashboardPhase";
+import { PinnedViewsCard } from "./dashboardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -49,7 +55,11 @@ import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { useDashboardSettings } from "@/api/dashboardSettings";
+import { OpsFinanceCard } from "./dashboardFinance";
+import { OpsCompareCard } from "./dashboardCompare";
+import { QuickSiteFilters } from "./dashboardQuickFilters";
+import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
+import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
@@ -538,7 +548,7 @@ function F13Panel({
 }
 
 /** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
-const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", stream: "", view: "" };
+const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
 
 export function Dashboard() {
   const gate = useDownloadGate();
@@ -563,11 +573,13 @@ export function Dashboard() {
     tabsAllowed,
   );
   const dashSettings = useDashboardSettings();
+  const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
     region_id: sp.get("region_id") ?? "",
     cluster_code: sp.get("cluster_code") ?? "",
     scenario: sp.get("scenario") ?? "",
+    project_phase: sp.get("project_phase") ?? "",
     stream: sp.get("stream") ?? "",
     view: tab === "pmo" ? (sp.get("view") ?? "") : tabView(tab),
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
@@ -580,6 +592,7 @@ export function Dashboard() {
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const snaps = useProjectStatusSnapshots(!!d);
+  const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const viewDefaults = useDashboardViewDefaults();
@@ -639,7 +652,7 @@ export function Dashboard() {
     setParam({ tab: next });
   };
   const activeFilters =
-    ["region_id", "cluster_code", "scenario", "stream", "view"].filter((k) =>
+    ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view"].filter((k) =>
       sp.get(k),
     ).length + (q.ref_date ? 1 : 0) + (advTree ? 1 : 0);
   const name = (x: { name_en: string; name_ar?: string | null }) =>
@@ -1076,6 +1089,10 @@ export function Dashboard() {
     region_name_ar?: string | null;
   }) => (ar && r.region_name_ar ? r.region_name_ar : r.region_name);
   const ps = d?.headline.project_status;
+  // contract 0.15.432: the colours of the SPI and of the progress against plan, only for the figures an admin turned on (`rag` is read at the top of the component)
+  const spiValue = ps?.progress_vs_plan_index ?? ps?.spi ?? null;
+  const spiTone = ragTone(rag, "spi", spiValue === null ? null : Number(spiValue));
+  const gapTone = ragTone(rag, "progress_gap", ps?.progress_pct != null && ps?.planned_pct != null ? ps.progress_pct - ps.planned_pct : null);
   const fc = d?.headline.final_closure;
   const basis = d?.basis;
   /** The data basis of a card. The headline, pipeline and stream figures come from a snapshot when one exists; SLA, issues, delay and health are computed as of the date. */
@@ -1179,7 +1196,7 @@ export function Dashboard() {
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
           screen="dashboard"
-          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", ...(advTree ? { advanced: advTree } : {}) }}
+          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", ...(advTree ? { advanced: advTree } : {}) }}
           empty={DASH_VIEW_EMPTY}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
@@ -1187,6 +1204,7 @@ export function Dashboard() {
               region_id: String(r.region_id ?? ""),
               cluster_code: String(r.cluster_code ?? ""),
               scenario: String(r.scenario ?? ""),
+              project_phase: String(r.project_phase ?? ""),
               stream: String(r.stream ?? ""),
               ...(tab === "pmo" ? { view: String(r.view ?? "") } : {}),
               adv: encodeFilter(r.advanced as FilterTree | undefined),
@@ -1199,15 +1217,32 @@ export function Dashboard() {
               screen="dashboard"
               value={advTree}
               onChange={(tree) => setParam({ adv: encodeFilter(tree) })}
-              onClearAll={() => setParam({ adv: "", region_id: "", cluster_code: "", scenario: "" })}
+              onClearAll={() => setParam({ adv: "", region_id: "", cluster_code: "", scenario: "", project_phase: "" })}
               extras={[
                 { key: "region_id", label: t("dash.filters.region"), kind: "text", hidden: true, value: q.region_id ?? "", set: (v) => setParam({ region_id: v }), chip: `${t("dash.filters.region")}: ${(d?.filters.regions ?? []).map((r) => (String(r.id) === q.region_id ? (ar && r.name_ar ? r.name_ar : r.name_en) : "")).join("") || q.region_id}` },
                 { key: "cluster_code", label: t("dash.filters.cluster"), kind: "text", hidden: true, value: q.cluster_code ?? "", set: (v) => setParam({ cluster_code: v }), chip: `${t("dash.filters.cluster")}: ${q.cluster_code}` },
                 { key: "scenario", label: t("dash.filters.scenario"), kind: "text", hidden: true, value: q.scenario ?? "", set: (v) => setParam({ scenario: v }), chip: `${t("dash.filters.scenario")}: ${q.scenario ? t(`scenario.${q.scenario}`) : ""}` },
+                { key: "project_phase", label: t("dash.filters.phase"), kind: "text", hidden: true, value: q.project_phase ?? "", set: (v) => setParam({ project_phase: v }), chip: `${t("dash.filters.phase")}: ${q.project_phase}` },
               ]}
             />
           </div>
         </div>
+        <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
+          {t("dash.filters.phase")}
+          <select
+            className="input mt-1 w-auto font-normal"
+            data-testid="dash-filter-phase"
+            value={q.project_phase}
+            onChange={(e) => setParam({ project_phase: e.target.value })}
+          >
+            <option value="">{t("dash.filters.all_phases")}</option>
+            {(d?.filters.phases ?? []).map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.stream")}
           <select
@@ -1241,6 +1276,7 @@ export function Dashboard() {
             ))}
           </select>
         </label>
+        <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
         <label className="text-sm font-semibold">
           {t("dash.ref_date")}
           <DateInput
@@ -1277,6 +1313,7 @@ export function Dashboard() {
                   region_id: "",
                   cluster_code: "",
                   scenario: "",
+                  project_phase: "",
                   adv: "",
                   stream: "",
                   view: "",
@@ -1495,6 +1532,12 @@ export function Dashboard() {
                 </>
               ),
 
+              pinned_views: (
+                <>
+                  {/* 0.15.245 (owner request 2026-11-27, research item 16): the caller's pinned views with counters */}
+                  <PinnedViewsCard />
+                </>
+              ),
               ops_scurve: (
                 <>
                   {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
@@ -1534,6 +1577,29 @@ export function Dashboard() {
                 <>
                   {/* 0.15.204 (owner approval 2026-11-26, item 7): tasks waiting review or approval, ages per ball-in-court role */}
                   <OpsApprovalsCard ops={ops.data} />
+                </>
+              ),
+
+              ops_finance: (
+                <>
+                  {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
+                  <OpsFinanceCard ops={ops.data} />
+                </>
+              ),
+
+              ops_compare: (
+                <>
+                  {/* 0.15.207 (owner approval 2026-11-26, item 10): regions and contractors side by side */}
+                  <OpsCompareCard ops={ops.data} regions={d.regions.items} />
+                </>
+              ),
+              sites_treemap: <SitesTreemapCard d={d} />,
+              pipeline_funnel: <PipelineFunnelCard d={d} />,
+
+              ops_phase: (
+                <>
+                  {/* 0.15.367: sites per project phase with progress; targets derived from the scope */}
+                  <OpsPhaseCard ops={ops.data} />
                 </>
               ),
 
@@ -1579,8 +1645,9 @@ export function Dashboard() {
                           {pct(ps?.progress_pct)}
                         </span>
                         <span
-                          className="chip border border-line"
+                          className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
                           data-testid="dash-planned"
+                          data-rag={gapTone ?? undefined}
                         >
                           {t("dash.kpi.planned")}:{" "}
                           {ps?.planned_pct === null ||
@@ -1589,8 +1656,9 @@ export function Dashboard() {
                             : pct(ps.planned_pct)}
                         </span>
                         <span
-                          className="chip border border-line"
+                          className={`chip border border-line ${spiTone ? RAG_CLASS[spiTone] : ""}`}
                           data-testid="dash-spi"
+                          data-rag={spiTone ?? undefined}
                           title={t("dash.kpi.not_evm")}
                         >
                           {t("dash.kpi.spi")}:{" "}
@@ -2033,8 +2101,42 @@ export function Dashboard() {
                           </li>
                         ))}
                       </ul>
+                      {/* 0.15.368: the same Project Status once per project phase (group_by=phase); the quick filter and tree still narrow it */}
+                      {(psByPhase.data?.rows ?? []).length > 0 && (
+                        <details className="mt-2" data-testid="dash-ps-by-phase">
+                          <summary
+                            className="cursor-pointer text-sm text-mute"
+                            title={t("dash.ps.by_phase_hint")}
+                          >
+                            {t("dash.ps.by_phase")}
+                          </summary>
+                          <ul className="mt-2 space-y-2">
+                            {(psByPhase.data?.rows ?? []).map((r) => (
+                              <li key={r.key} data-testid={`dash-ps-phase-${r.key}`}>
+                                <div className="flex justify-between text-sm">
+                                  <span>{r.label}</span>
+                                  <b className="tnum">{pct(r.progress_pct)}</b>
+                                </div>
+                                <Bar value={r.progress_pct} tone="bg-open" />
+                                {r.planned_pct != null && (
+                                  <div className="text-xs text-mute tnum">
+                                    {t("dash.ps.phase_planned", { n: r.planned_pct.toFixed(1) })}
+                                  </div>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                     </Card>
                   </div>
+                </>
+              ),
+
+              ps_detail: (
+                <>
+                  {/* 0.15.366: the compact A1..A8 table, the items of each heading hidden until opened */}
+                  <PsDetailTable activities={ps?.activities} />
                 </>
               ),
 
@@ -2643,6 +2745,9 @@ export function Dashboard() {
                               {t("dash.regions.progress")}
                             </th>
                             <th className="px-2 text-end">
+                              {t("dash.regions.forecast")}
+                            </th>
+                            <th className="px-2 text-end">
                               {t("dash.regions.health")}
                             </th>
                           </tr>
@@ -2684,6 +2789,9 @@ export function Dashboard() {
                                     {pct(r.progress_pct)}
                                   </span>
                                 </div>
+                              </td>
+                              <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
+                                {fmtDate(r.forecast_date, i18n.language) || "–"}
                               </td>
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null

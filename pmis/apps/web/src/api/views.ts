@@ -35,6 +35,39 @@ export function useSavedViewOps(screen: string) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- default view per screen (0.15.582)
+export type DefaultView = { screen_key: string; view_id: string; name: string };
+const DEF_KEY = ['default-views'] as const;
+/** The caller's default saved view of each screen (one per screen). */
+export const useDefaultViews = () =>
+  useQuery({ queryKey: DEF_KEY, staleTime: 60_000, queryFn: async () => (await api.get<{ items: DefaultView[] }>('/me/default-views')).items });
+
+export function useDefaultViewOps() {
+  const qc = useQueryClient();
+  const settle = () => void qc.invalidateQueries({ queryKey: DEF_KEY });
+  return {
+    set: useMutation<{ view_id: string; screen_key: string; is_default: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/set-default`, { body: {} }), onSuccess: settle }),
+    clear: useMutation<{ view_id: string; screen_key: string | null; is_default: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/clear-default`, { body: {} }), onSuccess: settle }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- home pins (0.15.245, item 16)
+export type HomeViewPin = S['HomeViewPin'];
+
+const PIN_KEY = ['home-pins'] as const;
+/** The caller's pinned home views (id, name, screen), in the pin order. */
+export const useHomePins = () =>
+  useQuery({ queryKey: PIN_KEY, staleTime: 60_000, queryFn: async () => (await api.get<{ items: HomeViewPin[] }>('/me/home-pins')).items });
+
+export function useHomePinOps() {
+  const qc = useQueryClient();
+  const settle = () => void qc.invalidateQueries({ queryKey: PIN_KEY });
+  return {
+    pin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/pin`, { body: {} }), onSuccess: settle }),
+    unpin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/unpin`, { body: {} }), onSuccess: settle }),
+  };
+}
+
 export type LocalView = { id: string; name: string; filter: unknown };
 /** First use of a screen: the views the browser kept locally move to the server (idempotent per local id). */
 export const importLocalViews = (screen: string, items: LocalView[]) =>
