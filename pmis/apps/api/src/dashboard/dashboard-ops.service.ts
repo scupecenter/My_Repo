@@ -439,10 +439,12 @@ export class DashboardOpsService {
     const statuses = await this.db.tx.$queryRaw<
       { status: string; count: number }[]
     >(Prisma.sql`
-      SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
-      GROUP BY 1 ORDER BY count DESC, status COLLATE "C"`);
+      SELECT t.status, t.count FROM (
+        SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
+        FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+        WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
+        GROUP BY 1) t
+      ORDER BY t.count DESC, t.status COLLATE "C"`);
     const ptwRows = await this.db.tx.$queryRaw<PtwChecksRow[]>(Prisma.sql`
       SELECT p.hse_checks
       FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
