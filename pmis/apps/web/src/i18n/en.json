@@ -5519,7 +5519,7 @@
     "type_all_hint": "Every company, ranked together.",
     "type_hint": "Ranked among companies of this type. Average score: {{avg}}.",
     "avg": "Average",
-    "rank_hint": "Rank among the companies shown"
+    "report_title": "Company score report", "report_asof": "Score as of", "report_count": "{{count}} companies", "report_late": "Late tasks / days", "rank_hint": "Rank among the companies shown"
   },
   "contractorPerf": {
     "title": "Contractor performance",

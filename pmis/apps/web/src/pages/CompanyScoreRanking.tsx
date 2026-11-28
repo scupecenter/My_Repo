@@ -4,12 +4,13 @@ import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/companyScore';
 import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
+import { CompanyScoreReport } from '@/components/CompanyScoreReport';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 
 const VIEW_KEY = 'pmis.companyScoreView';
 
 /**
- * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device) and a tab per
+ * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device), a Print / PDF button (A4 landscape report of the chosen tab, CompanyScoreReport) and a tab per
  * company type (CW contractor, TE vendor, supplier, ...) with the number of companies and their average; the rank is within the chosen tab.
  * A caller without the contractors view sees nothing.
  */
@@ -34,6 +35,7 @@ export function CompanyScoreRanking() {
     </>
   );
   return (
+    <CompanyScoreReport items={shown} typeOf={typeOf} type={type} asOf={q.data?.as_of}>
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
@@ -106,5 +108,6 @@ export function CompanyScoreRanking() {
         </div>
       )}
     </section>
+    </CompanyScoreReport>
   );
 }

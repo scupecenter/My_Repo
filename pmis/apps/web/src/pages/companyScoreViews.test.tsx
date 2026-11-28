@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { avgTotal, bestFirst, typeSummary } from '@/lib/companyScoreGroups';
 import { renderApp, signIn } from '@/test/utils';
 import { ContractorsReports } from './ContractorsReports';
@@ -31,6 +31,21 @@ describe('company score views (K6)', () => {
     fireEvent.click(screen.getByTestId('rank-type-all'));
     fireEvent.click(screen.getByTestId('rank-open-Delta Build'));
     expect(await screen.findByTestId('factor-schedule')).toHaveTextContent('80');
+  }, 30_000);
+
+  it('prints the ranking as an A4 landscape report grouped by company type, with the filter line and the print button', async () => {
+    await signIn('pm');
+    const spy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    renderApp(<Routes><Route path="/reports/contractors" element={<ContractorsReports />} /></Routes>, { route: '/reports/contractors' });
+    expect(await screen.findByTestId('score-print')).toHaveAttribute('data-orientation', 'landscape');
+    expect(screen.getByTestId('score-print-head')).toHaveTextContent('Company score report');
+    expect(screen.getByTestId('score-print-filters')).toHaveTextContent('All');
+    const row = await screen.findByTestId('score-print-row-Delta Build');
+    expect(row).toHaveTextContent('80');
+    expect(screen.getByTestId('score-print-group-cw_contractor')).toHaveTextContent('Average');
+    fireEvent.click(screen.getByTestId('score-print-button'));
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   }, 30_000);
 
   it('shows the company score on the dashboard scorecard', async () => {
