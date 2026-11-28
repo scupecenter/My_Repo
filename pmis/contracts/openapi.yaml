@@ -74,6 +74,8 @@ info:
 
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
+    - 0.15.826 (2026-11-28): the intake triage queue shows who the assignment rules offered a record to (migration 0824, mirror `db/sql/823_triage_assignee.sql`). Additive. `RegisterRecord.triage.assignee` (optional `UserRef`) is the person an enabled assignment rule (`applies_to` record, Settings > Alerts > Automation) picked among the L2 holders of the register's Matrix row when the record entered triage `pending`; the person is notified (`task_assigned`). `GET /registers/{register_key}/records` takes `triage_assignee=me` (the signed-in user's queue). Notification only: the rule never accepts, rejects, merges or defers, and any L2 holder still decides. No grant, role or default changes.
+    - 0.15.481 (2026-11-28) assignment rules, auto-assign on top of the Responsibility Matrix (migration 0622, mirror `db/sql/621_assignment_rules.sql`). Additive. `GET`/`POST /settings/assignment-rules` and `PATCH /settings/assignment-rules/{rule_id}` (System Admin). When a level opens with the rule any one and nobody was named, the most specific enabled rule (region 4, task code or register key 2, level kind 1; older first) whose person is already eligible for that level names that person as the one holding the ball and notifies them; the same pin an assignment by hand sets. A rule never adds a holder and all-members levels are untouched. Hide, never delete. Audit `assign_rule_create`, `assign_rule_update`, `assign_rule_remove`. No grant, role or permission change.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
 
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
@@ -18180,6 +18182,10 @@ paths:
         in: query
         description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
         schema: {$ref: '#/components/schemas/TriageState'}
+      - name: triage_assignee
+        in: query
+        description: '0.15.826: `me` = only records the assignment rules offered to the signed-in user for triage.'
+        schema: {type: string, enum: [me]}
       - name: entity_id
         in: query
         description: All versions of one logical record.
@@ -33906,6 +33912,7 @@ components:
             state: { $ref: '#/components/schemas/TriageState' }
             note: { type: [string, 'null'] }
             by: { $ref: '#/components/schemas/UserRef' }
+            assignee: { $ref: '#/components/schemas/UserRef', description: '0.15.826. The person an assignment rule offered the record to (notification only; any L2 holder may decide).' }
             at: { type: [string, 'null'], format: date-time }
             duplicate_of: { type: [string, 'null'], format: uuid, description: 'For a record merged as a duplicate: the surviving record.' }
         entity_id: { type: string, format: uuid, description: 'The logical record; every version of it shares this id. The approved values are projected into the register table with the same id.' }

@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G, createRec, post, recPath, team, type Team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
@@ -161,5 +161,44 @@ describe('register triage (0340)', () => {
     const v2 = await post(t.entry.api, 'issues', done.id, 'versions', done.version);
     expect(v2.status).toBe(201);
     expect(v2.body.triage).toMatchObject({ state: 'pending' });
+  });
+
+  it('0824: an enabled assignment rule offers a new record to the L2 person and notifies them, and never decides', async () => {
+    const t = await team(app, db, 'issues', 'issues', 7);
+    // no rule: nobody is assigned
+    const none = await createRec(t, ISSUE);
+    expect(none.triage.assignee).toBeUndefined();
+    // a System Admin adds a record rule for the Issue Log in region 7 that names the L2 holder
+    const admin = await makeAdmin(db);
+    await db.query('BEGIN');
+    await beginAs(db, admin.id);
+    const made = await db.query('SELECT assignment_rule_save(NULL, NULL, $1::jsonb) AS j', [JSON.stringify({ applies_to: 'record', item_key: 'issues', region_id: 7, level_kind: 'approve', user_id: t.approve.user.id })]);
+    await db.query('COMMIT');
+    const ruleId = made.rows[0].j.id as string;
+    try {
+      const rec = await createRec(t, ISSUE);
+      expect(rec.triage).toMatchObject({ state: 'pending' });
+      expect(rec.triage.assignee.id).toBe(t.approve.user.id);
+      const row = await q<{ triage_assignee: string; triage_assigned_at: string; triage_state: string }>(db, `SELECT triage_assignee::text, triage_assigned_at, triage_state FROM register_records WHERE id = $1`, [rec.id]);
+      expect(row[0].triage_assignee).toBe(t.approve.user.id);
+      expect(row[0].triage_assigned_at).not.toBeNull();
+      expect(row[0].triage_state).toBe('pending'); // notification only: the rule never decides
+      const note = await q<{ kind: string }>(db, `SELECT kind FROM notifications WHERE user_id = $1 AND kind = 'task_assigned' AND link LIKE '%' || $2`, [t.approve.user.id, rec.id]);
+      expect(note.length).toBe(1);
+      // "Mine": the list filter of the assignee
+      const mine = await t.approve.api.call('get', `${recPath('issues')}?triage_assignee=me`);
+      expect(mine.body.items.map((i: { id: string }) => i.id)).toContain(rec.id);
+      expect(mine.body.items.map((i: { id: string }) => i.id)).not.toContain(none.id);
+      const bad = await t.approve.api.call('get', `${recPath('issues')}?triage_assignee=x`);
+      expect(bad.status).toBe(422);
+      // any L2 holder still decides; the decision is the person's
+      const acc = await triage(t, rec.id, rec.version, { action: 'accept' });
+      expect(acc.status).toBe(200);
+    } finally {
+      await db.query('BEGIN');
+      await beginAs(db, admin.id);
+      await db.query('SELECT assignment_rule_save($1::uuid, 1, $2::jsonb)', [ruleId, JSON.stringify({ removed: true })]);
+      await db.query('COMMIT');
+    }
   });
 });

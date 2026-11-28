@@ -419,7 +419,7 @@ export function initRegisters() {
     // contract 0.13.2 (Q267): (recId(17)) an approved Quality snag record; a System Admin can cancel it if it was entered by mistake
     rec('quality', 'snag', 0, 'approved', { record_code: 'QS-2026-001', stage: 'CW QC', description: 'Grout missing at the base', severity: 'MAJOR', raised_date: '2026-10-10' }),
     // 0.15.240: Issue Log intake triage (recId(18) waits for a decision, recId(19) was deferred, recId(20) was accepted and is in the normal flow)
-    rec('issues', null, 0, 'entry', { category: 'Quality', description: 'Cracked fence base', raised_date: '2026-10-18' }, { triage: { state: 'pending', note: null, at: null, duplicate_of: null } }),
+    rec('issues', null, 0, 'entry', { category: 'Quality', description: 'Cracked fence base', raised_date: '2026-10-18' }, { triage: { state: 'pending', note: null, at: null, duplicate_of: null, assignee: { id: '00000000-0000-4000-8000-000000001001', display_name: 'Demo User 01', employee_id: '1001' } } }),
     rec('issues', null, 1, 'entry', { category: 'Access', description: 'The landlord blocks the gate', raised_date: '2026-10-15' }, { triage: { state: 'deferred', note: 'Wait for the site visit', by: { id: 'u-1509', display_name: 'Mona Fathi' }, at: '2026-10-16T09:00:00Z', duplicate_of: null } }),
     rec('issues', null, 2, 'in_review', { category: 'Material', description: 'Wrong antenna delivered', raised_date: '2026-10-10' }, { triage: { state: 'accepted', note: null, by: { id: 'u-1509', display_name: 'Mona Fathi' }, at: '2026-10-11T09:00:00Z', duplicate_of: null } }),
   ];

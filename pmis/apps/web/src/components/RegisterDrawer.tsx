@@ -396,6 +396,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               <span className={`chip ${TRIAGE_TONE[triageState]}`} data-testid="reg-triage-state">{t(`triageState.${triageState}`)}</span>
             </div>
             {triageWaiting && <p data-testid="reg-triage-hint">{t('registers.triage_hint')}</p>}
+            {triageWaiting && record.triage?.assignee && <p className="mt-1 font-semibold" data-testid="reg-triage-assignee">{t('registers.triage_assigned', { name: record.triage.assignee.display_name })}</p>}
             {!triageWaiting && record.triage?.by && <p className="text-mute" data-testid="reg-triage-by">{t('registers.triage_decision_line', { action: t(`triageState.${triageState}`), name: record.triage.by.display_name, date: record.triage.at ?? '' })}</p>}
             {record.triage?.note && <p className="mt-1 whitespace-pre-line text-mute" data-testid="reg-triage-note">{record.triage.note}</p>}
             {record.triage?.duplicate_of && <Link className="mt-1 inline-block font-semibold underline" data-testid="reg-triage-dup" to={`/registers/${key}?record=${record.triage.duplicate_of}`}>{t('registers.triage_duplicate_of')}</Link>}

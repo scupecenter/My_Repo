@@ -42,6 +42,7 @@
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
+| [triage-assignee.md](triage-assignee.md) | Who the assignment rules offered a new record to at intake review |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 
