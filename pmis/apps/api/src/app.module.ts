@@ -105,6 +105,8 @@ import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
+import { LinkDeriveController } from './registers/link-derive.controller';
+import { LinkDeriveService } from './registers/link-derive.service';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
@@ -282,6 +284,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      LinkDeriveController, // 0.15.834 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -326,6 +329,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      LinkDeriveService, // 0.15.834 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
