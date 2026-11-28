@@ -1,4 +1,5 @@
 import { KeyRound } from 'lucide-react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiTokenSetting, useApiTokens, useCreateApiToken, useRevokeApiToken, useSetApiTokenSetting } from '@/api/settings';
@@ -106,6 +107,9 @@ export function ApiTokens() {
         </ul>
       </div>
 
+      {cur && v && (
+        <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, enabled: v.enabled, max_days: v.max, max_per_user: v.per, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      )}
       {pending?.kind === 'set' && cur && v && (
         <FormDialog open onClose={close} testid="tokens-dialog" title={t('apitokens.title')} busy={set.isPending} error={err(set)}
           onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v.enabled, max_days: v.max, max_per_user: v.per, reason }, { onSuccess: () => { toast(t('settings.audited')); close(); setDraft(null); } })}>
