@@ -176,6 +176,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
+  ['get', '/sites/:siteId/stage-times'],
+  ['get', '/reports/stage-times'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -462,6 +464,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/login-page/public'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
+  // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
+  ['get', '/photo-slots/daily-plan'],
+  ['post', '/photo-slots/daily-plan/files'],
+  ['delete', '/photo-slots/daily-plan/:id/files/:fid'],
+  ['get', '/photo-slots/status-update'],
+  ['post', '/photo-slots/status-update/files'],
+  ['delete', '/photo-slots/status-update/:id/files/:fid'],
   // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
@@ -471,6 +480,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
+  ['post', '/media/exports'],
+  ['get', '/media/exports/:id'],
+  ['get', '/media/exports/:id/download'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -568,6 +581,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/registers/:key/columns/:field/lock'],
   ['get', '/search'],
   ['post', '/search/site-ids'],
+  ['get', '/settings/site-merge/preview'],
+  ['post', '/settings/site-merge'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
@@ -697,6 +712,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/fleet/availability'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
+  ['get', '/entity-locks'],
+  ['post', '/entity-locks/columns/:x/:x'],
+  ['delete', '/entity-locks/columns/:x/:x'],
+  ['post', '/entity-locks/:x/:x'],
+  ['delete', '/entity-locks/:x/:x'],
   ['get', '/warehouse/item-columns'],
   ['post', '/warehouse/item-columns'],
   ['patch', '/warehouse/item-columns/:code'],
@@ -726,6 +746,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
+  ['get', '/exports/unattended'],
+  ['put', '/exports/unattended'],
   // Contract 0.15.61 (migration 0145; apps/api: settings, calendar): DLP versions, the idle-task alert, the notification policy and its catalogue, and the
   // holidays import (TPL-HOLIDAYS). They answered 501 not_available until the API served them.
   ['get', '/settings/dlp'],
