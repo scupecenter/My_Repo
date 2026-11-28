@@ -128,6 +128,10 @@ jobs:
         working-directory: pmis/apps/web
         run: npm run build
 
+      - name: Bundle size budget
+        working-directory: pmis
+        run: node tools/check-bundle-size.mjs
+
       - name: Install Chromium for Playwright
         working-directory: pmis/apps/web
         run: npx playwright install --with-deps chromium

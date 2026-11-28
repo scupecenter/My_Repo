@@ -1,0 +1,5 @@
+{
+  "entry_gzip_bytes": 900000,
+  "total_gzip_bytes": 1250000,
+  "note": "Measured 2026-11-29 on main: entry 837 KB, all scripts 1,167 KB (gzip). About 7 percent room. Lower the numbers after route-level code splitting (N-020)."
+}
