@@ -99,7 +99,7 @@ export const siteHandlers = [
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
   }),
 
-  // 0.15.802 (B5): the weekly status draft of one site, read only
+  // 0.15.825 (B5): the weekly status draft of one site, read only
   http.get(`${B}/sites/:id/weekly-status-draft`, ({ params }) => {
     const g = guard(); if (g) return g;
     const i = siteIndex(params.id as string);

@@ -6,7 +6,7 @@ import { siteIdOf } from '@/mocks/sites';
 import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
 
 /**
- * 0.15.802 (B5): the Site page shows the weekly status draft of the site in an editable text, marked as a draft. The engineer edits
+ * 0.15.825 (B5): the Site page shows the weekly status draft of the site in an editable text, marked as a draft. The engineer edits
  * it and copies it; nothing is stored and nothing is sent (there is no submit action at all).
  */
 describe('B5: the weekly status draft of the site', () => {

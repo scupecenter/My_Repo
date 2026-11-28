@@ -209,7 +209,7 @@ export function useDecideSiteDraft() {
   });
 }
 
-/** 0.15.802 (B5): the assembled weekly status draft of one site (read only; nothing is stored or sent). */
+/** 0.15.825 (B5): the assembled weekly status draft of one site (read only; nothing is stored or sent). */
 export const useSiteWeeklyDraft = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-weekly-draft', siteId], enabled: enabled && !!siteId,
     queryFn: () => api.get<SiteWeeklyStatusDraft>(`/sites/${siteId}/weekly-status-draft`) });

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSiteWeeklyDraft } from '@/api/sites';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * 0.15.802 (B5): the weekly status draft of the site. The server assembles it from the current data; the engineer edits the text
+ * 0.15.825 (B5): the weekly status draft of the site. The server assembles it from the current data; the engineer edits the text
  * here before any use. Nothing is stored and nothing is sent: the only action is copying the edited text.
  */
 export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
@@ -12,6 +13,8 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
   // null = the assembled draft is shown as it came; a string = the engineer's own wording, never overwritten by a refetch
   const [edited, setEdited] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // the engineer's wording is an unsaved draft: leaving with edits asks first (Decision 11); there is no save, copy is the way out
+  useUnsavedGuard({ scope: 'inline', dirty: edited !== null, label: t('site.weekly_draft') });
   const d = q.data;
   if (!d) return null;
   const assembled = i18n.language.startsWith('ar') ? d.text_ar : d.text_en;

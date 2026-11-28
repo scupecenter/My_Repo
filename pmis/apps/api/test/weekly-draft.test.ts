@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { actor } from './wf-helpers';
 
 /**
- * 0.15.802 (B5): the weekly status draft of one site. Region 6, site WD-1 with tasks of workflow v1 (one approved, the rest open),
+ * 0.15.825 (B5): the weekly status draft of one site. Region 6, site WD-1 with tasks of workflow v1 (one approved, the rest open),
  * one open and one closed issue, current/next milestone set. The stopped-at block follows the 0.15.87 rule (computed, never stored).
  */
 const A = 6;
@@ -54,7 +54,7 @@ afterAll(async () => {
 
 const reader = (regions: number[] | null = [A]) => actor(app, db, { level: 'view', grants: G('sites', 'view'), regions, modules: null });
 
-describe('0.15.802 weekly site status draft', () => {
+describe('0.15.825 weekly site status draft', () => {
   it('needs a session (401), the Sites module (403) and a visible site (404)', async () => {
     expect((await request(app.getHttpServer()).get(`${API}/sites/${siteId}/weekly-status-draft`)).status).toBe(401);
     const noSites = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [A], modules: null });
