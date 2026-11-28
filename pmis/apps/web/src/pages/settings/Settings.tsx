@@ -64,6 +64,7 @@ import { MapSettings } from './MapSettings';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 export interface SettingsTab { key: string; sections: SettingsSection[] }
@@ -127,6 +128,7 @@ function Layout() {
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
+      <SettingsSearch />
       <nav className="my-3 flex flex-wrap gap-1" aria-label={t('nav.admin.settings')}>
         <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
         {SETTINGS_TABS.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
@@ -142,11 +144,13 @@ function TabFrame({ tab }: { tab: string }) {
   const me = useMe(true);
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
+  const section = useLocation().pathname.split('/')[4] ?? '';
   return (
     <div>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
+      <WhereUsed id={`${tab}/${section}`} />
       <Outlet />
     </div>
   );
@@ -187,6 +191,8 @@ function AccessHub() {
   const { t } = useTranslation();
   const me = useMe(true);
   return (
+    <>
+      <WhereUsed id="access" />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-access">
       {PEOPLE_TABS.filter((p) => !p.grant).map((p) => {
         const ok = peopleTabAllowed(me.data, p);
@@ -200,6 +206,7 @@ function AccessHub() {
         );
       })}
     </section>
+    </>
   );
 }
 
@@ -211,7 +218,7 @@ export function SettingsRoutes() {
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
-        <Route path="identity" element={<Identity />} />
+        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardSettings />} />
