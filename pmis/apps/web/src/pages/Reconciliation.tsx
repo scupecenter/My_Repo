@@ -1,5 +1,4 @@
 import { FormDialog } from '@/components/FormDialog';
-import * as Dialog from '@radix-ui/react-dialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -382,12 +381,9 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   });
   const toReapply = () => { setReapplyMode(true); setMode('submit'); setHist((h) => ({ ...h, on: true })); setRegisters(true); setErr(null); setAlreadyApplied(false); };
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-apply-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(520px,94vw)] space-y-3 p-5">
-          <Dialog.Title className="text-lg font-bold">{t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('mi.apply_hint', { count: num(run.summary, 'applicable') })}</Dialog.Description>
+    <FormDialog open onClose={onClose} title={t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')} description={t('mi.apply_hint', { count: num(run.summary, 'applicable') })} testid="mi-apply-dialog" withReason={false}
+      submitTestid="mi-apply-confirm" errorTestid="mi-apply-error" error={err} submitLabel={t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
+      disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onSubmit={go}>
           {reapplyMode && <p role="note" className="rounded-md border border-line bg-waitBg p-2 text-xs text-lateInk" data-testid="mi-reapply-note">{t('mi.reapply_note')}</p>}
           <fieldset className="space-y-1 text-sm">
             <legend className="font-semibold">{t('mi.mode')}</legend>
@@ -431,20 +427,10 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
             <label htmlFor="mi-reason" className="text-sm font-semibold">{t('mi.reason')}</label>
             <textarea id="mi-reason" className="input mt-1 w-full" data-testid="mi-apply-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
-          {err && <p role="alert" className="text-sm text-lateInk" data-testid="mi-apply-error">{err}</p>}
           {alreadyApplied && !reapplyMode && offer && (
-            <button className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
           )}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="mi-apply-confirm"
-              disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onClick={go}>
-              {t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
   );
 }
 
