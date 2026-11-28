@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useReportSchedules, useRemoveReportSchedule, useSaveReportSchedule } from '@/api/reports';
 import type { UserPickerItem } from '@/api/types';
+import { CompanyContactsPicker, type PickedContact } from './CompanyContactsPicker';
 import { RecipientPicker } from './RecipientPicker';
 import { Tip } from './Tip';
 
@@ -21,12 +22,13 @@ export function ReportSchedulePanel({ reportKey, params }: { reportKey: string; 
   const [weekday, setWeekday] = useState(1);
   const [day, setDay] = useState(1);
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
+  const [contacts, setContacts] = useState<PickedContact[]>([]);
   const items = list.data?.items ?? [];
   const ok = name.trim().length > 0 && picked.length > 0 && !!reportKey;
   const submit = () => save.mutate({
-    name: name.trim(), report_key: reportKey, params: params as never, recipients: picked.map((p) => p.id), cadence,
+    name: name.trim(), report_key: reportKey, params: params as never, recipients: picked.map((p) => p.id), ...(contacts.length ? { contact_ids: contacts.map((c) => c.id) } : {}), cadence,
     ...(cadence === 'weekly' ? { weekday } : {}), ...(cadence === 'monthly' ? { day_of_month: day } : {}),
-  }, { onSuccess: () => { setName(''); setPicked([]); } });
+  }, { onSuccess: () => { setName(''); setPicked([]); setContacts([]); } });
   return (
     <section className="card space-y-3 p-4 print:hidden" data-testid="rc-schedules">
       <h2 className="font-bold">{t('reportCenter.sched_title')}</h2>
@@ -39,6 +41,7 @@ export function ReportSchedulePanel({ reportKey, params }: { reportKey: string; 
               <span className="font-semibold">{s.name}</span><span className="text-mute">{s.report_key}</span>
               <span>{t(`reportCenter.cadence.${s.cadence}`)}{s.cadence === 'weekly' ? ` (${t(`reportCenter.weekday.${s.weekday ?? 0}`)})` : ''}{s.cadence === 'monthly' ? ` (${s.day_of_month})` : ''}</span>
               <span className="text-mute">{t('reportCenter.sched_to', { n: s.recipients.length })}</span>
+              {!!s.contact_ids?.length && <span className="text-mute" data-testid={`rc-sched-contacts-${s.id}`}>{t('reportCenter.sched_contacts', { n: s.contact_ids.length })}</span>}
               {s.last_error && <span className="text-lateInk">{s.last_error}</span>}
               <Tip text={t('reportCenter.sched_remove')}>
                 <button type="button" className="btn ms-auto" aria-label={t('reportCenter.sched_remove')} data-testid={`rc-sched-remove-${s.id}`} onClick={() => remove.mutate(s.id)}><Trash2 size={14} /></button>
@@ -69,6 +72,7 @@ export function ReportSchedulePanel({ reportKey, params }: { reportKey: string; 
         )}
       </div>
       <RecipientPicker picked={picked} onChange={setPicked} testid="rc-sched" />
+      <CompanyContactsPicker picked={contacts} onChange={setContacts} testid="rc-sched" />
       {save.isError && <p className="text-lateInk" role="alert" data-testid="rc-sched-error">{t('reportCenter.sched_failed')}</p>}
       <button type="button" className="btn btn-primary" data-testid="rc-sched-save" disabled={!ok || save.isPending} onClick={submit}>{t('reportCenter.sched_save')}</button>
     </section>

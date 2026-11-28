@@ -29,3 +29,4 @@
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |

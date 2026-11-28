@@ -30,6 +30,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens. Settings > Reports sets the header and logo, the formats per role, the row limit, hidden reports and the delivery log retention.
+- **Report notice to company contacts**: a text notice (no figures, no file) to the saved contacts of a company, by hand or from a schedule. Off by default; a System Admin switches it on in Settings > Data > Reports, with a reason.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Auditability**: a full audit log of data and configuration changes.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
