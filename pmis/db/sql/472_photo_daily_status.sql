@@ -17,20 +17,15 @@ CREATE INDEX IF NOT EXISTS document_slots_su_idx ON document_slots (status_updat
 ALTER TABLE document_slots DROP CONSTRAINT IF EXISTS document_slots_one_owner;
 ALTER TABLE document_slots ADD CONSTRAINT document_slots_one_owner CHECK (num_nonnulls(task_id, register_entity_id, daily_plan_row_id, status_update_id) <= 1);
 
-CREATE OR REPLACE FUNCTION doc_slot_owner_for_write(p_slot public.document_slots, p_actor uuid, p_verb text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE t public.task_instances%ROWTYPE; r public.register_records%ROWTYPE; d public.daily_plan_rows%ROWTYPE; dpl public.daily_plans%ROWTYPE; su public.status_updates%ROWTYPE;
+-- The write door of a slot learns two owners. Patched in place (not replaced), so the later patches of this function, such as the historical load waiver of 0073, stay.
+DO $$
+DECLARE def text; anchor text := '  IF p_slot.register_entity_id IS NULL THEN'; decl text := 'DECLARE t public.task_instances%ROWTYPE; r public.register_records%ROWTYPE;';
 BEGIN
-  IF p_slot.task_id IS NOT NULL THEN
-    t := public.wf_lock_task(p_slot.task_id, NULL);
-    IF t.state NOT IN ('open', 'entry') THEN
-      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Documents can be ' || p_verb || ' only while the task is pending or ongoing (it is ' || t.state::text || ').'));
-    END IF;
-    PERFORM public.wf_require_grant(t.region_id, 'edit');
-    PERFORM public.wf_require_actor(t.id, 'entry', p_actor);
-    RETURN jsonb_build_object('kind', 'task', 'id', t.id);
-  END IF;
-  IF p_slot.daily_plan_row_id IS NOT NULL THEN
+  def := pg_get_functiondef('public.doc_slot_owner_for_write(public.document_slots,uuid,text)'::regprocedure);
+  IF position('daily_plan_row_id' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 OR position(decl IN def) = 0 THEN RAISE EXCEPTION 'doc_slot_owner_for_write: the anchors were not found'; END IF;
+    def := replace(def, decl, 'DECLARE t public.task_instances%ROWTYPE; r public.register_records%ROWTYPE; d public.daily_plan_rows%ROWTYPE; dpl public.daily_plans%ROWTYPE; su public.status_updates%ROWTYPE;');
+    def := replace(def, anchor, $b$  IF p_slot.daily_plan_row_id IS NOT NULL THEN
     SELECT * INTO d FROM public.daily_plan_rows WHERE id = p_slot.daily_plan_row_id;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     SELECT * INTO dpl FROM public.daily_plans WHERE id = d.plan_id;
@@ -45,17 +40,9 @@ BEGIN
     IF public.cal_today() > su.week_start + 6 THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The week of this update has ended; its photos can no longer be changed.')); END IF;
     RETURN jsonb_build_object('kind', 'status_update', 'id', su.id, 'site_id', p_slot.site_id, 'region_id', p_slot.region_id);
   END IF;
-  IF p_slot.register_entity_id IS NULL THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This slot belongs to no task and no register record.'));
+$b$ || anchor);
+    EXECUTE def;
   END IF;
-  SELECT * INTO r FROM public.register_records WHERE entity_id = p_slot.register_entity_id AND state IN ('entry', 'in_review', 'in_approval') ORDER BY version_no DESC LIMIT 1 FOR UPDATE;
-  IF NOT FOUND OR r.state <> 'entry' THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Documents can be ' || p_verb || ' only while a version of the record is in Data Entry (start a new version of an approved record).'));
-  END IF;
-  r := public.reg_lock(r.id, NULL);
-  PERFORM public.reg_require_grant(r.register_key, r.region_id, 'edit');
-  PERFORM public.reg_require_actor(r.id, 'entry', p_actor);
-  RETURN jsonb_build_object('kind', 'register_record', 'id', r.id);
 END $$;
 
 CREATE OR REPLACE FUNCTION doc_slot_audit(p_owner jsonb, p_action text, p_before jsonb, p_after jsonb) RETURNS void
