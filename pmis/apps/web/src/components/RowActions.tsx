@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getExtra } from '@/lib/uiExtras';
 import { isTyping } from '@/lib/shortcuts';
 import { rowFrom, rowsOf, rowText, stepRow } from '@/lib/rowNav';
 
@@ -21,7 +22,7 @@ export function RowActions() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
-      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement === rowFrom(document.activeElement)) {
+      if (getExtra('table_options') && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement === rowFrom(document.activeElement)) {
         const here = document.activeElement as HTMLElement;
         const nx = stepRow(rowsOf(here), here, e.key === 'ArrowDown' ? 1 : -1);
         if (nx) { e.preventDefault(); if (!nx.hasAttribute('tabindex')) nx.tabIndex = -1; nx.focus(); nx.scrollIntoView?.({ block: 'nearest' }); }

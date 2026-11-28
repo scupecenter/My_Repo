@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
+import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 
 export interface SiteMasterGridRow {
@@ -132,6 +133,7 @@ export function SiteMasterGrid({
   const [collapsed, setCollapsed] = useState<number[]>([]);
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [hidden, setHidden] = useState<number[]>([]);
+  const tableOpts = useExtra("table_options");
   const [sort, setSort] = useState<SortState>([]);
   const [pinnedRows, setPinnedRows] = useState<string[]>([]);
   const [filters, setFilters] = useState<Record<number, string[]>>({});
@@ -397,18 +399,19 @@ export function SiteMasterGrid({
           >
             {t("siteMaster.sort_asc")}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-testid={`${testid}-then-asc-${letter}`}
-            onClick={() => {
-              setSort((k) => applySort(k, { ord, dir: "asc" }, true));
-              setMenuOrd(null);
-            }}
-            className="text-start hover:underline"
-          >
-            {t("siteMaster.then_asc")}
-          </button>
+          {tableOpts && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid={`${testid}-then-asc-${letter}`}
+              onClick={() => {
+                setSort((k) => applySort(k, { ord, dir: "asc" }, true));
+                setMenuOrd(null);
+              }}
+              className="text-start hover:underline"
+            >
+              {t("siteMaster.then_asc")}
+            </button>)}
           <button
             type="button"
             role="menuitem"
@@ -421,18 +424,19 @@ export function SiteMasterGrid({
           >
             {t("siteMaster.sort_desc")}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-testid={`${testid}-then-desc-${letter}`}
-            onClick={() => {
-              setSort((k) => applySort(k, { ord, dir: "desc" }, true));
-              setMenuOrd(null);
-            }}
-            className="text-start hover:underline"
-          >
-            {t("siteMaster.then_desc")}
-          </button>
+          {tableOpts && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid={`${testid}-then-desc-${letter}`}
+              onClick={() => {
+                setSort((k) => applySort(k, { ord, dir: "desc" }, true));
+                setMenuOrd(null);
+              }}
+              className="text-start hover:underline"
+            >
+              {t("siteMaster.then_desc")}
+            </button>)}
           <button
             type="button"
             role="menuitem"
@@ -698,7 +702,7 @@ export function SiteMasterGrid({
                 key={row.id}
                 data-testid={`${testid}-row-${row.site_code}`}
                 className="h-7 hover:bg-hover"
-                data-pinnable=""
+                data-pinnable={tableOpts ? "" : undefined}
                 data-pinned={pinnedRows.includes(row.site_code) ? "true" : undefined}
                 data-pin-code={row.site_code}
               >
