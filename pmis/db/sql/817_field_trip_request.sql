@@ -59,8 +59,11 @@ BEGIN
   PERFORM public.reg_step(rid, 1, 'create', actor, 'opened by the approval of the assignment', NULL, 'entry', false, false);
   PERFORM public.reg_audit('register_record_create', rid, NULL, public.reg_snap(rid), 'opened by the approval of the assignment (link rule, Q507)');
   FOR h IN SELECT e.user_id FROM public.reg_entry_holders(p_key, CASE WHEN d.site_scoped THEN p_region END) e LIMIT 20 LOOP
-    PERFORM public.reg_notify(h.user_id, CASE WHEN p_title IS NULL THEN 'register_assigned' ELSE 'trip_request' END,
-      coalesce(p_title, 'A register record waits for you'), public.reg_label(rid), rid);
+    IF p_title IS NULL THEN
+      PERFORM public.reg_notify(h.user_id, 'register_assigned', 'A register record waits for you', public.reg_label(rid), rid);
+    ELSE
+      PERFORM public.reg_notify(h.user_id, 'trip_request', p_title, public.reg_label(rid), rid);
+    END IF;
   END LOOP;
   RETURN rid;
 END $$;
@@ -397,20 +400,20 @@ END $$;
 --    issued (go collect it). The letter is issued when the signed scan lands in the assignment_letter slot (document_files insert).
 CREATE OR REPLACE FUNCTION field_trip_issued_notify() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE req uuid; eng uuid; k text; ttl text;
+DECLARE req uuid; eng uuid;
 BEGIN
   IF public.app_is_seeding() OR NEW.historical_direct_approved THEN RETURN NULL; END IF;
   IF NEW.data ->> 'field_trip_ref' IS NULL THEN RETURN NULL; END IF;
   req := NEW.created_by;
   IF NEW.register_key = 'car_dispatcher' AND NEW.record_type = 'booking' THEN
     eng := nullif(NEW.data ->> 'engineer_user_id', '')::uuid;
-    k := 'trip_vehicle_issued'; ttl := 'The vehicle for the field trip is issued';
+    IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_vehicle_issued', 'The vehicle for the field trip is issued', public.reg_label(NEW.id), NEW.id); END IF;
+    IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_vehicle_issued', 'The vehicle for the field trip is issued', public.reg_label(NEW.id), NEW.id); END IF;
   ELSIF NEW.register_key = 'financial_advances' AND NEW.record_type = 'advance' THEN
     eng := nullif(NEW.data ->> 'custodian_user_id', '')::uuid;
-    k := 'trip_advance_issued'; ttl := 'The field advance is issued: go collect it';
-  ELSE RETURN NULL; END IF;
-  IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, k, ttl, public.reg_label(NEW.id), NEW.id); END IF;
-  IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, k, ttl, public.reg_label(NEW.id), NEW.id); END IF;
+    IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_advance_issued', 'The field advance is issued: go collect it', public.reg_label(NEW.id), NEW.id); END IF;
+    IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_advance_issued', 'The field advance is issued: go collect it', public.reg_label(NEW.id), NEW.id); END IF;
+  END IF;
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS z_field_trip_issued_notify ON register_records;
@@ -454,7 +457,8 @@ BEGIN
         'mfa_exemption', 'assignment_request',
         'daily_plan_reminder',
         'triage_decision',
-        'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation'
+        'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation',
+        'expiry_radar', 'approval_digest', 'weekly_digest'
       ]) WITH ORDINALITY AS t(k, ord)
     $f$
   $sql$;
