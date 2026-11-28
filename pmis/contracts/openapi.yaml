@@ -9302,6 +9302,105 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorPerformanceReport'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/company-score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreRanking
+      summary: Company score ranking (computed on read)
+      description: |
+        K5 (migration 0820). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+        adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
+        and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
+      responses:
+        '200':
+          description: The ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{party_id}/score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScore
+      summary: Score of one company with its factors
+      description: K5 (migration 0820). Needs `contractors` view. 404 when the company is not active or not visible.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The score.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /companies/{party_id}/score/adjustment:
+    post:
+      tags: [registers]
+      operationId: setCompanyScoreAdjustment
+      summary: Set the bounded manual adjustment of the total (reason required, audited)
+      description: K5 (migration 0820). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+      x-db-path: company_score_set_adjustment
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points, reason]
+              properties:
+                points: {type: integer, minimum: -50, maximum: 50}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Saved.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/company-score:
+    get:
+      tags: [settings]
+      operationId: getCompanyScoreSettings
+      summary: Weights, adjustment bound and delay ceiling of the company score
+      description: K5 (migration 0820). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyScoreSettings
+      summary: Save the settings (reason, If-Match, audited)
+      description: K5 (migration 0820). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 0-50; `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
+      x-db-path: admin_set_company_score_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, weights, adjust_bound, delay_ceiling, grace_days, cost_ceiling_pct]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                weights: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 100}}
+                adjust_bound: {type: integer, minimum: 0, maximum: 50}
+                delay_ceiling: {type: integer, minimum: 1, maximum: 3650}
+                grace_days: {type: integer, minimum: 0, maximum: 365}
+                cost_ceiling_pct: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
   /settings/contractor-performance:
     get:
       tags: [settings]

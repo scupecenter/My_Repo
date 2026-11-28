@@ -1,4 +1,4 @@
-# Spec: company score engine with factor settings and manual input (K5)
+# Spec: company score engine with factor settings and a bounded manual adjustment (K5)
 
 Status: DRAFT-SPEC (no code in this PR). Approved by the owner (relayed by Main 2026-11-28 15:32). Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K5: "Score engine with factor settings, manual factors, notes and a bounded manual adjustment with required reason; 'Manual' badge". Default weights from the same file: schedule 25, quality 25, snags 10, delays 10, cost of delay 10, completed work 10, compliance 5, responsiveness 5 (all editable, sum 100).
 
@@ -26,3 +26,13 @@ API: weights sum check, re-weighting with a missing factor, manual input latest 
 Connections checked: performance report and thresholds, dashboard scorecard (K6), #615, #620, #621, K7 history (freezes this total monthly), K8 (custom factors).
 Docs in this PR: this spec. Code PR adds HANDOVER and relations-map lines, openapi paths.
 Arabic changelog entry (PR body only): محرك تقييم الشركات: عوامل بأوزان قابلة للتعديل، مدخلات يدوية بملاحظات، وتعديل يدوي محدود بسبب إلزامي مع شارة "يدوي".
+
+## Revised design (owner rule relayed by Main 2026-11-28 16:08: everything automatic) and as built (migration 0820, mirror db/sql/819)
+No factor is typed. The manual factor input of the first draft (table `company_score_inputs`, `POST .../score/inputs`) is dropped. Only the bounded adjustment stays (plus or minus 10 by default, a reason is required, audited).
+- Schedule (25): the company's tasks with an SLA (`task_instances` of the party, due date = `due_date`, else `sla_target_date`; rules waiting for confirmation are left out). Late = finished after the due date, or still open past it. Score = on-time share.
+- Delays (10): late days of those tasks plus the delay days of its issues, against the ceiling in days (default 30 = 0).
+- Cost of delay (10): late days x the daily penalty rate (setting of the SLA penalty, per company override allowed) as a share of the company's PO value (K2b `po_value`); the cost ceiling in percent (default 10) scores 0. Without a rate or a PO value the factor has no data and the others are re-weighted.
+- Quality (25), snags (10), completed work (10), compliance (5): from the contractor performance report, as in the first draft.
+- Responsiveness (5): per site where the company has tasks and an approved access permit exists (permit type kind `access`): days from the access date (`valid_from`) to the first `actual_start`. Within the grace (default 7 days) is good; later, or not started after the grace, is a problem. Score = share of good sites. The date the company was assigned (first audit log row that set the party on the task) is shown as the average days from assignment to access; it does not lower the score, because the wait for access is not the company's delay.
+- Settings (audited, If-Match): weights (sum 100), adjustment bound, delay ceiling, start grace, cost ceiling.
+- A factor with no data is left out and the rest re-weighted; a company with no data at all has no total.
