@@ -245,6 +245,8 @@ import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
+import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
+import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
@@ -293,6 +295,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
+      FinanceBudgetController, // 0.15.593 (0673): budget and cost tracking
     ],
     providers: [
       CustomRegistersService,
@@ -333,6 +336,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
+      FinanceBudgetService, // 0.15.593 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
