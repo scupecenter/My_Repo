@@ -13,6 +13,7 @@ import {
   ActionDueRow,
   AdvanceRow,
   financeSummary,
+  type InvoiceRow,
   actionsSummary,
   ApprovalWaitRow,
   ChangeWaitRow,
@@ -25,6 +26,7 @@ import {
   ptwCheckGaps,
   receivePct,
   scorecardSummary,
+  compareContractors,
   phaseScope,
   PhaseScopeRow,
 } from "./dashboard-ops.rules";
@@ -155,9 +157,8 @@ export class DashboardOpsService {
     const hlc = hlcOk
       ? await this.hlcSection(hlcScope, p.region_id ?? null, phaseFilter)
       : null;
-    const score = contractorsOk
-      ? scorecardSummary((await this.perf.reportData(phaseFilter)).items)
-      : null;
+    const perfItems = contractorsOk ? (await this.perf.reportData(phaseFilter)).items : null;
+    const score = perfItems ? scorecardSummary(perfItems) : null;
     const quality = qualityOk
       ? await this.qualitySection(qualityScope, p.region_id ?? null, phaseFilter)
       : null;
@@ -243,6 +244,11 @@ export class DashboardOpsService {
         waiting: approvals?.waiting ?? null,
         by_role: approvals?.by_role ?? null,
         unassigned: approvals?.unassigned ?? null,
+      },
+      // 0.15.207 (item 10): the contractors side by side (the regions are compared by the page from the dashboard regions)
+      compare: {
+        available: contractorsOk,
+        contractors: perfItems ? compareContractors(perfItems) : null,
       },
       finance: {
         available: financeOk,
@@ -621,7 +627,18 @@ export class DashboardOpsService {
              proc.id AS assignment_id, coalesce(proc.done, false) AS assignment_done,
              coalesce(adv.data ->> 'amounts_hidden', 'false') = 'true' AS amounts_hidden
       FROM adv CROSS JOIN num LEFT JOIN proc ON proc.id = adv.data ->> 'procurement_record_id'`);
-    return financeSummary(rows);
+    // 0.15.540: the invoices register (latest approved version of each invoice), in the same regions
+    const inv = await this.db.tx.$queryRaw<InvoiceRow[]>(Prisma.sql`
+      SELECT i.data ->> 'invoice_state' AS state,
+             CASE WHEN i.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'invoice_date')::date)::int END AS days_since_invoice,
+             CASE WHEN i.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'due_date')::date)::int END AS days_past_due
+      FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
+            WHERE r.register_key = 'invoices' AND r.state = 'approved'
+            ORDER BY r.entity_id, r.version_no DESC) i
+      WHERE true
+      ${scope === null ? Prisma.empty : Prisma.sql`AND i.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND i.region_id = ${region}` : Prisma.empty}`);
+    return financeSummary(rows, inv);
   }
 
   /**
