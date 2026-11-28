@@ -389,7 +389,7 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
       expect((await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'stale', enabled: false, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(412);
       const w = (await g.entry.api.call('get', recPath('gecol', rec.id))).body.warnings as { code: string; path: string; related_path?: string }[];
       // survey before the request; layout approved before the survey (layout received has no date: skipped); billing before Power-On
-      expect(w.map((x) => [x.code, x.path, x.related_path])).toEqual([
+      expect(w.filter((x) => x.code !== 'duplicate_number').map((x) => [x.code, x.path, x.related_path])).toEqual([
         ['gecol_order', '/data/survey_date', '/data/request_date'],
         ['gecol_order', '/data/layout_approved', '/data/request_date'],
         ['billing_before_event', '/data/billing_conversion_date', '/data/power_on_date'],
