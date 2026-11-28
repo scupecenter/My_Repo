@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.831 (2026-11-29): visit checklists with a photo per item (N-075, migration 0831, mirror `db/sql/831_visit_checklists.sql`), on the field forms of 0.15.596. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
@@ -11167,6 +11168,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-forms/{id}/photos/{key}:
+    get:
+      tags: [sites]
+      operationId: getFieldFormPhoto
+      summary: The photo of one check item of a filled field form (0.15.831)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+      responses:
+        '200':
+          description: The image as a JPEG data URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photo]
+                properties:
+                  photo: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /field-forms/{id}/signature:
     get:
       tags: [sites]
@@ -27340,8 +27369,9 @@ components:
         key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
         label_en: { type: string, minLength: 1, maxLength: 80 }
         label_ar: { type: string, maxLength: 80 }
-        type: { type: string, enum: [text, longtext, number, yesno, choice] }
+        type: { type: string, enum: [text, longtext, number, yesno, choice, check] }
         required: { type: boolean }
+        photo: { type: string, enum: [none, optional, required], description: 'A `check` item only (0.15.831): whether the item takes a photo. Absent means none.' }
         options: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
     FieldFormKind:
       type: object
@@ -27380,6 +27410,7 @@ components:
         signature: { type: [string, 'null'], maxLength: 300000, description: 'A PNG data URL (data:image/png;base64,...).' }
         signer_name: { type: [string, 'null'], minLength: 1, maxLength: 120 }
         captured_at: { type: string, format: date-time, description: The moment the form was signed or filled on the device. }
+        photos: { type: object, additionalProperties: { type: string, maxLength: 400000 }, description: 'Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.831).' }
     FieldFormSubmission:
       type: object
       required: [id, form_code, answers, signed, captured_at, submitted_at]
@@ -27388,6 +27419,7 @@ components:
         form_code: { type: string }
         answers: { type: object, additionalProperties: true }
         signed: { type: boolean }
+        photo_keys: { type: array, items: { type: string }, description: 'The check items that have a photo (0.15.831); GET /field-forms/{id}/photos/{key} reads one.' }
         signer_name: { type: [string, 'null'] }
         captured_at: { type: string, format: date-time }
         submitted_at: { type: string, format: date-time }
