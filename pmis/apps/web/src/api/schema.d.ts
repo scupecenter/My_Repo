@@ -19133,6 +19133,8 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /** @description 0.15.834. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
+            route_link_url?: string;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
