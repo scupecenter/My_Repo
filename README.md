@@ -30,6 +30,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Intake triage assignee** (Settings > Alerts > Automation > assignment rules): a new Issue Log or Change Control record is offered to one reviewer by the assignment rules, with a notification and a "Assigned to me" filter; any reviewer can still decide. Details in `pmis/docs/customer/triage-assignee.md`.
 - **Auditability**: a full audit log of data and configuration changes.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 
