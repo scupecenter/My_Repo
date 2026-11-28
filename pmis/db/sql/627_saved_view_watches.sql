@@ -111,3 +111,15 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.saved_view_watches TO pmis_reset_owner;
+
+-- Q441: the kind written above joins mail_kind_catalogue(), patched in place and idempotently.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''alert_rule''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''alert_rule''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
