@@ -17,3 +17,7 @@ Treemap and funnel charts: sites by region and status, and the pipeline funnel.
 
 ## Tests
 Web: `pages/dashboardCharts.test.tsx`. API: the catalogue assertion in `test/dashboard-treemap-funnel.test.ts`.
+
+## Label size (N-035)
+
+A tile whose share of all sites is under 4 percent shows no label; the tooltip still names it. Text wider than its tile is cut with an ellipsis. No setting, no API change. Source: `dashboardCharts.tsx` `treemapLabelText`, test `dashboardCharts.test.tsx`.
