@@ -200,7 +200,7 @@ BEGIN
       FROM public.document_files f LEFT JOIN public.media_geo g ON g.doc_file_id = f.id
      WHERE g.id IS NULL AND f.withdrawn_at IS NULL AND f.is_current AND f.mime_type LIKE 'image/%' AND f.storage_key IS NOT NULL
     UNION ALL
-    SELECT 'snag_photo'::text, p.id, p.storage_key, p.mime_type, p.size_bytes, p.device_lat, p.device_lon, p.uploaded_at
+    SELECT 'snag_photo'::text, p.id, p.storage_key, p.mime_type, p.size_bytes, p.gps_lat, p.gps_lon, p.uploaded_at
       FROM public.snag_photos p LEFT JOIN public.media_geo g ON g.snag_photo_id = p.id
      WHERE g.id IS NULL AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.mime_type LIKE 'image/%' AND p.storage_key IS NOT NULL
   ) x ORDER BY x.at, x.i LIMIT greatest(1, least(coalesce(p_limit, 50), 500));
