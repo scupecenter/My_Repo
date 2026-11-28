@@ -62,7 +62,7 @@ describe('GET /matrix/coverage', () => {
       expect(g.rows[0].n).toBe(0);
     }
     const grants = await db.query('SELECT count(*)::int AS n FROM permission_grants');
-    await db.query('BEGIN');
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await db.query('SELECT modules_no_grants_notify()');
     const again = await db.query('SELECT modules_no_grants_notify() AS n');
     expect(again.rows[0].n).toBe(0);
