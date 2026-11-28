@@ -25,6 +25,18 @@ export class FleetController {
     return this.fleet.availability(auth, q);
   }
 
+  /** A vehicle and/or advance request from any plan step or visit (0.15.803, migration 0817). */
+  @Post('field-trips')
+  @HttpCode(201)
+  requestTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.fleet.requestTrip(auth, body);
+  }
+
+  @Get('field-trips/open')
+  tripOpen(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.tripOpen(auth, q);
+  }
+
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.fleet.readiness(auth, id);
