@@ -251,8 +251,8 @@ function ShellFrame() {
             </ol>
           </nav>
           <div className="flex-1" />
-          <button className="btn justify-start font-normal text-mute md:min-w-60" data-testid="topbar-search" aria-label={t('top.search')} onClick={() => setPalette(true)}>
-            <Search size={16} /><span className="hidden flex-1 text-start md:block">{t('top.search')}</span><kbd className="mono hidden rounded border border-line px-1 text-xs md:block">Ctrl K</kbd>
+          <button className="btn justify-start font-normal text-mute md:min-w-60" data-testid="topbar-search" onClick={() => setPalette(true)}>
+            <Search size={16} aria-hidden /><span className="sr-only md:hidden">{t('top.search')}</span><span className="hidden flex-1 text-start md:block">{t('top.search')}</span><kbd className="mono hidden rounded border border-line px-1 text-xs md:block">Ctrl K</kbd>
           </button>
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} aria-hidden /><span className="hidden md:inline">{t('export.centre')}</span><span className="sr-only md:hidden">{t('export.centre')}</span></button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'ع' : 'EN'}`} onClick={switchLang}>{lang === 'en' ? 'ع' : 'EN'}</button>
