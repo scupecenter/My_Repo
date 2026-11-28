@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newSite } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G } from './reg-helpers';
+import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
@@ -51,8 +51,13 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   await db.query(`UPDATE document_types SET is_active = true WHERE code = 'assignment_letter'`);
   await globalCell('car_dispatcher', 1, [carEntry.user.id]);
   await globalCell('car_dispatcher', 2, [carReview.user.id]);
+<<<<<<< HEAD
   await globalCell('financial_advances', 1, [finEntry.user.id]);
   await globalCell('permits_hse', 1, [siteReqEntry.user.id]);
+=======
+  // region-scoped for the site-scoped register: a parallel file may replace the GLOBAL cell of financial_advances, and the region cell wins over it.
+  await regCell(db, 'financial_advances', R, 'entry', { user: [finEntry.user.id] });
+>>>>>>> spec/field-trip-request
   const site = await newSite(db, R);
   if (permit) {
     await db.query(

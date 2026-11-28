@@ -70,10 +70,10 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
       {
         onSuccess: (r) => {
           const opened = r.bookings.length + r.advances.length;
-          toast.push(opened > 0 ? t('trip.sent', { count: opened }) : t('trip.sent_none'), 'ok');
-          if (r.existing.length > 0) toast.push(t('trip.existing', { count: r.existing.length }), 'info');
+          toast(opened > 0 ? t('trip.sent', { count: opened }) : t('trip.sent_none'), 'ok');
+          if (r.existing.length > 0) toast(t('trip.existing', { count: r.existing.length }), 'ok');
         },
-        onError: (e: ApiError) => toast.push(e.message, 'error'),
+        onError: (e: ApiError) => toast(e.message, 'err'),
       },
     );
   };
