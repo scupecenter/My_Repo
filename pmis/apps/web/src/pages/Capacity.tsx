@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
-import { useCapacityPlan } from '@/api/settings';
+import { useCapacityLevelling, useCapacityPlan } from '@/api/settings';
 import { useRegions } from '@/api/sites';
 import type { CapacityCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
@@ -22,6 +22,7 @@ export function Capacity() {
   const [region, setRegion] = useState('');
   const regions = useRegions();
   const q = useCapacityPlan(region);
+  const lv = useCapacityLevelling(region);
   const lang = i18n.language;
   const body = () => {
     if (q.isLoading) return <LoadingSkeleton testid="capacity-loading" />;
@@ -64,6 +65,22 @@ export function Capacity() {
             </table>
           </section>
         ))}
+        <section className="card p-3" data-testid="capacity-levelling">
+          <h2 className="font-bold">{t('capacity.levelling_title')}</h2>
+          <p className="mb-2 text-xs text-mute">{t('capacity.levelling_hint')}</p>
+          {(lv.data?.regions ?? []).length === 0 ? <p className="text-sm text-mute" data-testid="capacity-levelling-none">{t('capacity.levelling_none')}</p> : (lv.data?.regions ?? []).map((r) => r.skills.map((s) => (
+            <div key={`${r.region_id}-${s.skill}`} className="mb-2">
+              <h3 className="text-sm font-semibold">{r.code} · {(lang === 'ar' && s.name_ar) || s.name_en}</h3>
+              <ul className="list-disc ps-5 text-sm">
+                {s.moves.map((m) => (
+                  <li key={m.task_id} data-testid={`capacity-move-${m.task_id}`}>
+                    <Link className="underline" to={`/sites/${m.site_id}`}>{t('capacity.levelling_move', { site: m.site_code, task: m.task_code, days: m.days, from: weekLabel(m.from, lang), to: weekLabel(m.to, lang) })}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )))}
+        </section>
       </div>
     );
   };

@@ -368,7 +368,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/login-page/public',
       // contract 0.15.595: resource capacity planning
-      'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
+      'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /capacity/levelling',
       // contract 0.15.292: the media gallery
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
       'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',

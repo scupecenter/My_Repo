@@ -7150,6 +7150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capacity/levelling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested moves of open tasks out of over-capacity weeks (0.15.838)
+         * @description Read only. For each region and skill with a week above its capacity, the open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week. Nothing is changed; the person applies a move through the task plan date. Uses the same crews, skills and efforts as the plan.
+         */
+        get: operations["getCapacityLevelling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/capacity-plan": {
         parameters: {
             query?: never;
@@ -20419,6 +20439,33 @@ export interface components {
             load_pct: number | null;
             /** @enum {string} */
             status: "none" | "ok" | "tight" | "over";
+        };
+        CapacityLevelling: {
+            weeks: string[];
+            regions: {
+                region_id: number;
+                code: string;
+                skills: {
+                    skill: string;
+                    name_en: string;
+                    name_ar: string;
+                    moves: {
+                        /** Format: uuid */
+                        task_id: string;
+                        /** Format: uuid */
+                        site_id: string;
+                        site_code: string;
+                        task_code: string;
+                        from_week: number;
+                        to_week: number;
+                        days: number;
+                        /** Format: date */
+                        from: string;
+                        /** Format: date */
+                        to: string;
+                    }[];
+                }[];
+            }[];
         };
         CapacityPlan: {
             horizon_weeks: number;
@@ -37599,6 +37646,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapacityPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCapacityLevelling: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityLevelling"];
                 };
             };
             401: components["responses"]["Unauthorized"];
