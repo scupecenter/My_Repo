@@ -66,7 +66,8 @@ const EXACT: Record<string, string> = {
   "Your phone change was rejected": "t_your_phone_change_was_rejected",
   "A team safety certificate has expired": "t_a_team_safety_certificate_has_expired",
   "A team safety certificate expires soon": "t_a_team_safety_certificate_expires_soon",
-  "Holiday dates are tentative": "t_holiday_dates_are_tentative"
+  "Holiday dates are tentative": "t_holiday_dates_are_tentative",
+  "A record of yours has been idle": "t_a_record_of_yours_has_been_idle"
 };
 
 const PATTERNS: [RegExp, string][] = [

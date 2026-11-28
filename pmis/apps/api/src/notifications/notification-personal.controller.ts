@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -42,6 +42,22 @@ export class NotificationPersonalController {
   @Get('me/notification-prefs/decisions')
   decisions(@Auth() auth: AuthContext) {
     return this.svc.decisions(auth);
+  }
+
+  @Get('me/alert-rules')
+  myRules(@Auth() auth: AuthContext) {
+    return this.svc.myRules(auth);
+  }
+
+  @Post('me/alert-rules')
+  @HttpCode(201)
+  async createMyRule(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveMyRule(auth, null, null, body));
+  }
+
+  @Put('me/alert-rules/:id')
+  async saveMyRule(@Auth() auth: AuthContext, @Param('id', new ParseUUIDPipe()) id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveMyRule(auth, id, parseIfMatch(ifMatch), body));
   }
 
   @Get('admin/notification-personal')

@@ -30,6 +30,18 @@ export interface DailyJobResult {
   digests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  myAlertRules?: number;
+  /** 0830: the personal alert rules of the people, in-app notifications about their own records only; deduped per rule, day and record. A failure is logged and leaves the other steps alone. */
+  private async myAlertRules(): Promise<number> {
+    const n = await this.runs.run('my_alert_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT my_alert_rules_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('personal alert rules failed');
+      await this.syslog.write('error', 'personal alert rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -146,6 +158,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (escalated > 0) result.slaEscalations = escalated;
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
+        const myRuleNotes = await this.myAlertRules();
+        if (myRuleNotes > 0) result.myAlertRules = myRuleNotes;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();

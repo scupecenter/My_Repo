@@ -49,3 +49,17 @@ export const useSetNotificationPersonalSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 };
+
+/** Contract 0.15.737: personal alert rules (own rules only). */
+export interface MyAlertRule { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string }
+export interface MyAlertRules { allowed: boolean; max_rules: number; items: MyAlertRule[] }
+export interface MyAlertRuleInput { label?: string | null; register_key?: string | null; states: string[]; days: number; enabled?: boolean }
+const RULES = ['myAlertRules'];
+export const useMyAlertRules = () => useQuery({ queryKey: RULES, queryFn: () => api.get<MyAlertRules>('/me/alert-rules') });
+export const useSaveMyAlertRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError, { id?: string; version?: number; body: MyAlertRuleInput }>({
+    mutationFn: ({ id, version, body }) => (id ? api.put(`/me/alert-rules/${id}`, { version, body }) : api.post('/me/alert-rules', { body })),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: RULES }); },
+  });
+};

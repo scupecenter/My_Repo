@@ -36,6 +36,7 @@ info:
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.737 (2026-11-29): personal alert rules, a rule builder per person (N-091; migration 0830, mirror `db/sql/829_my_alert_rules.sql`). Additive, notifications only. New `GET` and `POST /me/alert-rules` and `PUT /me/alert-rules/{rule_id}` (If-Match is the rule version). A rule names an optional register, one to three states (entry, in_review, in_approval) and an idle time of 1 to 365 days; the daily job writes one in-app notification (kind `alert_rule`) per record per day for the records the person created or that are pinned to the person, so a rule never names a record the person has no part in. A rule is switched off, never deleted; at most 25 per person (422 `too_many`). It follows the personal notification switch of Settings > Alerts > Policy (403 when off). No permission change.
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
@@ -577,6 +578,68 @@ paths:
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/alert-rules:
+    get:
+      tags: [notifications]
+      operationId: listMyAlertRules
+      summary: The caller's own personal alert rules
+      description: 0.15.737. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleList' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [notifications]
+      operationId: createMyAlertRule
+      summary: Create a personal alert rule
+      description: 0.15.737. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/alert-rules/{rule_id}:
+    put:
+      tags: [notifications]
+      operationId: saveMyAlertRule
+      summary: Change or switch off one of the caller's own alert rules
+      description: 0.15.737. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+      parameters:
+        - { name: rule_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /admin/notification-personal:
     get:
       tags: [notifications]
@@ -20841,6 +20904,42 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    MyAlertRuleInput:
+      type: object
+      additionalProperties: false
+      required: [states, days]
+      properties:
+        label: { type: [string, 'null'], maxLength: 80 }
+        register_key: { type: [string, 'null'], description: Null watches every register. }
+        states: { type: array, minItems: 1, maxItems: 3, items: { type: string, enum: [entry, in_review, in_approval] } }
+        days: { type: integer, minimum: 1, maximum: 365 }
+        enabled: { type: boolean }
+    MyAlertRuleSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    MyAlertRuleList:
+      type: object
+      required: [allowed, max_rules, items]
+      properties:
+        allowed: { type: boolean }
+        max_rules: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, register_key, states, days, enabled, version, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              states: { type: array, items: { type: string } }
+              days: { type: integer }
+              enabled: { type: boolean }
+              version: { type: integer }
+              created_at: { type: string, format: date-time }
     RecordTemplateValue:
       oneOf:
         - {type: string, maxLength: 2000}

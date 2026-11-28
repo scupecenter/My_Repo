@@ -136,7 +136,28 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+type MyRule = { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string };
+const myRules: MyRule[] = [];
 const npHandlers = [
+  http.get(`${B}/me/alert-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ allowed: npState.org.allow_personal, max_rules: 25, items: myRules }); }),
+  http.post(`${B}/me/alert-rules`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
+    const b = (await request.json()) as Omit<MyRule, 'id' | 'version' | 'created_at' | 'enabled'> & { enabled?: boolean };
+    if (!b.states?.length || !(b.days >= 1 && b.days <= 365)) return problem(422, 'validation_failed', 'Invalid');
+    const r: MyRule = { id: `00000000-0000-4000-8000-00000000e${String(myRules.length).padStart(3, '0')}`, label: b.label ?? null, register_key: b.register_key ?? null, states: b.states, days: b.days, enabled: b.enabled ?? true, version: 1, created_at: new Date().toISOString() };
+    myRules.push(r);
+    return HttpResponse.json({ id: r.id, version: r.version }, { status: 201 });
+  }),
+  http.put(`${B}/me/alert-rules/:id`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const r = myRules.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'No such rule');
+    if (request.headers.get('if-match') !== `"${r.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<MyRule>;
+    Object.assign(r, { label: b.label ?? null, register_key: b.register_key ?? null, states: b.states ?? r.states, days: b.days ?? r.days, enabled: b.enabled ?? r.enabled, version: r.version + 1 });
+    return HttpResponse.json({ id: r.id, version: r.version });
+  }),
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;
