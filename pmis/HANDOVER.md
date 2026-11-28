@@ -1,8 +1,8 @@
 # Workspace: Handover to the implementation developer
 
-> **ملخص بالعربي (الحالة في 2026-11-27):** النظام مبني على `main` حتى الهجرة 0380 (209 هجرة) والعقد 0.15.193 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.225)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
+> **ملخص بالعربي (الحالة في 2026-11-28):** النظام مبني على `main` حتى الهجرة 0780 (308 مجلد هجرة) والعقد 0.15.155 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.780)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
 
-Status on 2026-11-27: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 209 migrations (the highest is `0380_invoices_relation`) and the API contract is 0.15.193 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.225). Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
+Status on 2026-11-28: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 300 migration folders (the highest is `0713_register_link_catalogue`) and the API contract is 0.15.155 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.586; contract pull requests add a history line and leave line 4 alone). The system map and the current counts are in the root `ARCHITECTURE.md` (section 8); the document index is `docs/README.md`. Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
 The approval model is **two levels**: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01, migrations 0032, 0035, 0050, 0054, contract 0.6.1). Any older text that says Entry, Review, Approve, or three levels, is out of date.
 The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream-views-documents.md`; they have been built since (see `CHANGELOG.md`).
 
@@ -19,7 +19,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 | Area | Path | State |
 |---|---|---|
-| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (75 models at P0; the registers and matrix migrations 0016 to 0030 add more) |
+| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | Row-level security, identity writes | `db/sql/002`–`008` | Region RLS, config write checks, `idm_*` functions. Read ADR 0003 before touching them. |
 | ERD, seed plan | `db/erd.md`, `db/seed-plan.md` | |
@@ -37,6 +37,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
 | Agents | `../.claude/agents/*.md`, `ORCHESTRATION.md` | 9 agents with their models and folders |
+| Merge duplicate sites | `db/sql/822_merge_sites.sql`, `apps/web/src/pages/settings/SiteMerge.tsx`, spec `docs/plans/specs/extra-6-merge-sites.md` | Settings > Data > Imports: preview, then merge a duplicate site into the one that stays (records, tasks, document slots and baselines move; a clash is settled per row, default the row with progress; duplicate hidden, audited) |
 | People availability chip | `docs/specs/people-availability.md` | A chip "Away: kind" on people chips from the absences list, with a switch in Records settings (`pmis.availability`, per browser) |
 | Personal record templates | `docs/specs/personal-record-templates.md` | Save a record as a personal template and start a new record from a template or a previous one (migration 0741, contract 0.15.621) |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
