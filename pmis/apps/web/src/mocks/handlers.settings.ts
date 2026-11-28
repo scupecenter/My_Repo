@@ -1215,7 +1215,7 @@ export const settingsHandlers = [
     const row: GuestRow = { user_id: `gu-${guestRows.length + 1}-${now.getTime()}`, display_name: (b.display_name as string).trim(), email: (b.email as string).toLowerCase(), note: typeof b.note === 'string' ? b.note : null,
       expires_at: new Date(now.getTime() + (days as number) * 86_400_000).toISOString(), created_at: now.toISOString(), ended_at: null, end_reason: null, regions: b.regions as number[], modules: b.modules as string[] };
     guestRows.push(row);
-    return HttpResponse.json({ guest: guestDto(row), temporary_password: 'Tmp-guest-4821-xQ' }, { status: 201 });
+    return HttpResponse.json({ guest: guestDto(row), temporary_password: 'Tmp-guest-sample' }, { status: 201 });
   }),
   http.post(`${B}/guests/:user_id/expiry`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
