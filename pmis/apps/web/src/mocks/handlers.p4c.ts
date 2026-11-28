@@ -56,6 +56,12 @@ export const p4cHandlers = [
     return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
   }),
 
+  // L8: the relations map of a site (the demo has no declared link; a test overrides it)
+  http.get(`${B}/registers/site-relations/:site_id`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ nodes: [], edges: [] });
+  }),
+
   // D60 phase 3: the Linked records of a site (the demo groups the site's mock records by register; links are the order links of the mock declaration)
   http.get(`${B}/registers/site-linked/:site_id`, ({ params }) => {
     const g = guard(); if (g) return g;
