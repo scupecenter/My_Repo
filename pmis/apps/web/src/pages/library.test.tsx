@@ -141,6 +141,29 @@ describe('Settings > Documents and Data entry > Templates', () => {
     expect(await screen.findByTestId('ft-row-HOC-v1')).toHaveAttribute('data-status', 'draft');
   });
 
+  it('Form templates: a checklist written as items becomes the file of a new template (N-067)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: '/admin/settings/documents/forms' });
+    await screen.findByTestId('ft-row-SSR-v1');
+    await u.click(screen.getByText('Build a checklist'));
+    await u.type(screen.getByTestId('ft-cl-title'), 'Pre-visit checklist');
+    await u.type(screen.getByTestId('ft-cl-items'), '- Permit in hand{enter}Helmet and harness{enter}');
+    expect(screen.getByText('2 items')).toBeInTheDocument();
+    await u.click(screen.getByTestId('ft-cl-build'));
+    expect(screen.getByTestId('ft-name_en')).toHaveValue('Pre-visit checklist');
+    expect(screen.getByTestId('ft-bindings')).toHaveValue('site_code = site.code\nsite_name = site.name');
+    await u.type(screen.getByTestId('ft-code'), 'PVC');
+    await u.type(screen.getByTestId('ft-doc_code'), 'A1');
+    await u.type(screen.getByTestId('ft-trigger_task_code'), 'A1');
+    await u.type(screen.getByTestId('ft-numbering_pattern'), 'PVC-{{SEQ:4}');
+    await u.click(screen.getByTestId('ft-upload'));
+    const dlg = await screen.findByTestId('ft-upload-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Stage checklist');
+    await u.click(within(dlg).getByRole('button', { name: /upload|save|confirm/i }));
+    expect(await screen.findByTestId('ft-row-PVC-v1')).toHaveAttribute('data-status', 'draft');
+  });
+
   it('Archive settings: hide a card and change the zip limit, with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
