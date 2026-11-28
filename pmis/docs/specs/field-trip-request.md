@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Field trip request: vehicle and/or advance at any plan step or visit
 
-Status: BUILT on this branch (0817, 0.15.803), including the 16:58-17:34 addenda (assignment letter, preconditions, notifications, plan-row dots, escalation).
+Status: BUILT on this branch (0824, 0.15.803), including the 16:58-17:34 addenda (assignment letter, preconditions, notifications, plan-row dots, escalation).
 
 ## Agreed requirements (owner voice decisions 2026-11-28, relayed by the parent)
 An engineer who fills data on a task, or whoever schedules the plan, can request a vehicle and/or a financial advance right there: either one alone or both, at any plan step or visit, not only from Procurement. One action opens the drafts in the Car Dispatcher and Financial Advances registers; the Car Dispatcher and the Finance Officer are notified. Later stages extend the same booking/advance instead of opening a new request each time.

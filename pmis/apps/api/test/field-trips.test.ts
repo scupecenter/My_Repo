@@ -7,7 +7,7 @@ import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migration 0817 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any
+ * Migration 0824 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any
  * plan step or visit, the procurement and permits preconditions, and the request/completion notifications. Region 7; the register-cell lock of
  * the other register suites (770101).
  */
@@ -84,7 +84,7 @@ const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
 
 const notes = (userId: string) => db.query(`SELECT kind, title, link FROM notifications WHERE user_id = $1 ORDER BY created_at`, [userId]);
 
-describe('the field trip request (0817)', () => {
+describe('the field trip request (0824)', () => {
   it('opens the booking and the advance drafts, the letter slot and the request notifications', async () => {
     const c = await setup();
     const res = await trip(c);
