@@ -37,6 +37,8 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { RecordTemplatesController } from './record-templates/record-templates.controller';
+import { RecordTemplatesService } from './record-templates/record-templates.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -98,6 +100,8 @@ import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controll
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { OutboundController } from './integrations/outbound.controller';
+import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
@@ -273,6 +277,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -286,6 +291,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       ContractorsController,
       PresenceController,
       SavedViewsController,
+      RecordTemplatesController, // 0.15.621 (personal record templates)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -313,6 +319,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
@@ -326,6 +333,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       ContractorsService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
+      RecordTemplatesService, // 0.15.621
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)

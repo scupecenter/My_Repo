@@ -33,6 +33,12 @@ BEGIN
     END IF;
   END LOOP;
   GRANT SELECT, UPDATE (is_active, merged_into_site_id, merged_at, merged_by) ON public.sites TO pmis_definer;
+  -- the preview and the merge only read these (the history that stays with the duplicate, the task definitions for the labels)
+  FOREACH t IN ARRAY ARRAY['site_snapshots', 'site_gate_state', 'site_scope_exceptions', 'document_site_overrides', 'task_definitions'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('GRANT SELECT ON public.%I TO pmis_definer', t);
+    END IF;
+  END LOOP;
 END $$;
 
 -- The two per-site unique keys become DEFERRABLE (same name, same columns) so a clash can be settled by swapping two rows in one statement.
