@@ -4127,6 +4127,7 @@
       "photo_rules": "Photo rules",
       "photo_min": "Minimum photos",
       "camera_only": "Camera only",
+      "photo_blocking": "Block submit below the minimum photos",
       "edit": "Edit {{code}}",
       "new": "New document",
       "draft_note": "Changes are saved as a draft. Nothing reaches the tasks until you publish.",
