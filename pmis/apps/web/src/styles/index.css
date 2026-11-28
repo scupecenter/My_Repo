@@ -163,3 +163,8 @@
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
+
+/* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
+table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
+table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
+.overflow-x-auto>table,.overflow-auto>table{min-width:100%}
