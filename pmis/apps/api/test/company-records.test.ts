@@ -21,11 +21,11 @@ describe('company contacts', () => {
     expect(a.status).toBe(201);
     const b = await api.call('post', `/companies/${id}/contacts`, { name: 'Omar', email: 'omar@example.com', is_primary: true });
     expect(b.status).toBe(201);
-    const list = (await api.call('get', `/companies/${id}/contacts`)).body.items as { name: string; is_primary: boolean }[];
+    const list = (await api.call('get', `/companies/${id}/contacts`)).body.items as { id: string; name: string; is_primary: boolean; version: number }[];
     expect(list.filter((c) => c.is_primary).map((c) => c.name)).toEqual(['Omar']);
     expect((await api.call('patch', `/companies/${id}/contacts/${a.body.id}`, { is_active: false })).status).toBe(428);
     expect((await api.call('patch', `/companies/${id}/contacts/${a.body.id}`, { is_active: false }, { 'If-Match': '"99"' })).status).toBe(412);
-    const h = await api.call('patch', `/companies/${id}/contacts/${a.body.id}`, { is_active: false }, { 'If-Match': `"${a.body.version}"` });
+    const h = await api.call('patch', `/companies/${id}/contacts/${a.body.id}`, { is_active: false }, { 'If-Match': `"${list.find((c) => c.id === a.body.id)!.version}"` });
     expect(h.status).toBe(200);
     expect(h.body.is_active).toBe(false);
     expect((await api.call('get', `/companies/${id}/contacts`)).body.items).toHaveLength(2);
