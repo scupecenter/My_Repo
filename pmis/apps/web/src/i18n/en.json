@@ -8678,6 +8678,14 @@
     "panel_width_wide": "Wide",
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel"
   },
+  "scan": {
+    "button": "Scan",
+    "hint": "Scan a barcode, QR code or serial label with the camera. A hardware scanner can type into the field directly.",
+    "close": "Close the scanner",
+    "unsupported": "This browser cannot read barcodes. Type the code, or use a hardware scanner that types into the field.",
+    "denied": "The camera is not available or was not allowed. Type the code instead.",
+    "keyboard": "The camera image is read on this device and is not stored or sent."
+  },
   "related": {
     "change_pending": "Change pending",
     "title": "Related records",
