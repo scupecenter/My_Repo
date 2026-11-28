@@ -1,6 +1,6 @@
-# Dashboard: invoice ages in the restricted financial summary (draft spec)
+# Dashboard: invoice ages in the restricted financial summary
 
-Status: DRAFT-SPEC. No code in this PR. The build goes into this same PR later, on top of the finance card (PR #323, then #324).
+Status: built in this PR (contract 0.15.540, no migration), on top of the finance card (#323, #324 on main).
 
 ## Agreed requirements
 - Source: Ahmed's approved follow-up on the restricted financial summary (item 9), relayed by Main; queued after the phase scope work.
