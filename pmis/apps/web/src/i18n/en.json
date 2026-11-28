@@ -7347,6 +7347,12 @@
     "min": "Smallest",
     "max": "Largest"
   },
+  "availability": {
+    "title": "Away today",
+    "away": "Away: {{kind}}",
+    "label": "Show who is away on people chips",
+    "note": "A small chip beside a person who has an absence today. It only shows absences you may already read on the Absence screen. Saved in this browser."
+  },
   "recTpl": {
     "start_from": "Start from",
     "mine": "My templates",
