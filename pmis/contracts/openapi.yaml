@@ -24470,10 +24470,10 @@ components:
       required: [name, register_key, site_id, field_codes]
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
-        register_key: { type: string, description: A register with a triage queue (issues, change_control). }
+        register_key: { type: string, description: 'A register with a triage queue (issues, change_control).' }
         site_id: { type: string, format: uuid }
         record_type: { type: [string, 'null'], maxLength: 40 }
-        field_codes: { type: array, minItems: 1, maxItems: 20, items: { type: string }, description: The asked fields, in this order. }
+        field_codes: { type: array, minItems: 1, maxItems: 20, items: { type: string }, description: 'The asked fields, in this order.' }
         fixed: { type: object, additionalProperties: { type: [string, number, boolean] }, description: Preset values of other fields; `@today` in a date field. }
         intro_en: { type: [string, 'null'], maxLength: 600 }
         intro_ar: { type: [string, 'null'], maxLength: 600 }

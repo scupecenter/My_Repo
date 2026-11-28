@@ -17078,12 +17078,12 @@ export interface components {
         };
         IntakeFormCreate: {
             name: string;
-            /** @description A register with a triage queue (issues */
+            /** @description A register with a triage queue (issues, change_control). */
             register_key: string;
             /** Format: uuid */
             site_id: string;
             record_type?: string | null;
-            /** @description The asked fields */
+            /** @description The asked fields, in this order. */
             field_codes: string[];
             /** @description Preset values of other fields; `@today` in a date field. */
             fixed?: {
