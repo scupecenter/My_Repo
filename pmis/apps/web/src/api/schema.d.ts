@@ -2682,7 +2682,7 @@ export interface paths {
          *     Old Value is refused at submit (`old_value_changed`). Field codes: `unknown_field`, `no_approval_needed` (edit it with PATCH), `field_read_only`, `invalid`,
          *     `required`, `unchanged`; `/reason` `required`.
          *
-         *     **The identity of the site (0.14.1, Q473).** `identity` proposes the English name (`name`), the Arabic name (`name_ar`, null clears it), the coordinates (`latitude`
+         *     **The identity of the site (0.14.1, Q473).** `identity` proposes the English name (`name`), the Arabic name (`name_ar`, null clears it), the address (`address`, 0.15.471, at most 500 characters, null clears it), the coordinates (`latitude`
          *     and `longitude` together, six decimals; a pair is replaced, never cleared), the region (`region_id`) and the cluster (`cluster_code`, null clears it). One Change Control
          *     draft (Data Correction, scope Field) per item, entered by the caller as L1 like the drafts above; the site keeps its values until L2 approves, and nothing is
          *     proposed when one field is refused. A region change carries the cluster in the same draft (the cluster named in `cluster_code`, else the site's cluster when it is
@@ -6907,6 +6907,50 @@ export interface paths {
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_gallery_update` with before and after.
          */
         put: operations["setMediaSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality report settings (0.15.538)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualitySettings"];
+        /**
+         * Set the Data quality report settings (reason, step-up, If-Match, audited) (0.15.538)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_update` with before and after.
+         */
+        put: operations["setDataQualitySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The read-only Data quality report (0.15.538)
+         * @description Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
+         */
+        get: operations["getDataQualityReport"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12374,7 +12418,7 @@ export interface paths {
         };
         /**
          * Project Status (ends at HOTO) with the weight-set version used
-         * @description Uses the active weight set, or `weight_set_version` / `weight_set_id` (0.2.6) to re-run with an older set for comparison. Both together, a set of another code, or an unknown `weight_set_version` is 422. Weekly snapshots are never recomputed. Since 0.15.45 `filter` (a `FilterTree`, screen `dashboard`) narrows the sites (not project wide then).
+         * @description Uses the active weight set, or `weight_set_version` / `weight_set_id` (0.2.6) to re-run with an older set for comparison. Both together, a set of another code, or an unknown `weight_set_version` is 422. Weekly snapshots are never recomputed. Since 0.15.45 `filter` (a `FilterTree`, screen `dashboard`) narrows the sites (not project wide then). Since 0.15.368 `project_phase` narrows them further, and `group_by=phase` returns one row per project phase (the same engine run once per phase site set; sites without a phase are in no row).
          */
         get: operations["getProjectStatus"];
         put?: never;
@@ -14165,6 +14209,13 @@ export interface components {
             view?: components["schemas"]["ExportView"];
             /** @description Subset of the caller's regions (B3). A region outside the caller's scope is 422 `validation_failed`. Default is all of the caller's regions. */
             regions?: components["schemas"]["RegionId"][];
+            /** @description 0.15.461 (D5). The site pack of one site: a zip with one workbook per part and a README. Send it alone (with `parts`, `view` or `regions` it is 422). Only the parts the caller may export in the region of the site, only the columns the caller may read; voided records, project-wide figures and the dismantle part are left out. Same export lock and audit as every export. */
+            site_pack?: {
+                /** Format: uuid */
+                site_id: string;
+                /** @description Default: every part the caller may export that is site scoped. */
+                parts?: components["schemas"]["ExportPartKey"][];
+            };
             /**
              * Format: date
              * @description Data as of this date (end of day). Default is now; a future date is 422 `validation_failed`. 0.15.34: only today is accepted, a past date is 422 with item code `as_of_unsupported`.
@@ -14229,7 +14280,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "full" | "partial" | "view";
+            kind: "full" | "partial" | "view" | "site_pack";
+            /**
+             * Format: uuid
+             * @description Only for `site_pack` (0.15.461).
+             */
+            site_id?: string;
             /** @description Echo of the request; empty for `full` and `view`. */
             parts?: components["schemas"]["ExportPartKey"][];
             view?: components["schemas"]["ExportView"];
@@ -15669,6 +15725,8 @@ export interface components {
             identity?: {
                 name?: string;
                 name_ar?: string | null;
+                /** @description 0.15.471 (A1b). The address of the site; null or empty clears it. */
+                address?: string | null;
                 latitude?: number | null;
                 /** @description With latitude; both null clears the coordinates. */
                 longitude?: number | null;
@@ -20191,6 +20249,39 @@ export interface components {
             format: "webp" | "jpeg";
             max_source_mb: number;
         };
+        /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
+        DataQualitySettings: {
+            enabled: boolean;
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
+            max_rows: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualitySettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            checks: string[];
+            required_site_fields: string[];
+            max_rows: number;
+        };
+        DataQualityReport: {
+            enabled: boolean;
+            max_rows: number;
+            checks: {
+                /** @enum {string} */
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                count: number;
+                truncated: boolean;
+                rows: {
+                    [key: string]: unknown;
+                }[];
+            }[];
+        };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
             enabled: boolean;
@@ -22332,6 +22423,8 @@ export interface components {
             name?: string;
             /** @description The Arabic site name; null or empty clears it. */
             name_ar?: string | null;
+            /** @description 0.15.471 (A1b). The address of the site (the column `address`); null or empty clears it. */
+            address?: string | null;
             /** @description With `longitude`: the pair is replaced as a whole (six decimals). */
             latitude?: number;
             longitude?: number;
@@ -23808,7 +23901,7 @@ export interface components {
             /** @description 0.7.2. Active sites behind the figure. */
             sites_in_scope?: number;
             activities: components["schemas"]["ProjectStatusActivity"][];
-            /** @description Present when `group_by` is region or site. */
+            /** @description Present when `group_by` is region, site or (0.15.368) phase; a phase row's key and label are the phase value. */
             rows?: {
                 key: string;
                 label: string;
@@ -24114,6 +24207,8 @@ export interface components {
             }[];
             clusters: string[];
             scenarios: components["schemas"]["DeliveryScenario"][];
+            /** @description 0.15.368: the distinct values of `project_phase` of the sites the caller can see, for the phase quick filter. */
+            phases?: string[];
             streams: {
                 code: string;
                 name_en: string;
@@ -24909,6 +25004,8 @@ export interface components {
         FilterTree: string;
         /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
         DashboardFilterTree: string;
+        /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+        DashboardProjectPhase: string;
         Limit: number;
         /** @description Opaque cursor from `page.next_cursor`. */
         Cursor: string;
@@ -37093,6 +37190,88 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getDataQualitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualitySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualitySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualitySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualitySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDataQualityReport: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listMediaItems: {
         parameters: {
             query?: {
@@ -46560,6 +46739,8 @@ export interface operations {
                 /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
                 filter?: components["parameters"]["DashboardFilterTree"];
                 region_id?: components["schemas"]["RegionId"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
             };
             header?: never;
             path?: never;
@@ -46735,6 +46916,8 @@ export interface operations {
                 stream?: string;
                 /** @description A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). Keeps the sites that have a task of the view that applies, the milestones of the view (its whole stages, or for a view of single tasks such as O&M the stages of those tasks) and the tasks of the view in the SLA and the delay attribution. Combines with `stream`. An unknown one is 422 `unknown_view`. */
                 view?: string;
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
                 /** @description Leave out tasks closed by an admin override. Default is the setting `dashboard.exclude_overrides` (true). The number left out is `meta.override_flagged_count`. */
                 exclude_overrides?: boolean;
             };
@@ -46793,6 +46976,8 @@ export interface operations {
                 scenario?: components["schemas"]["DeliveryScenario"];
                 /** @description Accepted as in `GET /dashboard`; the sections do not depend on it. */
                 stream?: string;
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
             };
             header?: never;
             path?: never;
@@ -46889,9 +47074,11 @@ export interface operations {
             query?: {
                 /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
                 filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
                 region_id?: components["schemas"]["RegionId"];
                 site_id?: string;
-                group_by?: "none" | "region" | "site";
+                group_by?: "none" | "region" | "site" | "phase";
                 weight_set_version?: number;
                 /** @description Re-run with this weight set (any published or older set of code `project_status`) instead of the one in force, for comparison (0.2.6). Not together with `weight_set_version` (422). The response `weight_set.is_active` is false. Nothing is saved and snapshots are not touched. */
                 weight_set_id?: string;
