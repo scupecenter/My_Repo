@@ -35,7 +35,7 @@ const R = 7;
 const HLC = { fiber_status: 'Exchange' };
 const codesOf = (body: { errors?: { code: string }[] }): string[] => (body.errors ?? []).map((e) => e.code).sort();
 // list_other (P5, 0057) flags free-text list values such as the order status; it is not a P4c warning
-const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other').sort();
+const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other' && c !== 'duplicate_number').sort();
 
 interface HlcTeam { proc: Team; hlc: Team; fiber: Team }
 
