@@ -14,7 +14,7 @@ Every document folder of the project and what it holds. Start with the first thr
 
 | Folder | Holds | Audience |
 |---|---|---|
-| [`adr/`](adr/) | Architecture decision records, 0001 to 0020. A rule in `CLAUDE.md` changes only through an ADR. | Developers, owner |
+| [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A rule in `CLAUDE.md` changes only through an ADR. | Developers, owner |
 | [`spec/`](spec/) | Business rules, task catalogue, user stories, owner answers, technical decisions. | Developers, analysts |
 | [`specs/`](specs/) and [`plans/specs/`](plans/specs/) | Focused specs of single features. | Developers |
 | [`plans/`](plans/) | Plans and designs by date, with the owner decisions behind each. | Developers, owner |
@@ -36,4 +36,4 @@ Outside this folder:
 
 ## Keeping the docs current
 
-Every pull request updates the documents it touches (see ADR 0019). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
