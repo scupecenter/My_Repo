@@ -1,3 +1,4 @@
+import { FormDialog } from '@/components/FormDialog';
 import * as Dialog from '@radix-ui/react-dialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -455,24 +456,13 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
   const [err, setErr] = useState<string | null>(null);
   const needsNote = resolution !== 'open';
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-resolve-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(480px,94vw)] space-y-3 p-5">
-          <Dialog.Title className="text-lg font-bold">{t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('mi.resolve_hint')}</Dialog.Description>
-          <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
-            {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
-          </select>
-          <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p role="alert" className="text-sm text-lateInk">{err}</p>}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending}
-              onClick={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>{t('common.save')}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog open onClose={onClose} title={t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })} description={t('mi.resolve_hint')} testid="mi-resolve-dialog" withReason={false}
+      submitTestid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending} error={err}
+      onSubmit={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>
+      <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+        {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
+      </select>
+      <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
+    </FormDialog>
   );
 }
