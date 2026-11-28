@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, BookmarkPlus, LayoutGrid, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
 import {
   useMyDashboardTemplates,
@@ -54,6 +55,7 @@ export function DashboardWidgets({
 
   return (
     <div className="print:hidden" data-testid="dash-widgets">
+      <UnsavedGuard scope="inline" dirty={!!draft} label={t("dashWidgets.title")} onSave={() => new Promise<boolean>((res) => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />
       <button
         type="button"
         className="btn"
