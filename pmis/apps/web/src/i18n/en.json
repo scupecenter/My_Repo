@@ -8890,6 +8890,16 @@
     "progress": "Progress"
   },
   "media": {
+    "compare": "Compare",
+    "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
+    "compare_title": "Before and after",
+    "compare_hint": "The older photo is before, the newer one is after. Your choice of view is remembered on this device.",
+    "compare_slider": "Slider",
+    "compare_side": "Side by side",
+    "compare_slide": "Move to reveal the later photo",
+    "compare_before": "Before",
+    "compare_after": "After",
+    "compare_no_preview": "No preview for this photo. Thumbnails are off or the file is too large.",
     "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
     "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
     "pick": "Select",
