@@ -1,5 +1,7 @@
 import {
   ArrowRightLeft,
+  ChevronDown,
+  ChevronRight,
   BarChart3,
   Sigma,
   CalendarDays,
@@ -18,7 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -48,6 +50,7 @@ import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
+import { RowPeek } from "@/components/RowPeek";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
@@ -297,6 +300,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : []),
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // Tables: the rows opened inline with the chevron (sub-tasks and last comments), per visit
+  const [peeked, setPeeked] = useState<Set<string>>(() => new Set());
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "feed");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -1224,9 +1229,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     on = picked.has(r.id),
                     cur = recordId === r.id;
                   const g = gxRow(i, { picked: on, current: cur, muted: tmp });
+                  const peek = !tmp && peeked.has(r.id);
                   return (
+                    <Fragment key={r.id}>
                     <div
-                      key={r.id}
                       role="listitem"
                       tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
@@ -1257,6 +1263,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
                         {!tmp && (
+                          <button type="button" tabIndex={-1} aria-expanded={peek} aria-label={t("peek.toggle", { code: r.site_code ?? r.id })} data-testid={`reg-peek-${r.id}`}
+                            onClick={(e) => { e.stopPropagation(); setPeeked((p) => { const n = new Set(p); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; }); }}>
+                            {peek ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} className="rtl:rotate-180" aria-hidden />}
+                          </button>
+                        )}
+                        {!tmp && (
                           <SelectBox
                             checked={on}
                             onChange={() => flip(r.id)}
@@ -1283,6 +1295,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         );
                       })}
                     </div>
+                    {peek && <RowPeek registerKey={key} recordId={r.id} entityId={r.entity_id} hasRegion={!!r.region_id} />}
+                    </Fragment>
                   );
                 })}
                 {list.isLoading && <LoadingSkeleton />}
