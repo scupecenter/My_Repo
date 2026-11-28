@@ -227,6 +227,14 @@ export const dashboardHandlers = [
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
       },
+      // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
+      finance: {
+        available: true,
+        advances: { total: 14, open: 9, hidden_amounts: 1 },
+        amounts: { approved: 182000, disbursed: 151500, returned: 12300, open_disbursed: 96400 },
+        open_aging: { buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 2 }], total: 9, oldest_days: 52 },
+        achievement: { assignments: 8, completed: 3, completion_pct: 37.5, disbursed_on_completed: 48200, disbursed_on_open_work: 103300 },
+      },
       // 0.15.367: phase scope, synthetic figures
       phase_scope: {
         available: true,
@@ -298,6 +306,27 @@ export const dashboardHandlers = [
     // the mock does not build a workbook: a placeholder body with the real content type and name
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.xlsx"` },
+    });
+  }),
+
+  // ---------------------------------------------------------------- 0.15.368: Project Status (the dashboard's by-phase grouping; only group_by=phase is modelled)
+  http.get(`${B}/project-status`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const by = q.get('group_by') ?? 'none';
+    if (by !== 'phase') return fields('/group_by', 'invalid');
+    return HttpResponse.json({
+      meta: { as_of: new Date().toISOString(), workflow_versions: [1], override_flagged_count: 0, overrides_excluded: true, weight_set: { id: 'ws-project-status-1', code: 'project_status', version: 3, effective_from: '2026-08-01', is_active: true } },
+      scope: { kind: 'project' },
+      weight_set: { id: 'ws-project-status-1', code: 'project_status', version: 3, effective_from: '2026-08-01', is_active: true },
+      progress_pct: 45, planned_pct: 52, progress_vs_plan_index: 0.865, spi: 0.865, partial_index: null, plan_coverage_pct: 42, central_items_hidden: 0, central_line: null,
+      sites_in_scope: 12,
+      activities: [],
+      rows: [
+        { key: 'Phase 1', label: 'Phase 1', progress_pct: 61.4, planned_pct: 66, activities: [] },
+        { key: 'Phase 2', label: 'Phase 2', progress_pct: 23.8, planned_pct: 30, activities: [] },
+      ],
     });
   }),
 

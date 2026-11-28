@@ -1,10 +1,12 @@
 import {
   ArrowRightLeft,
   BarChart3,
+  Sigma,
   CalendarDays,
   Columns3,
   Download,
   Grid3x3,
+  Rss,
   Lock,
   Map as MapIcon,
   Plus,
@@ -40,6 +42,9 @@ import {
   type RecordFilters,
 } from "@/api/registers";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import { PIVOT_NONE } from "@/lib/pivot";
+import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
@@ -61,6 +66,9 @@ import {
 } from "@/components/GridColumnAdmin";
 import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
+import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
+import { SplitNewButton } from "@/components/SplitNewButton";
+import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
 import {
   ALL_CAP,
@@ -71,7 +79,12 @@ import {
   layoutsOf,
   numericFields,
   RegisterChart,
+  RegisterPivot,
+  pivotAxes,
+  pivotDrillTree,
+  BY_REGION,
   RegisterBoard,
+  RegisterFeed,
   RegisterCalendar,
   RegisterMap,
   RegisterWide,
@@ -110,11 +123,11 @@ import {
   NoResults,
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
-import { isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -124,6 +137,9 @@ type RegisterView = RecordFilters & {
   chx?: string;
   chm?: string;
   chk?: string;
+  pvr?: string;
+  pvc?: string;
+  pvm?: string;
 };
 const VIEW_EMPTY: RegisterView = {
   q: "",
@@ -137,6 +153,9 @@ const VIEW_EMPTY: RegisterView = {
   chx: "",
   chm: "",
   chk: "",
+  pvr: "",
+  pvc: "",
+  pvm: "",
 };
 // P10: the saved-views control (and its share dialog, people picker and role/group queries) loads on its own, after the records, so it never
 // delays the first paint of the list.
@@ -213,6 +232,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : "none";
   // V4: the chart's axis (`chx`: empty = the approval state, else a list or yes/no field), measure (`chm`: empty = a count, else a number
   // field to sum) and kind (`chk`: bar by default, or pie), in the URL and the saved views
+  const pvAxes = pivotAxes(def);
+  const pvRow = pvAxes.includes(sp.get("pvr") ?? "") ? (sp.get("pvr") as string) : BY_STATE;
+  // the default column field is the first list field (the status of the register), "none" is the plain one-column summary
+  const pvColDefault = pvAxes.find((a) => a !== pvRow && a !== BY_STATE) ?? PIVOT_NONE;
+  const pvCol = sp.get("pvc") === "none" ? PIVOT_NONE : pvAxes.includes(sp.get("pvc") ?? "") && sp.get("pvc") !== pvRow ? (sp.get("pvc") as string) : pvColDefault;
+  const pvMeasure = numericFields(def).some((x) => x.code === sp.get("pvm")) ? (sp.get("pvm") as string) : "";
   const chAxis = sp.get("chx") ?? "";
   const chMeasure = sp.get("chm") ?? "";
   const chKind: ChartKind = sp.get("chk") === "pie" ? "pie" : "bar";
@@ -273,7 +298,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  const needAll = view === "vertical" && (layout === "board" || layout === "map");
+  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "feed");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
@@ -333,8 +358,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
     { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
     { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
+    { id: "feed", label: t("view.feed"), hint: t("view.feed_hint"), icon: <Rss size={14} />, testid: "register-layout-feed" },
     ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
     { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
+    { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
     ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
   ];
   const applyView = (id: string) => setParams({ view: id === "grid" ? "grid" : "", layout: id === "grid" || id === "list" ? "" : id });
@@ -344,6 +371,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     (l) => viewOptions.some((o) => o.id === l),
     applyView,
   );
+  const pivotAxisLabel = (a: string) => a === BY_STATE ? t("analytics.by_state") : a === BY_REGION ? t("regviews.pivot_region") : fieldLabel(def.fields.find((x) => x.code === a)!, i18n.language);
   const pickView = (id: string) => { applyView(id); remember(id); };
   const rname = (id?: number | null) => {
     const r = regions.data?.find((x) => x.id === id);
@@ -395,6 +423,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const voidRec = useRecordOp(key);
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
     code: string;
     locked: boolean;
@@ -435,6 +464,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length)
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
+  };
+  // a card dragged to another board column: the status field is saved through the normal edit path (If-Match); the server may still refuse; undo for 8 seconds
+  const moveCard = (r: RegisterRecord, code: string, value: string | null) => {
+    const before = r.data[code];
+    save.mutate(
+      { record: r, patch: { data: { [code]: value } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) =>
+          toast(t("regviews.moved"), "ok", {
+            ms: 8000,
+            action: {
+              label: t("common.undo"),
+              onClick: () =>
+                save.mutate(
+                  { record: saved, patch: { data: { [code]: before ?? null } } },
+                  {
+                    onSuccess: () => toast(t("registers.inline_undone")),
+                    onError: (e) => toast(registerErrorMessage(t, e), "err"),
+                  },
+                ),
+            },
+          }),
+      },
+    );
   };
   const colLock = (code: string, locked: boolean, reason: string) =>
     lockCol.mutate(
@@ -512,12 +566,30 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     }
   };
   useAutoFit(tbl, label, items, fitText, i18n.language);
+  // Conditional formatting rules (decision 2026-11-28): the listed fields a rule can look at, and the rule a cell or a row meets
+  const fmtKind = (ty: string): RuleKind => (ty === "number" || (ty as string) === "percentage" ? "number" : ty === "date" ? "date" : ty === "list" || ty === "yes_no" ? "list" : "text");
+  const formatCols: FormatCol[] = fieldCols.map((c) => ({
+    id: `f:${c.code}`, label: fieldLabel(c, i18n.language), kind: fmtKind(c.type),
+    ...(c.type === "list" && c.options?.length ? { options: c.options.map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) } : {}),
+  }));
+  const fmtNow = new Date();
+  // a rule on a column the screen does not offer (hidden from this reader, or gone from the register) never applies
+  const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
+  const fmtOf = (r: (typeof items)[number], id: string) => {
+    const c = fieldCols.find((x) => `f:${x.code}` === id);
+    return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
+  };
+  const cellFmt = (id: string, r: (typeof items)[number]) => {
+    const x = fmtOf(r, id);
+    return cellRule(liveRules, id, x.v, fmtNow, x.shown);
+  };
+  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
       const txt = showValue(c, r.data[c.code], i18n.language, t);
-      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} testid={`reg-cell-${r.id}-${c.code}`} />;
+      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
     }
     switch (id) {
       case "site":
@@ -676,6 +748,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 chx: layout === "chart" ? (sp.get("chx") ?? "") : "",
                 chm: layout === "chart" ? (sp.get("chm") ?? "") : "",
                 chk: layout === "chart" ? (sp.get("chk") ?? "") : "",
+                pvr: layout === "pivot" ? (sp.get("pvr") ?? "") : "",
+                pvc: layout === "pivot" ? (sp.get("pvc") ?? "") : "",
+                pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
@@ -741,6 +816,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   </select>
                 </label>
               </>
+            ) : view === "vertical" && layout === "pivot" ? (
+              <>
+                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_rows")}</span>
+                  <select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
+                    {pvAxes.map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_cols")}</span>
+                  <select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
+                    <option value="none">{t("regviews.pivot_no_cols")}</option>
+                    {pvAxes.filter((a) => a !== pvRow).map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
+                  <select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
+                    <option value="">{t("chartv.count")}</option>
+                    {numericFields(def).map((x) => <option key={x.code} value={x.code}>{t("chartv.sum_of", { field: fieldLabel(x, i18n.language) })}</option>)}
+                  </select>
+                </label>
+              </>
             ) : view === "vertical" && layout === "calendar" ? (
               <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
                 <select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
@@ -763,17 +858,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               </>
             ) : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
+            formatCols={layout === "list" ? formatCols : undefined}
           />
         }
         primary={
-          <button
-            className="btn btn-primary"
-            data-testid="register-new"
-            onClick={() => setRecord("new")}
-          >
-            <Plus size={16} />
-            {t("registers.new")}
-          </button>
+          <SplitNewButton
+            onNew={() => setRecord("new")}
+            onImport={() => setUploading(true)}
+            canImport={!!tpl}
+          />
         }
         columns={view === "vertical" ? <ColumnMenu density={false} api={tbl} label={label} /> : undefined}
         exporter={
@@ -923,6 +1016,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {key === "hlc" && (
         <HlcLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
       )}
+      <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />
       {view === "grid" && (
         <RegisterGrid
@@ -1071,6 +1165,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               regionName={(id) => rname(id as number | null)}
               onOpen={setRecord}
               partial={partial}
+              admin={admin}
+              onMove={moveCard}
+              onRefused={(why) => toast(why, "err")}
+              onPreview={setPreviewId}
+            />
+          )}
+          {layout === "feed" && (
+            <RegisterFeed
+              def={def}
+              records={real}
+              regionName={(id) => rname(id as number | null)}
+              onOpen={setRecord}
+              partial={partial}
             />
           )}
           {layout === "map" && (
@@ -1078,6 +1185,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           )}
           {layout === "chart" && (
             <RegisterChart def={def} records={real} axis={chAxis} measure={chMeasure} kind={chKind} partial={partial} />
+          )}
+          {layout === "pivot" && (
+            <RegisterPivot def={def} records={real} rowAxis={pvRow} colAxis={pvCol} measure={pvMeasure} regionName={rname} partial={partial}
+              onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
             <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
@@ -1125,7 +1236,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           e.target === e.currentTarget
                         ) {
                           e.preventDefault();
-                          if (!tmp) setRecord(r.id);
+                          // Enter opens the record, Space shows the quick preview
+                          if (!tmp) {
+                            if (e.key === " ") setPreviewId(r.id);
+                            else setRecord(r.id);
+                          }
                         }
                       }}
                       data-testid={`reg-row-${r.id}`}
@@ -1135,7 +1250,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-zebra={g["data-zebra"]}
                       data-picked={g["data-picked"]}
                       onClick={() => !tmp && setRecord(r.id)}
-                      style={{ gridTemplateColumns: tracks(tbl.cols, true) }}
+                      data-fmt-row={rowFmt(r)?.tone}
+                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
+                      style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
@@ -1157,7 +1274,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             key={c.id}
                             data-col={c.id}
                             className={`min-w-0 px-2 ${p.className}`}
-                            style={p.style}
+                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
                           </div>
@@ -1247,6 +1366,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {t("table.copy_codes")}
             </button>
           </BulkBar>
+          <RegisterQuickPreview
+            def={def}
+            record={real.find((x) => x.id === previewId) ?? null}
+            onClose={() => setPreviewId(null)}
+            onOpen={setRecord}
+          />
           <RejectDialog
             open={bulk !== null}
             title={
@@ -1288,7 +1413,7 @@ export function RegisterPage() {
   const { t } = useTranslation();
   const { key = "" } = useParams();
   const defs = useRegisterDefs();
-  if (!isLive(key)) return <RegisterSoon name={key} />;
+  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
   if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
@@ -1313,7 +1438,7 @@ export function RegisterRecordPage() {
   const { t } = useTranslation();
   const { key = "", id = "" } = useParams();
   const defs = useRegisterDefs();
-  if (!isLive(key)) return <RegisterSoon name={key} />;
+  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
   if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)

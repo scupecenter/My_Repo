@@ -130,6 +130,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  // Migration 0592: custom registers (apps/api: custom-registers)
+  ['get', '/custom-registers'],
+  ['post', '/custom-registers'],
+  ['get', '/custom-registers/:key'],
+  ['patch', '/custom-registers/:key'],
+  ['post', '/custom-registers/:key/enable'],
   ['post', '/import-batches'],
   ['get', '/import-batches/:id'],
   ['get', '/import-batches/:id/rows'],
@@ -230,6 +236,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/partial-credit'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
+  ['get', '/settings/alert-rules/link-orphans'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
@@ -240,6 +247,10 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/me/profile'],
   ['get', '/admin/document-search-index'],
   ['get', '/me/push'],
+  ['get', '/me/calendar-feed'],
+  ['post', '/me/calendar-feed'],
+  ['delete', '/me/calendar-feed'],
+  ['get', '/me/calendar-feed/:file'],
   ['post', '/me/push/subscribe'],
   ['post', '/me/push/unsubscribe'],
   // Contract 0.15.531: personal notification settings (apps/api: notifications; migration 0583).
@@ -390,6 +401,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
   ['post', '/saved-views/:id/unpin'],
+  // Contract 0.15.582 (0655): the default saved view per screen.
+  ['get', '/me/default-views'],
+  ['post', '/saved-views/:id/set-default'],
+  ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.621 (0741): personal record templates.
+  ['get', '/record-templates'],
+  ['post', '/record-templates'],
+  ['post', '/record-templates/:id/archive'],
   ['get', '/me/drafts'],
   ['get', '/me/drafts/:key'],
   ['put', '/me/drafts/:key'],
@@ -443,6 +462,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/login-page/public'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
+  // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
+  ['get', '/settings/data-quality'],
+  ['put', '/settings/data-quality'],
+  ['get', '/reports/data-quality'],
   ['get', '/media/settings'],
   ['put', '/media/settings'],
   ['get', '/media/items'],
@@ -481,6 +504,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/ui/public/identity'],
   ['get', '/ui/public/logo/:purpose'],
   ['get', '/ui/assets/:key'],
+  ['get', '/settings/dashboard-finance-readers'],
+  ['put', '/settings/dashboard-finance-readers'],
   // Contract 0.15.4 (migration 0085; apps/api: sites, master-import, templates): the per-site workflow locks (one site, many sites) and the status of the sites of
   // an import (missing data per site). The new site fields ride on the paths above.
   ['post', '/sites/workflow-locks'],
@@ -508,12 +533,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
   ['put', '/settings/register-rules/:key'],
+  ['get', '/settings/register-links'],
+  ['put', '/settings/register-links'],
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
@@ -626,6 +654,16 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/snapshot-schedule'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/integrations/outbound'],
+  ['put', '/settings/integrations/outbound/enabled'],
+  ['post', '/settings/integrations/outbound/destinations'],
+  ['put', '/settings/integrations/outbound/destinations/:id'],
+  ['post', '/settings/integrations/outbound/destinations/:id/archive'],
+  ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/dashboard/forecast-window'],
+  ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/dashboard/forecast-method'],
+  ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
   ['get', '/settings/goals'],
@@ -800,6 +838,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/structure-proposals/:id/differences'],
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
+  // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/company-document-types'],
+  ['put', '/settings/company-document-types'],
+  ['get', '/companies/compliance'],
+  ['get', '/companies/:id/compliance'],
+  ['get', '/companies/:id/contacts'],
+  ['post', '/companies/:id/contacts'],
+  ['patch', '/companies/:id/contacts/:contact_id'],
+  ['get', '/companies/:id/documents'],
+  ['post', '/companies/:id/documents'],
+  ['patch', '/companies/:id/documents/:doc_id'],
+  ['get', '/companies/:id/documents/:doc_id/file'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

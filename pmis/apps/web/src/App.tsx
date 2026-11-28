@@ -14,6 +14,7 @@ import { Approvals } from '@/pages/Approvals';
 import { Inbox } from '@/pages/Inbox';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { ContractorsReports } from '@/pages/ContractorsReports';
+import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -33,6 +34,7 @@ import { DataHubPage } from '@/pages/DataHub';
 import { ReportCenter } from '@/pages/ReportCenter';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
+import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
 import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
@@ -122,6 +124,7 @@ function gated(session: Session) {
         <Route path="inbox" element={<Inbox />} />
         <Route path="workload" element={<Workload />} />
         <Route path="reports/contractors" element={<ContractorsReports />} />
+        <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
@@ -139,6 +142,7 @@ function gated(session: Session) {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
+        <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
         {/* W5: Library (Forms and Archive) */}
         <Route path="library" element={<Navigate to="/library/forms" replace />} />
