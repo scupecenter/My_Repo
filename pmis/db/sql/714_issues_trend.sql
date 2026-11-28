@@ -19,7 +19,7 @@ BEGIN
     SELECT g::date AS ws, least(g::date + 6, today) AS we FROM generate_series(first_w::timestamp, date_trunc('week', today::timestamp), interval '7 days') g
   ), i AS (
     SELECT nullif(r.data ->> 'raised_date', '')::date AS raised, nullif(r.data ->> 'resolution_date', '')::date AS resolved
-    FROM public.register_records r JOIN public.sites s ON s.id = r.site_id AND s.status::text <> 'cancelled'
+    FROM public.register_records r JOIN public.sites s ON s.id = r.site_id AND s.overall_status::text <> 'cancelled'
     WHERE r.register_key = 'issues' AND r.is_current AND (p_scope IS NULL OR s.region_id = ANY (p_scope))
   )
   SELECT jsonb_build_object('weeks', n, 'as_of', today, 'items', coalesce(jsonb_agg(jsonb_build_object(
