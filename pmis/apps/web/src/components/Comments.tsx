@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import type { Comment, UserPickerItem } from '@/api/types';
-import { replyPrefix, slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
+import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
 
@@ -27,7 +27,7 @@ export function CommentBody({ text }: { text: string }) {
  * resolves like `mention_user_ids`. The server notifies and names only the people who can read the item, and says nothing about anyone else, so the list of names
  * under a saved comment is the truth about who was reached.
  */
-export function MentionBox({ onSend, pending, label, quote, onQuoteClear }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string; quote?: string | null; onQuoteClear?: () => void }) {
+export function MentionBox({ onSend, pending, label }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
@@ -39,15 +39,13 @@ export function MentionBox({ onSend, pending, label, quote, onQuoteClear }: { on
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
-    onSend(`${quote ?? ''}${text.trim()}`, ids);
-    onQuoteClear?.();
+    onSend(text.trim(), ids);
     setText('');
     setPicked([]);
   };
   return (
     <div className="relative mt-2">
       <UnsavedGuard scope="composers" dirty={!!text.trim()} label={t('ui.guard_comment')} onSave={() => { send(); return true; }} />
-      {quote && <p className="mb-1 flex items-center gap-2 border-s-2 border-line ps-2 text-xs text-mute" data-testid="reply-to"><span className="flex-1 truncate">{quote.replace(/^> |\n$/g, '')}</span><button type="button" className="underline" data-testid="reply-cancel" onClick={() => onQuoteClear?.()}>{t('comment.reply_cancel')}</button></p>}
       <div className="flex gap-2">
         <input className="input" data-testid="comment-input" aria-label={label} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); setText((x) => x.replace(/@[^\s@()]*$/, '')); } }} />
@@ -87,7 +85,6 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   error?: ReactNode; heading?: string;
 }) {
   const { t } = useTranslation();
-  const [quote, setQuote] = useState<string | null>(null);
   return (
     <section aria-labelledby="dr-comments">
       <h3 id="dr-comments" className="mb-1 flex items-center gap-1 font-semibold"><MessageSquare size={14} />{heading ?? t('drawer.comments')}</h3>
@@ -98,7 +95,6 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             <li key={x.id} className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`}>
               <b>{x.author.display_name}</b> · <CommentBody text={x.body} />
               {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
-              <button type="button" className="ms-2 text-xs text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} onClick={() => setQuote(replyPrefix(x.author.display_name, x.body))}>{t('comment.reply')}</button>
               {(onReact || onToggleResolved) && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
                   {onReact && (
@@ -124,7 +120,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
         {loaded && !items?.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
-      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={onSend} quote={quote} onQuoteClear={() => setQuote(null)} />
+      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={onSend} />
     </section>
   );
 }

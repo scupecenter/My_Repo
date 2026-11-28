@@ -1,4 +1,4 @@
-/** Helpers of the comment box: slash commands, a reply quote and previews of links that point inside this workspace. Pure text, no server call. */
+/** Helpers of the comment box: slash commands and previews of links that point inside this workspace. Pure text, no server call. */
 
 export interface SlashCommand { cmd: string; key: string; text: (today: string) => string }
 /** The slash commands; the label of each is the i18n key `slash.<cmd>`. */
@@ -21,13 +21,7 @@ export function slashOptions(text: string): SlashCommand[] {
   return q === null ? [] : SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
 }
 
-const EXCERPT = 80;
-/** The first line of a reply: who is answered and the start of what they wrote (a quote never nests: its own quote is dropped first). */
-export function replyPrefix(author: string, body: string): string {
-  const plain = splitQuote(body).rest.replace(/\s+/g, ' ').trim();
-  const ex = plain.length > EXCERPT ? `${plain.slice(0, EXCERPT - 1)}…` : plain;
-  return `> ${author}: ${ex}\n`;
-}
+/** A quote line at the start of a comment (older comments may carry one): shown above the text. */
 export function splitQuote(text: string): { quote: string | null; rest: string } {
   const m = /^> ([^\n]*)\n([\s\S]*)$/.exec(text);
   return m ? { quote: m[1] as string, rest: m[2] as string } : { quote: null, rest: text };

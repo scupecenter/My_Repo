@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replyPrefix, slashOptions, splitLinks, splitQuote } from './commentRich';
+import { slashOptions, splitLinks, splitQuote } from './commentRich';
 
 describe('commentRich', () => {
   it('offers the slash commands only while the box holds a lone slash word', () => {
@@ -8,10 +8,8 @@ describe('commentRich', () => {
     expect(slashOptions('hello /d')).toEqual([]);
     expect(slashOptions('/date now')).toEqual([]);
   });
-  it('quotes the answered comment once and never nests', () => {
-    const p = replyPrefix('Sara', '> Omar: old\nPlease check the survey photos');
-    expect(p).toBe('> Sara: Please check the survey photos\n');
-    expect(splitQuote(`${p}On it`)).toEqual({ quote: 'Sara: Please check the survey photos', rest: 'On it' });
+  it('reads a leading quote line', () => {
+    expect(splitQuote('> Sara: hi\nOn it')).toEqual({ quote: 'Sara: hi', rest: 'On it' });
     expect(splitQuote('plain').quote).toBeNull();
   });
   it('previews a link inside this workspace and leaves other sites as text', () => {
