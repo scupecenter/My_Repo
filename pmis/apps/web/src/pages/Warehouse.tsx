@@ -26,6 +26,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { LoadingSkeleton } from '@/components/States';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -453,7 +454,7 @@ function Gaps() {
   const q = useConfigGaps();
   const regs = useRegions().data ?? [];
   const admin = isAdmin(useMe(true).data);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const g = q.data;
   const rn = (id: number) => { const r = regs.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };

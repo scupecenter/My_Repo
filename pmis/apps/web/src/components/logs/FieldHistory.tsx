@@ -9,6 +9,7 @@ import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { hasGrant } from '@/lib/perm';
 import { DeviceIcon, ViaChip, valueText } from './bits';
+import { LoadingSkeleton } from '@/components/States';
 
 /** Whoever may read the Audit Log (B4): System Admins, the Project Manager and Team Leads (their effective view_audit), or a view_audit grant. */
 export function useCanReadAudit() {
@@ -22,7 +23,7 @@ const restorable = (v: unknown): v is string | number | boolean => typeof v === 
 function Body({ entityType, entityId, field, onRestore }: { entityType: string; entityId: string; field: string; onRestore?: (value: unknown) => void }) {
   const { t, i18n } = useTranslation();
   const q = useFieldHistory(entityType, entityId, field, true);
-  if (q.isLoading) return <p className="text-sm text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError) return <p role="alert" className="text-sm text-lateInk">{t('errors.generic')}</p>;
   if (!q.data?.length) return <p className="text-sm text-mute" data-testid="fh-empty">{t('logs.fh_empty')}</p>;
   return (

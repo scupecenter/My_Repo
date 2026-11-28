@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -31,7 +32,7 @@ export function InterfaceSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (

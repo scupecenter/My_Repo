@@ -15,6 +15,7 @@ import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { Holders } from './HolderChip';
 import { EmptyState } from './States';
 import { QuickFilter } from './TableKit';
+import { LoadingSkeleton } from '@/components/States';
 import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
@@ -319,7 +320,7 @@ function SiteCard({ item, id, streamName, msName, regionName }: { item?: SiteMap
         {row('progress', t('siteMap.task_progress'), item.task_progress_pct === null ? '—' : `${item.task_progress_pct}%`)}
       </dl>
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
-      {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
+      {site.isLoading ? <LoadingSkeleton rows={3} /> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
           {reached.map((n) => <li key={n.code} className="flex justify-between border-b border-line py-0.5"><span>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</span><span className="mono">{n.actual_date}</span></li>)}
         </ul>

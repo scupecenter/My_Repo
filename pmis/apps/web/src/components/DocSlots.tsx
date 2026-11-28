@@ -9,6 +9,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -186,7 +187,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
         <Dialog.Content data-testid="suggest-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
-          {loading || !rows ? <p>{t('common.loading')}</p> : (
+          {loading || !rows ? <LoadingSkeleton rows={3} /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">

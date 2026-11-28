@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
+import { LoadingSkeleton } from '@/components/States';
 
 /** D6 (migration 0053): the two values are shown side by side and never merged. */
 export const NEED_TONE: Record<string, string> = {
@@ -34,7 +35,7 @@ export function DispatchSummary({ d }: { d: Dispatch }) {
 export function SiteDispatchPanel({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteDispatch(siteId);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const d = q.data;
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString(i18n.language));

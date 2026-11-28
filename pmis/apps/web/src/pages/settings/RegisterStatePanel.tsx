@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/api/registerState';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
 
@@ -36,7 +37,7 @@ export function RegisterStatePanel() {
     <div className="card space-y-3 p-4" data-testid="register-state-panel">
       <h2 className="font-bold">{t('regstate.title')}</h2>
       <p className="text-sm text-mute">{t('regstate.note')}</p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

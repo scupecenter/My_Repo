@@ -11,6 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
+import { LoadingSkeleton } from '@/components/States';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -64,7 +65,7 @@ function ThreadView({ id }: { id: string }) {
   useEffect(() => { if (loaded) markRead(loaded); }, [loaded, markRead]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
-  if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
+  if (!th) return <LoadingSkeleton rows={3} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const send = () => {

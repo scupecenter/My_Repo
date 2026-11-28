@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
 import { isCustomKey } from '@/lib/registerForms';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Migration 0592: the one side-menu entry of the custom registers. It lists the enabled custom registers the caller may view (the register list of the API already
@@ -17,7 +18,7 @@ export function CustomRegistersHub() {
     <section className="card space-y-3 p-4" data-testid="page-custom-registers-hub">
       <h1 className="text-2xl font-bold">{t('custreg.hub_title')}</h1>
       <p className="text-sm text-mute">{t('custreg.hub_note')}</p>
-      {defs.isLoading ? <p className="text-mute">{t('common.loading')}</p> : items.length === 0 ? (
+      {defs.isLoading ? <LoadingSkeleton rows={3} /> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-hub-empty">{t('custreg.hub_empty')}</p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2" data-testid="custreg-hub-list">

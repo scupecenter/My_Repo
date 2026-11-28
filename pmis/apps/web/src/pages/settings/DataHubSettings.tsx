@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Administration > Settings > Screens > Data hub: every Data hub setting in one place. Which widgets show on the landing page, whether the Uploads & batches
@@ -24,7 +25,7 @@ export function DataHubSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dh-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const base: UiDataHub = { ...DATA_HUB_SEED, ...saved.data_hub, widgets: { ...DATA_HUB_SEED.widgets, ...saved.data_hub?.widgets }, default_view: { ...DATA_HUB_SEED.default_view, ...saved.data_hub?.default_view } };
   const v = f ?? base;
