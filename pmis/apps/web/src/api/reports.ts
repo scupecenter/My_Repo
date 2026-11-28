@@ -27,3 +27,22 @@ export function useSendReport() {
 }
 export const useReportDeliveries = () => useQuery({ queryKey: ['report-deliveries'], queryFn: () => api.get<ReportDeliveries>('/reports/deliveries') });
 export const fetchReportSnapshot = (id: string) => api.get<ReportRun>(`/reports/deliveries/${id}/snapshot`);
+
+export type ReportSchedules = S['ReportSchedules'];
+export type ReportSchedule = S['ReportSchedule'];
+export type ReportScheduleInput = S['ReportScheduleInput'];
+export const useReportSchedules = () => useQuery({ queryKey: ['report-schedules'], queryFn: () => api.get<ReportSchedules>('/reports/schedules') });
+export function useSaveReportSchedule() {
+  const qc = useQueryClient();
+  return useMutation<ReportSchedule, ApiError, ReportScheduleInput>({
+    mutationFn: (input) => api.put<ReportSchedule>('/reports/schedules', { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-schedules'] }),
+  });
+}
+export function useRemoveReportSchedule() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/reports/schedules/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-schedules'] }),
+  });
+}
