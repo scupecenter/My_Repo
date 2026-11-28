@@ -3,15 +3,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UiMap } from '@/api/mapSettings';
 import type { MapMark } from '@/lib/siteMap';
-import { fitView, pan, toScreen, tileUrl, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
+import { CLUSTER_BELOW_ZOOM, place, type LegendItem } from '@/lib/tileMapCluster';
+import { fitView, pan, tileUrl, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
 
 /**
  * The site map on real tiles (field mode phase 2, migration 0412): square tiles from the admin's same-origin template, the sites as pins on top. No library.
  * Drag to pan, wheel or the + / - buttons to zoom, arrow keys and + / - on the focused map. A pin opens the same site drawer as the outline map.
  * `resetKey` refits the view to the pins (the "Reset view" button of the toolbar).
  */
-export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, testid = 'tile-map' }: {
-  marks: MapMark[]; cfg: UiMap; height: number | string; label: string; resetKey: number; tip: (m: MapMark) => string; onOpen: (siteId: string) => void; testid?: string;
+export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, legend = [], testid = 'tile-map' }: {
+  marks: MapMark[]; cfg: UiMap; height: number | string; label: string; resetKey: number; tip: (m: MapMark) => string; onOpen: (siteId: string) => void; legend?: LegendItem[]; testid?: string;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -39,6 +40,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, test
   }
 
   const tiles = useMemo(() => visibleTiles(view, size), [view, size]);
+  const placed = useMemo(() => place(marks, view, size, CLUSTER_BELOW_ZOOM), [marks, view, size]);
   const zoom = (d: number, px?: number, py?: number) => setView((v) => zoomAt(v, d, cfg.min_zoom, cfg.max_zoom, size, px, py));
   const key = (e: React.KeyboardEvent) => {
     const step = 80;
@@ -69,16 +71,27 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, test
         <img key={`${tl.z}/${tl.x}/${tl.y}/${tl.left}`} src={tileUrl(cfg.tile_url, tl)} alt="" draggable={false} loading="lazy" width={256} height={256} data-testid="tile"
           onError={() => setFailed((n) => n + 1)} className="pointer-events-none absolute max-w-none" style={{ left: tl.left, top: tl.top }} />
       ))}
-      {marks.map((m) => {
-        const p = toScreen(m.site.latitude as number, m.site.longitude as number, view, size);
-        if (p.x < -20 || p.y < -20 || p.x > size.width + 20 || p.y > size.height + 20) return null;
-        return (
-          <button key={m.site.id} type="button" data-testid={`tile-pin-${m.site.site_code}`} title={tip(m)} aria-label={m.site.site_code}
-            onClick={(e) => { e.stopPropagation(); onOpen(m.site.id); }} onPointerDown={(e) => e.stopPropagation()}
-            className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${m.site.late ? 'border-late' : 'border-white'} shadow`}
-            style={{ left: p.x, top: p.y, background: m.colour }} />
-        );
-      })}
+      {placed.map((p) => p.kind === 'cluster' ? (
+        <button key={`c${p.cluster.key}`} type="button" data-testid="tile-cluster" title={t('tileMap.cluster_tip', { n: p.cluster.marks.length })} aria-label={t('tileMap.cluster_tip', { n: p.cluster.marks.length })}
+          onClick={(e) => { e.stopPropagation(); zoom(2, p.cluster.x, p.cluster.y); }} onPointerDown={(e) => e.stopPropagation()}
+          className={`absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-xs font-bold text-white shadow ${p.cluster.late > 0 ? 'border-late' : 'border-white'}`}
+          style={{ left: p.cluster.x, top: p.cluster.y, background: p.cluster.colour }}><span className="tnum">{p.cluster.marks.length}</span></button>
+      ) : (
+        <button key={p.mark.site.id} type="button" data-testid={`tile-pin-${p.mark.site.site_code}`} title={tip(p.mark)} aria-label={p.mark.site.site_code}
+          onClick={(e) => { e.stopPropagation(); onOpen(p.mark.site.id); }} onPointerDown={(e) => e.stopPropagation()}
+          className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${p.mark.site.late ? 'border-late' : 'border-white'} shadow`}
+          style={{ left: p.x, top: p.y, background: p.mark.colour }} />
+      ))}
+      {view.zoom < CLUSTER_BELOW_ZOOM && legend.length > 0 && (
+        <ul className="absolute bottom-2 start-2 max-h-40 overflow-auto rounded bg-white/90 px-2 py-1 text-xs text-ink shadow" data-testid="tile-legend" aria-label={t('tileMap.legend')} onPointerDown={(e) => e.stopPropagation()}>
+          {legend.map((l) => (
+            <li key={l.category} className="flex items-center gap-1.5" data-testid={`tile-legend-${l.category}`}>
+              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: l.colour }} aria-hidden="true" />
+              <span>{l.label}</span><span className="tnum text-mute">{l.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="absolute end-2 top-2 flex flex-col gap-1" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" className="btn px-2 py-1" aria-label={t('tileMap.zoom_in')} data-testid="tile-zoom-in" disabled={view.zoom >= cfg.max_zoom} onClick={() => zoom(1)}><Plus size={14} /></button>
         <button type="button" className="btn px-2 py-1" aria-label={t('tileMap.zoom_out')} data-testid="tile-zoom-out" disabled={view.zoom <= cfg.min_zoom} onClick={() => zoom(-1)}><Minus size={14} /></button>
