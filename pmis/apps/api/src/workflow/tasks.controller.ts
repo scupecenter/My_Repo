@@ -178,7 +178,7 @@ export class TasksController {
     await this.workflow.setResolved(auth, id, false);
   }
 
-  // 0.15.474: sub-tasks under a task or a register record (`kind` is task or record; a record is named by its logical entity id).
+  // 0.15.736: sub-tasks under a task or a register record (`kind` is task or record; a record is named by its logical entity id).
   @Get('sub-tasks/:kind/:parentId')
   subTasks(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('parentId') parentId: string) {
     return this.workflow.subTasks(auth, kind, parentId);

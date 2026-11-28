@@ -173,13 +173,15 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
-  // Contract 0.15.474 (0620): sub-tasks of a task or a register record.
+  // Contract 0.15.736 (0620): sub-tasks of a task or a register record.
   ['get', '/sub-tasks/:kind/:parentId'],
   ['post', '/sub-tasks/:kind/:parentId'],
   ['patch', '/sub-tasks/:kind/:parentId/:id'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
+  ['get', '/sites/:siteId/stage-times'],
+  ['get', '/reports/stage-times'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -475,6 +477,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
+  ['post', '/media/exports'],
+  ['get', '/media/exports/:id'],
+  ['get', '/media/exports/:id/download'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -701,6 +707,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/fleet/availability'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
+  ['get', '/entity-locks'],
+  ['post', '/entity-locks/columns/:x/:x'],
+  ['delete', '/entity-locks/columns/:x/:x'],
+  ['post', '/entity-locks/:x/:x'],
+  ['delete', '/entity-locks/:x/:x'],
   ['get', '/warehouse/item-columns'],
   ['post', '/warehouse/item-columns'],
   ['patch', '/warehouse/item-columns/:code'],
