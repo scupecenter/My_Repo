@@ -1,5 +1,5 @@
--- 0781_dash_ops_compare (contract 0.15.207): the dashboard follow-up card "Comparison of regions and contractors" (owner approval 2026-11-26,
--- dashboard proposals item 10). Mirror: db/sql/780_dash_ops_compare.sql (kept identical).
+-- 0810_dash_ops_compare (contract 0.15.207): the dashboard follow-up card "Comparison of regions and contractors" (owner approval 2026-11-26,
+-- dashboard proposals item 10). Mirror: db/sql/810_dash_ops_compare.sql (kept identical).
 --
 -- WHAT THIS ADDS (additive; no table, setting, grant or other function changes).
 --   The card code ops_compare in the dashboard settings catalogue (migration 0108); the earlier cards are restated unchanged.
