@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useExpiryRadar, useSaveExpiryRadar, type ExpiryRadarInput } from '@/api/expiryRadar';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -46,6 +47,7 @@ export function ExpiryRadar() {
   const invalid = v.rows.some((r) => r.lead_days.length < 1 || !r.field);
   return (
     <div className="space-y-4" data-testid="page-expiry-radar">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
       <section className="card space-y-3 p-4">
         <div>
           <h2 className="font-bold">{t('radar.title')}</h2>
