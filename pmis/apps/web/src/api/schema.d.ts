@@ -9438,6 +9438,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/link-suggest/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The closest records to propose for an empty link field (0.15.833)
+         * @description 0.15.1624 (L2, migration 1624). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
+         */
+        get: operations["getRegisterLinkSuggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -46973,6 +46993,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkSuggest: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                hint?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            entity_id: string;
+                            label: string;
+                            site_id?: string;
+                            /** @enum {string} */
+                            reason: "exact" | "contains" | "same_site" | "recent";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
