@@ -118,6 +118,7 @@ export type PasskeySignInOptions = S['PasskeySignInOptions'];
 export type UiIdentity = S['UiIdentity'];
 export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
+export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
@@ -279,3 +280,6 @@ export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+
+export type SiteStageTimes = S['SiteStageTimes'];
+export type StageTimesReport = S['StageTimesReport'];
