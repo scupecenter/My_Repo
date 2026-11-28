@@ -463,6 +463,7 @@
   },
   "toast": {
     "done": "Done",
+    "copied": "Copied",
     "close": "Close the message"
   },
   "top": {
@@ -9811,6 +9812,8 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
+    "extra_copy_toast": "\"Copied\" notice on any copy",
+    "extra_copy_toast_hint": "Shows a short \"Copied\" notice when you copy selected text or a cell with Ctrl+C or right-click > Copy. The copied content is not changed.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
