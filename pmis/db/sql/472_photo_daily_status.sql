@@ -99,6 +99,18 @@ BEGIN
   RETURN sid;
 END $$;
 
+-- The id of the plan of a region and day, or NULL when there is none. The caller must see the region (daily_plans is not readable by the app role).
+CREATE OR REPLACE FUNCTION doc_dp_photo_plan(p_region integer, p_date date) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE seen int[]; pid uuid;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  seen := public.wf_actor_regions('sites', 'view');
+  IF seen IS NOT NULL AND (cardinality(seen) = 0 OR NOT (p_region = ANY (seen))) THEN RETURN NULL; END IF;
+  SELECT id INTO pid FROM public.daily_plans WHERE region_id = p_region AND plan_date = p_date;
+  RETURN pid;
+END $$;
+
 -- The slot of a status update for one site of its region (made on first use).
 CREATE OR REPLACE FUNCTION doc_su_photo_slot(p_update uuid, p_site uuid, p_code text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -165,14 +177,14 @@ END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION doc_dp_photo_slot(integer, date, uuid, text), doc_su_photo_slot(uuid, uuid, text), doc_dp_photo_can(integer, date), doc_su_photo_can(uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION doc_dp_photo_slot(integer, date, uuid, text), doc_su_photo_slot(uuid, uuid, text), doc_dp_photo_plan(integer, date), doc_dp_photo_can(integer, date), doc_su_photo_can(uuid) TO pmis_app;
   END IF;
 END $$;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['doc_dp_photo_slot(integer,date,uuid,text)', 'doc_su_photo_slot(uuid,uuid,text)', 'doc_dp_photo_can(integer,date)', 'doc_su_photo_can(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['doc_dp_photo_slot(integer,date,uuid,text)', 'doc_su_photo_slot(uuid,uuid,text)', 'doc_dp_photo_plan(integer,date)', 'doc_dp_photo_can(integer,date)', 'doc_su_photo_can(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

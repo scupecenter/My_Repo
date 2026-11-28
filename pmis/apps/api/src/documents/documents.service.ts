@@ -621,8 +621,8 @@ export class DocumentsService {
     const p = parse(z.object({ region_id: z.coerce.number().int().positive(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(), { region_id: region, date });
     const on = await this.photoFieldOn('PHOTO_DAILY_PLAN');
     const can = (await this.db.tx.$queryRaw<{ c: boolean }[]>(Prisma.sql`SELECT doc_dp_photo_can(${p.region_id}::int, ${p.date}::date) AS c`))[0]?.c === true;
-    const plan = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM daily_plans WHERE region_id = ${p.region_id}::int AND plan_date = ${p.date}::date`);
-    if (!plan[0]) return { enabled: on, can_upload: can && on, items: [] };
+    const plan = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT doc_dp_photo_plan(${p.region_id}::int, ${p.date}::date)::text AS id`);
+    if (!plan[0]?.id) return { enabled: on, can_upload: can && on, items: [] };
     const slots = await this.slotDtos({ kind: 'daily_plan', key: plan[0].id, site_code: 'X', name_code: null, can_upload: can && on, closed_detail: null });
     return { enabled: on, can_upload: can && on, items: await this.withSite(slots) };
   }
