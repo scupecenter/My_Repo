@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Download, Eye } from 'lucide-react';
+import { Download, Eye, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { postDownload } from '@/api/client';
 import { useReportLibrary, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { Tip } from '@/components/Tip';
@@ -52,6 +53,11 @@ export function ReportCenter() {
     a.click();
     URL.revokeObjectURL(a.href);
   };
+  const [pdfErr, setPdfErr] = useState(false);
+  const pdf = async () => {
+    setPdfErr(false);
+    try { await postDownload(`/reports/${key}/pdf`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { setPdfErr(true); }
+  };
   const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
   const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
 
@@ -98,9 +104,13 @@ export function ReportCenter() {
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
                 <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>
               </Tip>
+              <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.pdf_hint')}>
+                <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>
+              </Tip>
               <PrintButton testId="rc-print" />
             </span>
           </div>
+          {pdfErr && <p className="text-lateInk" role="alert" data-testid="rc-pdf-error">{t('reportCenter.pdf_failed')}</p>}
           <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
 
           {view === 'table' && (
