@@ -8213,6 +8213,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
