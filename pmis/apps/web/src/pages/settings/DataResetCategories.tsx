@@ -154,7 +154,7 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[80] bg-scrim/60" />
         <Dialog.Content data-testid="dr-result-dialog" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
-          className="motion-panel card fixed left-1/2 top-1/2 z-[80] max-h-[88vh] w-[min(520px,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto p-6 text-center">
+          className="motion-panel card fixed inset-x-0 top-[6vh] z-[80] mx-auto max-h-[88vh] w-[min(520px,94vw)] space-y-3 overflow-y-auto p-6 text-center">
           <CheckCircle2 size={72} className="mx-auto text-doneInk" aria-hidden data-testid="dr-result-check" />
           <Dialog.Title className="text-xl font-bold">{t('dr.result_done_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
