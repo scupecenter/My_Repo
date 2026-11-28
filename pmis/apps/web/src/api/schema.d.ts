@@ -5629,7 +5629,7 @@ export interface paths {
         };
         /**
          * The Create-plan candidates of a region (every site that needs action)
-         * @description 0.15.805 (migration 0819). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
          */
         get: operations["dailyPlanNeedsAction"];
         put?: never;
@@ -8242,7 +8242,7 @@ export interface paths {
         put?: never;
         /**
          * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
-         * @description 0.15.803 (migration 0817; owner decisions 2026-11-28). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         * @description 0.15.803 (migration 0824; owner decisions 2026-11-28). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
          *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
          *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
          *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
@@ -19092,12 +19092,12 @@ export interface components {
                 planned_work?: string | null;
                 /** @description One item per line. */
                 actual_work?: string | null;
-                /** @description The list label of the plan type (0819). */
+                /** @description The list label of the plan type (0826). */
                 plan_type?: string | null;
                 plan_type_other?: string | null;
-                /** @description The display name of the row engineer (0819). */
+                /** @description The display name of the row engineer (0826). */
                 assignee?: string | null;
-                /** @description The name of the executing company (0819). */
+                /** @description The name of the executing company (0826). */
                 company?: string | null;
                 overall_status?: string | null;
                 delivery_scenario?: string | null;
@@ -19110,17 +19110,17 @@ export interface components {
             overridden: string[];
             reason?: string | null;
             remark?: string | null;
-            /** @description The PlanItemType code of the row (0819). */
+            /** @description The PlanItemType code of the row (0826). */
             plan_type?: string | null;
             plan_type_other?: string | null;
             /**
              * Format: uuid
-             * @description The engineer of the row (0819).
+             * @description The engineer of the row (0826).
              */
             assignee_user_id?: string | null;
             /**
              * Format: uuid
-             * @description The executing company of the row (0819).
+             * @description The executing company of the row (0826).
              */
             company_party_id?: string | null;
             planned_items?: components["schemas"]["DailyPlanItem"][];
@@ -19182,18 +19182,18 @@ export interface components {
             };
             reason?: string | null;
             remark?: string | null;
-            /** @description A code of the PlanItemType list (0819). */
+            /** @description A code of the PlanItemType list (0826). */
             plan_type?: string | null;
-            /** @description The free text of plan_type "other" (0819). */
+            /** @description The free text of plan_type "other" (0826). */
             plan_type_other?: string | null;
             /**
              * Format: uuid
-             * @description The engineer of the row (0819).
+             * @description The engineer of the row (0826).
              */
             assignee_user_id?: string | null;
             /**
              * Format: uuid
-             * @description The executing company (external party) of the row (0819).
+             * @description The executing company (external party) of the row (0826).
              */
             company_party_id?: string | null;
         };
@@ -19206,7 +19206,7 @@ export interface components {
             default_region_scope: "mine" | "all";
             auto_lock_time: string | null;
             reminder_hour: number | null;
-            /** @description The CW/TE default view of the Create-plan dialog (0819): a view default, never a permission. */
+            /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
             discipline_view: {
                 enabled: boolean;
             };
@@ -20316,7 +20316,7 @@ export interface components {
             /** @description Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified. */
             letter?: boolean;
             /**
-             * @description List catalogue TripReason (0817; the admin edits the labels).
+             * @description List catalogue TripReason (0824; the admin edits the labels).
              * @enum {string}
              */
             reason: "installation" | "handover" | "inspection" | "warranty" | "surprise" | "theft" | "other";

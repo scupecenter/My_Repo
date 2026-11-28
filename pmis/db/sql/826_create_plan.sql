@@ -1,6 +1,6 @@
--- 0819_create_plan: the "Create plan" door (every site that needs action, the 17:56/17:57 closed rule, the plan type of 17:58, the row's
+-- 0826_create_plan: the "Create plan" door (every site that needs action, the 17:56/17:57 closed rule, the plan type of 17:58, the row's
 -- engineer and company, the discipline default view of 17:47/17:48) and the wider plan columns of 17:48 (owner voice decisions 2026-11-28).
--- Mirror: db/sql/819_create_plan.sql (kept identical to apps/api/prisma/migrations/0819_create_plan/migration.sql).
+-- Mirror: db/sql/826_create_plan.sql (kept identical to apps/api/prisma/migrations/0826_create_plan/migration.sql).
 --
 --   Additive. A site NEEDS ACTION while it is not closed: closed = overall_status 'completed' (the system derives it from the workflow's final
 --   milestone - PAC / الاستلام المبدئي - via site_status_derive/site_status_refresh of 0121/0122; cancelled sites never appear) AND no open
@@ -20,7 +20,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- 1. The plan type catalogue (the admin edits the labels; the codes are fixed; "other" carries the free text).
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('PlanItemType', 'Plan item type', 'نوع بند الخطة', false, 'pending', true, 'The type of a daily-plan row (0819); "other" carries plan_type_other.')
+  ('PlanItemType', 'Plan item type', 'نوع بند الخطة', false, 'pending', true, 'The type of a daily-plan row (0826); "other" carries plan_type_other.')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
 SELECT 'PlanItemType', v.code, v.en, v.ar, v.ord FROM (VALUES
@@ -177,7 +177,7 @@ BEGIN
       errs := errs || public.reg_err_item('/' || k, 'invalid', 'At most 1000 characters.');
     END IF;
   END LOOP;
-  -- the plan type and the row's engineer and company (0819)
+  -- the plan type and the row's engineer and company (0826)
   ptype := CASE WHEN p_body ? 'plan_type' THEN nullif(btrim(coalesce(p_body ->> 'plan_type', '')), '') ELSE old.plan_type END;
   pother := CASE WHEN p_body ? 'plan_type_other' THEN nullif(btrim(coalesce(p_body ->> 'plan_type_other', '')), '') ELSE old.plan_type_other END;
   IF p_body ? 'plan_type' AND ptype IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.list_values v WHERE v.catalogue_code = 'PlanItemType' AND v.code = ptype AND v.is_active) THEN
@@ -302,7 +302,7 @@ BEGIN
       IF n < 0 OR n > 23 THEN errs := errs || public.reg_err_item('/reminder_hour', 'out_of_range', 'From 0 to 23.'); END IF;
     END IF;
   END IF;
-  -- the discipline default view (0819): a view default, never a permission
+  -- the discipline default view (0826): a view default, never a permission
   IF jsonb_typeof(p_body -> 'discipline_view') IS DISTINCT FROM 'object' OR jsonb_typeof(p_body -> 'discipline_view' -> 'enabled') IS DISTINCT FROM 'boolean' THEN
     errs := errs || public.reg_err_item('/discipline_view', 'invalid', 'An object {enabled: true|false}: the CW/TE default view of the Create-plan dialog.');
   END IF;
@@ -323,7 +323,7 @@ VALUES ('create_plan_applied', 'workflow', NULL,
         jsonb_build_object('door', 'dp_needs_action()', 'closed_rule', 'overall_status completed (final workflow milestone) + no open snags, computed live',
           'catalogue', 'PlanItemType', 'row_fields', 'plan_type, plan_type_other, assignee_user_id, company_party_id',
           'columns', 'plan_type, assignee, company, overall_status, delivery_scenario', 'setting', 'daily_plan.settings.discipline_view'),
-        'Create plan: every site that needs action, the plan type, the row extras and the discipline default view (migration 0819, contract 0.15.805).');
+        'Create plan: every site that needs action, the plan type, the row extras and the discipline default view (migration 0826, contract 0.15.805).');
 
 DO $$
 DECLARE f text;

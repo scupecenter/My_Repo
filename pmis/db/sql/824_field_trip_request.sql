@@ -1,5 +1,5 @@
--- 0817_field_trip_request: a vehicle, an advance and/or an assignment letter from any plan step or visit (owner voice decisions 2026-11-28
--- 16:37-16:58). Mirror: db/sql/817_field_trip_request.sql (kept identical to apps/api/prisma/migrations/0817_field_trip_request/migration.sql).
+-- 0824_field_trip_request: a vehicle, an advance and/or an assignment letter from any plan step or visit (owner voice decisions 2026-11-28
+-- 16:37-16:58). Mirror: db/sql/824_field_trip_request.sql (kept identical to apps/api/prisma/migrations/0824_field_trip_request/migration.sql).
 --
 --   Additive. Wherever a site and an engineer are known - the Daily Plan row (primary), a task data-entry form, the site page (ad-hoc) - one action
 --   opens the same drafts the Procurement assignment opens (0076): one draft booking in the Car Dispatcher and/or one draft individual advance per
@@ -23,7 +23,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- 1. The visit-reason catalogue (the admin edits the labels; the codes are fixed).
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('TripReason', 'Field trip reason', 'سبب الزيارة الميدانية', true, 'pending', false, 'Why a vehicle and/or an advance is requested (0817).')
+  ('TripReason', 'Field trip reason', 'سبب الزيارة الميدانية', true, 'pending', false, 'Why a vehicle and/or an advance is requested (0824).')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
 SELECT 'TripReason', v.code, v.en, v.ar, v.ord FROM (VALUES
@@ -206,7 +206,7 @@ BEGIN
   INSERT INTO audit_log (action, entity_type, entity_id, site_id, region_id, after, reason, actor_id)
   VALUES ('field_trip_request', 'site', p_site::text, p_site, s.region_id, jsonb_build_object('field_trip_ref', trip, 'task', tcode, 'reason', p_reason,
     'vehicle', p_vehicle, 'advance', p_advance, 'letter', p_letter, 'bookings', bookings, 'advances', advances, 'existing', existing, 'note', p_note),
-    'Field trip request (0817).', actor);
+    'Field trip request (0824).', actor);
   RETURN jsonb_build_object('field_trip_ref', trip, 'bookings', bookings, 'advances', advances, 'existing', existing);
 END $$;
 
@@ -222,7 +222,7 @@ BEGIN
     INSERT INTO document_types (code, name_en, kind, is_active, lib_managed, published_version, needs_review, updated_at)
     VALUES ('assignment_letter', 'Assignment letter', 'scanned_document', false, true, 0, false, now()) RETURNING id INTO did;
     PERFORM doc_apply_spec(did, spec);
-    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: migration 0817 (field trip assignment letter)', 0);
+    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: migration 0824 (field trip assignment letter)', 0);
     UPDATE document_types SET is_active = true WHERE id = did;   -- doc_apply_spec does not read is_active
   END IF;
 END $$;
@@ -441,7 +441,7 @@ END $$;
 DROP TRIGGER IF EXISTS z_field_trip_letter_notify ON document_files;
 CREATE TRIGGER z_field_trip_letter_notify AFTER INSERT ON document_files FOR EACH ROW EXECUTE FUNCTION field_trip_letter_notify();
 
--- 8. Q441: the mail notification kinds are edited in Settings; the catalogue must hold every kind a migration writes (0339's list + those of 0817).
+-- 8. Q441: the mail notification kinds are edited in Settings; the catalogue must hold every kind a migration writes (0339's list + those of 0824).
 DO $$
 BEGIN
   EXECUTE $sql$
@@ -470,7 +470,7 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('field_trip_request_applied', 'workflow', NULL,
         jsonb_build_object('function', 'field_trip_request()', 'catalogue', 'TripReason', 'fields', 'field_trip_ref, visit_reason, origin_task_code, assignment_letter on booking; field_trip_ref, visit_reason, origin_task_code on advance',
           'document_type', 'assignment_letter', 'notifications', 'trip_request, trip_assigned, trip_vehicle_issued, trip_advance_issued, trip_letter_issued', 'preconditions', 'procurement_pending, permit_missing'),
-        'Field trip request: vehicle, advance and/or assignment letter from any plan step or visit (migration 0817, contract 0.15.803).');
+        'Field trip request: vehicle, advance and/or assignment letter from any plan step or visit (migration 0824, contract 0.15.803).');
 
 -- 9. The plan-row request dots and the engineer's escalation (owner voice 2026-11-28 17:22). One status per request kind of a site: green is
 --    done (the booking or advance approved, the letter scan in its slot), yellow is in progress (a draft waits), red is late (past the trip
@@ -569,7 +569,7 @@ END $$;
 -- The trip settings (17:27): after how many days past the trip dates a waiting request turns red, and the escalation message text (EN/AR).
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('trip.settings', '{"version": 0, "red_after_days": 0, "escalate_en": "Field trip {kind} at {site}: still missing, {holder} holds it, {days} day(s) late.", "escalate_ar": "طلب {kind} في {site}: ما زال ناقصاً، بيد {holder}، متأخر {days} يوم."}'::jsonb,
-        'Field trip requests (migration 0817): the red-after-days threshold of the plan-row dots and the escalation message text.', now())
+        'Field trip requests (migration 0824): the red-after-days threshold of the plan-row dots and the escalation message text.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DO $$

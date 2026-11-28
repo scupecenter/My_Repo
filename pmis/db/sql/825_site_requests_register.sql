@@ -1,6 +1,6 @@
--- 0818_site_requests_register: Permits & HSE grows into the Site Requests register (طلبات الموقع) - one register for the access permit,
--- the assignment letter and the exploratory visit (owner voice decisions 2026-11-28 17:25-17:52). Mirror: db/sql/818_site_requests_register.sql
--- (kept identical to apps/api/prisma/migrations/0818_site_requests_register/migration.sql).
+-- 0825_site_requests_register: Permits & HSE grows into the Site Requests register (طلبات الموقع) - one register for the access permit,
+-- the assignment letter and the exploratory visit (owner voice decisions 2026-11-28 17:25-17:52). Mirror: db/sql/825_site_requests_register.sql
+-- (kept identical to apps/api/prisma/migrations/0825_site_requests_register/migration.sql).
 --
 --   Additive. The register_key permits_hse stays (a key rename breaks Matrix cells, records and code for no user value); the label becomes
 --   "Site Requests" / "طلبات الموقع". Every record carries request_kind (catalogue SiteRequestKind: access_permit, assignment_letter,
@@ -18,7 +18,7 @@ UPDATE register_definitions SET name_en = 'Site Requests', name_ar = 'طلبات
 
 -- 2. The request-kind catalogue (the admin edits the labels; the codes are fixed).
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('SiteRequestKind', 'Site request kind', 'نوع طلب الموقع', true, 'pending', false, 'The kinds of the Site Requests register (0818): access permit, assignment letter, exploratory visit.')
+  ('SiteRequestKind', 'Site request kind', 'نوع طلب الموقع', true, 'pending', false, 'The kinds of the Site Requests register (0825): access permit, assignment letter, exploratory visit.')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
 SELECT 'SiteRequestKind', v.code, v.en, v.ar, v.ord FROM (VALUES
@@ -110,7 +110,7 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.register_key IN ('procurement', 'procurement_hlc') AND r.site_id = p_site AND r.state = 'approved') THEN
     PERFORM public.wf_err('procurement_pending', jsonb_build_object('detail', 'Procurement at this site is not approved yet: the purchase orders come before a field trip.'));
   END IF;
-  -- Access is the last prerequisite: the site must hold at least one registered ACCESS PERMIT (any stream; letters and visits do not count, 0818).
+  -- Access is the last prerequisite: the site must hold at least one registered ACCESS PERMIT (any stream; letters and visits do not count, 0825).
   IF NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.register_key IN ('permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om')
                  AND r.site_id = p_site AND r.state <> 'voided' AND coalesce(r.data ->> 'request_kind', 'access_permit') = 'access_permit') THEN
     PERFORM public.wf_err('permit_missing', jsonb_build_object('detail', 'The site has no registered access permit or permit request yet: access comes before a field trip.'));
@@ -135,7 +135,7 @@ BEGIN
     END IF;
   END IF;
   IF p_letter IS TRUE THEN
-    -- The PMO letter is a Site Requests record (0818): one draft, one approval level by the rule; its assignment_letter slot is opened by the
+    -- The PMO letter is a Site Requests record (0825): one draft, one approval level by the rule; its assignment_letter slot is opened by the
     -- register slot sync (the register is site-scoped). Dedupe: one open letter per engineer and site with overlapping dates.
     IF EXISTS (SELECT 1 FROM (
       SELECT DISTINCT ON (r.entity_id) r.* FROM public.register_records r
@@ -177,7 +177,7 @@ BEGIN
   INSERT INTO audit_log (action, entity_type, entity_id, site_id, region_id, after, reason, actor_id)
   VALUES ('field_trip_request', 'site', p_site::text, p_site, s.region_id, jsonb_build_object('field_trip_ref', trip, 'task', tcode, 'reason', p_reason,
     'vehicle', p_vehicle, 'advance', p_advance, 'letter', p_letter, 'bookings', bookings, 'advances', advances, 'site_requests', site_requests, 'existing', existing, 'note', p_note),
-    'Field trip request (0818: the letter is a Site Requests record).', actor);
+    'Field trip request (0825: the letter is a Site Requests record).', actor);
   RETURN jsonb_build_object('field_trip_ref', trip, 'bookings', bookings, 'advances', advances, 'site_requests', site_requests, 'existing', existing);
 END $$;
 
@@ -193,7 +193,7 @@ BEGIN
       'condition_rule', NULL, 'formats', jsonb_build_array('pdf', 'jpg', 'jpeg', 'png'), 'max_size_mb', 20, 'min_files', 1, 'max_files', NULL, 'photo_rules', NULL,
       'expiry_tracked', false, 'blank_form_file_id', NULL, 'is_active', true);
     PERFORM doc_apply_spec(did, spec);
-    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'migration 0818 (letter moves to Site Requests)', 0);
+    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'migration 0825 (letter moves to Site Requests)', 0);
     UPDATE document_types SET is_active = true WHERE id = did;
   END IF;
 END $$;
@@ -381,7 +381,7 @@ BEGIN
   IF public.app_is_seeding() OR actor IS NULL THEN RETURN NEW; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = NEW.register_key AND jsonb_typeof(d.rules -> 'scope_rows') = 'object') THEN RETURN NEW; END IF;
   IF NEW.state <> 'entry' THEN RETURN NEW; END IF;
-  IF permit AND coalesce(NEW.data ->> 'request_kind', 'access_permit') <> 'access_permit' THEN RETURN NEW; END IF;   -- 0818
+  IF permit AND coalesce(NEW.data ->> 'request_kind', 'access_permit') <> 'access_permit' THEN RETURN NEW; END IF;   -- 0825
   rk := public.reg_row_key(NEW.register_key, NEW.data);
   IF permit THEN
     issue := public.reg_permit_stream_issue(NEW.data);
@@ -420,7 +420,7 @@ AS $function$
 DECLARE actor uuid := public.app_actor(); rk text; n int; holder boolean; issue jsonb;
 BEGIN
   IF public.app_is_seeding() OR actor IS NULL THEN RETURN NEW; END IF;
-  IF coalesce(NEW.data ->> 'request_kind', 'access_permit') <> 'access_permit' THEN RETURN NEW; END IF;   -- 0818: letters and visits carry no permit stream
+  IF coalesce(NEW.data ->> 'request_kind', 'access_permit') <> 'access_permit' THEN RETURN NEW; END IF;   -- 0825: letters and visits carry no permit stream
   issue := public.reg_permit_stream_issue(NEW.data);
   IF issue IS NOT NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', issue)); END IF;
   rk := public.reg_row_key(NEW.register_key, NEW.data);
@@ -438,7 +438,7 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_requests_register_applied', 'workflow', NULL,
         jsonb_build_object('register', 'permits_hse renamed Site Requests', 'catalogue', 'SiteRequestKind', 'rule', 'levels_by_kind',
           'moved', 'assignment letter to the Site Requests register', 'guards', 'expiry radar and field-trip eligibility count access permits only'),
-        'Site Requests register: permits, letters and visits in one register (migration 0818, contract 0.15.805).');
+        'Site Requests register: permits, letters and visits in one register (migration 0825, contract 0.15.805).');
 
 DO $$
 DECLARE f text;

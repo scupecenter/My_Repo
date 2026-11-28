@@ -87,7 +87,7 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT daily_plan_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
   }
 
-  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0819). The closed rule - completed by the
+  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0826). The closed rule - completed by the
       workflow's final milestone and no open problem - is computed live in dp_needs_action; the discipline default is a view, not a permission. */
   needsAction(q: Query): Promise<J> {
     const r = oneParam(q, 'region_id');

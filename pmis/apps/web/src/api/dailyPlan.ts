@@ -54,7 +54,7 @@ export const useImportDailyPlan = () => {
 
 export const useDailyPlanSettings = () => useQuery({ queryKey: ['daily-plan-settings'], queryFn: () => api.get<DailyPlanSettings>('/settings/daily-plan') });
 
-/** 0819: the Create-plan candidates of a region (every site that needs action) and the caller's discipline default view. */
+/** 0826: the Create-plan candidates of a region (every site that needs action) and the caller's discipline default view. */
 export type NeedsActionSite = { site_id: string; site_code: string; site_name: string | null; overall_status: string; why: ('open_work' | 'open_problem')[]; open_problems: number; cw: boolean; te: boolean };
 export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[] };
 export const useNeedsAction = (region: number | null, enabled = true) =>

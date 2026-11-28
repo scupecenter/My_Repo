@@ -7,8 +7,8 @@ import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migrations 0817-0818 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from
- * any plan step or visit, the procurement and ACCESS-PERMIT preconditions, and the request/completion notifications. 0818 moves the letter into
+ * Migrations 0824-0825 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from
+ * any plan step or visit, the procurement and ACCESS-PERMIT preconditions, and the request/completion notifications. 0825 moves the letter into
  * the Site Requests register (permits_hse renamed) as a one-level draft whose slot the register slot sync opens. Region 7; the register-cell
  * lock of the other register suites (770101).
  */
@@ -87,7 +87,7 @@ const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
 
 const notes = (userId: string) => db.query(`SELECT kind, title, link FROM notifications WHERE user_id = $1 ORDER BY created_at`, [userId]);
 
-describe('the field trip request (0817)', () => {
+describe('the field trip request (0824)', () => {
   it('opens the booking and the advance drafts, the letter slot and the request notifications', async () => {
     const c = await setup();
     const res = await trip(c);
@@ -102,7 +102,7 @@ describe('the field trip request (0817)', () => {
     const advance = await db.query(`SELECT data FROM register_records WHERE id = $1`, [res.body.advances[0].record_id]);
     expect(advance.rows[0].data.field_trip_ref).toBe(ref);
     expect(advance.rows[0].data.custodian_user_id).toBe(c.engineer.user.id);
-    // 0818: the letter is a Site Requests record (one approval level by the levels_by_kind rule), its slot opened by the register slot sync
+    // 0825: the letter is a Site Requests record (one approval level by the levels_by_kind rule), its slot opened by the register slot sync
     expect(res.body.site_requests).toHaveLength(1);
     const letter = await db.query(`SELECT entity_id, site_id, levels_required, data FROM register_records WHERE id = $1`, [res.body.site_requests[0].record_id]);
     expect(letter.rows[0].data.request_kind).toBe('assignment_letter');
@@ -125,7 +125,7 @@ describe('the field trip request (0817)', () => {
     expect(eng.find((n) => n.kind === 'trip_assigned')?.link).toContain(res.body.site_requests[0].record_id);
   });
 
-  it('a letter alone opens a Site Requests draft, not a booking (0818)', async () => {
+  it('a letter alone opens a Site Requests draft, not a booking (0825)', async () => {
     const c = await setup();
     const res = await trip(c, { vehicle: false, advance: false, letter: true });
     expect(res.status).toBe(201);
@@ -146,7 +146,7 @@ describe('the field trip request (0817)', () => {
     const res2 = await trip(c2);
     expect(res2.status).toBe(422);
     expect(res2.body.code).toBe('permit_missing');
-    // 0818: a letter or a visit alone is not access - the gate counts access permits only
+    // 0825: a letter or a visit alone is not access - the gate counts access permits only
     const c3 = await setup({ permit: false });
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at)

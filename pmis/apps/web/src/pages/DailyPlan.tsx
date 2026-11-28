@@ -286,7 +286,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(OVERRIDE_KEYS.map((k) => [k, vals[k] ?? ''])));
   const [reason, setReason] = useState(row.reason ?? '');
   const [remark, setRemark] = useState(row.remark ?? '');
-  // 0819: the row type (PlanItemType list, "other" takes free text), the engineer and the executing company.
+  // 0826: the row type (PlanItemType list, "other" takes free text), the engineer and the executing company.
   const [planType, setPlanType] = useState(row.plan_type ?? '');
   const [planOther, setPlanOther] = useState(row.plan_type_other ?? '');
   const [assignee, setAssignee] = useState<UserPickerItem[]>(() => row.assignee_user_id ? [{ id: row.assignee_user_id, display_name: vals.assignee ?? row.assignee_user_id, employee_id: null }] : []);
@@ -384,7 +384,7 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
   );
 }
 
-/** 0819: Create plan - every site of the region that needs action (open work and/or an open problem), with why; the discipline switch is a
+/** 0826: Create plan - every site of the region that needs action (open work and/or an open problem), with why; the discipline switch is a
     view default (never a permission), sites with no scope flag show in every view; picking adds the site through the existing add-site door. */
 function CreatePlanDialog({ plans, name, onClose, onAdd }: {
   plans: DailyPlanRegion[]; name: (p: DailyPlanRegion) => string; onClose: () => void;

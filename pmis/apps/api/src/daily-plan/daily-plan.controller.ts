@@ -21,7 +21,7 @@ export class DailyPlanController {
   }
 
   /** The Create-plan candidates of a region: every site that needs action, why it is listed, and the caller's discipline default view
-      (0.15.805, migration 0819). */
+      (0.15.805, migration 0826). */
   @Get('needs-action')
   needsAction(@Query() q: Record<string, unknown>) {
     return this.svc.needsAction(q);
