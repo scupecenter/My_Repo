@@ -165,3 +165,4 @@ JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0820) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
+| Company score views (K6: ranking cards, per type tab, dashboard scorecard block) | Company score (K5), contractor performance report (company type) | read only, computed | none (web only) | derived; no setting of its own |
