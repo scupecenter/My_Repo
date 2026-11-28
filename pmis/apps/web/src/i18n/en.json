@@ -3402,6 +3402,22 @@
     "missing_hint": "No update posted for this week yet."
   },
   "dash": {
+    "charts": {
+      "treemap_title": "Sites by region and status",
+      "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
+      "funnel_title": "Pipeline funnel",
+      "funnel_hint": "Sites that reached each milestone, from the first stage to the last.",
+      "empty": "No sites to draw.",
+      "sites": "{{n}} sites",
+      "label_treemap": "Treemap of sites by region and status",
+      "label_funnel": "Funnel of sites by milestone",
+      "status": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "on_hold": "On hold",
+        "completed": "Completed"
+      }
+    },
     "tabs": {
       "label": "Dashboard sections",
       "pmo": "PMO",
