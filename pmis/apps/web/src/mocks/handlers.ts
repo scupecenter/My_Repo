@@ -127,6 +127,11 @@ export const handlers = [
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
   }),
 
+  http.get(`${B}/me/menu-counts`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ approvals: approvalsFor().length, my_work: approvalsFor().length });
+  }),
+
   // ---- approvals
   http.get(`${B}/approvals`, ({ request }) => {
     const g = guard(); if (g) return g;
