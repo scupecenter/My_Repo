@@ -31,6 +31,7 @@ import {
   ptwCheckGaps,
   receivePct,
   scorecardSummary,
+  compareContractors,
   phaseScope,
   PhaseScopeRow,
 } from "./dashboard-ops.rules";
@@ -167,9 +168,8 @@ export class DashboardOpsService {
     const hlc = hlcOk
       ? await this.hlcSection(hlcScope, p.region_id ?? null, phaseFilter)
       : null;
-    const score = contractorsOk
-      ? scorecardSummary((await this.perf.reportData(phaseFilter)).items)
-      : null;
+    const perfItems = contractorsOk ? (await this.perf.reportData(phaseFilter)).items : null;
+    const score = perfItems ? scorecardSummary(perfItems) : null;
     const quality = qualityOk
       ? await this.qualitySection(qualityScope, p.region_id ?? null, phaseFilter)
       : null;
@@ -282,6 +282,11 @@ export class DashboardOpsService {
         risks: risksOk && stale ? stale.risks : null,
         issues: issuesOk && stale ? stale.issues : null,
         idle_aging: stale?.idle_aging ?? null,
+      },
+      // 0.15.207 (item 10): the contractors side by side (the regions are compared by the page from the dashboard regions)
+      compare: {
+        available: contractorsOk,
+        contractors: perfItems ? compareContractors(perfItems) : null,
       },
       finance: {
         available: financeOk,
