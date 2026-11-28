@@ -11,7 +11,7 @@ beforeEach(() => localStorage.clear());
 
 describe("What's new and the short guide", () => {
   it('every note and guide section has both languages', () => {
-    for (const d of [en, ar] as any[]) {
+    for (const d of [en, ar] as unknown as Record<string, Record<string, { title?: string; text?: string }>>[]) {
       for (const e of WHATS_NEW) { expect(d.whatsNewItems[e.id].title).toBeTruthy(); expect(d.whatsNewItems[e.id].text).toBeTruthy(); }
       for (const s of ['start', 'work', 'registers', 'templates', 'alerts', 'settings', 'help']) expect(d.guide[s].text).toBeTruthy();
     }
