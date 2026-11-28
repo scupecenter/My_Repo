@@ -31,6 +31,7 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
   const [tabs, setTabs] = useState<string[]>(role?.dashboard_tabs ?? ['pmo', 'cw', 'te']);
   const [hideMsg, setHideMsg] = useState(role?.hide_messages_inbox ?? false);
   const [reg, setReg] = useState<'all' | number[]>(role?.default_region_ids ?? 'all'), [mods, setMods] = useState<'all' | string[]>(role?.default_module_keys ?? 'all');
+  const [tab, setTab] = useState<'basics' | 'defaults' | 'access'>('basics');
   const m = role ? patch : create;
   const builtIn = !!role && isBuiltInRoleCode(role.code);
   const bad = tabs.length === 0 || en.trim().length < 2 || (code !== (role?.code ?? '') && !ROLE_CODE_RE.test(code));
@@ -54,6 +55,12 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
           create.mutate(body as unknown as Record<string, unknown>, { onSuccess: done });
         }
       }}>
+      <div role="tablist" aria-label={t('roles.tabs')} className="flex flex-wrap gap-1 border-b border-line pb-2" data-testid="role-tabs">
+        {([['basics', 'roles.tab_basics'], ['defaults', 'roles.tab_defaults'], ...(role && admin ? [['access', 'roles.tab_access']] : [])] as [typeof tab, string][]).map(([k, label]) => (
+          <button key={k} type="button" role="tab" id={`role-tab-btn-${k}`} aria-selected={tab === k} aria-controls={`role-tab-panel-${k}`} data-testid={`role-tabbtn-${k}`} onClick={() => setTab(k)}
+            className={`btn px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</button>))}
+      </div>
+      <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
       <label className="block text-sm font-semibold">{t('roles.code')}
         <input className="input mono mt-1 font-normal" data-testid="role-code" dir="ltr" value={code} disabled={!!role && builtIn} title={builtIn ? t('roles.code_locked') : undefined} onChange={(e) => setCode(e.target.value.toUpperCase())} />
         <span className="text-xs font-normal text-mute">{builtIn ? t('roles.code_locked') : t('roles.code_hint')}</span>
@@ -67,6 +74,10 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
         <label className="block text-sm font-semibold">{t('roles.description')}<textarea className="input mt-1 font-normal" data-testid="role-desc" value={desc ?? ''} onChange={(e) => setDesc(e.target.value)} /></label>
         <label className="block text-sm font-semibold">{t('roles.description_ar')}<textarea className="input mt-1 font-normal" data-testid="role-desc-ar" dir="rtl" value={descAr} onChange={(e) => setDescAr(e.target.value)} /></label>
       </div>
+      {role && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('roles.active')}</label>}
+      {role && !active && role.is_active && (role.active_assignment_count ?? 0) > 0 && <p className="text-sm text-lateInk" data-testid="role-in-use-hint">{t('roles.in_use_hint')}</p>}
+      </div>
+      <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('roles.default_profile')}
           <select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
@@ -76,6 +87,8 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
       <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-can-hold" checked={hold} onChange={(e) => setHold(e.target.checked)} />{t('roles.can_hold')}</label>
+      </div>
+      <div role="tabpanel" id="role-tab-panel-access" aria-labelledby="role-tab-btn-access" hidden={tab !== 'access'} className="space-y-3">
       {role && admin && (
         <fieldset className="space-y-1 rounded-md border border-line p-2" data-testid="role-capabilities">
           <legend className="px-1 text-sm font-semibold">{t('roles.capabilities')}</legend>
@@ -97,8 +110,7 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
           <p className="text-xs text-mute">{t('roles.dash_hint')}</p>
         </fieldset>
       )}
-      {role && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('roles.active')}</label>}
-      {role && !active && role.is_active && (role.active_assignment_count ?? 0) > 0 && <p className="text-sm text-lateInk" data-testid="role-in-use-hint">{t('roles.in_use_hint')}</p>}
+      </div>
     </FormDialog>
   );
 }
