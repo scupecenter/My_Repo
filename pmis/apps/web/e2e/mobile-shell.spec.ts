@@ -8,7 +8,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     test.use({ viewport: { width: 390, height: 780 } });
     test(`bottom bar, banner remembered, tour once and replay (${c.locale})`, async ({ page }) => {
       await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
-      await login(page, 'pm');
+      await login(page, 'pm', { keepTour: true });
       await page.goto('/my-work');
       await expect(page.getByTestId('mobile-bar')).toBeVisible();
       await expect(page.getByTestId('breadcrumb')).toBeHidden();
