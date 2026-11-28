@@ -176,6 +176,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
+  ['get', '/sites/:siteId/stage-times'],
+  ['get', '/reports/stage-times'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -247,6 +249,10 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/me/profile'],
   ['get', '/admin/document-search-index'],
   ['get', '/me/push'],
+  ['get', '/me/calendar-feed'],
+  ['post', '/me/calendar-feed'],
+  ['delete', '/me/calendar-feed'],
+  ['get', '/me/calendar-feed/:file'],
   ['post', '/me/push/subscribe'],
   ['post', '/me/push/unsubscribe'],
   // Contract 0.15.531: personal notification settings (apps/api: notifications; migration 0583).
@@ -401,6 +407,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],
   ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.621 (0741): personal record templates.
+  ['get', '/record-templates'],
+  ['post', '/record-templates'],
+  ['post', '/record-templates/:id/archive'],
   ['get', '/me/drafts'],
   ['get', '/me/drafts/:key'],
   ['put', '/me/drafts/:key'],
@@ -463,6 +473,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
+  ['post', '/media/exports'],
+  ['get', '/media/exports/:id'],
+  ['get', '/media/exports/:id/download'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -525,6 +539,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
   ['get', '/registers/invoices/order-options'],
@@ -645,6 +660,12 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/snapshot-schedule'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/integrations/outbound'],
+  ['put', '/settings/integrations/outbound/enabled'],
+  ['post', '/settings/integrations/outbound/destinations'],
+  ['put', '/settings/integrations/outbound/destinations/:id'],
+  ['post', '/settings/integrations/outbound/destinations/:id/archive'],
+  ['get', '/settings/integrations/outbound/deliveries'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
   ['get', '/settings/dashboard/forecast-method'],
@@ -680,7 +701,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
-  // Contract 0.15.803 (migration 0817; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
+  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
   ['post', '/field-trips'],
   ['get', '/field-trips/open'],
   ['get', '/field-trips/status'],
