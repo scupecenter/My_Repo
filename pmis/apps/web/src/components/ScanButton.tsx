@@ -20,7 +20,7 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
   useEffect(() => {
     if (!open) return;
     const C = ctor();
-    if (!C) { setMsg(t('scan.unsupported')); return; }
+    if (!C) return;
     let stop = false; let stream: MediaStream | null = null; let timer = 0;
     (async () => {
       try {
@@ -46,7 +46,7 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
   return (
     <>
       <Tip text={t('scan.hint')}>
-        <button type="button" className="btn" aria-label={name} data-testid={testId} onClick={() => { setMsg(null); setOpen(true); }}><ScanLine size={16} aria-hidden />{name}</button>
+        <button type="button" className="btn" aria-label={name} data-testid={testId} onClick={() => { setMsg(ctor() ? null : t('scan.unsupported')); setOpen(true); }}><ScanLine size={16} aria-hidden />{name}</button>
       </Tip>
       {open && (
         <div role="dialog" aria-modal="true" aria-label={name} data-testid={`${testId}-dialog`} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
