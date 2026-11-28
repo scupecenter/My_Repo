@@ -102,11 +102,12 @@ describe('anomaly alert kinds (0801)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const r = await save(rule(`${PREFIX}-rej`, 'contractor_rejection_spike', { days: 7, min_rejections: 3, factor: 2 }), 'add the spike rule');
-    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
     const mkParty = async (name: string) => (await db.query(`INSERT INTO external_parties (name, type) VALUES ($1, 'cw_contractor') RETURNING id`, [name])).rows[0].id as string;
     const spike = await mkParty(`${PREFIX} spike`);
     const steady = await mkParty(`${PREFIX} steady`);
     const reject = async (party: string, daysAgo: number): Promise<void> => {
+      // one site per rejection: a site holds one instance of a task definition
+      const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
       const t = await makeTask(db, site, 'A1', 'open');
       await db.query('UPDATE task_instances SET external_party_id = $1 WHERE id = $2', [party, t]);
       await db.query(`INSERT INTO audit_log (action, entity_type, entity_id, site_id, region_id, at) VALUES ('task_reject', 'task', $1, $2, $3, now() - make_interval(days => $4::int))`, [t, site.id, REGION, daysAgo]);
