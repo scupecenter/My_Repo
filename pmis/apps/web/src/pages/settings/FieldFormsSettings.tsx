@@ -10,10 +10,10 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const CODE = /^[a-z0-9_]{2,30}$/;
-const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice'] as const;
+const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice', 'check'] as const;
 const clean = (forms: FieldFormKind[]): FieldFormKind[] => forms.map((f) => ({
   ...f, name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [] })),
+  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo } : { photo: undefined }) })),
 }));
 
 /**
@@ -71,6 +71,13 @@ export function FieldFormsSettings() {
                     <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-required`} disabled={ro} checked={x.required} onChange={(e) => setField(i, k, { required: e.target.checked })} />{t('ffset.required')}</label>
                     <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('ffset.remove_field')} data-testid={`ffset-field-${i}-${k}-remove`} onClick={() => setForm(i, { fields: f.fields.filter((_, j) => j !== k) })}><Trash2 size={15} aria-hidden /></button>
                   </div>
+                  {x.type === 'check' && (
+                    <label className="flex items-center gap-2 text-xs" title={t('ffset.photo_tip')}>{t('ffset.photo')}
+                      <select className="input" aria-label={t('ffset.photo')} data-testid={`ffset-field-${i}-${k}-photo`} disabled={ro} value={x.photo ?? 'none'} onChange={(e) => setField(i, k, { photo: e.target.value as 'none' | 'optional' | 'required' })}>
+                        {(['none', 'optional', 'required'] as const).map((m) => <option key={m} value={m}>{t(`ffset.photo_${m}`)}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {x.type === 'choice' && (
                     <input className="input w-full" dir={ar ? 'rtl' : 'ltr'} placeholder={t('ffset.options_hint')} aria-label={t('ffset.options')} data-testid={`ffset-field-${i}-${k}-options`} disabled={ro}
                       defaultValue={x.options.join(', ')} onBlur={(e) => setField(i, k, { options: e.target.value.split(',').map((o) => o.trim()).filter(Boolean) })} />
