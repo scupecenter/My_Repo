@@ -37,6 +37,17 @@ export class FleetController {
     return this.fleet.tripOpen(auth, q);
   }
 
+  @Get('field-trips/status')
+  tripStatus(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.tripStatus(auth, q);
+  }
+
+  @Post('field-trips/escalate')
+  @HttpCode(200)
+  escalateTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.fleet.escalateTrip(auth, body);
+  }
+
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.fleet.readiness(auth, id);

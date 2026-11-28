@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { TripLetterSheet } from './TripLetterSheet';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -57,14 +58,15 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
   const [to, setTo] = useState(toDate ?? '');
   const [vehicle, setVehicle] = useState(true);
   const [advance, setAdvance] = useState(false);
+  const [letter, setLetter] = useState(false);
   const [why, setWhy] = useState<TripReason | ''>(reason ?? '');
   const [note, setNote] = useState('');
   const req = useRequestTrip();
 
   const send = () => {
-    if (!why || engineers.length === 0 || !from || !to || (!vehicle && !advance)) return;
+    if (!why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)) return;
     req.mutate(
-      { site_id: siteId, task_id: taskId ?? null, engineer_user_ids: engineers.map((e) => e.id), from_date: from, to_date: to, vehicle, advance, reason: why, note: note || null },
+      { site_id: siteId, task_id: taskId ?? null, engineer_user_ids: engineers.map((e) => e.id), from_date: from, to_date: to, vehicle, advance, letter, reason: why, note: note || null },
       {
         onSuccess: (r) => {
           const opened = r.bookings.length + r.advances.length;
@@ -89,6 +91,7 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-vehicle" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} />{t('trip.vehicle')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-advance" checked={advance} onChange={(e) => setAdvance(e.target.checked)} />{t('trip.advance')}</label>
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-letter-check" checked={letter} onChange={(e) => setLetter(e.target.checked)} />{t('trip.letter')}</label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />
@@ -99,9 +102,28 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
             </select>
           </div>
           <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className="btn" data-testid="trip-send" disabled={req.isPending || !why || engineers.length === 0 || !from || !to || (!vehicle && !advance)} onClick={send}>
-            {t('trip.send')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" data-testid="trip-send" disabled={req.isPending || !why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)} onClick={send}>
+              {t('trip.send')}
+            </button>
+            {letter && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-testid="trip-letter-print"
+                disabled={!why || engineers.length === 0 || !from || !to}
+                onClick={() => {
+                  document.body.dataset.printLetter = '1';
+                  const done = () => { delete document.body.dataset.printLetter; window.removeEventListener('afterprint', done); };
+                  window.addEventListener('afterprint', done);
+                  window.print();
+                }}
+              >
+                {t('trip.print_letter')}
+              </button>
+            )}
+          </div>
+          {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}
           {req.isError && <p role="alert" className="text-xs text-lateInk" data-testid="trip-error">{(req.error as ApiError).message}</p>}
         </div>
       )}

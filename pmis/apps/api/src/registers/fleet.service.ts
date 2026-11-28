@@ -22,6 +22,7 @@ const tripSchema = z
     to_date: day,
     vehicle: z.boolean(),
     advance: z.boolean(),
+    letter: z.boolean().optional(),
     reason: z.enum(['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other']),
     note: z.string().max(500).nullish(),
   })
@@ -64,11 +65,12 @@ export class FleetService {
    */
   async requestTrip(auth: AuthContext, raw: unknown): Promise<unknown> {
     const body = parse(tripSchema, raw);
-    if (!body.vehicle && !body.advance) throw problems.validation([{ path: '/vehicle', code: 'invalid', message: 'Ask for a vehicle, an advance, or both.' }]);
+    if (!body.vehicle && !body.advance && !body.letter)
+      throw problems.validation([{ path: '/vehicle', code: 'invalid', message: 'Ask for a vehicle, an advance, an assignment letter, or any of them.' }]);
     await this.stepUp.require(auth);
     return this.registers.call<unknown>(auth, Prisma.sql`
       SELECT field_trip_request(${body.site_id}::uuid, ${body.task_id ?? null}::uuid, ${body.engineer_user_ids}::uuid[], ${body.from_date}::date, ${body.to_date}::date,
-        ${body.vehicle}::boolean, ${body.advance}::boolean, ${body.reason}::text, ${body.note ?? null}::text) AS r`);
+        ${body.vehicle}::boolean, ${body.advance}::boolean, ${body.letter ?? false}::boolean, ${body.reason}::text, ${body.note ?? null}::text) AS r`);
   }
 
   /** GET /field-trips/open?site_id=&engineer_user_id= : what is already open for one engineer at one site (the extend-instead prompt, 0.15.803). */
@@ -82,6 +84,23 @@ export class FleetService {
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`
       SELECT coalesce((SELECT jsonb_agg(row_to_json(x)) FROM field_trip_open(${site}::uuid, ${engineer}::uuid) x), '[]'::jsonb) AS r`);
     return { items };
+  }
+
+  /** GET /field-trips/status?site_id= : the plan-row request dots - one status per request kind of the site (0.15.803, owner voice 2026-11-28). */
+  async tripStatus(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    const site = oneParam(q, 'site_id');
+    if (!site || !z.string().uuid().safeParse(site).success)
+      throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT field_trip_status(${site}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/escalate : the assigned engineer or the requester escalates a waiting request one level up (the matrix), with an optional
+   * note and an optional extra recipient (0.15.803, owner voice 2026-11-28). */
+  async escalateTrip(auth: AuthContext, body: unknown): Promise<unknown> {
+    const parsed = z.object({ record_id: z.string().uuid(), note: z.string().max(2000).optional(), recipient_user_id: z.string().uuid().optional() }).safeParse(body);
+    if (!parsed.success) throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'record_id is a uuid; note and recipient_user_id are optional.' }]);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT field_trip_escalate(${parsed.data.record_id}::uuid, ${parsed.data.note ?? null}::text, ${parsed.data.recipient_user_id ?? null}::uuid) AS r`);
   }
 
   /** GET /fleet/availability?from=&to=&home_region=&vehicle_type=&exclude_booking_id= : the bookable vehicles that are free in the range. */
