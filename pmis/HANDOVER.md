@@ -35,6 +35,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
 | Agents | `../.claude/agents/*.md`, `ORCHESTRATION.md` | 9 agents with their models and folders |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
+| Daily digest (item 12) | `apps/api/src/jobs`, `db/sql/713_daily_digest_notify.sql`, `docs/plans/2026-11-28-daily-digest.md` | One in-app notification per person per day at the policy digest hour: what landed for them in the last 24 hours (mentions, assignments, approval notices, the rest) plus the items with the ball in their court. Idempotent per person per day; mailed only when an admin lists the kind `daily_digest`, then the existing quiet-hours mail decision applies. Migration 0714. |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 

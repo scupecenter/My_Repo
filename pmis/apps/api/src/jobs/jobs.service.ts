@@ -28,6 +28,8 @@ export interface DailyJobResult {
   slaEscalations?: number;
   /** 0166: weekly digest notifications (in-app only) written by this run; only on the week's Sunday */
   digests?: number;
+  /** 0714: daily digest notifications (in-app only) written by this run */
+  dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -201,8 +203,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (approvals > 0) result.approvalDigests = approvals;
       const digests = await this.weeklyDigest();
       if (digests > 0) result.digests = digests;
+      const daily = await this.dailyDigest();
+      if (daily > 0) result.dailyDigests = daily;
     }
     return result;
+  }
+  /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
+  private async dailyDigest(): Promise<number> {
+    const n = await this.runs.run('daily_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('daily digest failed');
+      await this.syslog.write('error', 'daily digest failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
