@@ -177,3 +177,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
+
+**Typo-tolerant search (N-090, 0.15.828).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.

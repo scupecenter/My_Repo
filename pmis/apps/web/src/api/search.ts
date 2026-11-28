@@ -20,6 +20,8 @@ export interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;
+  /** 0.15.828 (N-090): the items are the typo-tolerant match, not an exact one. */
+  fuzzy: boolean;
   items: SearchHit[];
 }
 
