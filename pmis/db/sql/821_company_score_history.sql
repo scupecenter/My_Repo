@@ -1,0 +1,84 @@
+-- 0822 (spec: docs/plans/specs/k7-company-score-history.md): monthly frozen company score history and trend (K7, on top of K5 0820).
+-- Mirror: db/sql/821_company_score_history.sql (kept byte-identical). Additive: one new table, two new functions. No existing table, permission, role, grant or default changes.
+--   company_score_history  one row per company and month (period = first day of the month): the total, base, rank, the factor lines and the manual adjustment as they stood when it was frozen.
+-- Append only: the app role gets no grant on the table, the definer role gets SELECT and INSERT only, so a frozen month is never updated or deleted. A month already frozen for a company is skipped.
+-- The score itself is computed by the API (K5); this table only keeps what it said.
+
+CREATE TABLE company_score_history (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  party_id   uuid NOT NULL REFERENCES external_parties (id) ON DELETE RESTRICT,
+  period     date NOT NULL CHECK (period = date_trunc('month', period)::date),
+  total      integer CHECK (total BETWEEN 0 AND 100),
+  base       integer CHECK (base BETWEEN 0 AND 100),
+  rank       integer CHECK (rank >= 1),
+  rank_of    integer CHECK (rank_of >= 0),
+  factors    jsonb NOT NULL DEFAULT '[]'::jsonb,
+  adjustment jsonb,
+  frozen_by  uuid REFERENCES users (id),
+  frozen_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (party_id, period)
+);
+CREATE INDEX company_score_history_period_idx ON company_score_history (period DESC, rank);
+
+GRANT SELECT, INSERT ON company_score_history TO pmis_definer;
+GRANT SELECT ON external_parties, users TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON company_score_history FROM pmis_app;
+  END IF;
+END $$;
+
+-- Freezes one month: p_rows is the list the API computed (party_id, total, base, rank, rank_of, factors, adjustment). Reason required, audited. Returns how many rows were written and skipped.
+CREATE OR REPLACE FUNCTION admin_company_score_freeze(p_period date, p_rows jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e jsonb; w int := 0; n int := 0; got int;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_period IS NULL OR p_period <> date_trunc('month', p_period)::date OR p_period > date_trunc('month', CURRENT_DATE)::date OR p_period < DATE '2020-01-01' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/period', 'invalid', 'The first day of a month, not in the future.')));
+  END IF;
+  IF p_rows IS NULL OR jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) > 5000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/rows', 'invalid', 'A list of at most 5000 rows.')));
+  END IF;
+  FOR e IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
+    n := n + 1;
+    IF coalesce(e ->> 'party_id', '') !~* '^[0-9a-f-]{36}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/rows/' || n || '/party_id', 'invalid', 'A company id.')));
+    END IF;
+    INSERT INTO public.company_score_history (party_id, period, total, base, rank, rank_of, factors, adjustment, frozen_by)
+    SELECT (e ->> 'party_id')::uuid, p_period, (e ->> 'total')::int, (e ->> 'base')::int, (e ->> 'rank')::int, (e ->> 'rank_of')::int,
+           coalesce(e -> 'factors', '[]'::jsonb), CASE WHEN jsonb_typeof(e -> 'adjustment') = 'object' THEN e -> 'adjustment' END, public.app_actor()
+     WHERE EXISTS (SELECT 1 FROM public.external_parties x WHERE x.id = (e ->> 'party_id')::uuid)
+    ON CONFLICT (party_id, period) DO NOTHING;
+    GET DIAGNOSTICS got = ROW_COUNT;
+    w := w + got;
+  END LOOP;
+  PERFORM public.log_audit_write('company_score_freeze', 'company_score', to_char(p_period, 'YYYY-MM'), NULL, jsonb_build_object('period', p_period, 'written', w, 'skipped', n - w), btrim(p_reason));
+  RETURN jsonb_build_object('period', to_char(p_period, 'YYYY-MM'), 'written', w, 'skipped', n - w);
+END $$;
+
+-- The frozen rows of one company (newest first) or of one month (best rank first). Read only.
+CREATE OR REPLACE FUNCTION company_score_history_json(p_party uuid DEFAULT NULL, p_period date DEFAULT NULL, p_limit integer DEFAULT 24) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('party_id', h.party_id, 'name', p.name, 'period', to_char(h.period, 'YYYY-MM'), 'total', h.total, 'base', h.base, 'rank', h.rank,
+            'rank_of', h.rank_of, 'factors', h.factors, 'adjustment', h.adjustment, 'frozen_at', h.frozen_at) ORDER BY h.period DESC, h.rank NULLS LAST, p.name)
+     FROM (SELECT * FROM public.company_score_history x WHERE (p_party IS NULL OR x.party_id = p_party) AND (p_period IS NULL OR x.period = p_period)
+            ORDER BY x.period DESC, x.rank NULLS LAST LIMIT greatest(1, least(coalesce(p_limit, 24), 1000))) h
+     JOIN public.external_parties p ON p.id = h.party_id), '[]'::jsonb);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['admin_company_score_freeze(date,jsonb,text)', 'company_score_history_json(uuid,date,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION admin_company_score_freeze(date, jsonb, text), company_score_history_json(uuid, date, integer) TO pmis_app;
+  END IF;
+END $$;

@@ -166,3 +166,4 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0820) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 | Snags, inspections, orders, SLA tasks, access permits, issue delay days | Company score custom factors (K8, 0821) | measure of a closed list, computed on read | setting `company_score_custom` through definer functions | derived |
+| Company score (K5) as computed at month end | Company score history (K7, 0822) | frozen once per company and month, append only | `company_score_history` through definer functions | derived (frozen) |
