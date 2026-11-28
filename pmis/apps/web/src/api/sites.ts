@@ -140,7 +140,7 @@ export function useUpload(task: TaskDetail) {
 export function useAddComment(taskId: string) {
   const qc = useQueryClient();
   // `mention_user_ids` is optional (X3); the server also reads @1234 tokens in the text and keeps only the people who can read the task.
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
 }
 
 // 0.15.94: Responsibility Matrix coverage (Settings > Workflow > Matrix coverage)

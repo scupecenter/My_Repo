@@ -177,3 +177,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
+
+**Comment threads (0833, N-062).** `comments.parent_id` links a reply to its first comment in the same table (one level, same record; a reply to a reply is refused). `comments.cell_key` names the field a comment is about (`actual_date`, `due_date` on tasks; the register columns). Both are read by `GET` comment lists of tasks and registers. The switch is the setting `comments.threads`.

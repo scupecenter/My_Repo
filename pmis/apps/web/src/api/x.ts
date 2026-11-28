@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
@@ -43,7 +43,7 @@ export const useRegisterComments = (key: string, id: string, enabled = true) =>
   useQuery({ queryKey: ['register-comments', key, id], enabled, queryFn: () => api.get<Page<Comment>>(`/registers/${key}/records/${id}/comments`) });
 export function useAddRegisterComment(key: string, id: string) {
   const qc = useQueryClient();
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({
     mutationFn: (b) => api.post<Comment>(`/registers/${key}/records/${id}/comments`, { body: b }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['register-comments', key, id] }),
   });
@@ -58,6 +58,15 @@ export function useCommentReaction(queryKey: unknown[]) {
       return on ? api.put<void>(url, { body: { emoji } }) : api.del<void>(url, { body: { emoji } });
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey }),
+  });
+}
+/** 0.15.833 (migration 0833, N-062): the switch of replies and field comments (Settings > Notifications > Comment threads). On by default. */
+export const useCommentThreadSettings = () => useQuery({ queryKey: ['comment-thread-settings'], queryFn: () => api.get<CommentThreadSettings>('/settings/comment-threads'), staleTime: 60_000 });
+export function useSetCommentThreadSettings() {
+  const qc = useQueryClient();
+  return useMutation<CommentThreadSettings, ApiError, { version: number; enabled: boolean; notify_parent_author: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/comment-threads', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
   });
 }
 export function useCommentResolved(queryKey: unknown[]) {

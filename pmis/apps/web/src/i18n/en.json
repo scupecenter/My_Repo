@@ -847,6 +847,15 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
+    "reply": "Reply",
+    "reply_tip": "Answer this comment (one level of replies)",
+    "reply_label": "Your reply",
+    "about": "About: {{field}}",
+    "about_tip": "This comment is about this field of the record",
+    "about_field": "About a field",
+    "about_none": "The whole record",
+    "cell_actual_date": "Actual date",
+    "cell_due_date": "Due date",
     "react": "Acknowledge",
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
@@ -1353,6 +1362,7 @@
     "section_sla_weights": "Weights",
     "section_registers_lists": "Lists",
     "section_alerts_policy": "Notification policy",
+    "section_alerts_threads": "Comment threads",
     "section_alerts_push": "Web push",
     "section_alerts_mail": "Mail kinds",
     "section_alerts_outbound": "Outbound",
@@ -7444,6 +7454,18 @@
     "sla_none": "No SLA",
     "filtered": "Showing only: {{label}}",
     "clear": "Show all"
+  },
+  "threads": {
+    "title": "Comment threads",
+    "note": "Replies under a comment, and comments about one field of a record. It does not change who can see or write comments.",
+    "enabled": "Allow replies and comments on a field",
+    "enabled_note": "When off, new replies and field comments are refused. Existing comments stay as they are.",
+    "notify": "Tell the author of a comment when it is answered",
+    "notify_note": "Only if that person can read the record.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Replies are on.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the comment thread settings?"
   },
   "tstd": {
     "empty": "Nothing to show.",

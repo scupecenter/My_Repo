@@ -172,6 +172,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/comments/:id/reactions'],
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   ['delete', '/comments/:id/resolved'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
