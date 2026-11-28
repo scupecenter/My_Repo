@@ -109,6 +109,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
+let reminderDays = 14;
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -821,6 +822,18 @@ export const settingsHandlers = [
     return changed(h);
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
+  // 0.15.826 (B-025): days before a tentative holiday that the daily job reminds the System Admins
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['reminder_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    reminderDays = b.reminder_days as number;
+    return HttpResponse.json({ reminder_days: reminderDays });
+  }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

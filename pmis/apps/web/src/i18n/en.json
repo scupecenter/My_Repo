@@ -108,6 +108,8 @@
     "aging_days": "Invoice aging bounds (days)"
   },
   "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
     "title": "Data hub settings",
     "widgets_title": "Landing page widgets",
     "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
@@ -1518,6 +1520,11 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "reminder_title": "Tentative holiday reminder",
+    "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
+    "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
+    "reminder_edit": "Change the reminder",
+    "reminder_days": "Days before the holiday",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a date, name or kind to edit it. Each change is saved and audited with this reason.",
     "inline_need_reason": "Write the reason first (3+ characters).",
@@ -8621,6 +8628,14 @@
     "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once."
   },
   "ui": {
+    "behaviour_title": "Refresh and display",
+    "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
+    "poll_menu_seconds": "Menu counts and threads (seconds)",
+    "poll_presence_seconds": "Who is online (seconds)",
+    "poll_data_hub_seconds": "Data hub badge (seconds)",
+    "records_recent_max": "Recent records remembered per screen",
+    "charts_tones": "Chart and timeline colours",
+    "charts_tone_n": "Colour {{n}}",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
