@@ -28,6 +28,7 @@ export type StatusUpdate = S['StatusUpdate'];
 export type StatusUpdateInput = S['StatusUpdateInput'];
 export type StatusHealth = S['StatusHealth'];
 export type RegionHealth = S['RegionHealth'];
+export type SiteWeeklyStatusDraft = S['SiteWeeklyStatusDraft'];
 export type RegionHealthBoard = S['RegionHealthBoard'];
 export type TransitionResult = S['TransitionResult'];
 export type Page<T> = { items: T[]; page: S['PageInfo'] };

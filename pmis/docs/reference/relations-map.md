@@ -4,6 +4,8 @@ Status: reference, generated from the database on 2026-11-26 (all migrations up 
 Where a link is missing or typed by hand, section 4 lists it as a proposal (the owner principle: registers feed each other, settings are editable, a value is typed once).
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
 
+2026-11-28 (0.15.802): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
+
 ## 1. Two kinds of link
 
 1. **Foreign keys.** A real `REFERENCES` constraint (appendix, section 5: 300 of them). The database refuses a dangling id.

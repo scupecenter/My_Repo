@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] B5 Weekly site status draft
 
-Status: spec only in this draft PR; the build follows on this branch.
+Status: built on this branch (contract 0.15.802). API `GET /sites/{site_id}/weekly-status-draft`; Site page panel `SiteWeeklyDraft`. No migration: the draft is computed, nothing is stored.
 
 ## Agreed requirements
 A weekly status draft per site, assembled from the current milestone, percent done, open issues and the stopped-at map. It is a draft only: the engineer edits it before it is used or sent; nothing is auto-sent.

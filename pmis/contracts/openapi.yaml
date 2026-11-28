@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.802 (2026-11-28): the weekly site status draft (item B5 of the A/B review; owner approval 2026-11-26, build ordered 2026-11-28). Additive. New `GET /sites/{site_id}/weekly-status-draft` (`getSiteWeeklyStatusDraft`): a weekly status DRAFT for one site, assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open issues and the computed stopped-at row of 0.15.87, with the assembled text in English and Arabic. Read only; the regions of the `sites` view right, as for `GET /status-updates`. A draft only: nothing is stored and nothing is sent; the engineer edits the text before any use. No table, no permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
@@ -18672,6 +18673,23 @@ paths:
               schema: {$ref: '#/components/schemas/RegionHealthBoard'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /sites/{site_id}/weekly-status-draft:
+    get:
+      tags: [status-updates]
+      operationId: getSiteWeeklyStatusDraft
+      summary: Weekly status draft of one site, assembled from current data (0.15.802, B5)
+      description: 'Assembles the draft from the current and next milestone, the task progress, the open issues and the computed stopped-at row (0.15.87), with the text in English and Arabic. Read only: nothing is stored and nothing is sent; the engineer edits the text before any use. Needs `view` on `sites` in the region of the site; 404 for a site the caller may not see (B3).'
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The assembled draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteWeeklyStatusDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /status-updates/{update_id}:
     parameters:
     - {name: update_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -30672,6 +30690,66 @@ components:
       properties:
         week_start: {type: string, format: date, description: 'The Sunday that opens the current working week.'}
         items: {type: array, items: {$ref: '#/components/schemas/RegionHealth'}}
+    SiteWeeklyStatusDraft:
+      description: '0.15.802 (B5): the assembled weekly status draft of one site. A draft only: nothing is stored or sent.'
+      type: object
+      required: [site, week_start, week_end, milestone_current, milestone_next, progress, open_issues, stopped_at, text_en, text_ar]
+      properties:
+        site:
+          type: object
+          required: [id, site_code, name, name_ar, region_id]
+          properties:
+            id: {type: string, format: uuid}
+            site_code: {type: string}
+            name: {type: string}
+            name_ar: {type: [string, 'null']}
+            region_id: {type: integer, minimum: 1, maximum: 7}
+        week_start: {type: string, format: date, description: 'The Sunday that opens the current working week.'}
+        week_end: {type: string, format: date}
+        milestone_current: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftMilestone'}, {type: 'null'}]}
+        milestone_next: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftMilestone'}, {type: 'null'}]}
+        progress:
+          type: object
+          required: [done_tasks, total_tasks, progress_pct]
+          properties:
+            done_tasks: {type: integer, description: 'Approved tasks that count toward the milestones.'}
+            total_tasks: {type: integer, description: 'Applicable tasks that count toward the milestones.'}
+            progress_pct: {type: [number, 'null'], description: 'done over total, one decimal; null while nothing is applicable.'}
+        open_issues: {type: array, items: {$ref: '#/components/schemas/SiteWeeklyDraftIssue'}}
+        stopped_at: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftStopped'}, {type: 'null'}], description: 'The computed stopped-at row of the site (0.15.87), null when the site is not stopped.'}
+        text_en: {type: string, description: 'The assembled draft text in English, marked DRAFT; the engineer edits it before any use.'}
+        text_ar: {type: string, description: 'The assembled draft text in Arabic, marked as a draft.'}
+    SiteWeeklyDraftMilestone:
+      type: object
+      required: [code, name_en, name_ar, stream_code]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        stream_code: {type: [string, 'null']}
+    SiteWeeklyDraftIssue:
+      type: object
+      required: [id, title, status, raised_date, age_days, owner]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [open, in_progress]}
+        raised_date: {type: string, format: date}
+        age_days: {type: integer, description: 'Calendar days since the issue was raised.'}
+        owner: {type: [string, 'null'], description: 'The owner name or free-text owner.'}
+    SiteWeeklyDraftStopped:
+      type: object
+      required: [task_code, task_name_en, task_name_ar, stage_name, why, working_days_elapsed, category, blocker_reason, open_blocking_tasks]
+      properties:
+        task_code: {type: string}
+        task_name_en: {type: string}
+        task_name_ar: {type: [string, 'null']}
+        stage_name: {type: [string, 'null']}
+        why: {type: string, enum: [late, rejected, suspended]}
+        working_days_elapsed: {type: [integer, 'null']}
+        category: {type: string}
+        blocker_reason: {type: [string, 'null']}
+        open_blocking_tasks: {type: integer}
     NotificationPreference:
       type: object
       required: [kind, in_app, email]
