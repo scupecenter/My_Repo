@@ -3414,6 +3414,15 @@
     "missing_hint": "No update posted for this week yet."
   },
   "dash": {
+    "activity": {
+      "title": "Activity per day",
+      "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
+      "deliveries": "Deliveries",
+      "approvals": "Approvals",
+      "issues": "Issues",
+      "empty": "No activity data you can see.",
+      "label": "Heat calendar of the activity per day"
+    },
     "charts": {
       "treemap_title": "Sites by region and status",
       "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",

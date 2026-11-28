@@ -361,6 +361,8 @@ describe('hybrid mode list', () => {
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       // contract 0.14.5: the site map of the dashboard (OV-12)
       'GET /dashboard/site-map',
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      'GET /dashboard/activity-calendar',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu

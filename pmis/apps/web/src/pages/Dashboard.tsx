@@ -1,3 +1,4 @@
+import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
@@ -1545,6 +1546,7 @@ export function Dashboard() {
                 </>
               ),
 
+              activity_calendar: <ActivityCalendarCard />,
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
 
