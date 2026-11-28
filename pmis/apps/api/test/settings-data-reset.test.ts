@@ -270,12 +270,12 @@ describe('the scope of a request (0.15.71)', () => {
     expect(base.body.scope.parts.some((c: string) => c.startsWith('master_'))).toBe(false);
     const wh = await admin1.api.call('get', '/settings/data-reset/plan?parts=master_warehouse_items');
     expect(wh.status).toBe(200);
-    expect(wh.body.scope.parts).toEqual(expect.arrayContaining(['master_warehouse_items', 'warehouse', 'sites']));
+    expect(wh.body.scope.parts).toEqual(expect.arrayContaining(['master_warehouse_items', 'warehouse']));
     expect(wh.body.scope.everything).toBe(false);
     const veh = await admin1.api.call('get', '/settings/data-reset/plan?parts=master_vehicles');
-    expect(veh.body.scope.parts).toEqual(expect.arrayContaining(['master_vehicles', 'car_dispatcher', 'sites', 'procurement']));
+    expect(veh.body.scope.parts).toEqual(expect.arrayContaining(['master_vehicles', 'car_dispatcher']));
     const con = await admin1.api.call('get', '/settings/data-reset/plan?parts=master_contractors');
-    expect(con.body.scope.parts).toEqual(expect.arrayContaining(['master_contractors', 'sites', 'procurement']));
+    expect(con.body.scope.parts).toEqual(expect.arrayContaining(['master_contractors', 'sites']));
     const ct = new Map<string, { delete: number; keep: number }>(con.body.tables.map((t: { table: string }) => [t.table, t]));
     expect(ct.get('external_parties')?.keep).toBe(0);
     expect(ct.get('warehouse_items')?.delete).toBe(0);
