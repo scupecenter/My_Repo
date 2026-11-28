@@ -31,3 +31,38 @@ export const useTopUp = (id: string) => {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'financial_advances'] }),
   });
 };
+
+/** 0.15.803 (migration 0817): the field trip request - a vehicle and/or an advance from any plan step or visit. */
+export type TripRequest = {
+  site_id: string;
+  task_id?: string | null;
+  engineer_user_ids: string[];
+  from_date: string;
+  to_date: string;
+  vehicle: boolean;
+  advance: boolean;
+  reason: TripReason;
+  note?: string | null;
+};
+export type TripReason = 'installation' | 'handover' | 'inspection' | 'warranty' | 'surprise' | 'theft' | 'other';
+export type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; existing: { kind: string; engineer: string }[] };
+export type TripOpenItem = { kind: 'advance' | 'booking'; entity_id: string; label: string; state: string; amount: number | null };
+
+export const useRequestTrip = () => {
+  const qc = useQueryClient();
+  return useMutation<TripResult, ApiError, TripRequest>({
+    mutationFn: (body) => api.post('/field-trips', { body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['register-records', 'car_dispatcher'] });
+      void qc.invalidateQueries({ queryKey: ['register-records', 'financial_advances'] });
+      void qc.invalidateQueries({ queryKey: ['field-trip-open'] });
+    },
+  });
+};
+
+/** What is already open for one engineer at one site (the extend-instead prompt). */
+export const useTripOpen = (siteId: string | null, engineerId: string | null) =>
+  useQuery({
+    queryKey: ['field-trip-open', siteId, engineerId], enabled: !!siteId && !!engineerId,
+    queryFn: () => api.get<{ items: TripOpenItem[] }>('/field-trips/open', { query: { site_id: siteId, engineer_user_id: engineerId } }).then((r) => r.items),
+  });
