@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos } from '@/lib/gantt';
+import { loadPref, savePref } from '@/lib/localPref';
 
 type SiteDetail = components['schemas']['SiteDetail'];
+
+const BARS_KEY = 'pmis.site.gantt.bars';
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
 export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
   const { t, i18n } = useTranslation();
+  // per-viewer choice, remembered: bars with the duration of each stage (default) or the dates only
+  const [bars, setBars] = useState<boolean>(() => loadPref<boolean>(BARS_KEY, true));
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   if (!m) return null;
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
@@ -22,6 +28,10 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         {conflicts > 0 && <span className="ms-2 rounded bg-late/10 px-1.5 py-0.5 text-xs font-normal text-late" data-testid="gantt-conflicts">{t('gantt.conflicts', { count: conflicts })}</span>}
       </summary>
       <p className="mb-2 mt-1 text-xs text-mute">{t('gantt.legend')}</p>
+      <label className="mb-2 inline-flex items-center gap-1.5 text-xs">
+        <input type="checkbox" className="accent-[var(--accent)]" checked={bars} onChange={(e) => { setBars(e.target.checked); savePref(BARS_KEY, e.target.checked); }} data-testid="gantt-bars-toggle" />
+        {t('gantt.bars')}
+      </label>
       <div className="relative">
         <ul className="space-y-1">
           {m.rows.map((r) => {
@@ -40,6 +50,13 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                       className={`absolute top-1/2 h-0.5 -translate-y-1/2 ${dep.conflict ? 'bg-late' : 'bg-accent/40'}`}
                       style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                     />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && (
+                    <span data-testid={`gantt-bar-${r.code}`} title={t('gantt.bar_days', { count: r.bar.days })} className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded bg-accent/25"
+                      style={{ left: `${pos(m, r.bar.from)}%`, width: `${pos(m, r.bar.to) - pos(m, r.bar.from)}%` }} />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && (
+                    <span aria-hidden className="absolute top-1/2 z-10 -translate-y-1/2 ps-1 text-[10px] text-mute" style={{ left: `${pos(m, r.bar.to)}%` }}>{t('gantt.bar_days_short', { count: r.bar.days })}</span>
                   )}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}

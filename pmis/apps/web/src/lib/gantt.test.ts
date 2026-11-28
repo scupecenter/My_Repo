@@ -34,3 +34,12 @@ describe('buildGantt dependencies and today', () => {
     expect(buildGantt([n('A', 'done', undefined, undefined, '2026-02-10')])!.today).toBeNull();
   });
 });
+
+describe('buildGantt stage bars', () => {
+  it('measures a stage from the one before it, and leaves the first and an out-of-order one without a bar', () => {
+    const m = buildGantt([n('A', 'done', undefined, undefined, '2026-02-10'), n('B', 'planned', undefined, '2026-03-02'), n('C', 'planned', undefined, '2026-02-20')])!;
+    expect(m.rows[0]!.bar).toBeNull();
+    expect(m.rows[1]!.bar).toMatchObject({ days: 20 });
+    expect(m.rows[2]!.bar).toBeNull();
+  });
+});
