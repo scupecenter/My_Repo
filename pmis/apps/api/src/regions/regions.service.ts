@@ -10,7 +10,7 @@ export interface RegionDto {
   visible: boolean;
 }
 
-/** The contract's region codes by id (RegionId: 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha). */
+/** The contract's display codes of the seven original regions; a region added in Lists (N-109) shows its own code. Hidden regions are not listed. */
 export const REGION_CODES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 
 @Injectable()
@@ -22,7 +22,7 @@ export class RegionsService {
    * otherwise the union of the regions of the active assignments (app_resolve_region_ids, ADR 0003).
    */
   async list(auth: AuthContext): Promise<{ items: RegionDto[] }> {
-    const rows = await this.db.tx.region.findMany({ orderBy: { id: 'asc' } });
+    const rows = await this.db.tx.region.findMany({ where: { is_active: true }, orderBy: [{ sort_order: 'asc' }, { id: 'asc' }] });
     let all = auth.state.isAdmin;
     const ids = new Set<number>();
     if (!all) {
