@@ -18,6 +18,7 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { OutboundSettings } from './OutboundSettings';
 import { useMe } from '@/api/hooks';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
@@ -61,6 +62,7 @@ import { LoginPageSettings } from './LoginPage';
 import { MediaSettingsScreen } from './MediaSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
+import { FieldPwaSettings } from './FieldPwaSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
@@ -80,11 +82,11 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', sections: [{ key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
-  { key: 'alerts', sections: [{ key: 'policy' }, { key: 'mail', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
+  { key: 'alerts', sections: [{ key: 'policy' }, { key: 'mail', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
   { key: 'security', sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'newdevice' }, { key: 'passkeys' }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'map' }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'access', sections: [] },
   { key: 'identity', sections: [] },
@@ -225,6 +227,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="interface" element={<InterfaceSettings />} />
           <Route path="data-hub" element={<DataHubSettings />} />
+          <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="finance-hub" element={<FinanceHubSettings />} />
         </Route>
@@ -232,6 +235,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
+          <Route path="outbound" element={<OutboundSettings />} />
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
