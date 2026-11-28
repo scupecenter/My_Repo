@@ -8627,6 +8627,11 @@
     "readonly": "Only a System Admin, or a person they delegated settings to for all regions, can change this.",
     "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once."
   },
+  "setmark": {
+    "changed": "Changed from default",
+    "reset": "Reset to default",
+    "reset_tip": "Reset this setting to its default"
+  },
   "ui": {
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
