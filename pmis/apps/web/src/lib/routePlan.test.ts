@@ -14,7 +14,7 @@ describe('route planner rules (N-081)', () => {
     const a = st('A', 0, 0), b = st('B', 0, 3), c = st('C', 0, 1), d = st('D', 0, 2), x = st('X', null, null);
     expect(nearestOrder([a, b, c, d, x]).map((s) => s.id)).toEqual(['A', 'C', 'D', 'B', 'X']);
     expect(nearestOrder([a, b]).map((s) => s.id)).toEqual(['A', 'B']);
-    expect(routeKm([a, c, d, b, x])).toBeCloseTo(km(a, b), 0);
+    expect(routeKm([a, c, d, b, x])).toBeCloseTo(km({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 3 }), 0);
   });
 
   it('moves a stop and stops at the ends', () => {
