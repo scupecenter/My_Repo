@@ -156,6 +156,8 @@ import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
+import { DataQualityController } from './data-quality/data-quality.controller';
+import { DataQualityService } from './data-quality/data-quality.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
@@ -268,6 +270,7 @@ DashboardController, DashboardSharesController, DashboardSettingsController, Goa
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
+      DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ForecastMethodController, // 0.15.474 (own line)
@@ -307,6 +310,7 @@ DashboardService, DashboardSharesService, DashboardSettingsService, GoalsService
       PartialCreditService, // 0.15.269 progress standards
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
+      DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ForecastMethodService, // 0.15.474 (own line)
