@@ -227,6 +227,8 @@ import { MappingService } from './master-import/mapping.service';
 import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
 import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
+import { CompanyScoreController } from './contractors/company-score.controller';
+import { CompanyScoreService } from './contractors/company-score.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
@@ -269,6 +271,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
+      CompanyScoreController,
       PresenceController,
       SavedViewsController,
       SearchController, // 0.15.17 (F4)
@@ -305,6 +308,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       MasterImportService, MappingService,
       ContractorsService,
       ContractorPerformanceService,
+      CompanyScoreService,
       SavedViewsService, FilterCatalogService,
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34

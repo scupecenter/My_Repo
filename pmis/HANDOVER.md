@@ -107,3 +107,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- Company score (K5, 0820): computed on read, nothing typed. `GET /reports/company-score`, `GET /companies/{id}/score`, `GET/PUT /settings/company-score` (weights, bound, delay ceiling, start grace, cost ceiling), `POST /companies/{id}/score/adjustment` (bounded, reason). Factors: SLA tasks (schedule, delays), penalty rate and PO value (cost of delay), access permit to first start (responsiveness), plus the contractor performance numbers. Spec: `docs/plans/specs/k5-company-score-engine.md`.
