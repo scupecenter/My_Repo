@@ -44,6 +44,7 @@ import {
   signed,
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
+import { PsDetailTable } from "./dashboardPsTable";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1999,6 +2000,13 @@ export function Dashboard() {
                       )}
                     </Card>
                   </div>
+                </>
+              ),
+
+              ps_detail: (
+                <>
+                  {/* 0.15.366: the compact A1..A8 table, the items of each heading hidden until opened */}
+                  <PsDetailTable activities={ps?.activities} />
                 </>
               ),
 
