@@ -49,6 +49,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
+| Field trip booking (Car Dispatcher) / advance (Financial Advances) | The site and the origin plan step | register link (0817) | `field_trip_ref`, `visit_reason`, `origin_task_code`, `site_id` (the booking keeps it in `data`, the advance on the record) | derived, written by `field_trip_request()` |
+| Assignment letter slot | The trip's booking and the site's Documents tab | document slot (0817) | `register_entity_id` = the booking entity, `site_id` on the slot itself (dispatcher records are global) | derived, claimed for the site by `field_trip_request()` |
+| Plan-row request dots | The trip's booking / advance / letter slot | read door (0817) | `field_trip_status(site_id)`; escalation `field_trip_escalate(record)` one matrix level up | derived |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |
 | Quality inspection | Snag | foreign key (0182, `_idfk`, ON DELETE SET NULL) | `quality_inspections.snag_id` | not checked in the catalogue |
 | Car dispatcher, Financial advances | Procurement order | register link | `procurement_record_id` | typed (text) |
@@ -164,3 +167,4 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+

@@ -41,6 +41,7 @@ export type TripRequest = {
   to_date: string;
   vehicle: boolean;
   advance: boolean;
+  letter?: boolean;
   reason: TripReason;
   note?: string | null;
 };
@@ -66,3 +67,23 @@ export const useTripOpen = (siteId: string | null, engineerId: string | null) =>
     queryKey: ['field-trip-open', siteId, engineerId], enabled: !!siteId && !!engineerId,
     queryFn: () => api.get<{ items: TripOpenItem[] }>('/field-trips/open', { query: { site_id: siteId, engineer_user_id: engineerId } }).then((r) => r.items),
   });
+
+/** The plan-row request dots (owner voice 2026-11-28): one status per request kind of a site - green done, yellow waiting, red late or rejected. */
+export type TripDotState = 'green' | 'yellow' | 'red';
+export type TripKindStatus = { record_id: string; state: TripDotState; holder: string | null; engineer: string | null };
+export type TripStatus = { vehicle: TripKindStatus | null; advance: TripKindStatus | null; letter: TripKindStatus | null };
+
+export const useTripStatus = (siteId: string | null) =>
+  useQuery({
+    queryKey: ['field-trip-status', siteId], enabled: !!siteId,
+    queryFn: () => api.get<TripStatus>('/field-trips/status', { query: { site_id: siteId } }),
+  });
+
+/** The assigned engineer or the requester escalates a waiting request to the register's entry holders. */
+export const useEscalateTrip = () => {
+  const qc = useQueryClient();
+  return useMutation<{ notified: number; message: string }, ApiError, { record_id: string; note?: string; recipient_user_id?: string }>({
+    mutationFn: (body) => api.post('/field-trips/escalate', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['field-trip-status'] }),
+  });
+};

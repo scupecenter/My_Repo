@@ -97,7 +97,20 @@
 @media print {
   body { background: #fff !important; }
   [data-testid="page-dashboard"] { font-size: 10pt; }
+  /* 0817 (0.15.803): the assignment letter prints alone — the sheet shows, everything else hides (the print action sets data-print-letter on the body) */
+  body[data-print-letter='1'] * { visibility: hidden !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'], body[data-print-letter='1'] [data-letter-sheet='1'] * { visibility: visible !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'] { position: absolute !important; inset-inline-start: 0; top: 0; width: 100%; display: block !important; }
 }
+.trip-letter { color: #111; font-size: 11pt; line-height: 1.4; }
+.trip-letter h1 { font-size: 16pt; font-weight: 700; margin: 0 0 4mm; text-align: center; }
+.trip-letter dl { display: grid; grid-template-columns: 50mm 1fr; column-gap: 4mm; row-gap: 1.6mm; margin: 0 0 4mm; }
+.trip-letter .trip-letter-row { display: contents; }
+.trip-letter dt { color: #444; }
+.trip-letter dd { margin: 0; }
+.trip-letter .trip-letter-body { margin: 0 0 5mm; }
+.trip-letter .trip-letter-fill { border-bottom: 1px solid #666; min-height: 6mm; }
+.trip-letter .trip-letter-footer { margin-top: 8mm; padding-top: 1.5mm; border-top: 1px solid #999; font-size: 8.5pt; color: #444; }
 
 /* 0185 (owner request 2026-11-26): the signed-out pages — a calm telecom backdrop, soft entry motion and the announcement.
    Motion runs only when the admin switch is on (data-anim='1') AND the visitor allows motion (prefers-reduced-motion: no-preference). */
