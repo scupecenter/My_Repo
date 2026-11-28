@@ -47,6 +47,12 @@ export function Shell() {
   return <UnsavedGuardProvider><ShellFrame /></UnsavedGuardProvider>;
 }
 
+function RouteAnnouncer() {
+  const { t } = useTranslation();
+  const loc = useLocation();
+  return <span className="sr-only" role="status" aria-live="polite" data-testid="route-announcer"><span key={loc.pathname}>{`${t('a11y.page_loaded')}: ${loc.pathname}`}</span></span>;
+}
+
 function ShellFrame() {
   const { t } = useTranslation();
   const me = useMe(true);
@@ -217,6 +223,7 @@ function ShellFrame() {
   return (
     <div className="flex min-h-screen">
       {auto && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
+      <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
@@ -282,8 +289,9 @@ function ShellFrame() {
           </Popover.Root>
         </header>
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
+        <RouteAnnouncer />
         <AutoHints />
-        <main className="p-6"><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
       </div>
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
