@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
+import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -26,6 +27,7 @@ export function InterfaceSettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
+  const [gadgets, setGadgets] = useNavGadgets();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
@@ -131,6 +133,17 @@ export function InterfaceSettings() {
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-gadgets">
+        <div>
+          <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.gadgets_note')}</p>
+        </div>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {NAV_GADGET_KEYS.map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.gadget_${k}_hint`)}><input type="checkbox" data-testid={`ui-gadget-${k}`} checked={gadgets[k]} onChange={(e) => setGadgets({ [k]: e.target.checked })} />{t(`ui.gadget_${k}`)}</label>
+          ))}
+        </div>
       </section>
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
