@@ -316,7 +316,9 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
+    - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
     - 0.15.368 (2026-11-27): the dashboard phase quick filter and the Project Status group-by phase (owner decision 2026-11-27, phase scope item 1; spec `docs/spec/dashboard-phase-filter-group-by.md`). Additive and read only. (1) `GET /dashboard`, `GET /dashboard/ops`, `GET /dashboard/extras`, `GET /dashboard/export` and `GET /project-status` accept `project_phase`, a comma-separated list of 1 to 24 values of `sites.project_phase` (each 1 to 60 characters, 422 otherwise): it keeps only the sites of those phases, narrowing like the filter tree and `region_id` and never widening anyone's data; a section row that belongs to no site (a global change request or meeting action) counts only when no phase filter is given. `DashboardFilters` gains `phases`, the distinct phase values of the sites the caller can see. (2) `GET /project-status` `group_by` gains `phase`: `rows` holds one entry per phase (`key` and `label` the phase value), computed by the same engine run once per phase site set; sites without a phase are in no row. No migration, no grant, role or permission change.
+    - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -7390,6 +7392,54 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/site-merge/preview:
+    get:
+      tags: [settings]
+      operationId: getSiteMergePreview
+      summary: Preview the merge of a duplicate site into the site that stays (read only)
+      description: 0.15.823 (migration 0823, extra item 6). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, and the conflicts (`same_site`, `different_region`, `different_workflow`, `keep_hidden`, `duplicate_already_hidden`, `both_have_row`, `candidate_no_collision`, `choice_needed`, `unknown_site`).
+      parameters:
+      - {name: keep, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: duplicate, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: resolutions, in: query, required: false, description: 'JSON array of {table, key, choice} for the rows both sites have (choice keep, duplicate, progress, newest).', schema: {type: string}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/site-merge:
+    post:
+      tags: [settings]
+      operationId: mergeSites
+      summary: Merge a duplicate site into the site that stays (reason, audited)
+      description: |
+        0.15.823. System Admin. Moves the records of the duplicate to the site that stays in one transaction, hides the duplicate (`merged_into_site_id`), and writes the counts to the audit log (`site_merge`). Tasks, document slots and baseline entries move too; where both sites hold the same task or milestone the default winner is the row with progress and, when both have progress, the admin picks per row (`resolutions`). The losing row is never deleted (it stays on, or is swapped to, the hidden duplicate). The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+      x-db-path: admin_merge_sites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keep, duplicate, reason]
+              properties:
+                keep: {type: string, format: uuid}
+                duplicate: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                resolutions: {type: array, items: {$ref: '#/components/schemas/SiteMergeChoice'}}
+      responses:
+        '200':
+          description: Merged.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteMergeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/register-links:
     get:
       tags: [settings]
@@ -21281,6 +21331,72 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SiteMergeSite:
+      type: object
+      required: [id, site_code, name, region_id]
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        region_id: {type: integer}
+    SiteMergeCount:
+      type: object
+      required: [table, rows]
+      properties:
+        table: {type: string}
+        rows: {type: integer}
+    SiteMergeChoice:
+      type: object
+      required: [table, key, choice]
+      properties:
+        table: {type: string, enum: [task_instances, baseline_entries]}
+        key: {type: string}
+        choice: {type: string, enum: [keep, duplicate, progress, newest]}
+    SiteMergeClash:
+      type: object
+      required: [table, key, label, keep_state, duplicate_state, keep_progress, duplicate_progress, method, needs_choice]
+      properties:
+        table: {type: string, enum: [task_instances, baseline_entries]}
+        key: {type: string}
+        label: {type: string}
+        keep_row: {type: string, format: uuid}
+        duplicate_row: {type: string, format: uuid}
+        keep_state: {type: string}
+        duplicate_state: {type: string}
+        keep_progress: {type: boolean}
+        duplicate_progress: {type: boolean}
+        method: {type: string, enum: [keep, duplicate, progress, newest]}
+        winner: {type: [string, 'null'], enum: [keep, duplicate, null]}
+        needs_choice: {type: boolean}
+    SiteMergePreview:
+      type: object
+      required: [ok, conflicts]
+      properties:
+        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/SiteMergeSite'}
+        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
+        moves: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string}
+              table: {type: string}
+              rows: {type: integer}
+    SiteMergeResult:
+      type: object
+      required: [ok, keep, duplicate, moved, stays]
+      properties:
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/SiteMergeSite'}
+        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
+        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
+        moved: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
     RecordTemplateValue:
       oneOf:
         - {type: string, maxLength: 2000}
@@ -29231,7 +29347,7 @@ components:
     DashboardOpsFinance:
       type: object
       description: "0.15.206 (item 9): the restricted financial summary. Only for a configured reader (setting dashboard.finance_readers); never in an export or a share link. Invoice ages are not included: no invoice data exists."
-      required: [available, advances, amounts, open_aging, achievement]
+      required: [available, advances, amounts, open_aging, invoices, achievement]
       properties:
         available: {type: boolean, description: "False unless the card is switched on, the caller holds a listed role and has the financial advances view; every figure is then null."}
         advances:
@@ -29253,6 +29369,14 @@ components:
           anyOf:
                 - $ref: '#/components/schemas/DashboardOpsAging'
                 - type: 'null'
+        invoices:
+          type: [object, 'null']
+          description: "0.15.540: ages of the open invoices (state not Paid or Cancelled) from the invoices register; null when it has no approved records."
+          required: [open, overdue, aging]
+          properties:
+            open: {type: integer, description: "Invoices not yet Paid or Cancelled."}
+            overdue: {type: integer, description: "Open invoices whose due date is before today."}
+            aging: {$ref: '#/components/schemas/DashboardOpsAging'}
         achievement:
           type: [object, 'null']
           required: [assignments, completed, completion_pct, disbursed_on_completed, disbursed_on_open_work]

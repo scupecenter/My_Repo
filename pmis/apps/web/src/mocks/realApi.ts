@@ -574,6 +574,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/registers/:key/columns/:field/lock'],
   ['get', '/search'],
   ['post', '/search/site-ids'],
+  ['get', '/settings/site-merge/preview'],
+  ['post', '/settings/site-merge'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
