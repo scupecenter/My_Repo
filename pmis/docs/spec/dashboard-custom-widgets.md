@@ -1,7 +1,7 @@
 # Dashboard: Add-widget picker and custom metric widget
 
-Status: SPEC (draft PR, build follows in the same PR). Product: Telecom Site Delivery Workspace.
-Source: the owner's request of 2026-11-28 13:53 (relayed by Main). Non-AI, additive, reuse only.
+Status: built in this PR (contract 0.15.594). Product: Telecom Site Delivery Workspace.
+Non-AI, additive, reuse only.
 
 ## What it does
 1. Settings > Dashboard gets an "Add widget" dropdown per tab. It lists every card of the existing card catalogue that is not yet shown or hidden on that tab, plus "Custom metric...". Choosing a catalogue card adds it to the tab layout. No second catalogue: the list is `dashboard_settings_catalogue() -> 'cards'` minus the tab's `order` and `hidden`.
@@ -27,3 +27,9 @@ Source: the owner's request of 2026-11-28 13:53 (relayed by Main). Non-AI, addit
 
 ## Out of scope
 AI suggestions, new data sources outside registers, cross-register joins.
+
+## As built
+- Settings > Dashboard: each tab has an Add widget list (cards the tab hides, and Custom metric...). A panel lists the custom widgets with Remove. Saving needs a reason (audited `custom_widgets_update`).
+- A new widget appears on every tab until hidden there, like any new card.
+- The card shows the number, the matching and total counts, and a bar or donut by state when chosen. If the register is off, the viewer has no access or a date field is hidden, the card says so.
+- Tests: `apps/api/test/custom-widgets.test.ts`, `apps/web/src/pages/dashboardCustomWidgets.test.tsx`.
