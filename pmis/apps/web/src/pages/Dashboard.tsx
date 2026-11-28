@@ -1,3 +1,4 @@
+import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
@@ -14,6 +15,7 @@ import {
   useDashboard,
   useDashboardExtras,
   useDashboardOps,
+  useSparklines,
   useProjectStatusByPhase,
   useProjectStatusSnapshots,
   type Dashboard as Dash,
@@ -589,6 +591,7 @@ export function Dashboard() {
   const d = dash.data;
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
@@ -1598,6 +1601,7 @@ export function Dashboard() {
                         >
                           {pct(ps?.progress_pct)}
                         </span>
+                        <Sparkline points={sparks.data?.project ?? undefined} testid="dash-spark-project" />
                         <span
                           className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
                           data-testid="dash-planned"
@@ -2742,6 +2746,7 @@ export function Dashboard() {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
+                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                                 </div>
                               </td>
                               <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
