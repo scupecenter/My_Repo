@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import { RowActions } from './RowActions';
+import { setExtra } from '@/lib/uiExtras';
 
 function Grid({ onOpen, onEdit, onNew }: { onOpen: (n: string) => void; onEdit: () => void; onNew: () => void }) {
   return (
@@ -44,4 +45,24 @@ describe('N-071 row key set', () => {
     await u.keyboard('e');
     expect(edit).toHaveBeenCalledTimes(1);
   });
+
+  it('with the switch "peek_keys" off the extra keys and the peek do nothing, J and K still move', async () => {
+    const u = userEvent.setup();
+    const open = vi.fn(), edit = vi.fn(), add = vi.fn();
+    setExtra('peek_keys', false);
+    try {
+      render(<Grid onOpen={open} onEdit={edit} onNew={add} />);
+      await u.keyboard('j');
+      expect(screen.getByTestId('r-a')).toHaveFocus();
+      await u.keyboard('x');
+      expect(screen.getByLabelText('sel-a')).not.toBeChecked();
+      await u.keyboard('e');
+      await u.keyboard(' ');
+      await u.keyboard('n');
+      expect(edit).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('row-peek')).toBeNull();
+    } finally { setExtra('peek_keys', true); }
+  });
 });
+

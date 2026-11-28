@@ -6,3 +6,5 @@
 - Grids mark an edit control with `data-row-edit` (or a test id ending in `-edit`) and the add control with `data-row-new` (or `-new` / `-add`).
 - No setting: the keys follow the existing J/K behaviour, which is also always on.
 - Tests: `components/RowKeys.test.tsx`.
+
+**Switch:** Settings > Screens > Interface > "On this device" > "Row keys and row peek" (`peek_keys`, on by default, per browser). Off turns off Enter, X, E, N, Space and the peek card; J and K keep working.

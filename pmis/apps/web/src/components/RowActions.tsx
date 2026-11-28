@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getExtra } from '@/lib/uiExtras';
 import { isTyping } from '@/lib/shortcuts';
 import { newControl, rowControl, rowFrom, rowKeyOf, rowPeek, rowsOf, rowText, stepRow } from '@/lib/rowNav';
 
@@ -23,6 +24,7 @@ export function RowActions() {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
       if (k !== 'j' && k !== 'k') {
+        if (!getExtra('peek_keys')) return;
         const rk = rowKeyOf(e);
         const cur = rowFrom(document.activeElement);
         if (rk === 'n') { const c = newControl(); if (c) { e.preventDefault(); c.click(); } return; }
@@ -57,6 +59,7 @@ export function RowActions() {
     let timer = 0;
     const onOver = (e: MouseEvent) => {
       window.clearTimeout(timer);
+      if (!getExtra('peek_keys')) { setPeek(null); return; }
       const row = rowFrom(e.target);
       if (!row) { setPeek(null); return; }
       timer = window.setTimeout(() => { const r = row.getBoundingClientRect(); setPeek({ x: r.left, y: r.bottom, items: rowPeek(row) }); }, 700);
