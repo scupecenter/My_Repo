@@ -122,6 +122,12 @@ export type RegisterLink = { field: string; target_register: string; target_reco
 export const useRegisterLinks = (key: string) =>
   useQuery({ queryKey: ['register-links', key], staleTime: 5 * 60_000, queryFn: () => api.get<{ items: RegisterLink[] }>(`/registers/${key}/links`).then((r) => r.items) });
 
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+export type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
+
 /** D60 follow-up: orphan counts per declared link (GET /registers/links/orphans, System Admin only). */
 export type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
 export const useRegisterLinkOrphans = (enabled = true) =>

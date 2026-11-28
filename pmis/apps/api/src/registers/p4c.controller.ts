@@ -80,6 +80,12 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L3: the link health of every declared link, with example records to fix (System Admin). */
+  @Get('links/health')
+  registerLinkHealth(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkHealth(auth);
+  }
+
   /** D60 follow-up: the orphan counts of every declared link, for the Settings links editor (System Admin). */
   @Get('links/orphans')
   registerLinkOrphans(@Auth() auth: AuthContext) {
