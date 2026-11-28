@@ -295,6 +295,10 @@ const opsView = () => ({
   items: OPS_CATALOGUE.map((c) => ({ ...c, value: opsLimits.stored[c.key] ?? c.default, is_default: !(c.key in opsLimits.stored) })),
   updated_at: opsLimits.updated_at, updated_by: opsLimits.updated_by, version: opsLimits.version, can_edit: isAdmin(),
 });
+/** 0.15.829: the training mode banner, in memory, off by default. */
+const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
+const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1293,6 +1297,25 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.312: operational limits
+  http.get(`${B}/settings/training-mode`, () => { const g = guard(); if (g) return g; const j = trainingView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/training-mode`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ on?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['on', 'text_en', 'text_ar', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.on !== 'boolean') errs.push({ path: '/on', code: 'required' });
+    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'too_long' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, training.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const en = String(b.text_en ?? '').trim(), ar = String(b.text_ar ?? '').trim();
+    if (training.on === b.on && training.text_en === en && training.text_ar === ar) return problem(409, 'invalid_transition', 'This is already the training mode in force.');
+    const v = viewer()!;
+    Object.assign(training, { on: b.on as boolean, text_en: en, text_ar: ar, version: training.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = trainingView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

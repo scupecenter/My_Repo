@@ -43,6 +43,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Register timeline view (V3) | `apps/web`, `lib/timeline`, `docs/plans/2026-11-27-layout-panel.md` | The Site Master timeline generalized to every date-bearing register: one row per filtered record, one marker per chosen date field, today line; read only, the row opens its record. No migration; view-only, no data links. |
 | Printable site sheet (item 13) | `apps/web`, `docs/plans/2026-11-28-site-sheet.md` | A "Print sheet" action on the site page prints a one-page site sheet EN/AR: identity, status, key dates, the people responsible and the open-work counts, read from the page's own loaded data. No migration, no contract change; a print-only stylesheet hides the app chrome. |
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
+| Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 

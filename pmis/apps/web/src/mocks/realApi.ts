@@ -462,6 +462,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
+  ['get', '/settings/training-mode'],
+  ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
