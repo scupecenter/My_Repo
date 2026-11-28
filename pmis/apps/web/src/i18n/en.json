@@ -2169,6 +2169,13 @@
     "diff_none": "No change from the saved grants.",
     "row_all": "All",
     "col_all": "Select the whole column:",
+    "preview_applies_one": "This change applies to {{count}} assignment. Look at it before you save.",
+    "preview_applies_other": "This change applies to {{count}} assignments. Look at it before you save.",
+    "preview_added": "Added:",
+    "preview_removed": "Removed:",
+    "preview_seen": "I looked at the change",
+    "preview_label": "Ask to look at a profile change before saving it when assignments use the profile",
+    "preview_note": "Shows what is added and removed and asks for a tick before the save. Saved in this browser.",
     "empty": "No profiles.",
     "action": {
       "view": "View",
