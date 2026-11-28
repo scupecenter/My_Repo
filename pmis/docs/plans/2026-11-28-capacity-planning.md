@@ -19,3 +19,7 @@ Region scope (`reportRegions` pattern), settings guard triggers, nav catalogue (
 ## Resource levelling suggestions (C-093, contract 0.15.868, no migration)
 
 Design to confirm with the owner. `GET /capacity/levelling` (optional `region_id`) is read only. It uses the same crews, skills, efforts, days per week and utilization as the plan. For each region and skill with a week above capacity it lists open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week (`apps/api/src/capacity/capacity-levelling.ts`, a pure function with its own test). Tasks with the most slack move first. Nothing is changed: the person sets the plan date on the task. The Capacity screen shows the list under the grid. No new setting, no new table, so the reset plan is untouched; rights are those of `GET /capacity/plan`.
+
+## Workload link (view-mode item 2, 2026-11-28, 0.15.731)
+
+The Workload screen (X5) weights its rows with the efforts of this plan: `GET /reports/workload` items and `no_holder` gain `days` (the open tasks summed by the person-days of their effort entries, one decimal) and `unestimated` (open tasks with no effort entry). Read through `capacity_plan_cfg()`: no new write path, no permission change, no migration. The web table gains a Load column with the heat-bar language and an unestimated chip, EN/AR. The weekly region/skill grid stays on the Capacity screen; per-person capacity and effort from history stay out.

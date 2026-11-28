@@ -73,6 +73,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (confirmed by the owner, 2026-11-29): clear full-width strip, top-bar pill, live-system wording, admin link to the switch; no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 
+| Workload load by capacity plan | `apps/api` insights, `apps/web` Workload, `docs/plans/2026-11-28-capacity-planning.md` | GET /reports/workload rows carry `days` (open tasks weighted by the capacity.plan effort entries) and `unestimated`; no migration, no permission change. |
+
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 
 ## 3. How to run what exists
