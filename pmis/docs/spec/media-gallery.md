@@ -32,3 +32,7 @@ Photos are picked with the checkbox on each card or row ("Select loaded" picks e
 - audited: `document_zip_start` and `document_zip_download` with entity `media_export`, the item count and size;
 - only the person who started a job can read it and download it (7 days);
 - a file that waits for the virus scan is left out and listed in the index with a note, like the document zip.
+
+## Failed downloads (N-011)
+
+A card or row download that fails shows an error notice (`media.download_failed`) instead of doing nothing. The same applies to the personal language and theme choice in the shell: if the server refuses to save it, a notice says it stays on this screen only (`common.pref_save_failed`).

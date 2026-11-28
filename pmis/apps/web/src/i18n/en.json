@@ -592,6 +592,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
     "date_hint": "Date as YYYY-MM-DD",
@@ -8890,6 +8891,7 @@
     "progress": "Progress"
   },
   "media": {
+    "download_failed": "The download failed. Try again.",
     "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
     "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
     "pick": "Select",
