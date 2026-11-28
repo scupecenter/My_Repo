@@ -57,7 +57,12 @@ export const searchHandlers = [
     const conflicts: { code: string }[] = [];
     if (k && d && k.id === d.id) conflicts.push({ code: 'same_site' });
     if (k && d && k.region_id !== d.region_id) conflicts.push({ code: 'different_region' });
-    return HttpResponse.json({ ok: conflicts.length === 0, keep: site(k), duplicate: site(d), moves: [{ table: 'register_records', rows: 12 }, { table: 'snags', rows: 3 }], stays: [{ table: 'task_instances', rows: 40 }], conflicts });
+    const res = JSON.parse(u.searchParams.get('resolutions') ?? '[]') as { table: string; key: string; choice: string }[];
+    const m = res.find((x) => x.table === 'task_instances' && x.key === 'def-12')?.choice ?? 'progress';
+    const needs = m === 'progress';
+    if (needs) conflicts.push({ code: 'choice_needed' });
+    const clashes = [{ table: 'task_instances', key: 'def-12', label: 'T12 Site survey', keep_state: 'approved', duplicate_state: 'in_review', keep_progress: true, duplicate_progress: true, method: m, winner: needs ? null : m === 'duplicate' ? 'duplicate' : 'keep', needs_choice: needs }];
+    return HttpResponse.json({ ok: conflicts.length === 0, keep: site(k), duplicate: site(d), moves: [{ table: 'register_records', rows: 12 }, { table: 'snags', rows: 3 }, { table: 'task_instances', rows: 40 }], stays: [], clashes, conflicts });
   }),
   http.post(`${B}/settings/site-merge`, async ({ request }) => {
     const b = (await request.json()) as { keep: string; duplicate: string; reason?: string };

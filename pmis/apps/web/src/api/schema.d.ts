@@ -4683,7 +4683,7 @@ export interface paths {
         };
         /**
          * Preview the merge of a duplicate site into the site that stays (read only)
-         * @description 0.15.803 (migration 0821, extra item 6). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, and the conflicts (`same_site`, `different_region`, `keep_hidden`, `duplicate_already_hidden`, `both_have_row`, `candidate_no_collision`, `unknown_site`).
+         * @description 0.15.823 (migration 0823, extra item 6). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, and the conflicts (`same_site`, `different_region`, `different_workflow`, `keep_hidden`, `duplicate_already_hidden`, `both_have_row`, `candidate_no_collision`, `choice_needed`, `unknown_site`).
          */
         get: operations["getSiteMergePreview"];
         put?: never;
@@ -4705,7 +4705,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a duplicate site into the site that stays (reason, audited)
-         * @description 0.15.803. System Admin. Moves the records of the duplicate to the site that stays in one transaction, hides the duplicate (`merged_into_site_id`), and writes the counts to the audit log (`site_merge`). Nothing is deleted; the audit log is not rewritten; tasks, gates and documents stay on the hidden duplicate. Refused with 422 `merge_refused` when the preview has a conflict.
+         * @description 0.15.823. System Admin. Moves the records of the duplicate to the site that stays in one transaction, hides the duplicate (`merged_into_site_id`), and writes the counts to the audit log (`site_merge`). Tasks, document slots and baseline entries move too; where both sites hold the same task or milestone the default winner is the row with progress and, when both have progress, the admin picks per row (`resolutions`). The losing row is never deleted (it stays on, or is swapped to, the hidden duplicate). The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
          */
         post: operations["mergeSites"];
         delete?: never;
@@ -13080,7 +13080,34 @@ export interface components {
             table: string;
             rows: number;
         };
+        SiteMergeChoice: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            /** @enum {string} */
+            choice: "keep" | "duplicate" | "progress" | "newest";
+        };
+        SiteMergeClash: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            label: string;
+            /** Format: uuid */
+            keep_row?: string;
+            /** Format: uuid */
+            duplicate_row?: string;
+            keep_state: string;
+            duplicate_state: string;
+            keep_progress: boolean;
+            duplicate_progress: boolean;
+            /** @enum {string} */
+            method: "keep" | "duplicate" | "progress" | "newest";
+            /** @enum {string|null} */
+            winner?: "keep" | "duplicate" | null;
+            needs_choice: boolean;
+        };
         SiteMergePreview: {
+            clashes?: components["schemas"]["SiteMergeClash"][];
             ok: boolean;
             keep?: components["schemas"]["SiteMergeSite"];
             duplicate?: components["schemas"]["SiteMergeSite"];
@@ -13096,6 +13123,7 @@ export interface components {
             ok: boolean;
             keep: components["schemas"]["SiteMergeSite"];
             duplicate: components["schemas"]["SiteMergeSite"];
+            clashes?: components["schemas"]["SiteMergeClash"][];
             moved: components["schemas"]["SiteMergeCount"][];
             stays: components["schemas"]["SiteMergeCount"][];
         };
@@ -32953,6 +32981,8 @@ export interface operations {
             query: {
                 keep: string;
                 duplicate: string;
+                /** @description JSON array of {table, key, choice} for the rows both sites have (choice keep, duplicate, progress, newest). */
+                resolutions?: string;
             };
             header?: never;
             path?: never;
@@ -32989,6 +33019,7 @@ export interface operations {
                     /** Format: uuid */
                     duplicate: string;
                     reason: string;
+                    resolutions?: components["schemas"]["SiteMergeChoice"][];
                 };
             };
         };

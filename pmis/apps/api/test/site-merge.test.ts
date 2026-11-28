@@ -2,9 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.803 (migration 0821, extra item 6): merge a duplicate site into the site that stays. Own sites and own records only. */
+/** Contract 0.15.823 (migration 0823, extra item 6): merge a duplicate site into the site that stays. Own sites and own records only. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -56,6 +56,44 @@ describe('site merge', () => {
     expect((await db.query('SELECT count(*)::int AS n FROM task_instances WHERE site_id = $1', [dup.id])).rows[0].n).toBe(tasksBefore);
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'site_merge' AND entity_id = $1`, [dup.id])).rows[0].n).toBe(1);
     expect((await bad(keep.id, dup.id)).status).toBe(422);
+  });
+
+  it('moves tasks too: the row with progress wins a clash, a swap leaves the losing row on the hidden duplicate, both-progress needs the admin', async () => {
+    const codes = (await db.query(`SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 ORDER BY td.sort_order LIMIT 4`)).rows.map((r) => r.code as string);
+    const [a, b, c, d] = codes as [string, string, string, string];
+    const keep = await makeSite(db, R, { prefix: 'SMK' });
+    const dup = await makeSite(db, R, { prefix: 'SMD' });
+    const today = new Date().toISOString().slice(0, 10);
+    const kA = await makeTask(db, keep, a, 'approved', { actualDate: today });
+    const dA = await makeTask(db, dup, a, 'open');
+    const kB = await makeTask(db, keep, b, 'open');
+    const dB = await makeTask(db, dup, b, 'approved', { actualDate: today });
+    const dC = await makeTask(db, dup, c, 'open');
+    const kD = await makeTask(db, keep, d, 'approved', { actualDate: today });
+    const dD = await makeTask(db, dup, d, 'approved', { actualDate: today });
+    const site = async (id: string) => (await db.query('SELECT site_id FROM task_instances WHERE id = $1', [id])).rows[0].site_id as string;
+
+    const pv = await admin.api.call('get', `/settings/site-merge/preview?keep=${keep.id}&duplicate=${dup.id}`);
+    expect(pv.status).toBe(200);
+    expect(pv.body.ok).toBe(false);
+    const clashes = pv.body.clashes as { key: string; winner: string | null; needs_choice: boolean }[];
+    expect(clashes.filter((x) => x.needs_choice)).toHaveLength(1);
+    expect((pv.body.conflicts as { code: string }[]).map((x) => x.code)).toContain('choice_needed');
+    const refused = await admin.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'Both sides have progress' });
+    expect(refused.status).toBe(422);
+    expect(await site(dB)).toBe(dup.id);
+
+    const dDef = (await db.query('SELECT task_def_id FROM task_instances WHERE id = $1', [dD])).rows[0].task_def_id as string;
+    const res = await admin.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'Created twice by the import', resolutions: [{ table: 'task_instances', key: dDef, choice: 'keep' }] });
+    expect(res.status).toBe(200);
+    expect(await site(kA)).toBe(keep.id);
+    expect(await site(dA)).toBe(dup.id);
+    expect(await site(dB)).toBe(keep.id);
+    expect(await site(kB)).toBe(dup.id);
+    expect(await site(dC)).toBe(keep.id);
+    expect(await site(kD)).toBe(keep.id);
+    expect(await site(dD)).toBe(dup.id);
+    expect((await db.query('SELECT count(*)::int AS n FROM task_instances WHERE id = ANY($1::uuid[])', [[kA, dA, kB, dB, dC, kD, dD]])).rows[0].n).toBe(7);
   });
 
   it('a user without the Settings right can neither preview nor merge', async () => {

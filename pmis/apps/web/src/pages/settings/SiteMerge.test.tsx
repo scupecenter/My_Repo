@@ -10,14 +10,17 @@ const fill = async (keep: string, dup: string) => {
   await userEvent.click(screen.getByTestId('sm-find'));
 };
 
-describe('merge duplicate sites (0821)', () => {
-  it('previews what moves and what stays, then merges with a reason', async () => {
+describe('merge duplicate sites (0823)', () => {
+  it('previews what moves, makes the admin pick a winner where both have progress, then merges with a reason', async () => {
     await signIn('pm');
     renderApp(<SiteMerge />);
     await fill('TR-101', 'TR-102');
     const pv = await screen.findByTestId('sm-preview');
     expect(within(pv).getByText(/register_records: 12/)).toBeInTheDocument();
     expect(within(pv).getByText(/task_instances: 40/)).toBeInTheDocument();
+    expect(screen.getByTestId('sm-merge')).toBeDisabled();
+    await userEvent.selectOptions(within(await screen.findByTestId('sm-clash')).getByTestId('sm-method'), 'duplicate');
+    await waitFor(() => expect(screen.getByTestId('sm-merge')).toBeEnabled());
     await userEvent.click(screen.getByTestId('sm-merge'));
     const dlg = await screen.findByTestId('sm-dialog');
     await userEvent.type(within(dlg).getByRole('textbox'), 'Created twice by the import');
@@ -29,7 +32,7 @@ describe('merge duplicate sites (0821)', () => {
     await signIn('pm');
     renderApp(<SiteMerge />);
     await fill('TR-101', 'BN-205');
-    expect(await screen.findByTestId('sm-conflict')).toBeInTheDocument();
+    expect((await screen.findAllByTestId('sm-conflict')).length).toBeGreaterThan(0);
     expect(screen.getByTestId('sm-merge')).toBeDisabled();
     await userEvent.clear(screen.getByTestId('sm-dup'));
     await userEvent.type(screen.getByTestId('sm-dup'), 'ZZ-999');

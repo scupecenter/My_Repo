@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SiteMergeService } from './site-merge.service';
 
-/** Extra item 6 (migration 0821): preview and run the merge of a duplicate site into the site that stays (Settings > Data). */
+/** Extra item 6 (migration 0823): preview and run the merge of a duplicate site into the site that stays (Settings > Data). */
 @Controller()
 export class SiteMergeController {
   constructor(private readonly svc: SiteMergeService) {}
