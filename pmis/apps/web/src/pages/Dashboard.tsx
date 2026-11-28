@@ -1,3 +1,6 @@
+import { CardToolsHost } from "@/components/CardTools";
+import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
+import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
@@ -675,6 +678,7 @@ export function Dashboard() {
           itemStyle: { borderColor: p.card, borderWidth: 2 },
           data: STATUSES.filter((s) => s !== "cancelled").map((s) => ({
             name: t(`status.${s}`),
+            status: s,
             value: d?.headline.by_overall_status[s] ?? 0,
             itemStyle: {
               color: {
@@ -1113,6 +1117,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4" data-testid="page-dashboard">
+      {userId && <CardToolsHost userId={userId} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -1686,7 +1691,7 @@ export function Dashboard() {
                       aria-label={t("dash.kpi.sites")}
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-32 shrink-0">
+                        <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
                             height={128}
@@ -1699,6 +1704,10 @@ export function Dashboard() {
                                 .join(", "),
                             })}
                             testid="dash-status-chart"
+                            onClick={(p) => {
+                              const st = (p.data as { status?: string } | undefined)?.status;
+                              if (st) nav(sites({ dashboard_status: st }));
+                            }}
                           />
                         </div>
                         <div className="min-w-0">
