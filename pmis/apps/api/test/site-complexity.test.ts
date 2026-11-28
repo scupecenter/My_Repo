@@ -4,7 +4,7 @@ import { q } from './dash-fixture';
 import { superDb } from './helpers';
 
 /**
- * Migration 0593 (contract 0.15.590): the site-complexity weighting of the progress calculation (owner approval
+ * Migration 0593 (contract 0.15.824): the site-complexity weighting of the progress calculation (owner approval
  * 2026-11-28, relayed by Main; plan 2026-11-27-progress-standards). A site's coefficient is its applicable weight
  * share over the project average, clamped to [0.25, 4]; region and project rollups weigh each site's task
  * instances by it; a site's own row is unchanged; dashboard.site_complexity_weighting = false restores the old
