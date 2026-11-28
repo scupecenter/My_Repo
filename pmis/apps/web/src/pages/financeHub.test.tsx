@@ -71,4 +71,25 @@ describe('Finance hub landing', () => {
     expect(screen.queryByTestId('fh-card-advances')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fh-card-links')).not.toBeInTheDocument();
   });
+
+  it('shows planned against actual per site and contractor, the exceeded budget in red, and nothing when the caller has no lines', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-card-budget')).toBeInTheDocument();
+    const site = '00000000-0000-4000-8000-000000000a01', party = '00000000-0000-4000-8000-000000000b01';
+    expect(screen.getByTestId(`fh-budget-var-site-${site}`)).toHaveTextContent('17,500');
+    expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
+    expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-11,000');
+    expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
+  });
+
+  it('leaves the budget card out when the report has no lines', async () => {
+    await signIn('pm');
+    useSummary(full);
+    server.use(http.get(`${API_BASE}/finance-hub/budget`, () => HttpResponse.json({ available: true, currency: 'LYD', lines: [], totals: { site: { planned: 0, actual: 0, paid: 0 }, party: { planned: 0, actual: 0, paid: 0 } } })));
+    renderApp(<Routed />, { route: '/finance-hub' });
+    await screen.findByTestId('fh-card-invoices');
+    expect(screen.queryByTestId('fh-card-budget')).toBeNull();
+  });
 });
