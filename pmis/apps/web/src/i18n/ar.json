@@ -3307,6 +3307,7 @@
     "t_a_team_safety_certificate_has_expired": "انتهت شهادة سلامة فريق",
     "t_a_team_safety_certificate_expires_soon": "شهادة سلامة فريق ستنتهي قريبًا",
     "t_holiday_dates_are_tentative": "تواريخ العطل مبدئية",
+    "t_proposed_update_from_a_linked_record": "تحديث مقترح من سجل مرتبط",
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",
     "p_weekly_summary": "الملخص الأسبوعي، أسبوع {{x}}",

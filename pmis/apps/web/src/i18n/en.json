@@ -3299,6 +3299,7 @@
     "t_a_team_safety_certificate_has_expired": "A team safety certificate has expired",
     "t_a_team_safety_certificate_expires_soon": "A team safety certificate expires soon",
     "t_holiday_dates_are_tentative": "Holiday dates are tentative",
+    "t_proposed_update_from_a_linked_record": "Proposed update from a linked record",
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_weekly_summary": "Weekly summary, week of {{x}}",
