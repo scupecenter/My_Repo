@@ -146,7 +146,7 @@ export class PublicIntakeService {
   }
 
   private sender(ip: string | null, formId: string): string {
-    return createHmac('sha256', this.config.LOG_HMAC_KEY).update(`intake:${formId}:${ip ?? 'unknown'}`).digest('hex');
+    return createHmac('sha256', this.config.logHmacKey).update(`intake:${formId}:${ip ?? 'unknown'}`).digest('hex');
   }
 
   /** What the page needs: the name, the texts and the asked fields. Never the site, the register, the owner or any record. */
