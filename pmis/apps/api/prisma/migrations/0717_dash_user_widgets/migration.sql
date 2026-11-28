@@ -49,7 +49,7 @@ BEGIN
   SELECT array_agg(e ->> 'code') INTO codes FROM jsonb_array_elements(public.dashboard_settings_catalogue() -> 'cards') e;
   FOREACH c IN ARRAY coalesce(p_order, '{}') || coalesce(p_hidden, '{}') LOOP
     IF NOT (c = ANY (codes)) THEN
-      PERFORM public.sv_fail('validation_failed', 'Unknown dashboard card.', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/cards', 'code', 'unknown_card', 'value', c)))::text);
+      PERFORM public.sv_fail('validation_failed', 'Unknown dashboard card.', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/cards', 'code', 'unknown_card', 'value', c)))::jsonb);
     END IF;
   END LOOP;
   IF (SELECT count(*) <> count(DISTINCT x) FROM unnest(coalesce(p_order, '{}') || coalesce(p_hidden, '{}')) x) THEN
