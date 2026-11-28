@@ -8124,30 +8124,7 @@ export interface paths {
          *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
          *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
          */
-        get: {
-            parameters: {
-                query: {
-                    site_id: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The per-kind status. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FieldTripStatus"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-            };
-        };
+        get: operations["getFieldTripStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8172,38 +8149,7 @@ export interface paths {
          *     level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
          *     `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["FieldTripEscalateRequest"];
-                };
-            };
-            responses: {
-                /** @description How many people were notified and the message that went out. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            notified?: number;
-                            message?: string;
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                412: components["responses"]["PreconditionFailed"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["escalateFieldTrip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39223,6 +39169,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldTripStatus: {
+        parameters: {
+            query: {
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The per-kind status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    escalateFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripEscalateRequest"];
+            };
+        };
+        responses: {
+            /** @description How many people were notified and the message that went out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified?: number;
+                        message?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };

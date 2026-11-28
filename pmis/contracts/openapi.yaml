@@ -12497,6 +12497,7 @@ paths:
   /field-trips/status:
     get:
       tags: [Fleet]
+      operationId: getFieldTripStatus
       summary: The plan-row request dots of one site (0.15.803)
       description: |
         One status per request kind of the site (owner voice 2026-11-28): `green` done (booking/advance approved, the signed letter scan in its
@@ -12515,6 +12516,7 @@ paths:
   /field-trips/escalate:
     post:
       tags: [Fleet]
+      operationId: escalateFieldTrip
       summary: Escalate a waiting field trip request one level up (0.15.803)
       description: |
         The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
@@ -26998,8 +27000,8 @@ components:
       properties:
         record_id: {type: string, format: uuid}
         state: {type: string, enum: [green, yellow, red]}
-        holder: {type: string, nullable: true}
-        engineer: {type: string, format: uuid, nullable: true}
+        holder: {type: [string, 'null']}
+        engineer: {type: [string, 'null'], format: uuid}
     FieldTripStatus:
       type: object
       properties:
