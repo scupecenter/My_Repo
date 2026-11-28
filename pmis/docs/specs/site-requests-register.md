@@ -23,7 +23,9 @@ Status: spec only in this draft PR; the build follows on this branch. Stacked on
 - Register UX: inside the register, "new record" offers the type dropdown; fields open per type (register_fields sections per kind, in_list flags; the letter type shows engineer/dates/company, no expiry fields).
 
 ### 2. Create plan (0819)
-- "Create plan" button on the Daily Plan page (defaults to tomorrow): a dialog listing every site of the region that needs action = open tasks (any non-approved, non-na/skipped task, not only dated today) UNION open problems (open snags/issues of the site; "open" = the register's non-closed states) UNION the dated-work sites of today (existing dp_auto_sites arms). Each row shows WHY it is listed (open work / open problem / dated today).
+- "Create plan" button on the Daily Plan page (defaults to tomorrow): a dialog listing every site of the region that needs action = NOT CLOSED sites (17:56/17:57, below) UNION the dated-work sites of today (existing dp_auto_sites arms). Each row shows WHY it is listed (open work / open problem / dated today).
+- CLOSED, 17:56+17:57 (dynamic, never stored): a site is closed only while its workflow ran to its FINAL step done - the system derives this already: sites.overall_status = 'completed' is maintained by site_status_derive/site_status_refresh (0121/0122, 'completed' when the last milestone of the workflow, e.g. Preliminary Acceptance (PAC / الاستلام المبدئي), is done; cancelled sites are excluded) - AND the site has NO open problems. "Open problems" = public.snags of the site in a non-closed state ('open', 'fix_uploaded', 'in_review'; not cancelled). A completed site with a new open problem (e.g. a QC find) is OPEN again the moment the problem exists, and closed again when it closes - the rule is computed live from workflow state + open problems, exactly as decided.
+- Plan type, 17:58 (approved 17:59): daily_plan_rows gains plan_type (dropdown from a new Lists catalogue PlanItemType - work, rectification/fix, QC, inspection, emergency, execution; the admin edits the list in Settings > Lists, allow_other = true) and plan_type_other (free text when the type is "other, write it"). No existing plan type/kind field exists (checked daily_plans + daily_plan_rows): this is the reuse of the Lists mechanism, not of a plan field.
 - 17:45 rule: the list is recomputed at every open; a site disappears only when its work is executed or its problems close. Hiding in the dialog is per-plan only.
 - Discipline default view: sites filtered by scope flags (CW: scope_tower_erection, scope_site_adaption, scope_gecol_power, scope_hlc_fiber; TE: scope_te_full, scope_te_ip_router_only) when the caller holds SITE_ENG_CW or SITE_ENG_TE; both roles, PM, admin, or neither role = all sites; switchable in the dialog; setting plan.discipline_view (on/off + mapping) in Settings > Daily Plan. Sites with no scope flags show in every view.
 - Row extras (additive nullable daily_plan_rows columns): assignee engineer, executing company (picker from the contractors register / external_parties) - optional, per row.
@@ -34,7 +36,7 @@ Status: spec only in this draft PR; the build follows on this branch. Stacked on
 
 ### Settings added (standing rule 17:53: every setting lands in the most suitable EXISTING section; no tab sprawl)
 - Settings > My Work > Daily Plan (existing): plan.discipline_view (toggle + scope-flag mapping), the new columns in the existing columns editor, postpone/reason defaults if needed.
-- Settings > Lists (existing): the SiteRequestKind catalogue.
+- Settings > Lists (existing): the SiteRequestKind and PlanItemType catalogues.
 - Register rules (existing register configuration surface): levels_by_kind.
 - trip.settings (0817) stays where it is; its editor fields join Settings > Daily Plan rather than a new tab.
 - Quick-access links (the Card-aside pattern) on the Plan page, the Requests section and the Site Requests register point at those existing sections. Options plentiful, sections tidy.
@@ -44,4 +46,4 @@ Reuse existing mechanisms; no AI; no external BI; additive migrations only, 0817
 
 ## Open flags for Ahmed
 - Letter/visit holders: the permits_hse Matrix rows decide today; assign PMO people there if letters route to the PMO.
-- "Closed" site: no single closed flag exists (overall_status proxied); the exact closed set will follow the code's own states and is called out in the PR.
+- "Closed" site: RESOLVED 17:56/17:57 - closed = overall_status 'completed' (the workflow's final step done, maintained by the system) AND no open problems; computed live, so a completed site with a new problem is open again automatically. Sites with no-scope-flag show in every discipline view (17:48, his to confirm).
