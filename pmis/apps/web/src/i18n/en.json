@@ -847,6 +847,8 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
+    "reply": "Reply",
+    "reply_cancel": "Cancel reply",
     "react": "Acknowledge",
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
@@ -3191,6 +3193,15 @@
     "started": "You follow this now. Changes reach your inbox.",
     "stopped": "You no longer follow this.",
     "hint": "Get a notification when it changes, without holding the task. Following gives no access."
+  },
+  "slash": {
+    "title": "Quick text",
+    "date": "Today's date",
+    "ack": "Acknowledged",
+    "done": "Done",
+    "blocked": "Blocked",
+    "review": "Ask for a review",
+    "followup": "Follow up on today's date"
   },
   "mention": {
     "placeholder": "Write a comment. Type @ and a name to mention someone",

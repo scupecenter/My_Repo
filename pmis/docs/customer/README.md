@@ -31,4 +31,5 @@
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
+| [comment-box-extras.md](comment-box-extras.md) | Quick text, replies and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |

@@ -4,12 +4,22 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import type { Comment, UserPickerItem } from '@/api/types';
+import { replyPrefix, slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
-  return <>{splitMentions(text).map((p, i) => (p.token ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={i}>{p.text}</span>))}</>;
+  const { quote, rest } = splitQuote(text);
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  return (
+    <>
+      {quote !== null && <blockquote className="mb-1 border-s-2 border-line ps-2 text-xs text-mute" data-testid="comment-quote">{quote}</blockquote>}
+      {splitLinks(rest, origin).map((l, i) => l.href
+        ? <a key={i} href={l.href} className="chip mx-0.5 bg-openBg text-openInk" data-testid="link-preview" title={l.text}>{l.label}</a>
+        : <span key={i}>{splitMentions(l.text).map((p, j) => (p.token ? <span key={j} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={j}>{p.text}</span>))}</span>)}
+    </>
+  );
 }
 
 /**
@@ -17,23 +27,27 @@ export function CommentBody({ text }: { text: string }) {
  * resolves like `mention_user_ids`. The server notifies and names only the people who can read the item, and says nothing about anyone else, so the list of names
  * under a saved comment is the truth about who was reached.
  */
-export function MentionBox({ onSend, pending, label }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string }) {
+export function MentionBox({ onSend, pending, label, quote, onQuoteClear }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string; quote?: string | null; onQuoteClear?: () => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const q = mentionQuery(text);
+  const slash = slashOptions(text);
+  const today = new Date().toISOString().slice(0, 10);
   const found = usePicker(q ?? '');
   const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
-    onSend(text.trim(), ids);
+    onSend(`${quote ?? ''}${text.trim()}`, ids);
+    onQuoteClear?.();
     setText('');
     setPicked([]);
   };
   return (
     <div className="relative mt-2">
       <UnsavedGuard scope="composers" dirty={!!text.trim()} label={t('ui.guard_comment')} onSave={() => { send(); return true; }} />
+      {quote && <p className="mb-1 flex items-center gap-2 border-s-2 border-line ps-2 text-xs text-mute" data-testid="reply-to"><span className="flex-1 truncate">{quote.replace(/^> |\n$/g, '')}</span><button type="button" className="underline" data-testid="reply-cancel" onClick={() => onQuoteClear?.()}>{t('comment.reply_cancel')}</button></p>}
       <div className="flex gap-2">
         <input className="input" data-testid="comment-input" aria-label={label} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); setText((x) => x.replace(/@[^\s@()]*$/, '')); } }} />
@@ -41,6 +55,11 @@ export function MentionBox({ onSend, pending, label }: { onSend: (body: string, 
         <DictateButton testid="comment-dictate" onText={(said) => setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said))} />
         <button className="btn" data-testid="comment-send" disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</button>
       </div>
+      {slash.length > 0 && (
+        <ul role="listbox" aria-label={t('slash.title')} data-testid="slash-list" className="card absolute inset-x-0 z-10 mt-1 p-1">
+          {slash.map((c) => (
+            <li key={c.cmd}><button type="button" role="option" aria-selected={false} data-testid={`slash-opt-${c.cmd}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => setText(c.text(today))}><span className="mono">/{c.cmd}</span><span className="text-xs text-mute">{t(c.key)}</span></button></li>))}
+        </ul>)}
       {options.length > 0 && (
         <ul role="listbox" aria-label={t('mention.people')} data-testid="mention-list" className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">
           {options.map((u) => (
@@ -68,6 +87,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   error?: ReactNode; heading?: string;
 }) {
   const { t } = useTranslation();
+  const [quote, setQuote] = useState<string | null>(null);
   return (
     <section aria-labelledby="dr-comments">
       <h3 id="dr-comments" className="mb-1 flex items-center gap-1 font-semibold"><MessageSquare size={14} />{heading ?? t('drawer.comments')}</h3>
@@ -78,6 +98,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             <li key={x.id} className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`}>
               <b>{x.author.display_name}</b> · <CommentBody text={x.body} />
               {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
+              <button type="button" className="ms-2 text-xs text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} onClick={() => setQuote(replyPrefix(x.author.display_name, x.body))}>{t('comment.reply')}</button>
               {(onReact || onToggleResolved) && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
                   {onReact && (
@@ -103,7 +124,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
         {loaded && !items?.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
-      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={onSend} />
+      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={onSend} quote={quote} onQuoteClear={() => setQuote(null)} />
     </section>
   );
 }
