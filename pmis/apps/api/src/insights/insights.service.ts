@@ -400,7 +400,7 @@ export class InsightsService {
       WITH eff AS (
         -- 0.15.731: the effort entries of the capacity.plan setting (0666), one row per task definition code
         SELECT e ->> 'task_code' AS task_code, sum((e ->> 'person_days')::numeric) AS days
-        FROM jsonb_array_elements(public.capacity_plan_cfg() -> 'efforts') e GROUP BY 1
+        FROM jsonb_array_elements(public.capacity_plan_state() -> 'efforts') e GROUP BY 1
       ), act AS (
         SELECT t.id, t.ball_in_court_user_id AS pinned, td.code AS task_code,
           wf_kind(CASE WHEN t.path_frozen_at IS NULL THEN wf_levels_live(t.id) ELSE t.levels_required END, greatest(t.current_level, 1)) AS kind,
