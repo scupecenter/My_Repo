@@ -34222,6 +34222,10 @@ export interface operations {
                 "application/json": {
                     links: components["schemas"]["RegisterLinkEntry"][];
                     reason: components["schemas"]["Reason"];
+                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.836). */
+                    version?: number;
+                    /** @description As returned by GET. Ignored (0.15.836). */
+                    can_edit?: boolean;
                 };
             };
         };
