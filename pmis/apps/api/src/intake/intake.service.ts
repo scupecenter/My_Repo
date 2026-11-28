@@ -15,6 +15,7 @@ import { SecurityLocksService } from '../security/security-locks.service';
 type Json = Record<string, unknown>;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
+// eslint-disable-next-line no-control-regex -- control characters are the point of this check
 const PLAIN = /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]|&(#[0-9]+|#x[0-9a-f]+|[a-z]+);/i;
 
 const formBody = z.object({
