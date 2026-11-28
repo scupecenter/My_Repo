@@ -113,3 +113,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
+- Bounded queries (N-023, first part): the register list asks the module rights once per module (not per register) and the assignment copy reads at most 1000 live rows per person. Measuring the remaining list endpoints needs a query log on a loaded database; not done here.
