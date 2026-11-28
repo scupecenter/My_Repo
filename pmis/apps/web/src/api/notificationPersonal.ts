@@ -49,3 +49,7 @@ export const useSetNotificationPersonalSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 };
+
+/** Contract 0.15.739: the groups the caller may mention (own groups only). */
+export interface MentionGroup { id: string; name: string; token: string; members: number }
+export const useMyMentionGroups = () => useQuery({ queryKey: ['myMentionGroups'], staleTime: 300_000, queryFn: () => api.get<{ items: MentionGroup[] }>('/me/mention-groups').then((r) => r.items) });

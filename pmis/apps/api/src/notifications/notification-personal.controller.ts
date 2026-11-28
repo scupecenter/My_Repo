@@ -44,6 +44,11 @@ export class NotificationPersonalController {
     return this.svc.decisions(auth);
   }
 
+  @Get('me/mention-groups')
+  myMentionGroups(@Auth() auth: AuthContext) {
+    return this.svc.myMentionGroups(auth);
+  }
+
   @Get('admin/notification-personal')
   async org(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.org(auth));
