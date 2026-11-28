@@ -43,8 +43,8 @@ export function WhatChangedButton({ templateId, version }: { templateId: string;
         <button type="button" className="btn px-2 py-1 text-xs" data-testid={`tpl-changes-${templateId}`} aria-label={`${label} ${templateId}`} onClick={() => setOpen(true)}><GitCompare size={14} aria-hidden />{label}</button>
       </Tip>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="tpl-changes-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto max-h-[76vh] w-[min(480px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="tpl-changes-dialog" className="card fixed inset-x-0 top-[12vh] z-dialog mx-auto max-h-[76vh] w-[min(480px,94vw)] space-y-3 overflow-y-auto p-5">
           <div className="flex items-start gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{t('tplChanges.title', { id: templateId })}</Dialog.Title>
             <Tip text={t('common.close')}><Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={14} aria-hidden /></Dialog.Close></Tip>

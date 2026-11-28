@@ -93,7 +93,7 @@ export function AnnotatePhoto({ file, onUse, onCancel, testid }: { file: File; o
     }, 'image/png');
   };
   return (
-    <div className="motion-panel card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[90vh] w-[min(920px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={testid}>
+    <div className="motion-panel card fixed inset-x-0 top-[4vh] z-dialog mx-auto max-h-[90vh] w-[min(920px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={testid}>
       <div className="flex flex-wrap items-center gap-2">
         <b className="me-auto">{t('capture.annotate_title')}</b>
         <button type="button" className={`btn text-sm ${tool === 'arrow' ? 'btn-accent' : ''}`} data-testid={`${testid}-arrow`} onClick={() => setTool('arrow')}><MoveUpRight size={14} />{t('capture.arrow')}</button>

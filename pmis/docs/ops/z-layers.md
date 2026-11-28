@@ -1,0 +1,3 @@
+# Named stacking layers (N-013)
+
+Stacking order uses 14 named layers instead of typed numbers (`apps/web/tailwind.config.js`, `zIndex`). From the lowest: `z-cell` (3), `z-cell-top` (5), `z-sticky` (10, sticky headers), `z-sticky-hi` (20), `z-dropdown` (30), `z-overlay-lo` (40), `z-overlay` (50), `z-overlay-hi` (55), `z-popover` (60), `z-dialog` (70), `z-dialog-hi` (75), `z-toast` (80), `z-tour` (90), `z-top` (100). The values are the ones the screens already used, so nothing moves on screen. A test (`src/styles/zLayers.test.ts`) fails when a component types `z-10` or `z-[70]`. `src/pages/Dashboard.tsx` keeps its one numeric class until the dashboard PRs merge.

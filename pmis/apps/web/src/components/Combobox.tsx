@@ -56,7 +56,7 @@ export function Combobox({ testid, label, placeholder, value, options, onChange,
       </div>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => { if (e.target instanceof Node && input.current?.contains(e.target)) e.preventDefault(); }}
-          className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 shadow-lg" data-testid={`${testid}-panel`}>
+          className="card z-overlay max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 shadow-lg" data-testid={`${testid}-panel`}>
           <div id={listId} role="listbox" aria-label={label}>
             {shown.map((o, i) => (
               <div key={o.id} id={optId(i)} role="option" aria-selected={o.id === value} aria-disabled={o.disabled || undefined} data-testid={`${testid}-opt-${o.id}`} data-active={i === active ? '' : undefined}
