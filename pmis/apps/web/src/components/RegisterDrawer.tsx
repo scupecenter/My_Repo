@@ -1,14 +1,16 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, useRef, useEffect } from 'react';
+import { api } from '@/api/client';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp, useLastSiteRecord } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
-import type { RegisterDefinition, RegisterRecord } from '@/api/types';
+import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
@@ -172,25 +174,34 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated }: { def: Re
   // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the
   // registers whose form picks the contractor, the contractor itself, from the site's latest record; the values are marked prefilled, stay editable and are
   // never saved by themselves (the server never fills them: an API call or a template import stays as sent)
-  const lastRec = useLastSiteRecord(key, record ? null : (site?.id ?? null));
-  const dataRef = useRef(data); dataRef.current = data;
-  const partyRef = useRef(party); partyRef.current = party;
+  const qc = useQueryClient();
+  const dataRef = useRef(data);
+  const partyRef = useRef(party);
+  useEffect(() => { dataRef.current = data; partyRef.current = party; });
   useEffect(() => {
-    const lr = lastRec.data;
-    if (record || !lr?.data) return;
-    const fill: Record<string, unknown> = {};
-    for (const f of rawDef.fields) {
-      if (!(f as { prefill_from_last?: boolean }).prefill_from_last) continue;
-      const cur = dataRef.current[f.code]; const nv = (lr.data as Record<string, unknown>)[f.code];
-      if ((cur === undefined || cur === null || cur === '') && nv !== undefined && nv !== null && nv !== '') fill[f.code] = nv;
-    }
-    if (Object.keys(fill).length) {
-      setData((prev) => ({ ...prev, ...fill }));
-      setPrefilled((p) => new Set([...p, ...Object.keys(fill)]));
-    }
-    if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
+    const id = record ? null : (site?.id ?? null);
+    if (!id) return;
+    let live = true;
+    void qc.fetchQuery({
+      queryKey: ['register-last-site-record', key, id], staleTime: 60_000,
+      queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { site_id: id, limit: 1 } }).then((r) => r.items[0] ?? null),
+    }).then((lr) => {
+      if (!live || !lr?.data) return;
+      const fill: Record<string, unknown> = {};
+      for (const f of rawDef.fields) {
+        if (!(f as { prefill_from_last?: boolean }).prefill_from_last) continue;
+        const cur = dataRef.current[f.code]; const nv = (lr.data as Record<string, unknown>)[f.code];
+        if ((cur === undefined || cur === null || cur === '') && nv !== undefined && nv !== null && nv !== '') fill[f.code] = nv;
+      }
+      if (Object.keys(fill).length) {
+        setData((prev) => ({ ...prev, ...fill }));
+        setPrefilled((p) => new Set([...p, ...Object.keys(fill)]));
+      }
+      if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
+    });
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastRec.data]);
+  }, [site?.id, key]);
   const [dirty, setDirty] = useState(false);
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, FieldIssue>>({});

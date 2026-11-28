@@ -20,13 +20,6 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 
-/** B3 (0.15.731): the latest record of a site in a register, for the new-record prefill of the flagged columns; a convenience of the form only, nothing is saved until the person submits. */
-export const useLastSiteRecord = (key: string, siteId: string | null, enabled = true) =>
-  useQuery({
-    queryKey: ['register-last-site-record', key, siteId], enabled: enabled && !!siteId, staleTime: 60_000,
-    queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { site_id: siteId as string, limit: 1 } }).then((r) => r.items[0] ?? null),
-  });
-
 type ListSnap = [readonly unknown[], { pages: Page<RegisterRecord>[]; pageParams: unknown[] } | undefined][];
 function patchLists(qc: QueryClient, key: string, fn: (items: RegisterRecord[]) => RegisterRecord[]) {
   const snaps = qc.getQueriesData<{ pages: Page<RegisterRecord>[]; pageParams: unknown[] }>({ queryKey: ['register-records', key] }) as ListSnap;

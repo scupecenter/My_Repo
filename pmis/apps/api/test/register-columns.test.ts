@@ -365,10 +365,9 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     const defs = await admin.api.call('get', '/registers');
     const gecol = (defs.body.items as { register_key: string; fields: { code: string; prefill_from_last?: boolean; type: string }[] }[]).find((d) => d.register_key === 'gecol');
     expect(gecol?.fields.find((f) => f.code === 'c_pfl_text')?.prefill_from_last).toBe(true);
-    // the team columns (external_team) are seeded on by the migration
-    const teamCols = gecol?.fields.filter((f) => f.type === 'text' && f.prefill_from_last === true && f.code.startsWith('team')) ?? [];
-    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM register_fields WHERE register_key = 'gecol' AND field_type = 'external_team' AND prefill_from_last`))[0]!.n).toBeGreaterThan(0);
-    void teamCols;
+    // the team columns (external_team) are seeded on by the migration (procurement.team_id is one)
+    const seeded = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'procurement' AND code = 'team_id'`);
+    expect(seeded[0]?.ok).toBe(true);
     // If-Match guards a stale read
     expect((await prefill('c_pfl_text', false, admin, { 'If-Match': '"999"' })).status).toBe(412);
     expect((await prefill('c_pfl_text', false)).status).toBe(200);

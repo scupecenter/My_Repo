@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('code', f.code, 'label_en', f.label_en, 'label_ar', f.label_ar, 'type', public.rcol_eff_type(f.field_type, f.options), 'required', f.required,
     'list_catalogue', f.list_catalogue, 'section', f.section, 'sort_order', f.sort_order, 'in_list', f.in_list, 'in_filter', f.in_filter, 'in_template', f.in_template,
-    'in_export', f.in_export, 'is_active', f.is_active, 'is_system', f.is_system, 'default_value', f.default_value, 'prefill_from_last', f.prefill_from_last, 'version', f.version)
+    'in_export', f.in_export, 'is_active', f.is_active, 'is_system', f.is_system, 'default_value', f.default_value, 'import_aliases', to_jsonb(f.import_aliases), 'prefill_from_last', f.prefill_from_last, 'version', f.version)
 $$;
 
 CREATE OR REPLACE FUNCTION admin_reg_field_prefill_set(p_register text, p_code text, p_enabled boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -27,7 +27,7 @@ BEGIN
   PERFORM public.rcol_need_register(p_register);
   old_f := public.rcol_lock(p_register, p_code);
   IF p_version IS NOT NULL AND p_version <> old_f.version THEN
-    PERFORM public.rcol_err('/version', 'precondition_failed', 'The column changed; read it again.');
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The column changed since you read it. Reload and try again.'));
   END IF;
   UPDATE public.register_fields x SET prefill_from_last = p_enabled, version = x.version + 1 WHERE x.register_key = p_register AND x.code = p_code RETURNING * INTO f;
   PERFORM public.log_audit_write('register_field_prefill', 'register_field', p_register || ':' || p_code, public.rcol_json(old_f), public.rcol_json(f), p_reason);
