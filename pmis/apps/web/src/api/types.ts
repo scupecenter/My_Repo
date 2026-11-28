@@ -280,3 +280,5 @@ export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+export type ApiTokenSetting = S['ApiTokenSetting'];
+export type ApiToken = S['ApiToken'];

@@ -37,6 +37,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
+- **Personal API tokens** (migration 0732, contract 0.15.731, off by default): a signed-in person makes a read-only token on chosen scopes with an end date, for a script (Settings > Security > API tokens). The secret is shown once and only its hash is stored; the token runs as its owner. Spec: `docs/spec/personal-api-tokens.md`.
 
 ## 3. How to run what exists
 - **Developer setup (one command):** `bash pmis/tools/dev-setup.sh` starts PostgreSQL 16 with the CI test password, runs `npm ci` for api and web, and installs the scan tools. The same text can be pasted into the cloud environment's Setup script.
