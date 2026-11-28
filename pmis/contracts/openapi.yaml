@@ -163,6 +163,7 @@ info:
     - 0.15.71 (2026-11-24): the project data reset becomes selectable (owner decision 2026-11-24; migration 0152, mirror `db/sql/151_data_reset_scope.sql`; CHANGELOG 207). Additive and backward compatible: a request without `parts` is everything as before. New path `GET /settings/data-reset/plan?parts=...` (`data_reset_dry_run`): the counts of a chosen scope per part and per table, the closure and its hash. `POST /settings/data-reset/requests` takes optional `parts` (codes of the catalogue `DataResetPart`); the database adds every dependent part (`depends_on`) and stores the normalised closure and its SHA-256 on the request (`DataResetRequest.scope`, `scope_hash`). `POST .../approve` takes optional `scope_hash` (the scope the approver saw): a different hash, or a request whose closure would be different today, is 409 `scope_changed`; the approval stores `approved_scope_hash`, and start and execute check it again. `DataResetState.plan` is a `DataResetPlan` (now with `parts`, the catalogue with labels EN/AR, `depends_on`, `dependents` and rows, `scope`, `accounts_to_deactivate`) and `everything` (the parts of "everything"). Three optional identity parts, never in everything: `users` (deactivate every account but the System Admins, the break-glass account, the requester, the approver and the runner), `roles` (assignments, groups but the System Admins group, delegations), `staff` (staff registry, absences). `DataResetPlanTable` gains `part` and the action `optional`. New `ErrorCode` `scope_changed`.
     - 0.15.70 (2026-11-24): W5 of plan `docs/plans/2026-11-23-next-ui-cleanup.md`, the Library menu with Forms and Archive (migration 0151, mirror `db/sql/150_library.sql`; CHANGELOG 205; 0.15.69 is reserved for W2). Additive. (1) Library > Forms: `GET /library/forms` (the approved forms and the uploaded blank forms), `POST /library/forms/{template_id}/preview` (auto-filled, no number) and `POST /library/forms/{template_id}/generate` (numbered by the existing numbering service, kept, audited; the copy is "generated" in the Archive), `GET /library/generated/{doc_id}/download` (`purpose` download, print or view; audited) and `POST /library/generated/{doc_id}/void` (step-up). Who generates: the L1 holder of the task the document belongs to, or a holder of "Documents: generate" (grant `library.forms` `create`) for the region, while that task is open; the L2 holder approves the signed upload with the task, as before. (2) Library > Archive: `GET /library/archive` (one card per Document Library type with a file or a generated document, grouped by stream, counts approved, waiting review and missing), `GET /library/archive/rows` (the list: lifecycle `LibraryDocStatus`, the W8 search, the filter tree of the screen `library-archive`, server counts) and `POST /library/archive/zip` (bulk zip of the filtered files through the existing zip export, limit from the setting). Previews and version history reuse `GET /files/{file_id}/download` and `GET /documents?file_group_id=`. (3) Settings > Documents > Form templates: `GET`/`POST /library/form-templates`, `GET .../{template_id}/html`, `POST .../{template_id}/approve` and `.../retire` (System Admin or an all-regions delegate of `document_types` edit, reason, step-up for approve and retire, audited). (4) Settings > Documents > Archive: `GET`/`PUT /settings/library-archive` (guarded key `library.archive`). (5) Saved views and the filter builder accept the screen `library-archive` (module `sites.documents`). The CW warehouse forms of `/generated-forms` and `/form-templates` (DN, RN, PAC, FAC, snag list with warehouse lines) stay as specified and are not served yet.
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
+    - 0.15.828 (2026-11-29): the sign-in screen (migration 0828). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields: `layout` (single or split) and `panel_side` (start or end); an info panel (`panel_title_*`, `panel_text_*`, up to 4 `panel_bullets_*`, English and Arabic); `bg_mode` (graphic or images), `bg_transition` (fade, slide, zoom), `bg_interval_s` (3 to 60), `overlay_color` (a colour of the accent palette) and `overlay_opacity` (0 to 80); and the system-frozen notice `frozen`, `frozen_until`, `frozen_contact_url` (the message is the announcement of kind maintenance). Up to 6 background images are written with the new `PUT/PATCH /settings/login-page/background/{slot}` (same audited door and limits as the workspace logo: PNG, JPEG, SVG or WebP, 256 KiB, hide never delete) and read with the public `GET /settings/login-page/background/{slot}`. A PUT body without the new fields keeps the stored values; resetting is a normal PUT with the default values and a reason. No authentication, limit, session or permission change: frozen is a message and a screen only.
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -11335,6 +11336,86 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/LoginPagePublic'}
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/login-page/background/{slot}:
+    parameters:
+    - { name: slot, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 6 } }
+    get:
+      tags: [settings]
+      operationId: getLoginPageBackground
+      summary: A background image of the sign-in page (no session) (0.15.828)
+      description: The bytes of an enabled background image, only while `bg_mode` is images (404 otherwise). Cached 30 seconds, rate limited per address.
+      x-db-path: login_page_bg
+      responses:
+        '200': { description: The image. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    put:
+      tags: [settings]
+      operationId: putLoginPageBackground
+      summary: Upload a background image into a slot (reason, step-up, audited) (0.15.828)
+      description: Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the page version once the slot has an image). An upload enables the image. Returns the login page state.
+      x-step-up: true
+      x-db-path: admin_put_ui_asset
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoginPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    patch:
+      tags: [settings]
+      operationId: setLoginPageBackgroundEnabled
+      summary: Show or hide a background image (reason, step-up, audited) (0.15.828)
+      description: Hide never deletes. Returns the login page state.
+      x-step-up: true
+      x-db-path: admin_set_ui_asset_enabled
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/WithReason'
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoginPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/download-locks:
     get:
       tags: [settings]
@@ -27860,6 +27941,23 @@ components:
         welcome_title_ar: { type: string, maxLength: 80 }
         welcome_subtitle_en: { type: string, maxLength: 160 }
         welcome_subtitle_ar: { type: string, maxLength: 160 }
+        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+        panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
+        panel_title_en: { type: string, maxLength: 80 }
+        panel_title_ar: { type: string, maxLength: 80 }
+        panel_text_en: { type: string, maxLength: 400 }
+        panel_text_ar: { type: string, maxLength: 400 }
+        panel_bullets_en: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+        panel_bullets_ar: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+        bg_mode: { type: string, enum: [graphic, images], description: 'The animated graphic, or the uploaded background images.' }
+        bg_transition: { type: string, enum: [fade, slide, zoom] }
+        bg_interval_s: { type: integer, minimum: 3, maximum: 60 }
+        overlay_color: { type: string, enum: [default, teal, blue, violet, green, orange, red, amber] }
+        overlay_opacity: { type: integer, minimum: 0, maximum: 80, description: percent }
+        frozen: { type: boolean, description: 'Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked.' }
+        frozen_until: { type: [string, 'null'], format: date-time }
+        frozen_contact_url: { type: string, maxLength: 300, description: 'Empty or an http(s) or mailto address.' }
+        bg_slots: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/LoginBgSlot' } }
         server_version: { type: string, description: 'The system version, shown to signed-in users only (the post-login splash and this screen).' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -27885,6 +27983,22 @@ components:
             welcome_title_ar: { type: string, maxLength: 80 }
             welcome_subtitle_en: { type: string, maxLength: 160 }
             welcome_subtitle_ar: { type: string, maxLength: 160 }
+            layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+            panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
+            panel_title_en: { type: string, maxLength: 80 }
+            panel_title_ar: { type: string, maxLength: 80 }
+            panel_text_en: { type: string, maxLength: 400 }
+            panel_text_ar: { type: string, maxLength: 400 }
+            panel_bullets_en: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+            panel_bullets_ar: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+            bg_mode: { type: string, enum: [graphic, images], description: 'The animated graphic, or the uploaded background images.' }
+            bg_transition: { type: string, enum: [fade, slide, zoom] }
+            bg_interval_s: { type: integer, minimum: 3, maximum: 60 }
+            overlay_color: { type: string, enum: [default, teal, blue, violet, green, orange, red, amber] }
+            overlay_opacity: { type: integer, minimum: 0, maximum: 80, description: percent }
+            frozen: { type: boolean, description: 'Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked.' }
+            frozen_until: { type: [string, 'null'], format: date-time }
+            frozen_contact_url: { type: string, maxLength: 300, description: 'Empty or an http(s) or mailto address.' }
     LoginPagePublic:
       type: object
       description: '0.15.97. The public sign-in page config: ONLY what the signed-out pages render. No version, no audit data, nothing about users.'
@@ -27910,6 +28024,31 @@ components:
         welcome_title_ar: { type: string, maxLength: 80 }
         welcome_subtitle_en: { type: string, maxLength: 160 }
         welcome_subtitle_ar: { type: string, maxLength: 160 }
+        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+        panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
+        panel_title_en: { type: string, maxLength: 80 }
+        panel_title_ar: { type: string, maxLength: 80 }
+        panel_text_en: { type: string, maxLength: 400 }
+        panel_text_ar: { type: string, maxLength: 400 }
+        panel_bullets_en: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+        panel_bullets_ar: { type: array, maxItems: 4, items: { type: string, minLength: 1, maxLength: 100 } }
+        bg_mode: { type: string, enum: [graphic, images], description: 'The animated graphic, or the uploaded background images.' }
+        bg_transition: { type: string, enum: [fade, slide, zoom] }
+        bg_interval_s: { type: integer, minimum: 3, maximum: 60 }
+        overlay_color: { type: string, enum: [default, teal, blue, violet, green, orange, red, amber] }
+        overlay_opacity: { type: integer, minimum: 0, maximum: 80, description: percent }
+        frozen: { type: boolean, description: 'Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked.' }
+        frozen_until: { type: [string, 'null'], format: date-time }
+        frozen_contact_url: { type: string, maxLength: 300, description: 'Empty or an http(s) or mailto address.' }
+        bg_images: { type: array, maxItems: 6, items: { type: object, required: [slot, version, mime], properties: { slot: { type: integer }, version: { type: integer }, mime: { type: string } } }, description: 'Enabled images, only while bg_mode is images.' }
+    LoginBgSlot:
+      type: object
+      required: [slot, version, mime, enabled]
+      properties:
+        slot: { type: integer, minimum: 1, maximum: 6 }
+        version: { type: integer }
+        mime: { type: string }
+        enabled: { type: boolean }
     DownloadLocks:
       type: object
       description: '0.15.193. The download lock categories (setting `security.download_locks`, migration 0293).'
