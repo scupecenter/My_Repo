@@ -7655,7 +7655,8 @@
       "assignee": "Engineer",
       "company": "Company",
       "overall_status": "Status",
-      "delivery_scenario": "Scenario"
+      "delivery_scenario": "Scenario",
+      "plan_type_other": "Other, write it"
     },
     "create_plan": "Create plan",
     "create_plan_hint": "Every site that needs action. A site leaves the list when its work is executed or its problems close.",
@@ -7668,7 +7669,8 @@
     "discipline_cw": "CW",
     "discipline_te": "TE",
     "open_problems": "Open problems",
-    "no_candidates": "No site needs action today."
+    "no_candidates": "No site needs action today.",
+    "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",

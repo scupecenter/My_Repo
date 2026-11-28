@@ -7723,7 +7723,8 @@
       "assignee": "المهندس",
       "company": "الشركة",
       "overall_status": "الحالة",
-      "delivery_scenario": "السيناريو"
+      "delivery_scenario": "السيناريو",
+      "plan_type_other": "أخرى، اكتبها"
     },
     "create_plan": "إنشاء خطة",
     "create_plan_hint": "كل موقع يحتاج عملاً. يغادر الموقع القائمة عند تنفيذ عمله أو إغلاق مشاكله.",
@@ -7736,7 +7737,8 @@
     "discipline_cw": "مدني",
     "discipline_te": "TE",
     "open_problems": "مشاكل مفتوحة",
-    "no_candidates": "لا موقع يحتاج عملاً اليوم."
+    "no_candidates": "لا موقع يحتاج عملاً اليوم.",
+    "company_unavailable": "قائمة الشركات تحتاج صلاحية الاطلاع على المشتريات أو GECOL أو HLC."
   },
   "dailyPlanSettings": {
     "title": "الخطة اليومية",

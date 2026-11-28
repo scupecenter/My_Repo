@@ -18793,6 +18793,19 @@ export interface components {
             overridden: string[];
             reason?: string | null;
             remark?: string | null;
+            /** @description The PlanItemType code of the row (0819). */
+            plan_type?: string | null;
+            plan_type_other?: string | null;
+            /**
+             * Format: uuid
+             * @description The engineer of the row (0819).
+             */
+            assignee_user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The executing company of the row (0819).
+             */
+            company_party_id?: string | null;
             planned_items?: components["schemas"]["DailyPlanItem"][];
             actual_items?: components["schemas"]["DailyPlanItem"][];
             planned_count: number;

@@ -2,7 +2,11 @@ import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Li
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type NeedsActionSite } from '@/api/dailyPlan';
+import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
+import { useListCatalogues } from '@/api/lists';
+import { useContractorCompanies } from '@/api/registers';
+import type { UserPickerItem } from '@/api/types';
+import { PeoplePicker } from '@/components/PeoplePicker';
 import { HistoryDialog } from '@/components/HistoryDialog';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -274,14 +278,23 @@ export function DailyPlan() {
 
 /** The manual values of a row: each auto-filled column (empty = back to the auto value), Reason and Remark. */
 function RowDialog({ row, tab, onClose, onSave, busy, error }: {
-  row: DailyPlanRow; tab: DailyPlanTab; onClose: () => void; onSave: (body: { overrides: Record<string, string | null>; reason: string | null; remark: string | null }) => void; busy: boolean; error: string | null;
+  row: DailyPlanRow; tab: DailyPlanTab; onClose: () => void; onSave: (body: DailyPlanRowInput) => void; busy: boolean; error: string | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const vals = row.values as Record<string, string | null | undefined>;
   const auto = row.auto as Record<string, string | null>;
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(OVERRIDE_KEYS.map((k) => [k, vals[k] ?? ''])));
   const [reason, setReason] = useState(row.reason ?? '');
   const [remark, setRemark] = useState(row.remark ?? '');
+  // 0819: the row type (PlanItemType list, "other" takes free text), the engineer and the executing company.
+  const [planType, setPlanType] = useState(row.plan_type ?? '');
+  const [planOther, setPlanOther] = useState(row.plan_type_other ?? '');
+  const [assignee, setAssignee] = useState<UserPickerItem[]>(() => row.assignee_user_id ? [{ id: row.assignee_user_id, display_name: vals.assignee ?? row.assignee_user_id, employee_id: null }] : []);
+  const [company, setCompany] = useState(row.company_party_id ?? '');
+  const lists = useListCatalogues(false);
+  const types = (lists.data?.find((c) => c.code === 'PlanItemType')?.values ?? []).filter((v) => v.is_active).sort((a, b) => a.sort_order - b.sort_order);
+  const typeLabel = (v: { label_en: string; label_ar?: string | null }) => (i18n.language.startsWith('ar') ? v.label_ar ?? v.label_en : v.label_en);
+  const companies = useContractorCompanies();
   const lines = (s: string) => s.split('\n').filter((x) => x.trim()).length;
   const below = tab === 'progress' && lines(f.actual_work ?? '') < lines(f.planned_work ?? '');
   const submit = () => {
@@ -291,7 +304,9 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
       if (v === (vals[k] ?? '')) continue;
       overrides[k] = v === (auto[k] ?? '') ? null : v;
     }
-    onSave({ overrides, reason: reason.trim() || null, remark: remark.trim() || null });
+    onSave({ overrides, reason: reason.trim() || null, remark: remark.trim() || null,
+      plan_type: planType || null, plan_type_other: planType === 'other' ? planOther.trim() || null : null,
+      assignee_user_id: assignee[0]?.id ?? null, company_party_id: company || null });
   };
   return (
     <FormDialog open wide withReason={false} onClose={onClose} testid="daily-plan-row-dialog" title={t('dailyPlan.edit_row', { site: row.site_code })} busy={busy} error={error} onSubmit={submit}>
@@ -317,6 +332,29 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
+        <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
+          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
+            <option value="">{t('dailyPlan.empty_value')}</option>
+            {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
+            {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
+          </select>
+        </label>
+        {planType === 'other' && (
+          <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
+            <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
+          </label>
+        )}
+        <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
+          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
+            <option value="">{t('dailyPlan.empty_value')}</option>
+            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
+          </select>
+          {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
+        </label>
+        <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
+          <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
+        </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
         </label>

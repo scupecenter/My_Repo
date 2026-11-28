@@ -25969,6 +25969,10 @@ components:
           description: The columns holding a manual value.
         reason: {type: [string, 'null']}
         remark: {type: [string, 'null']}
+        plan_type: {type: [string, 'null'], description: 'The PlanItemType code of the row (0819).'}
+        plan_type_other: {type: [string, 'null']}
+        assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0819).'}
+        company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company of the row (0819).'}
         planned_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         actual_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         planned_count: {type: integer}
