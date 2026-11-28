@@ -1,10 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp, useLastSiteRecord } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -165,10 +165,32 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated }: { def: Re
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>(record?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>(fromShortage && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : record?.site_id ? { id: record.site_id, code: record.site_code ?? '', region_id: record.region_id as number | undefined } : null);
+  const [site, setSite] = useState<SiteSel>(!record && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : record?.site_id ? { id: record.site_id, code: record.site_code ?? '', region_id: record.region_id as number | undefined } : null);
   const [rtype, setRtype] = useState<string>(record?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
+  // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the
+  // registers whose form picks the contractor, the contractor itself, from the site's latest record; the values are marked prefilled, stay editable and are
+  // never saved by themselves (the server never fills them: an API call or a template import stays as sent)
+  const lastRec = useLastSiteRecord(key, record ? null : (site?.id ?? null));
+  const dataRef = useRef(data); dataRef.current = data;
+  const partyRef = useRef(party); partyRef.current = party;
+  useEffect(() => {
+    const lr = lastRec.data;
+    if (record || !lr?.data) return;
+    const fill: Record<string, unknown> = {};
+    for (const f of rawDef.fields) {
+      if (!(f as { prefill_from_last?: boolean }).prefill_from_last) continue;
+      const cur = dataRef.current[f.code]; const nv = (lr.data as Record<string, unknown>)[f.code];
+      if ((cur === undefined || cur === null || cur === '') && nv !== undefined && nv !== null && nv !== '') fill[f.code] = nv;
+    }
+    if (Object.keys(fill).length) {
+      setData((prev) => ({ ...prev, ...fill }));
+      setPrefilled((p) => new Set([...p, ...Object.keys(fill)]));
+    }
+    if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastRec.data]);
   const [dirty, setDirty] = useState(false);
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, FieldIssue>>({});
