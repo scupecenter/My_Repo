@@ -623,3 +623,7 @@ export const useSetDuplicateRowsSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
   });
 };
+
+/** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
+export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
+export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });

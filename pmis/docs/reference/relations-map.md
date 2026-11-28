@@ -164,3 +164,5 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+
+**Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
