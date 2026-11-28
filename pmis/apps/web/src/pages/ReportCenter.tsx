@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, Eye, FileText, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
-import { fetchReportSnapshot, useReportLibrary, useRunReport, type ReportRun } from '@/api/reports';
+import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
 import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
@@ -32,6 +32,7 @@ export function ReportCenter() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const lib = useReportLibrary();
+  const allowed = useReportsSettings().data?.allowed_formats ?? ['csv', 'pdf', 'email'];
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
@@ -109,13 +110,13 @@ export function ReportCenter() {
             </div>
             <span className="ms-auto flex gap-2">
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
-                <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>
+                {allowed.includes('csv') && <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>}
               </Tip>
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.pdf_hint')}>
-                <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>
+                {allowed.includes('pdf') && <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>}
               </Tip>
               <Tip text={t('reportCenter.send_hint')}>
-                <button type="button" className="btn" data-testid="rc-send-open" aria-label={t('reportCenter.send')} disabled={!!snap} onClick={() => { setSentOk(false); setSending(true); }}><Mail size={16} />{t('reportCenter.send')}</button>
+                {allowed.includes('email') && <button type="button" className="btn" data-testid="rc-send-open" aria-label={t('reportCenter.send')} disabled={!!snap} onClick={() => { setSentOk(false); setSending(true); }}><Mail size={16} />{t('reportCenter.send')}</button>}
               </Tip>
               <PrintButton testId="rc-print" />
             </span>

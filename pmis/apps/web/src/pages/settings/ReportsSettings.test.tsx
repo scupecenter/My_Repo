@@ -1,0 +1,31 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { ReportsSettingsScreen } from './ReportsSettings';
+
+/** Report Center step 5: Settings > Reports. */
+const page = () => renderApp(<Routes><Route path="/admin/settings/data/reports" element={<ReportsSettingsScreen />} /></Routes>, { route: '/admin/settings/data/reports' });
+
+describe('Settings > Reports', () => {
+  it('shows the defaults, refuses a row limit out of range, saves with a reason and keeps the report hidden', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('page-reports-settings')).toBeInTheDocument();
+    expect((screen.getByTestId('rs-row-limit') as HTMLInputElement).value).toBe('5000');
+    expect(screen.getByTestId('rs-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('rs-row-limit'), { target: { value: '50' } });
+    expect(screen.getByTestId('rs-error')).toBeInTheDocument();
+    expect(screen.getByTestId('rs-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('rs-row-limit'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByTestId('rs-hide-issues_overview'));
+    fireEvent.click(screen.getByTestId('rs-fmt-PM-pdf'));
+    fireEvent.click(screen.getByTestId('rs-save'));
+    fireEvent.change(await screen.findByTestId('rs-dialog-reason'), { target: { value: 'Shorter reports' } });
+    fireEvent.click(screen.getByTestId('rs-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('rs-dialog')).toBeNull());
+    await waitFor(() => expect((screen.getByTestId('rs-hide-issues_overview') as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByTestId('rs-fmt-PM-pdf') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('rs-row-limit') as HTMLInputElement).value).toBe('1000');
+  });
+});

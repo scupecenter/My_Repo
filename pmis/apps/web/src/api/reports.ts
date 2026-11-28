@@ -46,3 +46,14 @@ export function useRemoveReportSchedule() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-schedules'] }),
   });
 }
+
+export type ReportsSettings = S['ReportsSettings'];
+export type ReportsSettingsInput = S['ReportsSettingsInput'];
+export const useReportsSettings = () => useQuery({ queryKey: ['reports-settings'], queryFn: () => api.get<ReportsSettings>('/settings/reports') });
+export function useSetReportsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ReportsSettings, ApiError, { version: number; body: ReportsSettingsInput }>({
+    mutationFn: ({ version, body }) => api.put<ReportsSettings>('/settings/reports', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['reports-settings'] }); void qc.invalidateQueries({ queryKey: ['report-library'] }); },
+  });
+}

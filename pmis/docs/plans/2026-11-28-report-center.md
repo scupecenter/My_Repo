@@ -45,3 +45,10 @@ Additive migrations only; no permission widened; a report never shows more than 
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
+
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 0817)
+
+- One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
+- Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
+- `GET/PUT /settings/reports` (ETag, If-Match, a reason, audited `reports_config_update`; System Admin or an all-regions settings delegate). Everyone signed in reads it.
+- Not in this step: the menu entry for the Report Center (needs the nav catalogue migration and its tests; it comes with the ranking report).
