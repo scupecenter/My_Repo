@@ -2744,6 +2744,20 @@
     "kind_user": "person",
     "kind_mixed": "mixed holders"
   },
+  "entity_locks": {
+    "locked_badge": "Locked",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "lock_title": "Lock this record",
+    "unlock_title": "Unlock this record",
+    "lock_note": "A locked record is read-only for everyone except a System Admin. A reason is required and is kept in the audit.",
+    "unlock_note": "The record becomes editable again. A reason is required and is kept in the audit.",
+    "columns_title": "Locked columns",
+    "column_select": "Choose a column to lock",
+    "lock_column": "Lock column",
+    "unlock_column": "Unlock column",
+    "none": "No column is locked."
+  },
   "wh": {
     "tab_reorder": "Reorder limits",
     "tab_rma": "Supplier returns",
@@ -2785,9 +2799,9 @@
     "show_inactive": "Show inactive",
     "new_item": "New item",
     "edit": "Edit",
-    "delete": "Delete",
-    "delete_note": "This item has no data. It will be deleted for real (it cannot be undone). Use Deactivate to keep it.",
-    "delete_title": "Delete item",
+    "delete": "Hide",
+    "delete_note": "The item is hidden, not deleted: its movements, serials and history stay. It is audited with the reason, and a System Admin can show it again.",
+    "delete_title": "Hide item",
     "deactivate": "Deactivate",
     "new_title": "New item",
     "edit_title": "Edit item",
@@ -7004,6 +7018,19 @@
     "closing": "This task closes the milestone",
     "closing_chip": "Closing task"
   },
+  "acqLocation": {
+    "title": "Site location from the selected candidate",
+    "candidate": "Candidate",
+    "site": "Site now",
+    "reason": "Site location from the selected acquisition candidate",
+    "fill": "Propose this location for the site",
+    "cancel": "Cancel",
+    "replace": "Yes, propose the candidate's location",
+    "differs": "The site has other values: review",
+    "confirm": "The site already has other values. Propose the candidate's instead? The site keeps its values until the change is approved.",
+    "failed": "The proposal was not accepted. Check your rights or the values.",
+    "note": "This opens a Change Control proposal, the same as Site identity: one draft for the coordinates and one for the address, only for what differs. Nothing changes on the site until it is approved."
+  },
   "studioLists": {
     "back_to_lists": "Back to the lists",
     "title": "Workflow lists",
@@ -7375,6 +7402,12 @@
     "avg": "Average",
     "min": "Smallest",
     "max": "Largest"
+  },
+  "availability": {
+    "title": "Away today",
+    "away": "Away: {{kind}}",
+    "label": "Show who is away on people chips",
+    "note": "A small chip beside a person who has an absence today. It only shows absences you may already read on the Absence screen. Saved in this browser."
   },
   "recTpl": {
     "start_from": "Start from",
