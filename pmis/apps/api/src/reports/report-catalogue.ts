@@ -9,6 +9,8 @@ export type ReportBy = 'state' | 'region' | 'record_type' | 'site_code';
 export interface ReportDef {
   key: string;
   register: string;
+  /** A report that is not a register read: the company ranking reads the scoring engine (K5). */
+  source?: 'company_score';
   group: ReportGroup;
   title_en: string;
   title_ar: string;
@@ -29,6 +31,7 @@ export const REPORT_GROUPS: Record<ReportGroup, [string, string]> = {
 };
 
 export const REPORTS: readonly ReportDef[] = [
+  { key: 'contractor_ranking', register: 'contractors', source: 'company_score', group: 'projects', title_en: 'Contractor and company ranking', title_ar: 'ترتيب المقاولين والشركات', group_by: 'state', default_view: 'table' },
   { key: 'procurement_status', register: 'procurement', group: 'procurement', title_en: 'Procurement status', title_ar: 'حالة المشتريات', group_by: 'state', default_view: 'grouped' },
   { key: 'issues_overview', register: 'issues', group: 'quality', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', group_by: 'state', default_view: 'chart' },
   { key: 'quality_inspections', register: 'quality', group: 'quality', title_en: 'Quality inspections', title_ar: 'فحوصات الجودة', group_by: 'state', default_view: 'grouped' },
