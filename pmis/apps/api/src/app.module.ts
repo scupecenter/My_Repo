@@ -254,9 +254,13 @@ import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 
+import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -295,6 +299,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
     ],
     providers: [
+      CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, UserStateService, StepUpService,
