@@ -8739,6 +8739,11 @@
     "kind_link_orphans": "Links leave records dangling",
     "kind_link_orphans_help": "Fires weekly for every declared register link that has at least the minimum rows (1 when empty) holding an id which is no current record of the target. Leave the register and field empty to check every link. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "min_rows": "Minimum rows",
+    "kind_company_doc_expiry": "Company document expires",
+    "kind_company_doc_expiry_help": "Fires once per document and expiry date for every active document of an active company that expires inside the window (the days below, or the lead days of its document type when empty) or already expired. Leave the document type empty for every type. A renewed document (a later active one of the same type) is skipped. Information only, nothing is blocked. Placeholders: {{company}}, {{type}}, {{date}}, {{days}}.",
+    "doc_type": "Document type code",
+    "any_doc_type": "Any type",
+    "days_type_lead": "Lead days of the type",
     "any_link": "Any link",
     "field_code": "Field"
   },
