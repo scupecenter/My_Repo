@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
+import { useVirtualRows } from './useVirtual';
 import { DateInput } from '@/components/DateInput';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
@@ -41,6 +42,7 @@ export function DocumentsGrid() {
   const pages = g.data?.pages ?? [];
   const columns = pages[0]?.columns ?? [];
   const rows = pages.flatMap((p) => p.rows);
+  const vr = useVirtualRows(rows.length);   // N-022: only the rows near the viewport render once the grid is long
   const saved = view.data ?? [];
   const chosen = draft ?? saved;
   const visible = columns.filter((c) => chosen.length === 0 || chosen.includes(c.doc_code));
@@ -92,7 +94,7 @@ export function DocumentsGrid() {
       </details>
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
       {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
-        <div className="card overflow-auto" style={{ maxHeight: '70vh' }}>
+        <div className="card overflow-auto" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll}>
           <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
             <thead className="sticky top-0 bg-card">
               <tr className="text-start text-mute">
@@ -101,8 +103,9 @@ export function DocumentsGrid() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.site_id} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
+              {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={visible.length + 1} className="p-0" /></tr>}
+              {rows.slice(vr.start, vr.end).map((r) => (
+                <tr key={r.site_id} style={vr.on ? { height: vr.rowH } : undefined} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
                   <th scope="row" className="sticky start-0 bg-card p-2 text-start font-mono">{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
@@ -120,6 +123,7 @@ export function DocumentsGrid() {
                   })}
                 </tr>
               ))}
+              {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={visible.length + 1} className="p-0" /></tr>}
               {g.isSuccess && rows.length === 0 && <tr><td className="p-4 text-mute" colSpan={visible.length + 1} data-testid="docs-grid-empty">{t('docsGrid.empty')}</td></tr>}
             </tbody>
           </table>
