@@ -11378,6 +11378,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open locks of the Warehouse and the Daily Plan (0.15.408) */
+        get: operations["listEntityLocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-locks/columns/{kind}/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                field: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock a column for every record of the kind (0.15.408)
+         * @description Administer in every region. A reason and step-up are required; audited. A locked column refuses a write that sets it (403 `register_locked`), except from a System Admin.
+         */
+        post: operations["lockEntityColumn"];
+        /** Unlock a column (0.15.408) */
+        delete: operations["unlockEntityColumn"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-locks/{kind}/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock one item, movement, plan or plan row (0.15.408)
+         * @description The administer right of the target (items and movements in the Warehouse, plans and rows in the Daily Plan region). A reason and step-up are required; audited. A locked target refuses changes (403 `register_locked`) except from a System Admin.
+         */
+        post: operations["lockEntity"];
+        /** Unlock one item, movement, plan or plan row (0.15.408) */
+        delete: operations["unlockEntity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/items/{item_id}/history": {
         parameters: {
             query?: never;
@@ -11413,8 +11478,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete an item that has no data (deactivate is the other way)
-         * @description Allowed only when no movement line, serial, site quantity or As-Built link points to the item (`deletable`). Otherwise 409 `item_in_use`; deactivate it instead.
+         * Hide an item (never deleted since 0.15.408)
+         * @description Since 0.15.408 (migration 0565) the item is hidden, not deleted (`is_active` false, version moves, reason and audit `warehouse_item_hide`). Its movements, serials and history stay. A locked item answers 403 `register_locked`.
          */
         delete: operations["deleteWarehouseItem"];
         options?: never;
@@ -12210,6 +12275,48 @@ export interface paths {
          * @description Completed visits only, attributed to the person who handled them. Needs `view` on `reports` and `sites`; counts only tasks in the regions both grants cover (a System Admin sees all).
          */
         get: operations["getTimeInStateReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/stage-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Time in each stage of a site, slowest first (0.15.482)
+         * @description 0.15.482 (migration 0623). Needs `view` on `sites`; a site outside the caller's regions answers 404. Per stage the first start, the finish (only when every counted task that applies is approved), the calendar days (an open stage counts up to today), the planned days and the rank, slowest first. Nothing is written.
+         */
+        get: operations["getSiteStageTimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/stage-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The slowest stages across sites, ranked (0.15.482)
+         * @description 0.15.482 (migration 0623). Needs `view` on `sites`, limited to the caller's regions. Per stage the finished stages (count, average, 85th percentile, worst), the open ones (count, average age) and the rank by the average of the finished ones, plus the 25 slowest site and stage pairs.
+         */
+        get: operations["getStageTimesReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23949,6 +24056,60 @@ export interface components {
                 seconds: number;
                 working_days: number;
                 handled_by?: components["schemas"]["UserRef"];
+            }[];
+        };
+        SiteStageTimes: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            /** Format: date */
+            as_of: string;
+            stages: {
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                /** @enum {string} */
+                state: "done" | "open" | "not_started";
+                /** Format: date */
+                started?: string | null;
+                /** Format: date */
+                finished?: string | null;
+                days?: number | null;
+                planned_days?: number | null;
+                over_plan_days?: number | null;
+                tasks: number;
+                done: number;
+                rank?: number | null;
+            }[];
+        };
+        StageTimesReport: {
+            /** Format: date */
+            as_of: string;
+            region_id?: number | null;
+            stages: {
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                finished: number;
+                avg_days?: number | null;
+                p85_days?: number | null;
+                worst_days?: number | null;
+                open: number;
+                open_avg_days?: number | null;
+                rank?: number | null;
+            }[];
+            slowest_sites: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                region_id: number;
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+                days: number;
+                open: boolean;
             }[];
         };
         TimeInStateReport: {
@@ -45553,6 +45714,195 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listEntityLocks: {
+        parameters: {
+            query?: {
+                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open record locks and column locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        records: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            /** Format: uuid */
+                            target_id: string;
+                            reason: string;
+                            locked_at: string;
+                            locked_by?: string | null;
+                            label?: string | null;
+                        }[];
+                        columns: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            field: string;
+                            reason: string;
+                            locked_at: string;
+                            locked_by?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    lockEntityColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Locked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        field: string;
+                        locked: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unlockEntityColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Unlocked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        field: string;
+                        locked: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    lockEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Locked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        /** Format: uuid */
+                        id: string;
+                        locked: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unlockEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Unlocked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        /** Format: uuid */
+                        id: string;
+                        locked: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWarehouseItemHistory: {
         parameters: {
             query?: never;
@@ -45632,6 +45982,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         deleted: boolean;
+                        hidden?: boolean;
                     };
                 };
             };
@@ -47153,6 +47504,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeInStateReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteStageTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stages of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteStageTimes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStageTimesReport: {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageTimesReport"];
                 };
             };
             401: components["responses"]["Unauthorized"];
