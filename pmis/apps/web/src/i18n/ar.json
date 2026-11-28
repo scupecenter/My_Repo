@@ -3310,6 +3310,8 @@
     "t_your_phone_change_was_rejected": "رُفض تغيير هاتفك",
     "t_a_team_safety_certificate_has_expired": "انتهت شهادة سلامة فريق",
     "t_a_team_safety_certificate_expires_soon": "شهادة سلامة فريق ستنتهي قريبًا",
+    "t_a_company_document_has_expired": "انتهت صلاحية وثيقة شركة",
+    "t_a_company_document_expires_soon": "ستنتهي صلاحية وثيقة شركة قريبًا",
     "t_holiday_dates_are_tentative": "تواريخ العطل مبدئية",
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",

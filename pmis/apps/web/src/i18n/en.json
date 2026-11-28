@@ -3302,6 +3302,8 @@
     "t_your_phone_change_was_rejected": "Your phone change was rejected",
     "t_a_team_safety_certificate_has_expired": "A team safety certificate has expired",
     "t_a_team_safety_certificate_expires_soon": "A team safety certificate expires soon",
+    "t_a_company_document_has_expired": "A company document has expired",
+    "t_a_company_document_expires_soon": "A company document expires soon",
     "t_holiday_dates_are_tentative": "Holiday dates are tentative",
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",

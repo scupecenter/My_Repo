@@ -66,6 +66,8 @@ const EXACT: Record<string, string> = {
   "Your phone change was rejected": "t_your_phone_change_was_rejected",
   "A team safety certificate has expired": "t_a_team_safety_certificate_has_expired",
   "A team safety certificate expires soon": "t_a_team_safety_certificate_expires_soon",
+  "A company document has expired": "t_a_company_document_has_expired",
+  "A company document expires soon": "t_a_company_document_expires_soon",
   "Holiday dates are tentative": "t_holiday_dates_are_tentative"
 };
 
