@@ -3368,6 +3368,66 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ permissions
+  /users/{user_id}/effective-access:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUserEffectiveAccess
+      summary: What one person can open today (read-only)
+      description: |
+        N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+      responses:
+        '200':
+          description: Effective access.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, effective, assignments]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  effective: { $ref: '#/components/schemas/EffectivePermissions' }
+                  assignments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Assignment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /permissions/unopenable-modules:
+    get:
+      tags: [permissions]
+      operationId: getUnopenableModules
+      summary: Modules that no active profile gives View to (read-only warning)
+      description: |
+        N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+      responses:
+        '200':
+          description: Modules nobody but a System Admin can open.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, name_en, suggested_profile]
+                      properties:
+                        module_key: { type: string }
+                        name_en: { type: string }
+                        suggested_profile:
+                          nullable: true
+                          type: object
+                          required: [id, code, name_en]
+                          properties:
+                            id: { type: string, format: uuid }
+                            code: { type: string }
+                            name_en: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /permissions/catalogue:
     get:
       tags: [permissions]
