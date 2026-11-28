@@ -9,6 +9,7 @@
 --   * row_limit: 100 to 5000 rows for a run (default 5000, the current cap).
 --   * hidden: report keys taken out of the library (hide, never delete). Validated against the catalogue by the API.
 --   * retention_days: 30 to 3650 (default 365). The delivery log shows only the last retention_days; older rows stay in the table.
+-- report_delivery_list is replaced to apply retention_days.
 -- Changed only through admin_set_reports_config (System Admin or an all-regions delegate of `settings` edit, a reason, If-Match), audited as
 -- reports_config_update with before and after.
 
@@ -84,6 +85,23 @@ BEGIN
     jsonb_build_object('config', cur -> 'config', 'updated_at', cur -> 'updated_at', 'updated_by', cur -> 'updated_by'),
     jsonb_build_object('config', res -> 'config', 'updated_at', res -> 'updated_at', 'updated_by', res -> 'updated_by'), btrim(p_reason));
   RETURN res;
+END $$;
+
+-- The delivery log shows only the last retention_days (Settings > Reports, default 365). Older rows stay in the table; nothing is deleted.
+CREATE OR REPLACE FUNCTION report_delivery_list(p_limit integer DEFAULT 50) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); adm boolean;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  adm := public.app_actor_is_admin('settings', 'view') AND public.app_actor_region_filter('settings', 'view') IS NULL;
+  RETURN coalesce((
+    SELECT jsonb_agg(j ORDER BY (j ->> 'created_at') DESC) FROM (
+      SELECT jsonb_build_object('id', d.id, 'report_key', d.report_key, 'params', d.params, 'as_of', d.as_of, 'row_count', d.row_count, 'note', d.note,
+        'created_by', d.created_by, 'created_by_name', cu.display_name, 'created_at', d.created_at,
+        'recipients', coalesce((SELECT jsonb_agg(jsonb_build_object('user_id', rr.user_id, 'name', ru.display_name, 'status', rr.status, 'error', rr.error) ORDER BY ru.display_name)
+          FROM public.report_delivery_recipients rr JOIN public.users ru ON ru.id = rr.user_id WHERE rr.delivery_id = d.id), '[]'::jsonb)) AS j
+      FROM public.report_deliveries d JOIN public.users cu ON cu.id = d.created_by
+      WHERE (adm OR d.created_by = a) AND d.created_at > now() - make_interval(days => coalesce((SELECT (value ->> 'retention_days')::integer FROM public.settings WHERE key = 'reports.config'), 365)) ORDER BY d.created_at DESC LIMIT least(greatest(coalesce(p_limit, 50), 1), 200)) q), '[]'::jsonb);
 END $$;
 
 DROP TRIGGER IF EXISTS b_settings_reports_config ON settings;

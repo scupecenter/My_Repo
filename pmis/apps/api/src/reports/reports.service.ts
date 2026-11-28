@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -13,6 +14,19 @@ import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } fr
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
 export const MAX_ROWS = 5000;
 const PAGE = 200;
+export type ReportFormat = 'csv' | 'pdf' | 'email';
+export interface ReportsConfig { logo: boolean; header_en: string; header_ar: string; formats: Record<string, ReportFormat[]>; row_limit: number; hidden: string[]; retention_days: number }
+interface ConfigJson { config: ReportsConfig; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
+const configBody = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  logo: z.boolean(),
+  header_en: z.string().max(120),
+  header_ar: z.string().max(120),
+  formats: z.record(z.string().min(1).max(60), z.array(z.enum(['csv', 'pdf', 'email'])).max(3)),
+  row_limit: z.number().int().min(100).max(5000),
+  hidden: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,59}$/)).max(50),
+  retention_days: z.number().int().min(30).max(3650),
+}).strict();
 
 const runShape = {
   region_id: z.number().int().min(1).max(99).optional(),
@@ -33,6 +47,7 @@ export interface ReportRun {
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
+  brand: { logo: boolean; header_en: string; header_ar: string };
 }
 
 const BUILT_IN: Col[] = [
@@ -51,11 +66,67 @@ const BUILT_IN: Col[] = [
 export class ReportsService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService) {}
 
+  private async configJson(): Promise<ConfigJson> {
+    const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`SELECT reports_config_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** The formats the caller may use: a System Admin all of them; otherwise the union over the caller's active roles, where a role that is not listed keeps all formats. */
+  async allowedFormats(cfg?: ReportsConfig): Promise<ReportFormat[]> {
+    const c = cfg ?? (await this.configJson()).config;
+    const all: ReportFormat[] = ['csv', 'pdf', 'email'];
+    const admin = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_actor_is_system_admin() AS a`);
+    if (admin[0]?.a || Object.keys(c.formats).length === 0) return all;
+    const roles = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+      SELECT DISTINCT r.code FROM user_role_assignments a JOIN roles r ON r.id = a.role_id
+      WHERE a.user_id = app_actor() AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`);
+    if (roles.length === 0 || roles.some((r) => !(r.code in c.formats))) return all;
+    return all.filter((f) => roles.some((r) => c.formats[r.code]?.includes(f)));
+  }
+
+  /** 403 unless the caller's roles allow this format (Settings > Reports). */
+  async requireFormat(f: ReportFormat): Promise<void> {
+    if (!(await this.allowedFormats()).includes(f)) throw problems.forbidden('action_forbidden', 'This format is not allowed for your role (Settings > Reports).');
+  }
+
+  /** The workspace logo (Settings > Identity) as a data URI for the PDF header, only when Settings > Reports switches it on and an enabled logo exists. */
+  async logoDataUri(run: ReportRun): Promise<string | null> {
+    if (!run.brand.logo) return null;
+    const r = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer }[]>(Prisma.sql`SELECT mime, bytes FROM ui_asset_get('logo')`);
+    const row = r[0];
+    if (!row || !/^image\/(png|jpeg|webp|svg\+xml)$/.test(row.mime)) return null;
+    return `data:${row.mime};base64,${Buffer.from(row.bytes).toString('base64')}`;
+  }
+
+  /** GET /settings/reports: everyone signed in reads it (the page needs the header and the formats); the System Admin or an all-regions settings delegate changes it. */
+  async getConfig() {
+    const j = await this.configJson();
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`SELECT code, name_en, name_ar FROM roles ORDER BY sort, code`);
+    return { ...j.config, roles, reports: REPORTS.map((r) => ({ key: r.key, title_en: r.title_en, title_ar: r.title_ar })), allowed_formats: await this.allowedFormats(j.config), updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
+  }
+
+  async putConfig(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...config } = parse(configBody, raw);
+    const unknown = config.hidden.filter((k) => !reportByKey(k));
+    if (unknown.length) throw problems.validation(unknown.map((k) => ({ path: '/hidden', code: 'unknown_report', message: `Not a ready report: ${k.slice(0, 40)}.` })));
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int)`);
+    return this.getConfig();
+  }
+
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: Omit<ReportDef, 'register'>[] }> {
     const items: Omit<ReportDef, 'register'>[] = [];
     const modules = await this.moduleOf(REPORTS.map((r) => r.register));
+    const cfg = (await this.configJson()).config;
     for (const r of REPORTS) {
+      if (cfg.hidden.includes(r.key)) continue;
       const mod = modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -74,6 +145,7 @@ export class ReportsService {
    * never widens what anyone can see. A recipient with no address on file is logged as skipped.
    */
   async send(auth: AuthContext, key: string, raw: unknown) {
+    await this.requireFormat('email');
     const b = parse(sendBody, raw ?? {});
     const { recipients, note, ...params } = b;
     const run = await this.run(auth, key, params);
@@ -115,7 +187,8 @@ export class ReportsService {
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const def = reportByKey(key);
-    if (!def) throw problems.notFound();
+    const cfg = (await this.configJson()).config;
+    if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
     const by: ReportBy = p.group_by ?? def.group_by;
     const columns = await this.columnsOf(def.register);
@@ -132,7 +205,7 @@ export class ReportsService {
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
         if (it.state === 'voided') continue;
-        if (rows.length >= MAX_ROWS) { truncated = true; break; }
+        if (rows.length >= cfg.row_limit) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
       }
       cursor = page.page.next_cursor;
@@ -155,6 +228,7 @@ export class ReportsService {
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
+      brand: { logo: cfg.logo, header_en: cfg.header_en, header_ar: cfg.header_ar },
       columns, rows, truncated, groups: list, totals,
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
     };
