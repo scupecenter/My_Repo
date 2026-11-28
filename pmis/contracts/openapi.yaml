@@ -11353,7 +11353,7 @@ paths:
       tags: [settings]
       operationId: putLoginPageBackground
       summary: Upload a background image into a slot (reason, step-up, audited) (0.15.828)
-      description: Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the page version once the slot has an image). An upload enables the image. Returns the login page state.
+      description: Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the slot `version` (see `bg_slots`) once the slot has an image). An upload enables the image. Returns the login page state.
       x-step-up: true
       x-db-path: admin_put_ui_asset
       parameters:
@@ -11386,7 +11386,7 @@ paths:
       tags: [settings]
       operationId: setLoginPageBackgroundEnabled
       summary: Show or hide a background image (reason, step-up, audited) (0.15.828)
-      description: Hide never deletes. Returns the login page state.
+      description: Hide never deletes. `If-Match` is the slot `version` (see `bg_slots`). Returns the login page state.
       x-step-up: true
       x-db-path: admin_set_ui_asset_enabled
       parameters:
@@ -27925,7 +27925,7 @@ components:
     LoginPage:
       type: object
       description: '0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197).'
-      required: [announcement_en, announcement_ar, announcement_kind, animation, default_locale, support_links, show_remember, show_language_switch, show_theme_switch, show_help, welcome_title_en, welcome_title_ar, welcome_subtitle_en, welcome_subtitle_ar, server_version, version, can_edit]
+      required: [announcement_en, announcement_ar, announcement_kind, animation, default_locale, support_links, show_remember, show_language_switch, show_theme_switch, show_help, welcome_title_en, welcome_title_ar, welcome_subtitle_en, welcome_subtitle_ar, server_version, version, can_edit, layout, panel_side, panel_title_en, panel_title_ar, panel_text_en, panel_text_ar, panel_bullets_en, panel_bullets_ar, bg_mode, bg_transition, bg_interval_s, overlay_color, overlay_opacity, frozen, frozen_until, frozen_contact_url, bg_slots]
       properties:
         announcement_en: { type: string, maxLength: 280, description: 'Both texts empty: no banner.' }
         announcement_ar: { type: string, maxLength: 280 }
@@ -27941,7 +27941,7 @@ components:
         welcome_title_ar: { type: string, maxLength: 80 }
         welcome_subtitle_en: { type: string, maxLength: 160 }
         welcome_subtitle_ar: { type: string, maxLength: 160 }
-        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside the brand panel (split, the default, as the page is today).' }
         panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
         panel_title_en: { type: string, maxLength: 80 }
         panel_title_ar: { type: string, maxLength: 80 }
@@ -27983,7 +27983,7 @@ components:
             welcome_title_ar: { type: string, maxLength: 80 }
             welcome_subtitle_en: { type: string, maxLength: 160 }
             welcome_subtitle_ar: { type: string, maxLength: 160 }
-            layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+            layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside the brand panel (split, the default, as the page is today).' }
             panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
             panel_title_en: { type: string, maxLength: 80 }
             panel_title_ar: { type: string, maxLength: 80 }
@@ -28002,7 +28002,7 @@ components:
     LoginPagePublic:
       type: object
       description: '0.15.97. The public sign-in page config: ONLY what the signed-out pages render. No version, no audit data, nothing about users.'
-      required: [announcement, animation, default_locale, support_links, show_remember, show_language_switch, show_theme_switch, show_help, welcome_title_en, welcome_title_ar, welcome_subtitle_en, welcome_subtitle_ar]
+      required: [announcement, animation, default_locale, support_links, show_remember, show_language_switch, show_theme_switch, show_help, welcome_title_en, welcome_title_ar, welcome_subtitle_en, welcome_subtitle_ar, layout, panel_side, panel_title_en, panel_title_ar, panel_text_en, panel_text_ar, panel_bullets_en, panel_bullets_ar, bg_mode, bg_transition, bg_interval_s, overlay_color, overlay_opacity, frozen, frozen_until, frozen_contact_url, bg_images]
       properties:
         announcement:
           oneOf:
@@ -28024,7 +28024,7 @@ components:
         welcome_title_ar: { type: string, maxLength: 80 }
         welcome_subtitle_en: { type: string, maxLength: 160 }
         welcome_subtitle_ar: { type: string, maxLength: 160 }
-        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside an info panel.' }
+        layout: { type: string, enum: [single, split], description: 'The card alone, or the card beside the brand panel (split, the default, as the page is today).' }
         panel_side: { type: string, enum: [start, end], description: 'The side of the panel in the split layout (start follows the reading direction).' }
         panel_title_en: { type: string, maxLength: 80 }
         panel_title_ar: { type: string, maxLength: 80 }

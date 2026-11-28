@@ -461,6 +461,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
   ['get', '/settings/login-page/public'],
+  ['get', '/settings/login-page/background/:slot'],
+  ['put', '/settings/login-page/background/:slot'],
+  ['patch', '/settings/login-page/background/:slot'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
   ['get', '/settings/data-quality'],

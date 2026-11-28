@@ -32,7 +32,7 @@ DECLARE r jsonb := '{}'::jsonb; k text; n integer;
 BEGIN
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   r := jsonb_build_object(
-    'layout', CASE WHEN (v ->> 'layout') IN ('single', 'split') THEN v ->> 'layout' ELSE 'single' END,
+    'layout', CASE WHEN (v ->> 'layout') IN ('single', 'split') THEN v ->> 'layout' ELSE 'split' END,
     'panel_side', CASE WHEN (v ->> 'panel_side') IN ('start', 'end') THEN v ->> 'panel_side' ELSE 'start' END,
     'bg_mode', CASE WHEN (v ->> 'bg_mode') IN ('graphic', 'images') THEN v ->> 'bg_mode' ELSE 'graphic' END,
     'bg_transition', CASE WHEN (v ->> 'bg_transition') IN ('fade', 'slide', 'zoom') THEN v ->> 'bg_transition' ELSE 'fade' END,

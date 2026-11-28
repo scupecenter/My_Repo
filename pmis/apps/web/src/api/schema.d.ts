@@ -7243,7 +7243,7 @@ export interface paths {
         get: operations["getLoginPageBackground"];
         /**
          * Upload a background image into a slot (reason, step-up, audited) (0.15.828)
-         * @description Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the page version once the slot has an image). An upload enables the image. Returns the login page state.
+         * @description Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the slot `version` (see `bg_slots`) once the slot has an image). An upload enables the image. Returns the login page state.
          */
         put: operations["putLoginPageBackground"];
         post?: never;
@@ -7252,7 +7252,7 @@ export interface paths {
         head?: never;
         /**
          * Show or hide a background image (reason, step-up, audited) (0.15.828)
-         * @description Hide never deletes. Returns the login page state.
+         * @description Hide never deletes. `If-Match` is the slot `version` (see `bg_slots`). Returns the login page state.
          */
         patch: operations["setLoginPageBackgroundEnabled"];
         trace?: never;
@@ -20638,40 +20638,40 @@ export interface components {
             welcome_subtitle_en: string;
             welcome_subtitle_ar: string;
             /**
-             * @description The card alone, or the card beside an info panel.
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
              * @enum {string}
              */
-            layout?: "single" | "split";
+            layout: "single" | "split";
             /**
              * @description The side of the panel in the split layout (start follows the reading direction).
              * @enum {string}
              */
-            panel_side?: "start" | "end";
-            panel_title_en?: string;
-            panel_title_ar?: string;
-            panel_text_en?: string;
-            panel_text_ar?: string;
-            panel_bullets_en?: string[];
-            panel_bullets_ar?: string[];
+            panel_side: "start" | "end";
+            panel_title_en: string;
+            panel_title_ar: string;
+            panel_text_en: string;
+            panel_text_ar: string;
+            panel_bullets_en: string[];
+            panel_bullets_ar: string[];
             /**
              * @description The animated graphic, or the uploaded background images.
              * @enum {string}
              */
-            bg_mode?: "graphic" | "images";
+            bg_mode: "graphic" | "images";
             /** @enum {string} */
-            bg_transition?: "fade" | "slide" | "zoom";
-            bg_interval_s?: number;
+            bg_transition: "fade" | "slide" | "zoom";
+            bg_interval_s: number;
             /** @enum {string} */
-            overlay_color?: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            overlay_color: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
             /** @description percent */
-            overlay_opacity?: number;
+            overlay_opacity: number;
             /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
-            frozen?: boolean;
+            frozen: boolean;
             /** Format: date-time */
-            frozen_until?: string | null;
+            frozen_until: string | null;
             /** @description Empty or an http(s) or mailto address. */
-            frozen_contact_url?: string;
-            bg_slots?: components["schemas"]["LoginBgSlot"][];
+            frozen_contact_url: string;
+            bg_slots: components["schemas"]["LoginBgSlot"][];
             /** @description The system version, shown to signed-in users only (the post-login splash and this screen). */
             server_version: string;
             /** Format: date-time */
@@ -20702,7 +20702,7 @@ export interface components {
             welcome_subtitle_en?: string;
             welcome_subtitle_ar?: string;
             /**
-             * @description The card alone, or the card beside an info panel.
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
              * @enum {string}
              */
             layout?: "single" | "split";
@@ -20759,41 +20759,41 @@ export interface components {
             welcome_subtitle_en: string;
             welcome_subtitle_ar: string;
             /**
-             * @description The card alone, or the card beside an info panel.
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
              * @enum {string}
              */
-            layout?: "single" | "split";
+            layout: "single" | "split";
             /**
              * @description The side of the panel in the split layout (start follows the reading direction).
              * @enum {string}
              */
-            panel_side?: "start" | "end";
-            panel_title_en?: string;
-            panel_title_ar?: string;
-            panel_text_en?: string;
-            panel_text_ar?: string;
-            panel_bullets_en?: string[];
-            panel_bullets_ar?: string[];
+            panel_side: "start" | "end";
+            panel_title_en: string;
+            panel_title_ar: string;
+            panel_text_en: string;
+            panel_text_ar: string;
+            panel_bullets_en: string[];
+            panel_bullets_ar: string[];
             /**
              * @description The animated graphic, or the uploaded background images.
              * @enum {string}
              */
-            bg_mode?: "graphic" | "images";
+            bg_mode: "graphic" | "images";
             /** @enum {string} */
-            bg_transition?: "fade" | "slide" | "zoom";
-            bg_interval_s?: number;
+            bg_transition: "fade" | "slide" | "zoom";
+            bg_interval_s: number;
             /** @enum {string} */
-            overlay_color?: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            overlay_color: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
             /** @description percent */
-            overlay_opacity?: number;
+            overlay_opacity: number;
             /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
-            frozen?: boolean;
+            frozen: boolean;
             /** Format: date-time */
-            frozen_until?: string | null;
+            frozen_until: string | null;
             /** @description Empty or an http(s) or mailto address. */
-            frozen_contact_url?: string;
+            frozen_contact_url: string;
             /** @description Enabled images, only while bg_mode is images. */
-            bg_images?: {
+            bg_images: {
                 slot: number;
                 version: number;
                 mime: string;
