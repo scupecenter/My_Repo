@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { UiMap } from '@/api/mapSettings';
 import type { MapMark } from '@/lib/siteMap';
 import { CLUSTER_BELOW_ZOOM, place, type LegendItem } from '@/lib/tileMapCluster';
-import { fitView, pan, toScreen, tileUrl, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
+import { fitView, pan, tileUrl, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
 
 /**
  * The site map on real tiles (field mode phase 2, migration 0412): square tiles from the admin's same-origin template, the sites as pins on top. No library.
