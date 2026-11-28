@@ -33,6 +33,7 @@ info:
     ## Versions
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
@@ -14140,6 +14141,31 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorCompanyList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/{register_key}/duplicate-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: checkRegisterDuplicateNumber
+      summary: Does another record already hold this PR / PO number (warn only)
+      description: '0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.'
+      parameters:
+      - {name: field, in: query, required: true, schema: {type: string, enum: [pr_no, po_wo_no]}}
+      - {name: value, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: entity_id, in: query, description: 'The record being edited, left out of the count.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count of other records holding the number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [field, count, sites]
+                properties:
+                  field: {type: string}
+                  count: {type: integer}
+                  sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}

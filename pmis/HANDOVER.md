@@ -101,3 +101,5 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+
+- 2026-11-28 (B2, no migration, contract 0.15.783): a duplicate PR / PO number is warned, never refused. Procurement (PR No., PO / WO No.) and GECOL (PR No.) records carry the warning `duplicate_number` when another current record of the same register that the caller may see holds the number; `GET /registers/{key}/duplicate-check` answers while typing. Source: `registers.service.ts` `attachDuplicateWarnings`, `duplicate-numbers.ts`.

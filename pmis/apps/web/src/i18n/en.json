@@ -2279,6 +2279,7 @@
     "grid": "Grid"
   },
   "registers": {
+    "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "new_more": "More ways to add",
     "new_blank": "New blank record",
     "new_import": "Import rows from the template",
@@ -4101,6 +4102,7 @@
     "shared_filled": "filled there"
   },
   "regWarnings": {
+    "duplicate_number": "Another record already has this number ({{count}}). Check it is not a duplicate.",
     "no_approved_hlc_pr": "The site has no approved HLC purchase request in Procurement yet.",
     "hlc_not_approved": "The HLC purchase request has no HLC approval date yet.",
     "before_hlc_approval": "{{field}} is before the HLC approval date.",
