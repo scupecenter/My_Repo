@@ -1,3 +1,4 @@
+import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
@@ -1544,6 +1545,9 @@ export function Dashboard() {
                   <OpsFinanceCard ops={ops.data} />
                 </>
               ),
+
+              sites_treemap: <SitesTreemapCard d={d} />,
+              pipeline_funnel: <PipelineFunnelCard d={d} />,
 
               ops_phase: (
                 <>
