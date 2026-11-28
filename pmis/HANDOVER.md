@@ -1,8 +1,8 @@
 # Workspace: Handover to the implementation developer
 
-> **ملخص بالعربي (الحالة في 2026-11-27):** النظام مبني على `main` حتى الهجرة 0380 (209 هجرة) والعقد 0.15.193 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.225)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
+> **ملخص بالعربي (الحالة في 2026-11-28):** النظام مبني على `main` حتى الهجرة 0713 (300 مجلد هجرة) والعقد 0.15.155 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.586)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
 
-Status on 2026-11-27: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 209 migrations (the highest is `0380_invoices_relation`) and the API contract is 0.15.193 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.225). Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
+Status on 2026-11-28: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 300 migration folders (the highest is `0713_register_link_catalogue`) and the API contract is 0.15.155 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.586; contract pull requests add a history line and leave line 4 alone). The system map and the current counts are in the root `ARCHITECTURE.md` (section 8); the document index is `docs/README.md`. Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
 The approval model is **two levels**: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01, migrations 0032, 0035, 0050, 0054, contract 0.6.1). Any older text that says Entry, Review, Approve, or three levels, is out of date.
 The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream-views-documents.md`; they have been built since (see `CHANGELOG.md`).
 
@@ -19,7 +19,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 | Area | Path | State |
 |---|---|---|
-| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (75 models at P0; the registers and matrix migrations 0016 to 0030 add more) |
+| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | Row-level security, identity writes | `db/sql/002`–`008` | Region RLS, config write checks, `idm_*` functions. Read ADR 0003 before touching them. |
 | ERD, seed plan | `db/erd.md`, `db/seed-plan.md` | |

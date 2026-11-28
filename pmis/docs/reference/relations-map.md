@@ -1,6 +1,6 @@
 # Relations map (data links between registers and tables)
 
-Status: reference, generated from the database on 2026-11-26 (all migrations up to 0172 applied locally, read together with 0173 and 0180 and the code). It changes nothing.
+Status: reference. The tables and the foreign-key appendix were generated from the database on 2026-11-26 (all migrations up to 0172 applied locally; main now holds 300 migration folders, the highest 0713, so links added since then are in `CHANGELOG.md` and in the register link catalogue in Settings, and the appendix count below is the 2026-11-26 count), read together with 0173 and 0180 and the code). It changes nothing.
 Where a link is missing or typed by hand, section 4 lists it as a proposal (the owner principle: registers feed each other, settings are editable, a value is typed once).
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
 
