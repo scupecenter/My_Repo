@@ -115,3 +115,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
+- 2026-11-29 (N-076, migration 0825, contract 0.15.827): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and followed sites changed, each a link. On/off and the change window are Settings > Screens > Interface (ui.features section my_day). Source: `my-day.service.ts` `day`, `components/MyDayStrip.tsx`.
