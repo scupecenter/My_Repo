@@ -22,6 +22,7 @@ import { useMe } from '@/api/hooks';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
+import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
@@ -257,7 +258,7 @@ export function SettingsRoutes() {
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
-          <Route path="contractors" element={<><ContractorRules /><ContractorPerfThresholds /></>} />
+          <Route path="contractors" element={<><ContractorRules /><ContractorPerfThresholds /><CompanyScoreSettings /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
