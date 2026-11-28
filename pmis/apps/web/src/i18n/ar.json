@@ -5833,6 +5833,8 @@
     "receipt_order_hint": "اختياري. رقم طلب الشراء ورقم أمر الشراء والمقاول تُقرأ من الأمر.",
     "advance_none": "اختر العهدة",
     "link_suggested": "مقترح:",
+    "save_warn_title": "راجع قبل الحفظ",
+    "save_warn_note": "هذا تنبيه فقط. يمكنك الحفظ رغم ذلك.",
     "link_suggest_exact": "نفس الرقم",
     "link_suggest_contains": "الرقم يحتوي على هذا",
     "link_suggest_same_site": "نفس الموقع",

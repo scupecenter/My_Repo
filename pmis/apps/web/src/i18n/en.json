@@ -5797,6 +5797,8 @@
     "receipt_order_hint": "Optional. PR No., PO / WO No. and the contractor are read from the order.",
     "advance_none": "Choose the advance",
     "link_suggested": "Suggested:",
+    "save_warn_title": "Check before saving",
+    "save_warn_note": "This is a warning only. You can still save.",
     "link_suggest_exact": "Same number",
     "link_suggest_contains": "Number contains this",
     "link_suggest_same_site": "Same site",

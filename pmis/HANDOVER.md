@@ -40,6 +40,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Personal record templates | `docs/specs/personal-record-templates.md` | Save a record as a personal template and start a new record from a template or a previous one (migration 0741, contract 0.15.621) |
 | Link health panel | `docs/specs/l3-link-health.md` | Per declared link: broken and empty links with one-click open (migration 0832, contract 0.15.832) |
 | Suggested links | `docs/specs/l2-link-suggest.md` | The record form proposes the closest records for an empty link field (migration 0833, contract 0.15.833) |
+| Save warnings | `docs/specs/l7-save-warnings.md` | The order form warns early about team/scope, contract and expired permit conflicts (migration 0835, contract 0.15.835) |
 | Link auto-fill | `docs/specs/l1-link-derive.md` | Rules copy a field of the linked record into an empty field when the link is picked (migration 0834, contract 0.15.834) |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 | Printable site sheet (item 13) | `apps/web`, `docs/plans/2026-11-28-site-sheet.md` | A "Print sheet" action on the site page prints a one-page site sheet EN/AR: identity, status, key dates, the people responsible and the open-work counts, read from the page's own loaded data. No migration, no contract change; a print-only stylesheet hides the app chrome. |

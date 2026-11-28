@@ -543,6 +543,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-suggest/:field'],
+  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/:key/link-derive/:field'],
   ['get', '/settings/register-link-derive'],
   ['put', '/settings/register-link-derive'],
