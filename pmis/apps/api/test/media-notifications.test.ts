@@ -21,6 +21,7 @@ const setNotify = async (patch: Record<string, unknown>): Promise<void> => {
   const cur = await admin.api.call('get', '/media/settings');
   const { updated_at, updated_by, version, can_edit, thumbnails_available, ...rest } = cur.body;
   void updated_at; void updated_by; void version; void can_edit; void thumbnails_available;
+  if (Object.entries(patch).every(([k, v]) => rest[k] === v)) return; // an identical write is refused as no change
   const r = await admin.api.call('put', '/media/settings', { ...rest, ...patch, reason: 'media notices test' }, { 'If-Match': String(cur.headers.etag) });
   expect(r.status, JSON.stringify(r.body)).toBe(200);
 };
@@ -61,9 +62,10 @@ describe('media notices', () => {
     expect(bad.status).toBe(422);
     await setNotify({ notify_min_photos: false });
     const cur2 = await admin.api.call('get', '/media/settings');
-    const keep = await admin.api.call('put', '/media/settings', { ...rest, reason: 'older client' }, { 'If-Match': String(cur2.headers.etag) });
+    const keep = await admin.api.call('put', '/media/settings', { ...rest, page_size: (rest.page_size as number) + 1, reason: 'older client' }, { 'If-Match': String(cur2.headers.etag) });
     expect(keep.status).toBe(200);
     expect(keep.body.notify_min_photos).toBe(false);
+    expect(keep.body.page_size).toBe((rest.page_size as number) + 1);
     await setNotify({ notify_min_photos: true });
   });
 
