@@ -8996,6 +8996,8 @@
     "date_field": "Date taken from",
     "always": "Always",
     "add_title": "Add a rule",
+    "add": "Add",
+    "active": "Active",
     "pick": "Choose",
     "cond_field": "Only when this field",
     "no_condition": "No condition",

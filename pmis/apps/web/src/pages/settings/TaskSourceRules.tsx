@@ -44,7 +44,7 @@ export function TaskSourceRules() {
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
+          <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('taskSrc.active')}</th></tr></thead>
           <tbody>
             {list.map((x) => (
               <tr key={key(x)} data-testid={`tsr-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
@@ -98,7 +98,7 @@ export function TaskSourceRules() {
             onClick={() => {
               setRows([...list, { register_key: n.register_key, task_code: n.task_code, date_field: n.date_field, data_eq: {}, data_in: n.cond_field ? { [n.cond_field]: vals } : {}, sort_order: 0, is_active: true }]);
               setN({ register_key: '', task_code: '', date_field: '', cond_field: '', cond_values: '' });
-            }}>{t('companyDocs.add')}</button>
+            }}>{t('taskSrc.add')}</button>
         </div>
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
