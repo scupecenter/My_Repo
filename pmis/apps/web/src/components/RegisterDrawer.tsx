@@ -23,6 +23,7 @@ import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
 import { RecordDocuments } from './RecordDocuments';
 import { RelatedRecords } from './RelatedRecords';
+import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks } from '@/api/p4c';
@@ -425,6 +426,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated }: { def: Re
         )}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderReceipts entityId={record.entity_id as string} />}
         {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} />}
+        {record && (def.register_key as string) === 'acquisition' && record.site_id && <AcquisitionSiteLocation siteId={record.site_id} data={record.data} />}
         {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} />}
         {record && rk === 'financial_advances' && <Balance record={record} />}
         {record && rk === 'financial_advances' && record.record_type === 'advance' && record.state === 'approved' && <TopUp record={record} onDone={onCreated} />}
@@ -509,7 +511,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
   const isNew = recordId === 'new';
   const q = useRegisterRecord(def.register_key, isNew ? null : recordId);
   return (
-    <DrawerFrame name="register" testid="register-drawer" wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
+    <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key="new" def={def} record={null} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
           : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
