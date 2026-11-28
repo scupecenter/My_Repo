@@ -32,6 +32,7 @@ info:
 
     ## Versions
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (owner voice decisions 2026-11-28; migration 0817, mirror `db/sql/817_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications (owner voice 17:02) reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots (owner voice 17:22): `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate` (owner voice 17:27): the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
+    - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (owner voice decisions 2026-11-28 17:25-17:58; migrations 0818-0819, mirrors `db/sql/818_site_requests_register.sql` and `db/sql/819_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0817 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
@@ -8759,6 +8760,25 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/needs-action:
+    get:
+      tags: [daily-plan]
+      operationId: dailyPlanNeedsAction
+      summary: The Create-plan candidates of a region (every site that needs action)
+      description: |
+        0.15.805 (migration 0819). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+      x-db-path: dp_needs_action
+      parameters:
+      - {name: region_id, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The candidates and the caller's discipline default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanNeedsAction'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -25873,7 +25893,31 @@ components:
     # ---------------------------------------------------------- daily plan (0.15.67)
     DailyPlanColumn:
       type: string
-      enum: [no, site_code, site_name, tower_owner, owner_id, latitude, longitude, region, site_type, sow, contractor, aat_se, access_valid, planned_work, actual_work, reason, remark]
+      enum: [no, site_code, site_name, tower_owner, owner_id, latitude, longitude, region, site_type, sow, contractor, aat_se, access_valid, planned_work, actual_work, reason, remark, plan_type, assignee, company, overall_status, delivery_scenario]
+    DailyPlanNeedsAction:
+      type: object
+      required: [discipline, sites]
+      properties:
+        discipline:
+          type: object
+          required: [enabled, default]
+          properties:
+            enabled: {type: boolean}
+            default: {type: string, enum: [cw, te, all]}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, site_name, overall_status, why, open_problems, cw, te]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              site_name: {type: [string, 'null']}
+              overall_status: {type: string}
+              why: {type: array, items: {type: string, enum: [open_work, open_problem]}}
+              open_problems: {type: integer}
+              cw: {type: boolean}
+              te: {type: boolean}
     DailyPlanItem:
       type: object
       required: [kind, code, label]
@@ -25909,6 +25953,12 @@ components:
             access_valid: {type: [string, 'null'], description: 'Yes, Yes (to YYYY-MM-DD) or No.'}
             planned_work: {type: [string, 'null'], description: 'One item per line.'}
             actual_work: {type: [string, 'null'], description: 'One item per line.'}
+            plan_type: {type: [string, 'null'], description: 'The list label of the plan type (0819).'}
+            plan_type_other: {type: [string, 'null']}
+            assignee: {type: [string, 'null'], description: 'The display name of the row engineer (0819).'}
+            company: {type: [string, 'null'], description: 'The name of the executing company (0819).'}
+            overall_status: {type: [string, 'null']}
+            delivery_scenario: {type: [string, 'null']}
         auto:
           description: The auto-filled value of each column that may be changed by hand.
           type: object
@@ -25971,9 +26021,13 @@ components:
           additionalProperties: {type: [string, 'null']}
         reason: {type: [string, 'null'], maxLength: 1000}
         remark: {type: [string, 'null'], maxLength: 1000}
+        plan_type: {type: [string, 'null'], description: 'A code of the PlanItemType list (0819).'}
+        plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0819).'}
+        assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0819).'}
+        company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0819).'}
     DailyPlanSettingsInput:
       type: object
-      required: [columns, default_region_scope, auto_lock_time, reminder_hour]
+      required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]
       properties:
         columns:
           type: object
@@ -25984,6 +26038,12 @@ components:
         default_region_scope: {type: string, enum: [mine, all]}
         auto_lock_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         reminder_hour: {type: [integer, 'null'], minimum: 0, maximum: 23}
+        discipline_view:
+          type: object
+          required: [enabled]
+          description: 'The CW/TE default view of the Create-plan dialog (0819): a view default, never a permission.'
+          properties:
+            enabled: {type: boolean}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}
