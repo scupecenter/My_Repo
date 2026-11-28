@@ -14,12 +14,13 @@ import {
 export interface UserLayout {
   order: string[];
   hidden: string[];
+  widths: Record<string, number>;
   version: number;
 }
 export interface UserTemplate {
   id: string;
   name: string;
-  layouts: Record<string, { order: string[]; hidden: string[] }>;
+  layouts: Record<string, { order: string[]; hidden: string[]; widths?: Record<string, number> }>;
   created_at: string;
 }
 
@@ -63,7 +64,7 @@ export class DashboardUserWidgetsService {
     const t = parse(tabSchema, tab);
     const b = parse(layoutSaveSchema, raw);
     return this.run<UserLayout & { tab: string }>(
-      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int) AS r`,
+      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int, ${b.widths ? JSON.stringify(b.widths) : null}::jsonb) AS r`,
     );
   }
 

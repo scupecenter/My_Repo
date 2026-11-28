@@ -2,7 +2,7 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
-import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -33,7 +33,8 @@ import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
 import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
-import { DashboardWidgets } from "./dashboardWidgets";
+import { CardFrame, DashboardWidgets } from "./dashboardWidgets";
+import { spanOf } from "./dashboardLayout";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
   Bar,
@@ -573,6 +574,8 @@ export function Dashboard() {
   );
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  const [widthDraft, setWidthDraft] = useState<Record<string, number> | null>(null);
+  const [customizing, setCustomizing] = useState(false);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -1459,6 +1462,9 @@ export function Dashboard() {
             Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
           )}
           global={dashSettings.data.tabs}
+          draftWidths={widthDraft}
+          onDraftWidths={setWidthDraft}
+          onOpenChange={setCustomizing}
         />
       )}
       {d && d.headline.sites_total === 0 && (
@@ -1472,6 +1478,7 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-6" data-testid="dash-card-grid">
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
@@ -2777,7 +2784,14 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard />,
             },
+            {
+              widths: widthDraft ?? myLayouts.data?.[tab]?.widths,
+              editing: customizing,
+              labelOf: Object.fromEntries((dashSettings.data?.catalogue.cards ?? []).map((c) => [c.code, (i18n.language === "ar" && c.label_ar) || c.label_en])),
+              onSpan: (code, n) => setWidthDraft({ ...(widthDraft ?? myLayouts.data?.[tab]?.widths ?? {}), [code]: n }),
+            },
           )}
+          </div>
         </>
       )}
     </div>
@@ -2837,9 +2851,12 @@ function RegionHealthCard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  frame: { widths: Record<string, number> | undefined; editing: boolean; labelOf: Record<string, string>; onSpan: (code: string, span: number) => void },
 ): ReactNode[] {
   return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
+    <CardFrame key={code} code={code} label={frame.labelOf[code] ?? code} span={spanOf(frame.widths, code)} editing={frame.editing} onSpan={(n) => frame.onSpan(code, n)}>
+      {blocks[code]}
+    </CardFrame>
   ));
 }
 
