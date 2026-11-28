@@ -32,6 +32,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
+| Low-stock draft purchase request | `apps/web/src/pages/WarehouseLogistics.tsx`, `components/RegisterDrawer.tsx` | Automation item 3: a link on a low item of Warehouse > Reorder opens the Procurement form prefilled (`from=reorder`); a person submits it; plan `docs/plans/2026-11-28-low-stock-draft-pr.md`, customer text `docs/customer/shortage-draft-purchase-request.md`. |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
 | Agents | `../.claude/agents/*.md`, `ORCHESTRATION.md` | 9 agents with their models and folders |
