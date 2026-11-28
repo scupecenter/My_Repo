@@ -231,6 +231,7 @@ import { ContractorsService } from './contractors/contractors.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
+import { WeeklyPackService } from './exports/weekly-pack.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
@@ -308,7 +309,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, // dashboard item 7 (0.15.831) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)

@@ -158,3 +158,5 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+
+**Executive weekly pack (0831, item 7).** No new table. `export_schedules.spec` may carry `pack` ('weekly') and `format` ('xlsx' or 'pdf'), alone. Reads `dashboard`, project snapshots, `risk_matrix` and `wh_stock_summary` with the caller's rights.
