@@ -76,6 +76,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Context menu.** No table and no link. It only offers the controls the row already shows to the caller, so it cannot widen a right.
 
+**Card swipe.** No table and no link. A swipe triggers the same action the card's own control triggers, so rights are unchanged.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
