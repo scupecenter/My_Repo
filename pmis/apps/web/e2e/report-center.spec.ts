@@ -15,6 +15,8 @@ for (const c of [{ locale: 'en', theme: 'light', view: 'View', download: 'Downlo
     await expect(page.getByTestId('rc-total')).toBeVisible();
     await expect(page.getByTestId('rc-download')).toHaveAttribute('aria-label', c.download);
     await expect(page.getByTestId('rc-pdf')).toBeVisible();
+    await expect(page.getByTestId('rc-send-open')).toBeVisible();
+    await expect(page.getByTestId('rc-log')).toBeVisible();
     await page.getByTestId('rc-mode-chart').click();
     await expect(page.getByTestId('rc-chart')).toBeVisible();
     await page.getByTestId('page-report-center').screenshot({ path: `test-results/report-center-${c.locale}.png` });

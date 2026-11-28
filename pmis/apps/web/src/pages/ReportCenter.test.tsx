@@ -25,6 +25,24 @@ describe('Report Center', () => {
     expect(screen.getByTestId('rc-print')).toBeInTheDocument();
   });
 
+  it('sends to a picked system user, shows it in the delivery log and opens the saved figures', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-send-open'));
+    fireEvent.change(await screen.findByTestId('rc-send-q'), { target: { value: 'Demo User 01' } });
+    const found = await screen.findByTestId('rc-send-found');
+    fireEvent.click(found.querySelector('button')!);
+    expect(screen.getByTestId('rc-send-picked').children.length).toBe(1);
+    fireEvent.click(screen.getByTestId('rc-send-submit'));
+    expect(await screen.findByTestId('rc-sent')).toBeInTheDocument();
+    const row = await screen.findByTestId(/^rc-log-0000/);
+    fireEvent.click(row.querySelector('button')!);
+    expect(await screen.findByTestId('rc-snapshot-note')).toBeInTheDocument();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

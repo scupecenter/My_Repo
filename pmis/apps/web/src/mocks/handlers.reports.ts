@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ReportLibrary, ReportRun } from '@/api/reports';
+import type { ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -16,6 +16,7 @@ const GROUPS: ReportLibrary['groups'] = [
   { key: 'quality', label_en: 'Quality and issues', label_ar: 'الجودة والمشاكل' },
   { key: 'equipment', label_en: 'Tools and equipment', label_ar: 'الأدوات والمعدات' },
 ];
+const DELIVERIES: ReportDeliveries['items'] = [];
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
 export const reportsHandlers = [
@@ -45,5 +46,29 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
     return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(params.key)}.pdf"` } });
+  }),
+  http.get(`${B}/reports/deliveries`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: DELIVERIES } satisfies ReportDeliveries); }),
+  http.post(`${B}/reports/:key/send`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = ITEMS.find((i) => i.key === params.key);
+    if (!def) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as ReportSendInput;
+    if (!b.recipients?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 recipients.');
+    const now = new Date().toISOString();
+    const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
+    DELIVERIES.unshift({ id, report_key: def.key, params: {}, as_of: now, row_count: 4, note: b.note ?? null, created_by: '00000000-0000-4000-8000-0000000000aa', created_by_name: 'Demo', created_at: now,
+      recipients: b.recipients.map((u) => ({ user_id: u, name: u.slice(-4), status: 'queued' as const, error: null })) });
+    return HttpResponse.json({ id, as_of: now, recipients: b.recipients.length }, { status: 201 });
+  }),
+  http.get(`${B}/reports/deliveries/:id/snapshot`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const d = DELIVERIES.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'Not found');
+    const def = ITEMS.find((i) => i.key === d.report_key)!;
+    return HttpResponse.json({
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: d.as_of, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+      columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }], rows: [{ site_code: 'T-101' }], truncated: false,
+      groups: [{ key: 'entry', label: 'entry', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [{ label: 'entry', value: 1 }] },
+    } satisfies ReportRun);
   }),
 ];

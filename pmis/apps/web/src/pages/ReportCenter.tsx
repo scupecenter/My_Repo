@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Download, Eye, FileText } from 'lucide-react';
+import { Download, Eye, FileText, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
-import { useReportLibrary, useRunReport, type ReportRun } from '@/api/reports';
+import { fetchReportSnapshot, useReportLibrary, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
+import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
+import { ReportSendDialog } from '@/components/ReportSendDialog';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 
@@ -41,10 +43,14 @@ export function ReportCenter() {
   const current = items.find((i) => i.key === key);
   const view: View = pickedView || current?.default_view || 'grouped';
   const setView = (v: View) => setPickedView(v);
-  const result = run.data && run.data.key === key ? run.data : undefined;
+  const [snap, setSnap] = useState<ReportRun | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sentOk, setSentOk] = useState(false);
+  const live = run.data && run.data.key === key ? run.data : undefined;
+  const result = snap ?? live;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) } });
+  const doRun = () => { setSnap(null); run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) } }); };
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -107,9 +113,14 @@ export function ReportCenter() {
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.pdf_hint')}>
                 <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>
               </Tip>
+              <Tip text={t('reportCenter.send_hint')}>
+                <button type="button" className="btn" data-testid="rc-send-open" aria-label={t('reportCenter.send')} disabled={!!snap} onClick={() => { setSentOk(false); setSending(true); }}><Mail size={16} />{t('reportCenter.send')}</button>
+              </Tip>
               <PrintButton testId="rc-print" />
             </span>
           </div>
+          {snap && <p className="text-sm" data-testid="rc-snapshot-note">{t('reportCenter.snapshot_note')} <button type="button" className="underline" onClick={() => setSnap(null)}>{t('reportCenter.back_to_live')}</button></p>}
+          {sentOk && <p className="text-sm" role="status" data-testid="rc-sent">{t('reportCenter.sent_ok')}</p>}
           {pdfErr && <p className="text-lateInk" role="alert" data-testid="rc-pdf-error">{t('reportCenter.pdf_failed')}</p>}
           <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
 
@@ -138,6 +149,8 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
+      <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
+      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );
 }

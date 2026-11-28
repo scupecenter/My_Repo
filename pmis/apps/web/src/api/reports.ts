@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { components } from './schema';
 
@@ -12,3 +12,18 @@ export const useReportLibrary = () => useQuery({ queryKey: ['report-library'], q
 export const useRunReport = () => useMutation<ReportRun, ApiError, { key: string; params?: ReportRunInput }>({
   mutationFn: ({ key, params }) => api.post<ReportRun>(`/reports/${key}/run`, { body: params ?? {} }),
 });
+
+export type ReportSendInput = S['ReportSendInput'];
+export type ReportSendResult = S['ReportSendResult'];
+export type ReportDeliveries = S['ReportDeliveries'];
+
+/** Send by email (step 4a): to system users only; the mail carries a link and no data. */
+export function useSendReport() {
+  const qc = useQueryClient();
+  return useMutation<ReportSendResult, ApiError, { key: string; input: ReportSendInput }>({
+    mutationFn: ({ key, input }) => api.post<ReportSendResult>(`/reports/${key}/send`, { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-deliveries'] }),
+  });
+}
+export const useReportDeliveries = () => useQuery({ queryKey: ['report-deliveries'], queryFn: () => api.get<ReportDeliveries>('/reports/deliveries') });
+export const fetchReportSnapshot = (id: string) => api.get<ReportRun>(`/reports/deliveries/${id}/snapshot`);
