@@ -28851,17 +28851,18 @@ components:
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
-      required: [enabled, locked, version, event_kinds, destinations]
+      required: [enabled, locked, version, event_kinds, register_keys, destinations]
       properties:
         enabled: {type: boolean}
         locked: {type: boolean}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
-        event_kinds: {type: array, items: {type: string}}
+        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.830 kinds record_created, record_status_changed, record_approved and record_deleted are register record events.'}
+        register_keys: {type: array, items: {type: string}, description: '0.15.830. Active register keys a destination may be limited to.'}
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:
       type: object
-      required: [id, kind, label, target, has_secret, events, active, archived_at, updated_at, queued, dead]
+      required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
         kind: {type: string, enum: [webhook, email]}
@@ -28869,6 +28870,7 @@ components:
         target: {type: string, description: 'The https URL or the email address.'}
         has_secret: {type: boolean}
         events: {type: array, items: {type: string}}
+        registers: {type: array, items: {type: string}, description: '0.15.830. Registers a record event applies to; empty means every register.'}
         active: {type: boolean}
         archived_at: {type: [string, 'null'], format: date-time}
         updated_at: {type: string, format: date-time}
@@ -28884,6 +28886,7 @@ components:
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only.'}
         events: {type: array, minItems: 1, items: {type: string}}
+        registers: {type: array, maxItems: 100, items: {type: string}, description: '0.15.830. Existing register keys; empty or absent means every register.'}
         active: {type: boolean, default: true}
     OutboundDelivery:
       type: object

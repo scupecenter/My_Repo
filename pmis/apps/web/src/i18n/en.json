@@ -5655,7 +5655,13 @@
     "event_site_draft_approved": "Draft site approved",
     "event_site_draft_returned": "Draft site returned",
     "event_absence_alert": "Absence alert",
-    "event_import_batch": "Import batch"
+    "event_import_batch": "Import batch",
+    "event_record_created": "Record created",
+    "event_record_status_changed": "Record status changed",
+    "event_record_approved": "Record approved",
+    "event_record_deleted": "Record deleted (voided)",
+    "registers": "Registers (empty means all)",
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
   "forecastMethod": {
     "title": "Forecast method",

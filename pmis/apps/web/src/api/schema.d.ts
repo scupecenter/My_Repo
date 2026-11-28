@@ -21492,7 +21492,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
+            /** @description The 0.15.830 kinds record_created, record_status_changed, record_approved and record_deleted are register record events. */
             event_kinds: string[];
+            /** @description 0.15.830. Active register keys a destination may be limited to. */
+            register_keys: string[];
             destinations: components["schemas"]["OutboundDestination"][];
         };
         OutboundDestination: {
@@ -21505,6 +21508,8 @@ export interface components {
             target: string;
             has_secret: boolean;
             events: string[];
+            /** @description 0.15.830. Registers a record event applies to; empty means every register. */
+            registers: string[];
             active: boolean;
             /** Format: date-time */
             archived_at: string | null;
@@ -21521,6 +21526,8 @@ export interface components {
             /** @description Webhook only. Write-only. */
             secret?: string;
             events: string[];
+            /** @description 0.15.830. Existing register keys; empty or absent means every register. */
+            registers?: string[];
             /** @default true */
             active: boolean;
         };
