@@ -1042,6 +1042,22 @@
     "deleted_empty": "No deleted accounts.",
     "department": "Department"
   },
+  "access_guide": {
+    "title": "How access works",
+    "step_role": "Role", "step_role_note": "What the person does. Gives the starting profile.",
+    "step_profile": "Profile", "step_profile_note": "Which module and action boxes are ticked.",
+    "step_scope": "Regions and modules", "step_scope_note": "Where and on what the assignment applies, and for which dates.",
+    "step_result": "What the person sees", "step_result_note": "Only what all three allow. The server decides.",
+    "why_title": "Why can't this person see this?",
+    "pick_person": "Person", "pick_module": "Module", "any_region": "Any region",
+    "v_no_assignment": "This person has no assignment, so nothing opens.",
+    "v_ended": "All of this person's assignments have ended.",
+    "v_module_not_in_assignment": "The active assignments do not include this module.",
+    "v_region_not_in_assignment": "The active assignments do not cover this region.",
+    "v_profile_lacks_grant": "The profile on the assignment does not tick View for this module.",
+    "v_profile_unknown": "The assignment uses the role's default profile. Open the role to see its ticked boxes.",
+    "v_ok": "Nothing here stops access: an active assignment covers this module and region and its profile ticks View."
+  },
   "assign": {
     "title": "Assign roles",
     "mode": "Assign",
