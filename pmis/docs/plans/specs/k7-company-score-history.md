@@ -19,3 +19,6 @@ API: trend helper (up, down, flat, none, month parsing) and the endpoints (valid
 
 Docs in this PR: this spec, HANDOVER, relations-map, openapi paths and Versions line.
 Arabic changelog entry (PR body only): سجل شهري مجمّد لدرجات الشركات مع اتجاه التغيّر مقارنةً بالشهر السابق.
+
+## Automatic month-end freeze and web (included)
+The daily job freezes the previous month (Africa/Tripoli) through `company_score_freeze_job`, which only runs with `app.via='job'`. The daily job has no person or region scope, so a probe compares real row counts with what the job sees and aborts on any mismatch (the `job_failed` alert fires). Web: trend on the company card, month ranking, and a manual freeze button for the settings page.

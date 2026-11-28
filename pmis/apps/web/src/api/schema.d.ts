@@ -5970,6 +5970,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/company-score/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze the score of every active company as one month
+         * @description K7 (migration 0822). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
+         */
+        post: operations["freezeCompanyScore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-score/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ranking as frozen for one month
+         * @description K7 (migration 0822). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
+         */
+        get: operations["getCompanyScoreHistoryOfMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frozen monthly scores of one company with the trend
+         * @description K7 (migration 0822). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
+         */
+        get: operations["getCompanyScoreHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/company-score": {
         parameters: {
             query?: never;
@@ -5987,6 +6047,32 @@ export interface paths {
          * @description K5 (migration 0820). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 0-50; `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/company-score/custom-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custom score factors and the measures they may read
+         * @description K8 (migration 0821). Needs `contractors` view. `factors` is the saved list, `measures` the closed list a factor may read, `can_edit` true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getCompanyScoreCustomFactors"];
+        /**
+         * Save the custom factors (reason, If-Match, audited)
+         * @description K8 (migration 0821). At most 20 factors. Each has a new `code`, EN and AR labels, a `measure` from the closed list, `good` (scores 100) and `bad` (scores 0) limits that differ, a `weight` 1-50,
+         *     the company types it applies to (`party_types`, empty means all) and `enabled`. The enabled weights add up to at most 50 (`weights_over_50`); they are taken from the built-in factors in proportion.
+         *     Nothing is deleted: switch a factor off. Audited as `company_score_custom`. System Admin, or a delegate of `settings` edit for all regions.
+         */
+        put: operations["setCompanyScoreCustomFactors"];
         post?: never;
         delete?: never;
         options?: never;
@@ -35466,6 +35552,86 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    freezeCompanyScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    period: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Frozen: `period`, `written`, `skipped`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCompanyScoreHistoryOfMonth: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frozen ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScoreHistory: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getCompanyScoreSettings: {
         parameters: {
             query?: never;
@@ -35523,6 +35689,73 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The custom factors. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    factors: {
+                        code: string;
+                        label_en: string;
+                        label_ar: string;
+                        /** @enum {string} */
+                        measure: "snags_overdue_pct" | "snags_returned_pct" | "quality_fail_pct" | "orders_open_pct" | "tasks_late_pct" | "late_days" | "issue_delay_days" | "sites_started_in_time_pct" | "avg_days_access_to_start" | "avg_days_assigned_to_access";
+                        good: number;
+                        bad: number;
+                        weight: number;
+                        party_types: string[];
+                        enabled: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getContractorPerformanceThresholds: {
