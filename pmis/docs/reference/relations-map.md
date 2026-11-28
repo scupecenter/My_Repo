@@ -49,6 +49,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
+| Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |
 | Quality inspection | Snag | foreign key (0182, `_idfk`, ON DELETE SET NULL) | `quality_inspections.snag_id` | not checked in the catalogue |
 | Car dispatcher, Financial advances | Procurement order | register link | `procurement_record_id` | typed (text) |
@@ -79,6 +80,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Orphans alert (0650, D60 follow-up).** `register_link_orphans()` (0409) counts, per declared link, the current rows whose id is no current record of the target. The alert kind `link_orphans` of the generic alert rules (`Settings > Alerts > Rules`; params `register_key`, `field_code`, `min_rows`) sends one in-app notification per link at or above `min_rows`, once per working week while it keeps dangling, to the rule's audience. `GET /settings/alert-rules/link-orphans` (System Admin) returns the same counts with up to 20 example record ids per link. Nothing is changed or cleared by the alert (hide, never delete), and no `enforce` value moves: the report is what the owner checks before switching a link on. The Settings editor of the links (#359) is not on main yet, so the per-link badge and the warning when switching `enforce` on are for that editor to add.
 
+**Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
 ## 4. Gaps and proposals
@@ -171,3 +173,5 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+
+**Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.

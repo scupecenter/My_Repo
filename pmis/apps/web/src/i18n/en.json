@@ -90,6 +90,8 @@
       }
     }
   },
+  "field": {"title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
+  "fps": {"title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "tileMap": {"zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
   "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data."},
   "fhs": {
@@ -219,6 +221,7 @@
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
+    "field": "Field mode",
     "registers.custom": "Custom registers",
     "finance_hub": "Finance hub",
     "data_hub": "Data hub",
@@ -890,7 +893,9 @@
     "claimed": "You claimed this level.",
     "released": "You released this level.",
     "resize": "Resize drawer",
-    "expand": "Full screen",
+    "copy_link": "Copy link to this record",
+    "link_copied": "Link copied",
+    "link_failed": "Could not copy the link",    "expand": "Full screen",
     "restore": "Restore size",
     "prev": "Previous",
     "next": "Next",
@@ -1409,6 +1414,7 @@
     "section_workflow_coverage": "Matrix coverage",
     "section_screens_login": "Login page",
     "section_screens_interface": "Interface",
+    "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
@@ -2745,6 +2751,20 @@
     "kind_user": "person",
     "kind_mixed": "mixed holders"
   },
+  "entity_locks": {
+    "locked_badge": "Locked",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "lock_title": "Lock this record",
+    "unlock_title": "Unlock this record",
+    "lock_note": "A locked record is read-only for everyone except a System Admin. A reason is required and is kept in the audit.",
+    "unlock_note": "The record becomes editable again. A reason is required and is kept in the audit.",
+    "columns_title": "Locked columns",
+    "column_select": "Choose a column to lock",
+    "lock_column": "Lock column",
+    "unlock_column": "Unlock column",
+    "none": "No column is locked."
+  },
   "wh": {
     "tab_reorder": "Reorder limits",
     "tab_rma": "Supplier returns",
@@ -2786,9 +2806,9 @@
     "show_inactive": "Show inactive",
     "new_item": "New item",
     "edit": "Edit",
-    "delete": "Delete",
-    "delete_note": "This item has no data. It will be deleted for real (it cannot be undone). Use Deactivate to keep it.",
-    "delete_title": "Delete item",
+    "delete": "Hide",
+    "delete_note": "The item is hidden, not deleted: its movements, serials and history stay. It is audited with the reason, and a System Admin can show it again.",
+    "delete_title": "Hide item",
     "deactivate": "Deactivate",
     "new_title": "New item",
     "edit_title": "Edit item",
@@ -3415,6 +3435,22 @@
     "missing_hint": "No update posted for this week yet."
   },
   "dash": {
+    "charts": {
+      "treemap_title": "Sites by region and status",
+      "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
+      "funnel_title": "Pipeline funnel",
+      "funnel_hint": "Sites that reached each milestone, from the first stage to the last.",
+      "empty": "No sites to draw.",
+      "sites": "{{n}} sites",
+      "label_treemap": "Treemap of sites by region and status",
+      "label_funnel": "Funnel of sites by milestone",
+      "status": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "on_hold": "On hold",
+        "completed": "Completed"
+      }
+    },
     "tabs": {
       "label": "Dashboard sections",
       "pmo": "PMO",
@@ -4649,6 +4685,33 @@
     "plan_hint": "Cumulative: the planned % never falls with the date. Between two points it runs in a straight line.",
     "without_plan": "{{n}} weighted items have no plan yet; Planned and the index stay not available until every measured item has one."
   },
+  "stageTimes": {
+    "title": "Time in each stage",
+    "tip": "Calendar days from the first start of a stage to the approval of its last counted task. An open stage counts up to today.",
+    "note": "Slowest stage first. A stage that has not started has no days. Planned days come from the planned start and date of its tasks.",
+    "slowest": "Slowest: {{name}}, {{days}} days",
+    "state_done": "Done",
+    "state_open": "Open",
+    "state_not_started": "Not started",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "planned_one": "planned {{count}} day",
+    "planned_other": "planned {{count}} days",
+    "over_one": "{{count}} day over plan",
+    "over_other": "{{count}} days over plan",
+    "empty": "No stage has started yet.",
+    "rank_title": "Slowest stages",
+    "rank_note": "Ranked by the average days of the finished stages. Open stages are counted separately with their average age.",
+    "col_stage": "Stage",
+    "col_done": "Finished",
+    "col_avg": "Average days",
+    "col_p85": "85th percentile",
+    "col_worst": "Worst",
+    "col_open": "Open",
+    "avg_age": "avg {{days}} d",
+    "slow_sites": "Slowest site stages",
+    "tab": "Stage times"
+  },
   "delayp": {
     "tab": "Delay",
     "title": "Delay attribution periods",
@@ -4933,6 +4996,20 @@
     "disable_note": "The register is hidden from menus, lists and the Matrix. No record, step, template or history is removed.",
     "lock_note": "The register stays readable. New records and changes (screen, upload, workflow step) are refused until it is unlocked; System Admins are exempt.",
     "restore_note": "The register is available again with all its records."
+  },
+  "siteqr": {
+    "title": "QR code of site {{code}}",
+    "note": "Print this sheet and put it on the site cabinet or gate. Scanning opens the site page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",
+    "qr_label": "QR code that opens site {{code}}",
+    "scan": "Scan to open this site",
+    "button_hint": "QR code of this site (print or copy the link)",
+    "close": "Close",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "copy_hint": "Copy the site address",
+    "copy_failed": "The link could not be copied. Select and copy it from the sheet.",
+    "print": "Print",
+    "print_hint": "Print the sheet (A4)"
   },
   "custreg": {
     "title": "Custom registers",
@@ -6919,6 +6996,19 @@
     "closing": "This task closes the milestone",
     "closing_chip": "Closing task"
   },
+  "acqLocation": {
+    "title": "Site location from the selected candidate",
+    "candidate": "Candidate",
+    "site": "Site now",
+    "reason": "Site location from the selected acquisition candidate",
+    "fill": "Propose this location for the site",
+    "cancel": "Cancel",
+    "replace": "Yes, propose the candidate's location",
+    "differs": "The site has other values: review",
+    "confirm": "The site already has other values. Propose the candidate's instead? The site keeps its values until the change is approved.",
+    "failed": "The proposal was not accepted. Check your rights or the values.",
+    "note": "This opens a Change Control proposal, the same as Site identity: one draft for the coordinates and one for the address, only for what differs. Nothing changes on the site until it is approved."
+  },
   "studioLists": {
     "back_to_lists": "Back to the lists",
     "title": "Workflow lists",
@@ -7290,6 +7380,12 @@
     "avg": "Average",
     "min": "Smallest",
     "max": "Largest"
+  },
+  "availability": {
+    "title": "Away today",
+    "away": "Away: {{kind}}",
+    "label": "Show who is away on people chips",
+    "note": "A small chip beside a person who has an absence today. It only shows absences you may already read on the Absence screen. Saved in this browser."
   },
   "recTpl": {
     "start_from": "Start from",
@@ -8485,6 +8581,10 @@
     "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once."
   },
   "ui": {
+    "extras_title": "On this device",
+    "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
+    "extra_copy_link": "Copy-link button in drawers",
+    "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -8738,6 +8838,17 @@
     "progress": "Progress"
   },
   "media": {
+    "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
+    "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
+    "pick": "Select",
+    "pick_all": "Select loaded",
+    "pick_none": "Clear selection",
+    "export": "Export ({{count}})",
+    "exporting": "Preparing...",
+    "export_hint": "Download the selected photos as a zip with an index file",
+    "export_started": "The export is being prepared. The download starts when it is ready.",
+    "export_ready": "The export is ready.",
+    "export_failed": "The export failed. Try again.",
     "view_grid": "Grid",
     "view_grid_hint": "Cards with a thumbnail",
     "view_list": "List",
@@ -8816,6 +8927,8 @@
     "field_project_phase": "Project phase"
   },
   "mediaSet": {
+    "export_max": "Largest export (MB)",
+    "export_max_note": "The most a person can export from the gallery in one zip, counted from the recorded file sizes (10 to 5000).",
     "title": "Media gallery",
     "note": "What the Media tab of the library reads and how its thumbnails are made. Nothing is deleted: a switch only hides.",
     "enabled": "Show the Media tab",
@@ -9000,4 +9113,34 @@
     "badge_none": "No rows use this link yet"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."}
+,
+  "siteSheet": {
+    "action": "Print sheet",
+    "title": "Site sheet",
+    "identity": "Identity",
+    "status": "Status",
+    "dates": "Key dates",
+    "open_work": "Open work",
+    "region": "Region",
+    "sub_region": "Sub-region",
+    "cluster": "Cluster",
+    "coords": "Coordinates",
+    "site_type": "Site type",
+    "address": "Address",
+    "tower_owner": "Tower owner",
+    "current_stage": "Current stage",
+    "progress": "Stages done",
+    "progress_v": "{{done}} of {{total}}",
+    "late_stages": "Late stages",
+    "stage_planned": "Stage planned",
+    "stage_actual": "Stage actual",
+    "next_planned": "Next planned",
+    "late_tasks": "Late tasks",
+    "waiting_approvals": "Approvals waiting",
+    "open_snags": "Open snags",
+    "open_issues": "Open issues",
+    "missing_docs": "Missing documents",
+    "none": "\u2014",
+    "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+  }
 }
