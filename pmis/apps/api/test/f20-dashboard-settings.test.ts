@@ -349,7 +349,8 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       return admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 2, reason: "Change log test" }, { "If-Match": cur.headers.etag as string });
     };
     let saved = await save();
-    if (saved.status === 412) saved = await save(); // the version is the update time in seconds: a write in the same second as the read is retried once
+    // the version is the update time in seconds: a write in the same second as an earlier one gets a 412, so wait out the second and retry (up to 4 times)
+    for (let i = 0; i < 4 && saved.status === 412; i++) { await new Promise((r) => setTimeout(r, 1100)); saved = await save(); }
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     try {
       const r = await admin.api.call("get", "/settings/change-log?scope=dashboard");
