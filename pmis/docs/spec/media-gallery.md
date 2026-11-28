@@ -32,3 +32,11 @@ Both screens carry a photo field. The photos are document slots like any other (
 - Reset: no new table. A slot loses its owner link when the owner row is removed by the project reset; the files stay (hide, never delete).
 - Connections: search and filters of the gallery, saved views, export of a selection, notices (new photo on a followed site), permissions of the owner screens, audit, Settings.
 
+## Export of a selection (Library > Media)
+Photos are picked with the checkbox on each card or row ("Select loaded" picks everything on screen) and exported with the Export button: a zip with the files in a folder per site and `index.csv` (path, kind, site, type, state, upload time, size, original name, note). It is a background job on the existing job table (`document_export_jobs`, `scope.kind = media_export`, so no new table and the data-reset plan already covers it); the screen starts the download when the job is done. Rules:
+- every chosen item must be in the caller's gallery (the same conditions as the list), checked again when the job runs with the requester's own rights;
+- a step-up is asked at the start; the export lock key (Settings > Security > Lock keys) blocks both the start and the download;
+- the size cap is `export_max_mb` in Settings > Documents > Media (default 500 MB, 10 to 5000), counted from the recorded file sizes; at most 1000 items;
+- audited: `document_zip_start` and `document_zip_download` with entity `media_export`, the item count and size;
+- only the person who started a job can read it and download it (7 days);
+- a file that waits for the virus scan is left out and listed in the index with a note, like the document zip.
