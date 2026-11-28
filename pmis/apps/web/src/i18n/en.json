@@ -4544,6 +4544,7 @@
     "filter_window": "The filter looked through the newest 20,000 rows you can see. Narrow the dates to search further back."
   },
   "siteIdentity": {
+    "navigate": "Navigate to the site",
     "title": "Site identity",
     "site_id": "Site ID",
     "immutable": "Never changes",

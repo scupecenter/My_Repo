@@ -113,3 +113,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
+- Site navigate link (N-094, map part): the site identity panel shows a `geo:` link (opens the phone's map app, nothing sent to a web service) when the site has coordinates. Slack/Teams, SMS and calendar connectors are specified in docs/plans/specs/n-integrations.md and not built (provider keys only through the vault).

@@ -205,3 +205,10 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
     series,
   };
 }
+
+/** N-094: the "navigate" link of a site: a `geo:` link that opens the phone's own map app at the site. Nothing is sent to a web service; null when the coordinates are missing or out of range. */
+export function navigateHref(lat: number | null | undefined, lon: number | null | undefined): string | null {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return `geo:${lat.toFixed(6)},${lon.toFixed(6)}`;
+}
