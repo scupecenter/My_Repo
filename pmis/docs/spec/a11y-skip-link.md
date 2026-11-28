@@ -6,3 +6,5 @@
 - No setting: the link only shows on keyboard focus, so there is nothing to switch.
 - Strings: `a11y.skip_to_content`, `a11y.page_loaded` (EN/AR).
 - Tests: `components/Shell.skip.test.tsx`.
+
+**Switch:** Settings > Screens > Interface > "On this device" > "Skip link and page announcement" (`skip_link`, on by default, per browser, the existing display-extras mechanism). Off hides the skip link and the page announcement.
