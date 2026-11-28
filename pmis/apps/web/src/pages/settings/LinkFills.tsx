@@ -42,7 +42,7 @@ export function LinkFills() {
       <p className="text-sm text-mute">{t('linkFills.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('linkFills.from')}</th><th className="text-start">{t('linkFills.link')}</th><th className="text-start">{t('linkFills.to')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
+          <thead><tr><th className="text-start">{t('linkFills.from')}</th><th className="text-start">{t('linkFills.link')}</th><th className="text-start">{t('linkFills.to')}</th><th className="text-start">{t('linkFills.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (
               <tr key={key(x)} data-testid={`lf-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
@@ -60,17 +60,17 @@ export function LinkFills() {
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('linkFills.add_title')}>
           <label className="text-sm font-semibold">{t('linkFills.link')}
             <select className="input mt-1 font-normal" data-testid="lf-new-link" value={n.link} onChange={(e) => setN({ link: e.target.value, source_field: '', target_field: '' })}>
-              <option value="">{t('taskSrc.pick')}</option>
+              <option value="">{t('linkFills.pick')}</option>
               {links.map((l) => <option key={`${l.register_key}/${l.link_field}`} value={`${l.register_key}/${l.link_field}`}>{l.register_key}.{l.link_field} &rarr; {l.target_register}</option>)}
             </select></label>
           <label className="text-sm font-semibold">{t('linkFills.from')}
             <select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
-              <option value="">{t('taskSrc.pick')}</option>
+              <option value="">{t('linkFills.pick')}</option>
               {(sel?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
             </select></label>
           <label className="text-sm font-semibold">{t('linkFills.to')}
             <select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
-              <option value="">{t('taskSrc.pick')}</option>
+              <option value="">{t('linkFills.pick')}</option>
               {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
             </select></label>
           <button className="btn" data-testid="lf-new-add" disabled={!addable}
@@ -78,7 +78,7 @@ export function LinkFills() {
               if (!sel) return;
               setRows([...list, { register_key: sel.register_key, link_field: sel.link_field, source_field: n.source_field, target_field: n.target_field, sort_order: 0, is_active: true }]);
               setN({ link: '', source_field: '', target_field: '' });
-            }}>{t('companyDocs.add')}</button>
+            }}>{t('linkFills.add')}</button>
         </div>
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
