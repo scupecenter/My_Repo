@@ -18,4 +18,5 @@ Built on the Display options framework (W8 item 4, item 9): one more option, `ra
 - Contract 0.15.832: `TableDisplay.rangeedit` (optional boolean).
 
 ## Tests
+- Customer docs: `docs/customer/range-edit.md`.
 - Web: `rangeClip.test.ts`, range cases in `SiteMasterGrid.test.tsx`. API: `w8-table-display.test.ts`. Playwright: `e2e/range-edit.spec.ts` (EN and AR).

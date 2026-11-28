@@ -32,3 +32,4 @@
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
