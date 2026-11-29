@@ -5,7 +5,7 @@ import { Api, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.827 (migration 0825, work item N-076): GET /me/day, the counts of the "My day" strip on Home. */
+/** Contract 0.15.850 (migration 0850, work item N-076): GET /me/day, the counts of the "My day" strip on Home. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

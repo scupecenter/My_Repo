@@ -1380,7 +1380,7 @@ export interface paths {
         };
         /**
          * The counts of the "My day" strip on Home
-         * @description 0.15.827 (N-076). Session required. `late` and `due_today` are the caller's open tasks at a level they may act on now (the same rule as `GET /me/tasks`, Sites region scope), late = past the SLA maximum, due_today = due today; `awaiting_my_approval` is the Approvals inbox total (its rights and region scope); `followed_changed` counts the `followed_change` notifications of the last `change_days` days. A module the caller cannot use counts as 0. `enabled` and `change_days` are the `ui.features` section `my_day`.
+         * @description 0.15.850 (N-076). Session required. `late` and `due_today` are the caller's open tasks at a level they may act on now (the same rule as `GET /me/tasks`, Sites region scope), late = past the SLA maximum, due_today = due today; `awaiting_my_approval` is the Approvals inbox total (its rights and region scope); `followed_changed` counts the `followed_change` notifications of the last `change_days` days. A module the caller cannot use counts as 0. `enabled` and `change_days` are the `ui.features` section `my_day`.
          */
         get: operations["myDay"];
         put?: never;
@@ -14654,7 +14654,7 @@ export interface components {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description 0.15.827 (N-076): the counts of the "My day" strip on Home (GET /me/day). */
+        /** @description 0.15.850 (N-076): the counts of the "My day" strip on Home (GET /me/day). */
         MyDay: {
             /** @description The strip is on (ui.features section my_day). */
             enabled: boolean;
@@ -14669,7 +14669,7 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-        /** @description 0.15.827 (N-076): the "My day" strip (Settings > Screens > Interface). */
+        /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */

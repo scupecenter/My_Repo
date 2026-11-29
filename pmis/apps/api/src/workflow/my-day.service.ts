@@ -20,7 +20,7 @@ export interface MyDayDto {
 }
 
 /**
- * GET /me/day (work item N-076, migration 0825): the four counts of the "My day" strip on Home - late, due today, awaiting my
+ * GET /me/day (work item N-076, migration 0850): the four counts of the "My day" strip on Home - late, due today, awaiting my
  * approval and followed sites changed - read with the caller's rights and region scope (the same rules as My Work and the
  * Approvals inbox). A module the caller cannot use counts as 0; the strip stays readable for everyone. The change window and
  * the on/off are the ui.features section my_day.

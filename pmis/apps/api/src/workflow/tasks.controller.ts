@@ -181,7 +181,7 @@ export class TasksController {
   }
 
   /** My Work (contract 0.2; built with F2, 0.15.30): the caller's open tasks in the buckets late, do_now and waiting. */
-  /** 0.15.827 (N-076): the four counts of the "My day" strip on Home, with the caller's rights and region scope. */
+  /** 0.15.850 (N-076): the four counts of the "My day" strip on Home, with the caller's rights and region scope. */
   @Get('me/day')
   myDay(@Auth() auth: AuthContext) {
     return this.myDay.day(auth);

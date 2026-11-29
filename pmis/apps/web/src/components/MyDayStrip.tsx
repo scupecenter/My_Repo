@@ -5,7 +5,7 @@ import { useMyDay } from '@/api/myDay';
 import { useUiFeatures } from '@/api/uiFeatures';
 
 /**
- * 0.15.827 (N-076): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and
+ * 0.15.850 (N-076): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and
  * followed sites changed, each a link to its screen. On/off and the change window are Settings > Screens > Interface (my_day).
  */
 export function MyDayStrip() {

@@ -1,9 +1,9 @@
--- 0825_my_day_strip (work item N-076): the "My day" strip on Home is configurable in Settings > Screens > Interface.
+-- 0850_my_day_strip (work item N-076): the "My day" strip on Home is configurable in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
 --   my_day {enabled, change_days} - show the strip, and how far back "followed sites changed" reaches (days).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: db/sql/824_my_day_strip.sql (kept byte-identical).
+-- Mirror: db/sql/849_my_day_strip.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -66,4 +66,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('my_day_strip_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section my_day added to ui.features'),
-        'The My day strip on Home is configurable in Settings (migration 0825, work item N-076, contract 0.15.827).');
+        'The My day strip on Home is configurable in Settings (migration 0850, work item N-076, contract 0.15.850).');

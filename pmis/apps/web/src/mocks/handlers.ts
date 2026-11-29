@@ -127,7 +127,7 @@ export const handlers = [
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
   }),
 
-  // 0.15.827 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
+  // 0.15.850 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
   http.get(`${B}/me/day`, () => {
     const g = guard(); if (g) return g;
     const v = viewer()!;

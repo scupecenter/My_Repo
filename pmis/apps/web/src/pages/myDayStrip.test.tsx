@@ -6,7 +6,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { MyWork } from './MyWork';
 import { InterfaceSettings } from './settings/InterfaceSettings';
 
-/** 0.15.827 (N-076): the "My day" strip on My Work (the landing page), on/off and window in Settings > Screens > Interface. */
+/** 0.15.850 (N-076): the "My day" strip on My Work (the landing page), on/off and window in Settings > Screens > Interface. */
 const myWork = () => renderApp(<Routes><Route path="/my-work" element={<MyWork />} /></Routes>, { route: '/my-work' });
 
 describe('N-076: the My day strip', () => {
