@@ -5479,6 +5479,8 @@
     "type_phone": "هاتف",
     "type_link": "رابط",
     "type_document": "مستند",
+    "currency_code": "رمز العملة (اختياري)",
+    "currency_note": "ثلاثة أحرف مثل USD أو LYD. للتسمية فقط: تبقى القيم أرقامًا ولا يتم أي تحويل.",
     "type_auto_number": "ترقيم تلقائي (للقراءة فقط)",
     "autonum": "الترقيم",
     "autonum_prefix": "البادئة",
