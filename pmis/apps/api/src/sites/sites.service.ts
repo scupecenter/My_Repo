@@ -40,7 +40,7 @@ const proposalSchema = z.object({
   reason: z.string().trim().min(1).max(2000),
 }).strict().refine((b) => b.custom !== undefined || b.identity !== undefined, { message: 'send custom or identity', path: ['custom'] });
 
-/** Contract 0.15.740 (migration 0835): a milestone date moved from the Gantt is a Change Control proposal. */
+/** Contract 0.15.839 (migration 0839): a milestone date moved from the Gantt is a Change Control proposal. */
 const dateProposalSchema = z.object({
   stage_code: z.string().trim().min(1).max(40),
   new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -725,7 +725,7 @@ export class SitesService {
   }
 
   /**
-   * Contract 0.15.740 (migration 0835): move the planned date of the milestone of a stage. One Change Control draft (Baseline Re-plan), entered by the caller as L1;
+   * Contract 0.15.839 (migration 0839): move the planned date of the milestone of a stage. One Change Control draft (Baseline Re-plan), entered by the caller as L1;
    * the date of the milestone task changes only when the final approval comes.
    */
   async proposeDate(id: string, raw: unknown): Promise<Record<string, unknown>> {

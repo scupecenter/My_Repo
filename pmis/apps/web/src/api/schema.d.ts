@@ -2675,7 +2675,7 @@ export interface paths {
         put?: never;
         /**
          * Move the planned date of a milestone (a Change Control proposal)
-         * @description 0.15.740. Drag or resize in the Gantt chart. One Change Control draft (`Baseline Re-plan`, `field_item` `task.planned_date.<stage code>`, the planned date now as Old
+         * @description 0.15.839. Drag or resize in the Gantt chart. One Change Control draft (`Baseline Re-plan`, `field_item` `task.planned_date.<stage code>`, the planned date now as Old
          *     Value, the new one as New Value, the reason, today as Request Date), entered by the caller as L1 like `POST /sites/{site_id}/change-proposals`; the same rights and
          *     approval levels apply and nothing is widened. The date of the milestone task of the stage (the active task that is marked as the milestone task, not N/A, not skipped,
          *     not approved) changes only at the final approval: the task and the site are recalculated and the change is audited (`milestone_date_applied`). A withdrawn change

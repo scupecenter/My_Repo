@@ -21,7 +21,7 @@ export class SitesController {
     return draft;
   }
 
-  /** Contract 0.15.740 (migration 0835): move the planned date of a milestone (a Change Control proposal; the date moves on approval). */
+  /** Contract 0.15.839 (migration 0839): move the planned date of a milestone (a Change Control proposal; the date moves on approval). */
   @Post(':id/date-proposals')
   @HttpCode(201)
   proposeDate(@Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
