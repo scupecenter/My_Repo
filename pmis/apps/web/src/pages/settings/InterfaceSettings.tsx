@@ -133,6 +133,23 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-layout-switch">
+        <div>
+          <h2 className="font-bold">{t('ui.layout_switch_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.layout_switch_note')}</p>
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.layout_switch_style')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-layout-style" value={v.layout_switch?.style ?? 'icons'} onChange={(e) => set('layout_switch', { ...v.layout_switch, style: e.target.value as 'icons' | 'menu' })}>
+            <option value="icons">{t('layout.style_icons')}</option>
+            <option value="menu">{t('layout.style_menu')}</option>
+          </select>
+          <FieldErr errs={errs} path="/sections/layout_switch/style" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.layout_switch_max')}
+          <input type="number" min={2} max={6} className="input mt-1 w-28 font-normal" disabled={!can || v.layout_switch?.style === 'menu'} data-testid="ui-layout-max" value={v.layout_switch?.max_inline ?? 4} onChange={(e) => set('layout_switch', { ...v.layout_switch, max_inline: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/layout_switch/max_inline" />
+        </label>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>

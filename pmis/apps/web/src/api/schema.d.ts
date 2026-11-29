@@ -15761,6 +15761,13 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface). */
+        UiLayoutSwitch: {
+            /** @enum {string} */
+            style?: "icons" | "menu";
+            /** @description The most view modes shown as icon buttons; the rest go under More. */
+            max_inline?: number;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20368,6 +20375,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            layout_switch: components["schemas"]["UiLayoutSwitch"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20383,6 +20391,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            layout_switch?: components["schemas"]["UiLayoutSwitch"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

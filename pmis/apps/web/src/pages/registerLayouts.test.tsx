@@ -31,7 +31,7 @@ async function pickView(u: ReturnType<typeof userEvent.setup>, prefix: string, i
 }
 
 describe('W2 Procurement (records with a site): the view switcher of Site Master', () => {
-  it('the toolbar shows one View menu after the count and before New; its items are List, Wide table, Grid, Board and Map, and the list stays the default', async () => {
+  it('the toolbar shows the view icons and one Layout button after the count and before New; List, Wide table, Grid and Board are icon buttons, Map is under More views, and the list stays the default', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/registers/procurement' });
     await screen.findByTestId('register-list-card');
@@ -41,9 +41,12 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(at('register-count')).toBeGreaterThan(-1);
     expect(at('register-view')).toBeGreaterThan(at('register-count'));
     expect(at('register-new')).toBeGreaterThan(at('register-view'));
-    expect(at('register-layout-wide')).toBe(-1); // the layouts live in the menu, not as buttons of the toolbar
+    expect(at('register-view-seg')).toBeGreaterThan(at('register-count'));
+    expect(at('register-new')).toBeGreaterThan(at('register-view'));
+    for (const b of ['list', 'wide', 'grid', 'board']) expect(screen.getByTestId(`register-layout-${b}`)).toHaveAttribute('aria-checked', b === 'list' ? 'true' : 'false');
+    expect(screen.queryByTestId('register-layout-map')).toBeNull(); // the fifth mode is under More views
     await userEvent.click(screen.getByTestId('register-view'));
-    for (const b of ['list', 'wide', 'grid', 'board', 'map']) expect(await screen.findByTestId(`register-layout-${b}`)).toHaveAttribute('aria-checked', b === 'list' ? 'true' : 'false');
+    for (const b of ['map']) expect(await screen.findByTestId(`register-layout-${b}`)).toHaveAttribute('aria-checked', b === 'list' ? 'true' : 'false');
   }, T);
 
   it('wide table: one row per record, # and Site ID frozen, the form sections as header row 1, LTR in Arabic too', async () => {

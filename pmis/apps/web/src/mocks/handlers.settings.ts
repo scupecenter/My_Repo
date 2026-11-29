@@ -1795,6 +1795,10 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'layout_switch') {
+        for (const key of Object.keys(o)) if (!['style', 'max_inline'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        if (o.style !== undefined && !['icons', 'menu'].includes(String(o.style))) errs.push({ path: `${path}/style`, code: 'invalid' });
+        if (o.max_inline !== undefined && !(Number.isInteger(o.max_inline) && (o.max_inline as number) >= 2 && (o.max_inline as number) <= 6)) errs.push({ path: `${path}/max_inline`, code: 'out_of_range' });
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

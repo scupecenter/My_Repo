@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { IconSegmented } from './IconSegmented';
 import { DENSITIES, CARD_SIZES, type CardSize } from '@/lib/tablePrefs';
 import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
@@ -42,10 +44,15 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, for
 }) {
   const { t } = useTranslation();
   const me = useMe(true).data;
+  const sw = useUiFeatures().layout_switch;
   const [open, setOpen] = useState(false);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const items = useMemo(() => views?.options ?? [], [views?.options]);
-  const current = items.find((o) => o.id === views?.value) ?? items[0];
+  const all = useMemo(() => views?.options ?? [], [views?.options]);
+  const current = all.find((o) => o.id === views?.value) ?? all[0];
+  // LI-8: with the icon style the first modes are a row of icon buttons beside the panel button; the ones that do not fit are listed in the panel under More views
+  const icons = !!views && !!current && all.length > 1 && (sw?.style ?? 'icons') === 'icons';
+  const maxInline = sw?.max_inline ?? 4;
+  const items = useMemo(() => (icons ? all.slice(maxInline) : all), [icons, all, maxInline]);
   const focusAt = (i: number) => refs.current[(i + items.length) % items.length]?.focus();
   useEffect(() => {
     if (!open || !items.length) return;
@@ -71,21 +78,28 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, for
     </div>
   );
   const label = current?.label ?? t('layout.title');
+  const hasPanel = !icons || items.length > 0 || !!options || !!cards || !!table;
+  const segmented = icons && views && current ? (
+    <IconSegmented items={all.slice(0, maxInline)} value={current.id} onChange={views.onChange} label={t('view.title')} testid={`${testid}-seg`} />
+  ) : null;
+  if (icons && !hasPanel) return segmented;
   return (
+    <>
+    {segmented}
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Tip text={t('layout.title')}>
         <Popover.Trigger asChild>
           <button type="button" className="btn px-2 py-1 text-xs" data-testid={testid} aria-haspopup="dialog" aria-expanded={open}
             aria-label={current ? `${t('layout.title')}: ${current.label}` : t('layout.title')} >
-            <LayoutGrid size={14} aria-hidden /><span className="hidden sm:inline">{label}</span><ChevronDown size={12} aria-hidden />
+            <LayoutGrid size={14} aria-hidden /><span className="hidden sm:inline">{icons ? t('layout.title') : label}</span><ChevronDown size={12} aria-hidden />
           </button>
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
-          {views && current && (
+          {views && current && items.length > 0 && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
-              <div className="text-xs font-semibold text-mute">{t('view.title')}</div>
+              <div className="text-xs font-semibold text-mute">{icons ? t('layout.more') : t('view.title')}</div>
               {items.map((o, i) => (
                 <button key={o.id} ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={o.id === current.id} data-testid={o.testid}
                   className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
@@ -135,5 +149,6 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, for
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+    </>
   );
 }

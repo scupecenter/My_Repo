@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1042 (2026-11-29): Layout switcher as icon buttons (LI-8; migration 1042, mirror `db/sql/1042_layout_switch.sql`). Additive. `ui.features` gains the section `layout_switch` {style, max_inline} (default icons, 4). No endpoint change, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -23919,6 +23920,18 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiLayoutSwitch:
+      type: object
+      description: '0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface).'
+      properties:
+        style: { type: string, enum: [icons, menu], description: icons (default) or the old list in the Layout panel. }
+        max_inline: { type: integer, minimum: 2, maximum: 6, description: The most view modes shown as icon buttons; the rest go under More. }
+    UiLayoutSwitch:
+      type: object
+      description: '0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface).'
+      properties:
+        style: { type: string, enum: [icons, menu], description: icons (default) or the old list in the Layout panel. }
+        max_inline: { type: integer, minimum: 2, maximum: 6, description: The most view modes shown as icon buttons; the rest go under More. }
     ListCounts:
       type: object
       additionalProperties: false
@@ -28265,7 +28278,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, layout_switch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28280,6 +28293,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        layout_switch: { $ref: '#/components/schemas/UiLayoutSwitch' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -28297,6 +28311,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        layout_switch: { $ref: '#/components/schemas/UiLayoutSwitch' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
