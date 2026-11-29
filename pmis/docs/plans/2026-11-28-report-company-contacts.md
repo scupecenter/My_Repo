@@ -1,6 +1,6 @@
 # Report Center step 7: notice to company contacts
 
-Status: built, draft. Contract 0.15.854, db/sql 854 (prisma 0854). Depends on the company contacts (K3) and the Report Center chain.
+Status: built, draft. Contract 0.15.854, db/sql 853 (prisma 0854). Depends on the company contacts (K3) and the Report Center chain.
 
 ## Decision
 Owner request (relayed): reports may reach company contacts, but nothing external is sent unless the switch is on. The switch is OFF by default.
