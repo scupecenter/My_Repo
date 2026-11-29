@@ -31,7 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.1063 (2026-11-29): G-7, delay damages in the contractor performance report (migration 1063, mirror `db/sql/1063_delay_damages_rate.sql`). Additive: `GET /reports/contractor-performance` rows gain `delay_damages` (delay days x the rate per day; null while no rate is set) and `contractors.performance` gains the optional `delay_damage_per_day`. No table, no permission change; not a payments register.
+    - 0.15.1063 (2026-11-29): G-7, delay damages in the contractor performance report (migration 1063, mirror `db/sql/1063_delay_damages_rate.sql`). Additive: `GET /reports/contractor-performance` rows gain `delay_damages` (delay days x a percent of the contract price per day, optionally capped, else a flat rate per day; null while nothing is set) and `contractors.performance` gains the optional `delay_damage_pct_per_day`, `delay_damage_cap_pct` and `delay_damage_per_day`. No table, no permission change; not a payments register.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -27629,7 +27629,9 @@ components:
         snag_return_pct: {$ref: '#/components/schemas/PerfPair'}
         quality_fail_pct: {$ref: '#/components/schemas/PerfPair'}
         contract_expiry_days: {$ref: '#/components/schemas/PerfPair'}
-        delay_damage_per_day: { type: number, minimum: 0, maximum: 1000000000, description: '0.15.1063 (G-7): the rate per day of delay for the damages column; absent or 0 = the column is off.' }
+        delay_damage_per_day: { type: number, minimum: 0, maximum: 1000000000, description: '0.15.1063 (G-7): a flat rate per day of delay, used when no percent is set; absent or 0 = off.' }
+        delay_damage_pct_per_day: { type: number, minimum: 0, maximum: 100, description: '0.15.1063 (G-7): percent of the contract price (Contract Quantities of the contractor) per delayed day; absent or 0 = off.' }
+        delay_damage_cap_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1063 (G-7): cap of the damages as a percent of the contract price; absent or 0 = no cap.' }
     ContractorPerformanceThresholds:
       type: object
       required: [thresholds, version, can_edit]
@@ -27650,7 +27652,7 @@ components:
         name: { type: string }
         type: { type: string }
         delay_days: { type: integer }
-        delay_damages: { type: [number, 'null'], description: '0.15.1063 (G-7): delay_days x delay_damage_per_day of the setting; null while no rate is set. Derived, never typed.' }
+        delay_damages: { type: [number, 'null'], description: '0.15.1063 (G-7): delay_days x pct of the contract price per day (capped), else delay_days x the flat rate; null while nothing is set or the contract price is unknown. Derived, never typed.' }
         issues_total: { type: integer }
         issues_open: { type: integer }
         snags:
