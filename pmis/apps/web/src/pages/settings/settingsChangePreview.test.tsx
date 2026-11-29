@@ -38,7 +38,7 @@ describe('Settings change preview (spec settings-change-preview)', () => {
     const u = userEvent.setup();
     renderApp(<ChangePreviewProvider><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></ChangePreviewProvider>, { route: '/admin/settings/dashboard' });
     expect(await screen.findByTestId('change-preview-switch', {}, { timeout: 8000 })).not.toBeChecked();
-    await u.selectOptions(screen.getByTestId('snapshot-schedule-weekday'), '2');
+    await u.selectOptions(await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '2');
     await u.click(screen.getByTestId('snapshot-schedule-save'));
     await u.type(await screen.findByTestId('snapshot-schedule-dialog-reason'), 'Owner moved the snapshot');
     await u.click(screen.getByTestId('snapshot-schedule-dialog-submit'));
