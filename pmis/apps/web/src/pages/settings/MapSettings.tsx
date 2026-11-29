@@ -74,6 +74,51 @@ export function MapSettings() {
           <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
           <FieldErr errs={errs} path="/sections/map/attribution" />
         </label>
+        <div className="space-y-3 border-t border-line pt-3" data-testid="maps-weather">
+          <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('maps.weather_mode')}</span>
+            <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
+              <option value="off">{t('maps.weather_mode_off')}</option>
+              <option value="manual">{t('maps.weather_mode_manual')}</option>
+              <option value="open_meteo">{t('maps.weather_mode_open_meteo')}</option>
+            </select>
+            <FieldErr errs={errs} path="/sections/map/weather_mode" />
+          </label>
+          {v.weather_mode === 'manual' && (
+            <div className="flex flex-wrap gap-4">
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_en')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} disabled={!can} maxLength={500} data-testid="maps-weather-note-en" value={v.weather_note_en} onChange={(e) => setF({ ...v, weather_note_en: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_en" />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_ar')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} dir="rtl" disabled={!can} maxLength={500} data-testid="maps-weather-note-ar" value={v.weather_note_ar} onChange={(e) => setF({ ...v, weather_note_ar: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_ar" />
+              </label>
+            </div>
+          )}
+          {v.weather_mode === 'open_meteo' && (
+            <>
+              <p className="text-sm text-mute" data-testid="maps-weather-external">{t('maps.weather_external')}</p>
+              <div className="flex flex-wrap gap-4">
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('maps.weather_days')}</span>
+                  <input type="number" className="input mt-1 w-24" disabled={!can} min={1} max={7} data-testid="maps-weather-days" value={v.weather_days} onChange={(e) => setF({ ...v, weather_days: Number(e.target.value) })} />
+                  <FieldErr errs={errs} path="/sections/map/weather_days" />
+                </label>
+              </div>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_url')}</span>
+                <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://api.open-meteo.com/v1/forecast" data-testid="maps-weather-url" value={v.weather_url}
+                  onChange={(e) => setF({ ...v, weather_url: e.target.value.trim() })} />
+                <span className="block text-xs text-mute">{t('maps.weather_url_note')}</span>
+                <FieldErr errs={errs} path="/sections/map/weather_url" />
+              </label>
+            </>
+          )}
+        </div>
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (

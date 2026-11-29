@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
+import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
@@ -12,6 +13,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
+import { fetchForecast, type WeatherDay } from '@/lib/weather';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -48,11 +50,12 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
 });
 
 export function Field() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const me = useMe(true).data;
   const cfg = useFieldPwaSettings();
+  const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
@@ -102,6 +105,15 @@ export function Field() {
     return [...m.entries()].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code));
   }, [tasks.data]);
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+  // N-078: the weather and access window of the chosen site (Settings > Screens > Map). The coordinates come from the site itself; the
+  // forecast from the configured source. Both reads are kept on the device like the other field reads, so the note survives a lost signal.
+  const siteGeo = useKept<{ latitude: number | null; longitude: number | null }>(store, `site-geo:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo', async () => {
+    const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${siteId}`);
+    return { latitude: d.latitude ?? null, longitude: d.longitude ?? null };
+  });
+  const coords = siteGeo.data?.data;
+  const weather = useKept<WeatherDay[]>(store, `weather:${siteId ?? ''}:${mapCfg.weather_days}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo' && coords?.latitude != null && coords?.longitude != null,
+    async () => fetchForecast(mapCfg.weather_url, coords!.latitude!, coords!.longitude!, mapCfg.weather_days));
 
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
@@ -137,7 +149,7 @@ export function Field() {
     <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
-      {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
+      {(tasks.data?.offline || snags.data?.offline || weather.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at ?? weather.data?.at) as string).toLocaleString() })}</p>}
 
       {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">
@@ -182,6 +194,32 @@ export function Field() {
             {sites.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
           </select>
         </div>
+        {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            <p className="text-sm" data-testid="field-weather-manual">{i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar}</p>
+          </div>
+        )}
+        {mapCfg.weather_mode === 'open_meteo' && siteId && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            {siteGeo.data && (siteGeo.data.data.latitude == null || siteGeo.data.data.longitude == null) && <p className="text-sm text-mute" data-testid="field-weather-none">{t('field.weather_none')}</p>}
+            {siteGeo.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-geo-failed">{t('field.weather_failed')}</p>}
+            {weather.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-weather-failed">{t('field.weather_failed')}</p>}
+            {weather.data && (
+              <ul className="flex flex-wrap gap-2">
+                {weather.data.data.map((d) => (
+                  <li key={d.date} className="chip bg-card text-ink" data-testid={`field-weather-day-${d.access}`}>
+                    <span className="font-semibold">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>{' '}
+                    <span dir="ltr">{Math.round(d.tMin)}–{Math.round(d.tMax)}°</span>
+                    {d.rainMm > 0 && <span dir="ltr"> {d.rainMm} mm</span>}
+                    {' '}<span className={d.access === 'poor' ? 'text-lateInk' : 'text-ok'}>{t(`field.w_${d.access}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').map((s) => {
           const can = (s.allowed_actions ?? []).includes('upload') || (s.allowed_actions ?? []).includes('submit');

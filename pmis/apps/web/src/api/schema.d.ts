@@ -18904,6 +18904,17 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /**
+             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. open_meteo: the browser asks the configured address for the forecast of the site coordinates; that this contacts an external service is shown in Settings.
+             * @enum {string}
+             */
+            weather_mode: "off" | "manual" | "open_meteo";
+            /** @description The manual weather and access note in English (mode manual). */
+            weather_note_en: string;
+            /** @description The manual weather and access note in Arabic (mode manual). */
+            weather_note_ar: string;
+            weather_url: string;
+            weather_days: number;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
