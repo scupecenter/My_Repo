@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.827 (2026-11-28): the dispatch suggestion (work list N-098; migration 0827, mirror `db/sql/827_dispatch_suggest.sql`; spec `docs/specs/dispatch-suggest.md`), stacked on the assignment rules of 0.15.481. Additive, read-only doors, no state change. `GET`/`PUT /settings/assignment-rules/skills` (System Admin; the guarded setting `dispatch.skills` = {"user_skills": {user_id: [skill_code, ...]}}, If-Match, reason, audit `dispatch_skills_update`; skill codes reuse the capacity-plan catalogue when it exists): the skills a person has. `GET /settings/assignment-rules/suggest/task/{task_id}` and `GET /settings/assignment-rules/suggest/record/{record_id}` (kind query): the people eligible for that level right now (region, matrix and grants already applied), each with `skill_match` (the person lists the skill the task's effort row names; null when no skill is known, records never carry one) and `open_load` (open balls pinned to the person), ranked skill first then lightest load, the first flagged `suggested`; at most 5. The caller must be eligible for the level or a System Admin. A suggestion never assigns: the rule pick stays the only automatic pin. No grant, role or permission change.
     - 0.15.481 (2026-11-28) assignment rules, auto-assign on top of the Responsibility Matrix (migration 0622, mirror `db/sql/621_assignment_rules.sql`). Additive. `GET`/`POST /settings/assignment-rules` and `PATCH /settings/assignment-rules/{rule_id}` (System Admin). When a level opens with the rule any one and nobody was named, the most specific enabled rule (region 4, task code or register key 2, level kind 1; older first) whose person is already eligible for that level names that person as the one holding the ball and notifies them; the same pin an assignment by hand sets. A rule never adds a holder and all-members levels are untouched. Hide, never delete. Audit `assign_rule_create`, `assign_rule_update`, `assign_rule_remove`. No grant, role or permission change.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
@@ -19827,6 +19828,84 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/skills:
+    get:
+      tags: [settings]
+      operationId: getDispatchSkills
+      summary: Dispatch skills (0.15.827)
+      description: "0.15.827 (migration 0827). System Admin only. The guarded setting `dispatch.skills`: the skills a person has, {\"user_skills\": {user_id: [skill_code, ...]}}; skill codes reuse the capacity-plan catalogue when it exists."
+      x-db-path: dispatch_skills_state
+      responses:
+        '200':
+          description: The skills map with its version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchSkillsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putDispatchSkills
+      summary: Set the dispatch skills (0.15.827)
+      description: System Admin only. Replaces the whole map at once (up to 200 people, up to 30 codes each, a code is 1..40 characters, people must be active users). If-Match is the `version` (412 when it moved), `reason` is required. Audit `dispatch_skills_update`.
+      x-db-path: admin_set_dispatch_skills
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DispatchSkillsInput'}
+      responses:
+        '200':
+          description: Saved; the new state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchSkillsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/suggest/task/{task_id}:
+    parameters:
+      - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: suggestTaskAssignee
+      summary: Suggest who a task level should go to (0.15.827)
+      description: "0.15.827 (migration 0827). The people eligible for this level right now, ranked by skill (the task's capacity-plan effort skill against `dispatch.skills`) then lightest open load; at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns."
+      x-db-path: assign_suggest_task
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [entry, review, approve]}}
+      responses:
+        '200':
+          description: The ranked candidates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/suggest/record/{record_id}:
+    parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: suggestRecordAssignee
+      summary: Suggest who a register level should go to (0.15.827)
+      description: "0.15.827 (migration 0827). The people eligible for this level right now, ranked by lightest open load (records carry no skill); at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns."
+      x-db-path: assign_suggest_record
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [entry, review, approve]}}
+      responses:
+        '200':
+          description: The ranked candidates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/assignment-rules/{rule_id}:
     parameters:
       - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -22924,6 +23003,49 @@ components:
         reactions: { type: array, items: { $ref: '#/components/schemas/CommentReaction' }, description: '0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted.' }
         resolved: { $ref: '#/components/schemas/CommentResolved' }
         created_at: { type: string, format: date-time }
+    DispatchSkillsState:
+      type: object
+      required: [user_skills, version]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+          description: user id to the skill codes the person has (0827).
+        updated_at: {type: string}
+        updated_by: {type: string}
+        version: {type: integer}
+    DispatchSkillsInput:
+      type: object
+      required: [user_skills, reason]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+        reason: {type: string, maxLength: 300}
+    AssignSuggestion:
+      type: object
+      required: [candidates]
+      properties:
+        task_skill:
+          type: [string, 'null']
+          description: The skill the task's capacity-plan effort row names (0827); null for records and when no effort row exists.
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [user_id, user_name, open_load, suggested]
+            properties:
+              user_id: {type: string, format: uuid}
+              user_name: {type: string}
+              skill_match:
+                type: [boolean, 'null']
+                description: The person lists the task skill; null when no skill is known.
+              open_load: {type: integer}
+              suggested: {type: boolean}
     AssignmentRuleInput:
       type: object
       additionalProperties: false
