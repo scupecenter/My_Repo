@@ -21785,7 +21785,7 @@ export interface components {
              */
             more_menu?: "list" | "grid";
             /**
-             * @description 0.15.842 (0842): Settings shows every tab (`advanced`, the default) or hides the rarely used ones (`basic`).
+             * @description 0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
