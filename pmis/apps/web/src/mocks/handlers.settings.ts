@@ -1770,11 +1770,11 @@ export const settingsHandlers = [
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'cost_budget', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
-          if (!['advances', 'invoices', 'quick_links', 'templates'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          if (!['advances', 'invoices', 'cost', 'quick_links', 'templates'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
           else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
         }
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });

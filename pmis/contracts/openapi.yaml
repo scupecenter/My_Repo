@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -27992,12 +27993,44 @@ components:
             invoices: { type: boolean }
             quick_links: { type: boolean }
             templates: { type: boolean }
+            cost: { type: boolean, description: '0.15.1062: the cost card (baseline, committed, invoiced, forecast per package).' }
+        cost_budget: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 1000000000000 }, description: '0.15.1062: the budget per package code of the BOQ packages list.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
     FinanceHubSummary:
       type: object
       required: [advances, invoices]
       properties:
+        cost:
+          type: [object, 'null']
+          description: '0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced.'
+          required: [currency, packages, unassigned_invoiced, invoiced_by_region, lines_without_price]
+          properties:
+            currency: { type: string, example: LYD }
+            packages:
+              type: array
+              items:
+                type: object
+                required: [package, budget, baseline, committed, invoiced, forecast]
+                properties:
+                  package: { type: string }
+                  budget: { type: [number, 'null'], description: 'From Settings > Screens > Finance hub; null when none is set.' }
+                  baseline: { type: number }
+                  committed: { type: number }
+                  invoiced: { type: number }
+                  forecast: { type: number }
+            unassigned_invoiced: { type: number }
+            invoiced_by_region:
+              type: array
+              items:
+                type: object
+                required: [region_id, invoiced]
+                properties:
+                  region_id: { type: [integer, 'null'] }
+                  name_en: { type: [string, 'null'] }
+                  name_ar: { type: [string, 'null'] }
+                  invoiced: { type: number }
+            lines_without_price: { type: integer, minimum: 0 }
         advances:
           type: [object, 'null']
           description: Null when the caller cannot view the financial_advances module.

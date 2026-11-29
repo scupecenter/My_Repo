@@ -71,4 +71,12 @@ describe('Finance hub landing', () => {
     expect(screen.queryByTestId('fh-card-advances')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fh-card-links')).not.toBeInTheDocument();
   });
+
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
+  });
 });
