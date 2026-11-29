@@ -324,6 +324,15 @@ export const masterImportHandlers = [
     }
     return HttpResponse.json({ batch: b.batch ?? 'batch', staged, already_known: 0, already_waiting: waiting, skipped: 0 });
   }),
+  http.post(`${B}/import-intake/inbox`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const dry = new URL(request.url).searchParams.get('dry') === '1';
+    if (!dry) st().intake.push({ id: uid('intake-inbox-TR-0042'), batch: 'plan.xlsx', kind: 'site', value: 'TR-0042', source: 'Sheet1 row 2', decision: 'none', top_score: null, candidates: [], preselected: false, status: 'pending',
+      target_id: null, decided_at: null, decision_note: null, created_at: now() } as IntakeRow);
+    return HttpResponse.json({ dry, batch: 'plan.xlsx', staged: dry ? [] : [{ kind: 'site', batch: 'plan.xlsx', staged: 1, already_known: 0, already_waiting: 0, skipped: 0 }],
+      tables: [{ sheet: 'Sheet1', header_row: 1, kind: 'site', column: 'Site', score: 3, names: 1, rows: 1, skipped_reason: null }, { sheet: 'Sheet1', header_row: 6, kind: null, column: null, score: 0, names: 0, rows: 3, skipped_reason: 'no_rule_matched' }] });
+  }),
   http.post(`${B}/import-intake/decide`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');

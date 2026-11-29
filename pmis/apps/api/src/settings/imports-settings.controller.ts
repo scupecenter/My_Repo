@@ -72,4 +72,19 @@ export class ImportsSettingsController {
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
+
+  /** DI-7 (migration 3996): the rules of the file inbox. */
+  @Get('imports/inbox')
+  async getInbox(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getInbox();
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  @Put('imports/inbox')
+  async putInbox(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putInbox(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
 }
