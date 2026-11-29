@@ -1,6 +1,6 @@
 # Report Center (spec)
 
-Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, and the company ranking as the first ready report. Outside this chain's first steps (later steps, see the PR list): a drag-and-drop designer, calculated fields. Not built: public share links, external BI, AI.
+Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, the company ranking as the first ready report, and the later sections of this file (drill-down, formats, alert me, calculated columns and colours, saved designs, data sources). Not built: drag-and-drop placement of columns on a canvas, joins between two sources, public share links, external BI, AI.
 
 ## Goal
 Management asks for a report on contractors, sites, procurement, warehouse, issues or equipment. The user picks a ready report, picks region, company and period, and gets it on screen or as a file or by mail, with one click. Everything is read from the live records, nothing is typed in.
