@@ -1,4 +1,5 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,7 +142,7 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {hist && <HistoryDialog testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
@@ -341,6 +342,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
       <label className="block text-sm font-semibold">{t('wh.qx_serials')}
         <textarea className="input mt-1 min-h-16 font-normal" dir="ltr" data-testid="wh-qx-serials" value={serials} onChange={(e) => setSerials(e.target.value)} />
       </label>
+      <ScanButton testId="wh-qx-scan" onScan={(v) => setSerials((x) => (x.split('\n').map((l) => l.trim()).includes(v) ? x : `${x.trimEnd()}${x.trim() ? '\n' : ''}${v}\n`))} />
     </FormDialog>
   );
 }
@@ -369,7 +371,8 @@ function Stock() {
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
-        views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />} />
+        views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
+        extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
     </div>
   );
