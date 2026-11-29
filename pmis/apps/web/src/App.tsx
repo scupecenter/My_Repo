@@ -11,9 +11,9 @@ import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { Approvals } from '@/pages/Approvals';
+import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { StatusUpdates } from '@/pages/StatusUpdates';
-import { ContractorsReports } from '@/pages/ContractorsReports';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -28,6 +28,7 @@ import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
+import { Companies } from '@/pages/Companies';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
 import { FinanceHubPage } from '@/pages/FinanceHub';
@@ -119,8 +120,10 @@ function gated(session: Session) {
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
+        <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
-        <Route path="reports/contractors" element={<ContractorsReports />} />
+        <Route path="companies" element={<Companies />} />
+        <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
