@@ -52,6 +52,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Dashboard card tools | Site Master list (`/sites?dashboard_status=`), the card's own figures | derived link; notes are local (`pmis.dash.card_notes`) | click a part of the status chart to open the matching sites; per-card note and one-card PDF | notes chosen, kept in this browser only |
 | Dashboard period compare | The same dashboard read for an earlier reference date (`GET /dashboard?ref_date`) | derived, URL param `cmp` (week or month) | change chips beside progress and the status counts | derived, nothing stored |
+| Sidebar collapse all / expand all | The menu headings and sub-headings of the shared layout | local view choice (`pmis.nav.collapsed`, the list the single toggles use) | two buttons beside the menu search | chosen, never sent
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
@@ -219,3 +220,4 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
