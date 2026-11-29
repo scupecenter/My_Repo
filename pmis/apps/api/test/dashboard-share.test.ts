@@ -54,6 +54,19 @@ describe('dashboard share links (0561)', () => {
     expect(audit.rows.map((x) => x.action)).toEqual(['dashboard_share_created', 'dashboard_share_opened']);
   });
 
+  it('the admin lock "block public sharing" refuses a new link and a lifted lock allows it again', async () => {
+    const api = await person();
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{block_public_sharing}', 'true') WHERE key = 'security.locks'`);
+    try {
+      const res = await api.call('post', '/dashboard/share-links', { params, reason: 'locked' });
+      expect(res.status).toBe(403);
+      expect(res.body.errors[0].code).toBe('sharing_locked');
+    } finally {
+      await db.query(`UPDATE settings SET value = jsonb_set(value, '{block_public_sharing}', 'false') WHERE key = 'security.locks'`);
+    }
+    expect((await api.call('post', '/dashboard/share-links', { params, reason: 'unlocked' })).status).toBe(201);
+  });
+
   it('a link grants nothing by itself: the envelope opens for any signed-in user, the data stays the opener\'s own', async () => {
     const owner = await person();
     const res = await owner.call('post', '/dashboard/share-links', { params, reason: 'gate check' });

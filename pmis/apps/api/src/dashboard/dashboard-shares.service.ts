@@ -7,6 +7,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { SecurityLocksService } from '../security/security-locks.service';
 
 type Json = Record<string, unknown>;
 
@@ -30,7 +31,7 @@ const revokeBody = z.object({ reason }).strict();
  */
 @Injectable()
 export class DashboardSharesService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly locks: SecurityLocksService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT dash_share`;
@@ -61,6 +62,8 @@ export class DashboardSharesService {
 
   async create(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(createBody, raw);
+    // a share link is a link that is handed on: the admin lock "block public sharing" (Settings > Security > Lock keys) stops it
+    await this.locks.assertSharingAllowed();
     // only the GET /dashboard parameters ride a link; everything is stringified for the URL of the shared view
     const params: Record<string, string> = {};
     for (const [k, v] of Object.entries(b.params)) {
