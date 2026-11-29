@@ -25,8 +25,7 @@ interface Finding { key: string; msg: string }
  *   color-contrast          the small "back to sites" link on Site Master and its tabs.
  *   sideways / edge         the 390 px page is wider than the screen: Dashboard risk matrix card, Home in Arabic, and the Site Master section tab strip in Arabic.
  */
-const KNOWN_FINDINGS = new Set([
-]);
+const KNOWN_FINDINGS = new Set<string>();
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const ALL_LOOKS = ['en-light', 'en-dark', 'ar-light', 'ar-dark'];
 const ALL_WIDTHS = [1440, 390];
