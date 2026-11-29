@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyScoreService } from './company-score.service';
 
-/** K5 (migration 0898): the company score, its settings and the manual input. See docs/plans/specs/k5-company-score-engine.md. */
+/** K5 (migration 0878): the company score, its settings and the manual input. See docs/plans/specs/k5-company-score-engine.md. */
 @Controller()
 export class CompanyScoreController {
   constructor(private readonly svc: CompanyScoreService) {}

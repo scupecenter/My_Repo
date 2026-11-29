@@ -1,5 +1,5 @@
 /**
- * Company score engine (K5, migration 0898): pure functions, no database, nothing typed. Each factor gives 0 to 100 (higher is better) or null when there
+ * Company score engine (K5, migration 0878): pure functions, no database, nothing typed. Each factor gives 0 to 100 (higher is better) or null when there
  * is no data; factors without data are left out and the others are re-weighted. The total is the weighted mean plus the bounded manual adjustment
  * (a reason is required), kept between 0 and 100.
  *   schedule         share of the company's SLA tasks that are on time (finished by the due date; open past it counts as late)

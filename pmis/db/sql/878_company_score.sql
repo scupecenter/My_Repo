@@ -1,5 +1,5 @@
--- 0898 (spec: docs/plans/specs/k5-company-score-engine.md): company score engine, storage for the settings and the bounded manual adjustment.
--- Mirror: db/sql/898_company_score.sql (kept byte-identical). Additive: two new tables, six new functions. No existing table, permission, role, grant or default changes.
+-- 0878 (spec: docs/plans/specs/k5-company-score-engine.md): company score engine, storage for the settings and the bounded manual adjustment.
+-- Mirror: db/sql/878_company_score.sql (kept byte-identical). Additive: two new tables, six new functions. No existing table, permission, role, grant or default changes.
 --   company_score_config      one row: the factor weights (sum 100), the manual adjustment bound, the delay ceiling in days, the start grace in days, the cost ceiling in percent; ETag version; audited changes.
 --   company_score_adjustments append only: a bounded manual adjustment of the total with a required reason; the latest wins.
 -- Nothing about the factors is typed: they are computed on read from the SLA of the tasks, the access permits, the issues, snags, inspections, orders and contracts.
@@ -8,7 +8,7 @@
 CREATE TABLE company_score_config (
   id            integer PRIMARY KEY CHECK (id = 1),
   weights       jsonb NOT NULL,
-  adjust_bound  integer NOT NULL CHECK (adjust_bound BETWEEN 0 AND 50),
+  adjust_bound  integer NOT NULL DEFAULT 10 CHECK (adjust_bound IN (5, 10, 20, 100)), -- plus or minus 5, 10 or 20 points; 100 = no limit (the total stays between 0 and 100)
   delay_ceiling integer NOT NULL CHECK (delay_ceiling BETWEEN 1 AND 3650),
   grace_days    integer NOT NULL DEFAULT 7 CHECK (grace_days BETWEEN 0 AND 365),
   cost_ceiling_pct integer NOT NULL DEFAULT 10 CHECK (cost_ceiling_pct BETWEEN 1 AND 100),
@@ -69,8 +69,8 @@ BEGIN
   IF total <> 100 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/weights', 'sum_not_100', 'The weights add up to 100.')));
   END IF;
-  IF p_adjust_bound IS NULL OR p_adjust_bound < 0 OR p_adjust_bound > 50 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/adjust_bound', 'out_of_range', 'A whole number from 0 to 50.')));
+  IF p_adjust_bound IS NULL OR p_adjust_bound NOT IN (5, 10, 20, 100) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/adjust_bound', 'out_of_range', '5, 10, 20 or 100 (no limit).')));
   END IF;
   IF p_delay_ceiling IS NULL OR p_delay_ceiling < 1 OR p_delay_ceiling > 3650 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/delay_ceiling', 'out_of_range', 'A whole number from 1 to 3650 days.')));
@@ -138,3 +138,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION company_score_config_json(), admin_set_company_score_config(jsonb, integer, integer, integer, integer, text, integer), company_score_set_adjustment(uuid, integer, text), company_score_manual_json(uuid), company_score_assign_dates() TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): settings and manual adjustments with the master data (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''company_score_config''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''company_score_config'', ''company_score_adjustments''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.company_score_config, public.company_score_adjustments TO pmis_reset_owner;

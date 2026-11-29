@@ -789,11 +789,6 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/reports/schedules/:id'],
   ['get', '/reports/deliveries'],
   ['get', '/reports/deliveries/:id/snapshot'],
-  // Company score (K5): ranking report, per-company score and its settings.
-  ['get', '/reports/company-score'],
-  ['get', '/companies/:id/score'],
-  ['get', '/settings/company-score'],
-  ['put', '/settings/company-score'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
