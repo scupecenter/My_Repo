@@ -5416,7 +5416,9 @@
     "rollup": "Checklist progress",
     "count": "{{done}} of {{total}} done ({{pct}}%)",
     "weight": "weight {{n}}",
-    "weight_label": "Weight (1 to 100)"
+    "weight_label": "Weight (1 to 100)",
+    "sub_title": "Linked records",
+    "sub_done": "done"
   },
   "tchk": {
     "tab": "Checklist",
@@ -9945,6 +9947,9 @@
     "checklists_kind_task": "Tasks",
     "checklists_kind_snag": "Snags",
     "checklists_kind_register_record": "Register records",
+    "checklists_sub_title": "Sub-items from linked records",
+    "checklists_sub_note": "Records linked to a record by the ticked link types count as items of its checklist. A linked record is done when its state is one of the done states.",
+    "checklists_done_states": "Done states (comma separated)",
     "my_day_title": "\"My day\" strip",
     "dd_title": "Derived dates",
     "dd_note": "Dates a form can work out from other dates. Everything is off until you switch it on. A date you type yourself is never replaced.",

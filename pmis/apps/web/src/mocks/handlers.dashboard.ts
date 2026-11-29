@@ -54,16 +54,19 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type SubItemMock = { link_type: string; link_name_en: string; link_name_ar: string; kind: string; id: string; label: string; state: string | null; href: string | null };
+type State = { checklists: Record<string, CheckItem[]>; subs: Record<string, SubItemMock[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, subs: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
 /** Q349: the pipeline style in force (the site page follows the same setting as the dashboard). */
+/** Test seed (UX-6 step 2): the linked records of one record that may count as sub-items of its checklist. */
+export const seedChecklistSubs = (kind: string, id: string, rows: SubItemMock[]): void => { S().subs[`${kind}:${id}`] = rows; };
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
@@ -610,9 +613,14 @@ export const dashboardHandlers = [
     const wk = ((db().cfg.uiFeatures?.sections as Record<string, { weighted_kinds?: string[] }> | undefined)?.checklists?.weighted_kinds ?? []) as string[];
     const weighted = wk.includes(params.kind as string);
     const w = (i: { weight?: number }) => (weighted ? (i.weight ?? 1) : 1);
-    const tot = items.reduce((a, i) => a + w(i), 0), dn = items.filter((i) => i.done).reduce((a, i) => a + w(i), 0);
-    return HttpResponse.json({ kind: params.kind, entity_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length, total: items.length,
-      pct: tot ? Math.round((dn * 1000) / tot) / 10 : null, weighted, items: items.map((i) => ({ ...i, weight: i.weight ?? 1 })) });
+    // UX-6 step 2: the linked records of the listed link types count as sub-items (weight 1); done = the state is in done_states.
+    const cl = (db().cfg.uiFeatures?.sections as Record<string, { sub_item_link_types?: string[]; done_states?: string[] }> | undefined)?.checklists;
+    const types = cl?.sub_item_link_types ?? [], doneSt = (cl?.done_states ?? ['approved', 'closed', 'completed', 'done']).map((x) => x.toLowerCase());
+    const sub = (S().subs[k] ?? []).filter((x) => types.includes(x.link_type)).map((x) => ({ ...x, done: x.state !== null && doneSt.includes(x.state.toLowerCase()) }));
+    const sd = sub.filter((x) => x.done).length;
+    const tot = items.reduce((a, i) => a + w(i), 0) + sub.length, dn = items.filter((i) => i.done).reduce((a, i) => a + w(i), 0) + sd;
+    return HttpResponse.json({ kind: params.kind, entity_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length + sd, total: items.length + sub.length,
+      pct: tot ? Math.round((dn * 1000) / tot) / 10 : null, weighted, items: items.map((i) => ({ ...i, weight: i.weight ?? 1 })), sub_items: sub });
   }),
   http.post(`${B}/checklists/:kind/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

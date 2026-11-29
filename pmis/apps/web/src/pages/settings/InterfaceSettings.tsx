@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useLinkTypes } from '@/api/linkTypes';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
@@ -24,10 +25,11 @@ const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', '
  * admin.settings, with a reason, If-Match and an audit row (before and after). The preview draws the choice before it is saved.
  */
 export function InterfaceSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
+  const linkTypes = useLinkTypes();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
@@ -206,6 +208,25 @@ export function InterfaceSettings() {
           })}
         </div>
         <FieldErr errs={errs} path="/sections/checklists/weighted_kinds" />
+        <div className="space-y-2 border-t border-line pt-3" data-testid="ui-checklists-sub">
+          <h3 className="font-semibold">{t('ui.checklists_sub_title')}</h3>
+          <p className="text-sm text-mute">{t('ui.checklists_sub_note')}</p>
+          <div className="flex flex-wrap gap-4">
+            {(linkTypes.data ?? []).filter((lt) => lt.is_active).map((lt) => {
+              const cur = v.checklists?.sub_item_link_types ?? [];
+              return (
+                <label key={lt.code} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid={`ui-checklists-sub-${lt.code}`} checked={cur.includes(lt.code)}
+                  onChange={(e) => set('checklists', { sub_item_link_types: e.target.checked ? [...cur, lt.code] : cur.filter((x) => x !== lt.code) })} />{i18n.language === 'ar' ? lt.name_ar : lt.name_en}</label>
+              );
+            })}
+          </div>
+          <FieldErr errs={errs} path="/sections/checklists/sub_item_link_types" />
+          <label className="block text-sm">{t('ui.checklists_done_states')}
+            <input className="input mt-1 w-full" disabled={!can} data-testid="ui-checklists-done-states" value={(v.checklists?.done_states ?? []).join(', ')}
+              onChange={(e) => set('checklists', { done_states: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+          </label>
+          <FieldErr errs={errs} path="/sections/checklists/done_states" />
+        </div>
       </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
