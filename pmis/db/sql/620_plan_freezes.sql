@@ -163,6 +163,18 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+-- The delete order of data_reset_core lists every table once (it stops on a table without a place): the rows of a freeze go before the freeze, both with the
+-- baselines. The stored function text is patched in place (idempotent), never rebuilt from an old base.
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('plan_freeze_rows' IN def) = 0 AND position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''plan_freeze_rows'', ''plan_freezes'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
 
 GRANT SELECT, INSERT, UPDATE ON public.plan_freezes TO pmis_definer;
 GRANT SELECT, INSERT ON public.plan_freeze_rows TO pmis_definer;
