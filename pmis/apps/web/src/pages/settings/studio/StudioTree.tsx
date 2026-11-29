@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight, Diamond, Plus } from 'lucide-react';
+import { Diamond, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TREE_INDENT, TreeChevron } from '@/components/Tree';
 import { buildTree, masterCol, type StudioSel, type Struct } from './studioModel';
 
 type Props = {
@@ -31,7 +32,7 @@ export function StudioTree(p: Props) {
           <li key={m.code} data-testid={`studio-row-${m.code}`}>
             <div className="flex items-center gap-1">
               <button type="button" className="btn min-h-11 min-w-11 border-transparent px-0" aria-expanded={open} aria-label={t(open ? 'studio.collapse' : 'studio.expand', { name: p.nm(m) })} data-testid={`studio-ms-toggle-${m.code}`} onClick={() => p.onToggle(m.code)}>
-                {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden className="rtl:rotate-180" />}
+                <TreeChevron open={open} size={16} />
               </button>
               <button type="button" className={rowCls(is('milestone', m.code))} aria-current={is('milestone', m.code) ? 'true' : undefined} data-testid={`studio-ms-${m.code}`} onClick={() => p.onSelect({ kind: 'milestone', code: m.code })}>
                 <span className="min-w-0 flex-1 truncate">{p.nm(m)}</span>{dot(m.code)}
@@ -39,7 +40,7 @@ export function StudioTree(p: Props) {
               </button>
             </div>
             {open && (
-              <ul className="ms-6 mt-1 space-y-1 border-s border-line ps-2">
+              <ul className={`${TREE_INDENT} mt-1 space-y-1`}>
                 {ts.map((x) => (
                   <li key={x.task_code}>
                     <button type="button" className={`${rowCls(is('task', x.task_code))} ${x.is_active === false ? 'opacity-60' : ''}`} aria-current={is('task', x.task_code) ? 'true' : undefined} data-testid={`studio-task-${x.task_code}`} onClick={() => p.onSelect({ kind: 'task', code: x.task_code })}>

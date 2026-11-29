@@ -1,5 +1,5 @@
 import { badgeCount } from '@/lib/badgeCount';
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Star, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Star, X } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -11,6 +11,8 @@ import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPre
 import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
+import { NavSection } from './NavSection';
+import { TreeToggle } from './Tree';
 import type { NavItem } from './navItems';
 
 export const SIDEBAR_MIN = 200;
@@ -163,7 +165,8 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   );
   const pin = (n: NavItem) => !compact && (
     <button type="button" data-testid={`nav-pin-${n.key}`} aria-pressed={favs.includes(n.key)} aria-label={t(favs.includes(n.key) ? 'nav.unpin' : 'nav.pin')} title={t(favs.includes(n.key) ? 'nav.unpin' : 'nav.pin')}
-      onClick={() => togglePin(n.key)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">
+      onClick={() => togglePin(n.key)}
+      className={`rounded-md p-1 text-faint hover:bg-hover hover:text-ink focus-visible:opacity-100 ${favs.includes(n.key) ? '' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'}`}>
       <Star size={14} strokeWidth={1.75} aria-hidden className={favs.includes(n.key) ? 'fill-current text-accentText' : ''} />
     </button>
   );
@@ -172,7 +175,8 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const matches = needle ? items.filter((i) => !hiddenSet.has(i.key) && label(i).toLowerCase().includes(needle)) : [];
   const favItems = favs.map(byKey).filter((x): x is NavItem => !!x);
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
-  const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
+  const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i)
+    .filter((x) => !favs.includes(x.key)); // DS-5: a page already in Favourites is not repeated in Recent
 
   /** A screen of a heading. The Site Register entry "Site Master" carries the six Site Master sub-menus (no Dismantle); every other screen, Dismantle included, is a plain row (under Registers & Logs). */
   const itemNode = (k: string) => {
@@ -187,9 +191,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           active: loc.pathname.startsWith('/sites') && !subOn, plain: true,
           extra: (
             <>
-              <button type="button" data-testid="nav-sites-toggle" aria-expanded={sitesOpen} aria-label={`${t(sitesOpen ? 'nav.collapse' : 'nav.expand')}: ${label(n)}`} onClick={toggleSites} className="rounded-md p-1 text-faint hover:bg-hover">
-                <ChevronRight size={14} aria-hidden className={`${sitesOpen ? 'rotate-90 rtl:-rotate-90' : 'rtl:rotate-180'}`} />
-              </button>
+              <TreeToggle open={sitesOpen} testid="nav-sites-toggle" label={`${t(sitesOpen ? 'nav.collapse' : 'nav.expand')}: ${label(n)}`} onToggle={toggleSites} className="rounded-md p-1 text-faint hover:bg-hover" />
               {pin(n)}
             </>
           ),
@@ -227,10 +229,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
               )}>
             <div className={`flex w-full items-center gap-1 rounded-md px-1 text-xs font-semibold hover:bg-hover ${hasActive ? 'text-accentText' : 'text-mute'}`}>
               {/* the arrow opens and closes the list; the name opens the group's own page (like the Site Master row) */}
-              <button type="button" data-testid={`nav-group-toggle-${h.id}`} aria-expanded={open} aria-label={`${t(open ? 'nav.collapse' : 'nav.expand')}: ${headingName(h, i18n.language)}`} onClick={() => toggleGroup(h.id)} className="rounded-md p-1">
-                <span className="sr-only">{headingName(h, i18n.language)}</span>
-                <ChevronRight size={14} aria-hidden className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-90 rtl:-rotate-90' : 'rtl:rotate-180'}`} />
-              </button>
+              <TreeToggle open={open} testid={`nav-group-toggle-${h.id}`} label={`${t(open ? 'nav.collapse' : 'nav.expand')}: ${headingName(h, i18n.language)}`} onToggle={() => toggleGroup(h.id)} />
 {siteGroup
                 ? <span data-testid={`nav-group-name-${h.id}`} className="flex min-w-0 flex-1 items-center gap-1 px-1 py-1 text-xs font-semibold">{Icon && <Icon {...ICON_PROPS} size={14} className="shrink-0" />}<span className="truncate">{headingName(h, i18n.language)}</span></span>
                 :               <Link to={`/menu/${h.id}`} onClick={onNavigate} data-testid={`nav-group-open-${h.id}`} aria-current={loc.pathname === `/menu/${h.id}` ? 'page' : undefined} className="flex min-w-0 flex-1 items-center gap-1 py-1">
@@ -266,8 +265,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           <>
             {byKey('dashboard') && <div className="mb-2 border-b border-line pb-2" data-testid="nav-first">{row(byKey('dashboard')!, { testid: 'nav-dashboard' })}</div>}
             {!compact && favItems.length > 0 && (
-              <div className="mb-3" data-testid="nav-favourites">
-                <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.favourites')}</div>
+              <NavSection id="favourites" title={t('nav.favourites')} testid="nav-favourites">
                 {favItems.map((n, i) => row(n, {
                   testid: `nav-fav-${n.key}`,
                   extra: (
@@ -278,15 +276,12 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
                     </span>
                   ),
                 }))}
-              </div>
+              </NavSection>
             )}
-            {!compact && recentItems.length > 0 && (
-              <div className="mb-3" data-testid="nav-recent">
-                <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.recent')}</div>
-                {recentItems.map((n) => row(n, { testid: `nav-recent-${n.key}`, active: false }))}
-              </div>
+            {!compact && (
+              <SidebarRecords activePath={loc.pathname} onNavigate={onNavigate}
+                pages={recentItems.map((n) => row(n, { testid: `nav-recent-${n.key}`, active: false }))} />
             )}
-            {!compact && <SidebarRecords activePath={loc.pathname} onNavigate={onNavigate} />}
             {layout.headings.map((h) => renderHeading(h, false))}
           </>
         )}
