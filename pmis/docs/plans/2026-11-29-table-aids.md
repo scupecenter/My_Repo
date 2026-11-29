@@ -1,0 +1,10 @@
+# Table aids (TA-1 to TA-8)
+
+Web only, no migration, no contract change. One shared mechanism: `TableKit` (prefs per user and per table in the browser, `ColumnMenu`, `HeaderRow`) and its wrapper `StandardTable` (toolbar, header row, rows). Every aid is added to that mechanism, so a table gets it by using the wrapper.
+
+## TA-1 Column chooser in every data table
+- `ColumnMenu`: search a column, All, None (pinned columns stay), count of shown columns, drag a column row to reorder (arrow buttons remain for the keyboard), width, density, reset to default. Stored per user and per table (`useTablePrefs`); pinned columns cannot be hidden or moved; hiding a column never changes a field, a permission or the Master export.
+- Tables that still render a raw `<table>` move onto `StandardTable` in batches; the count is tracked in the PR bodies (done / remaining of the data tables). Layout tables and settings forms are not data tables and stay as they are.
+
+## Not included
+Any permission, visibility or export logic. The later aids (TA-2 to TA-8) are separate PRs.
