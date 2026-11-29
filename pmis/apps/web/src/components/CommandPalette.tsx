@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { quickCreateItems, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { searchSettings } from '@/lib/settingsSearch';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -123,6 +124,26 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    // SL-1 / UX-1: the same Settings catalogue the Settings page box searches; one build, two doors
+    if (term !== '') {
+      const hits = searchSettings(term, t, { isAdmin: !!me.data?.is_system_admin, limit: 6 });
+      if (hits.length > 0) {
+        sections.push({
+          key: 'settings',
+          heading: t('palette.settings'),
+          options: hits.map((h): Option => ({
+            testid: `palette-settings-${h.entry.id.replace(/[^A-Za-z0-9]+/g, '-')}`,
+            run: () => go(h.entry.to),
+            content: (
+              <span className="block">
+                <span className="block">{h.title}</span>
+                {h.tab && <span className="block text-xs text-mute">{h.tab}</span>}
+              </span>
+            ),
+          })),
+        });
+      }
+    }
     const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label })) });
     // context command that needs no right: copy the address of the page the person is on

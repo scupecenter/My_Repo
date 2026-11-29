@@ -389,6 +389,7 @@
     "searching": "Searching...",
     "error": "Search failed. Try again.",
     "nav": "Pages",
+    "settings": "Settings",
     "group": {
       "sites": "Sites",
       "registers": "Register records",
@@ -483,6 +484,8 @@
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",
     "tab_all": "All",
+    "search_placeholder": "Search settings",
+    "search_empty": "No setting matches",
     "count_of": "{{shown}} of {{total}} records",
     "tab_review": "Review",
     "tab_approve": "Approve",
