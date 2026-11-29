@@ -345,6 +345,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "approval_limits": "Approval Limits by Amount",
     "incidents": "Incidents & Security"
   },
   "toast": {

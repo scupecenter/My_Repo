@@ -345,6 +345,7 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "approval_limits": "حدود الاعتماد حسب المبلغ",
     "incidents": "الحوادث والأمن"
   },
   "toast": {
