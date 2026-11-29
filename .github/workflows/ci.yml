@@ -201,6 +201,10 @@ jobs:
         working-directory: pmis
         run: bash tools/check-neutral-docs.sh
 
+      - name: Register read-visibility report (report only)
+        working-directory: pmis
+        run: node tools/check-register-visibility.mjs
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
