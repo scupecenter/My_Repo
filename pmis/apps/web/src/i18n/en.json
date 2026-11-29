@@ -6063,6 +6063,25 @@
     "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
   },
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
+  },
   "healthBands": {
     "title": "Health index bands",
     "note": "The score from which the health index is green and the score from which it is amber. Below amber it is red. The change colours the live index from the save on; the stored weekly and month-end snapshots are not rewritten. Own save, reason and audit row.",
