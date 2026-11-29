@@ -63,6 +63,11 @@ const SUBS: Record<string, [string, string[]][]> = {
   ],
   work: [['team', ['workload', 'status_updates', 'absence']]],
 };
+/**
+ * Parent and child screens (Ahmed, 2026-11-29): the parent page is listed first and its children right below it, indented. Display only: the layout stays two
+ * levels (heading, sub-heading), so a saved layout needs no change and the person can still reorder everything.
+ */
+export const CHILD_OF: Readonly<Record<string, string>> = { gecol: 'procurement', hlc: 'procurement', financial_advances: 'finance_hub', invoices: 'finance_hub' };
 function groupChildren(g: string, nav: readonly NavItem[]): (string | NavSub)[] {
   const keys = nav.filter((n) => n.group === g).map((n) => n.key);
   const subs = SUBS[g];
