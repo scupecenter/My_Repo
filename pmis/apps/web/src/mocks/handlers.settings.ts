@@ -664,6 +664,8 @@ const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
 
+const FU = { window_minutes: 30, version: 1, updated_at: null as string | null };
+const fieldUndoView = () => ({ window_minutes: FU.window_minutes, updated_at: FU.updated_at, updated_by: null, version: FU.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 export const settingsHandlers = [
@@ -681,6 +683,20 @@ export const settingsHandlers = [
     const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
     if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
     return HttpResponse.json(row);
+  }),
+  http.get(`${B}/settings/field-undo`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fieldUndoView(), tag(FU.version)); }),
+  http.put(`${B}/settings/field-undo`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, FU.version); if (p) return p;
+    const b = await body<{ window_minutes?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.window_minutes) || (b.window_minutes as number) < 1 || (b.window_minutes as number) > 1440) errs.push({ path: '/window_minutes', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (FU.window_minutes === b.window_minutes) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(FU, { window_minutes: b.window_minutes as number, version: FU.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fieldUndoView(), tag(FU.version));
   }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
