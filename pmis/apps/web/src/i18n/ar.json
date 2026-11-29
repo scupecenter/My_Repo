@@ -9,9 +9,6 @@
       "team": "فريق",
       "contract": "عقد"
     },
-    "collapse_all": "طيّ الكل",
-    "expand_all": "فتح الكل",
-    "share_menu": "مشاركة / تصدير",
     "car_dispatcher": {
       "vehicle": "سيارة",
       "booking": "حجز"
@@ -3963,6 +3960,8 @@
         "on_air_vs_target": "On-Air مقابل الهدف الشهري"
       }
     },
+    "collapse_all": "طيّ الكل",
+    "expand_all": "فتح الكل",
     "share_menu": "مشاركة / تصدير",
     "copy_link": "نسخ الرابط",
     "link_copied": "تم النسخ",
