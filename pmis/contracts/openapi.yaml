@@ -3429,8 +3429,7 @@ paths:
                         module_key: { type: string }
                         name_en: { type: string }
                         suggested_profile:
-                          nullable: true
-                          type: object
+                          type: [object, 'null']
                           required: [id, code, name_en]
                           properties:
                             id: { type: string, format: uuid }
