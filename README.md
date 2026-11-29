@@ -32,6 +32,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Auditability**: a full audit log of data and configuration changes.
 - **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
+- **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 
 ## Modules and Records

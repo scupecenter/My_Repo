@@ -160,3 +160,5 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+
+**Offline register entry (1044).** No new table and no new link: the section `field_registers` of the setting `ui.features` lists register keys; a queued `register_entry` is sent with `POST /registers/{key}/records` or `PATCH /registers/{key}/records/{id}` (If-Match version), so rights, regions and row-level security are checked again by the server.

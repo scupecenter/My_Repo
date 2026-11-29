@@ -4,7 +4,7 @@
  * the fix" they pressed. Nothing here is a permission: the server checks the rights again when an action is sent.
  */
 
-export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'form_submit';
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'form_submit' | 'register_entry';
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 export type FieldActionState = 'waiting' | 'attention' | 'done';
 
@@ -36,6 +36,11 @@ export interface FieldAction {
   answers?: Record<string, unknown>;
   signature?: string | null;
   signerName?: string | null;
+  // register entry (0.15.1044): a new record (no recordId) or a change of one (recordId and the version it was read at) of an allowed register
+  registerKey?: string;
+  recordId?: string;
+  baseVersion?: number;
+  recordData?: Record<string, unknown>;
 }
 
 /** Client side reasons of an action that needs attention. */
