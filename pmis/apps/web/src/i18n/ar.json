@@ -345,6 +345,7 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "acceptance_tests": "اختبارات القبول والتشغيل",
     "incidents": "الحوادث والأمن"
   },
   "toast": {

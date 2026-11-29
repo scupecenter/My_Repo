@@ -345,6 +345,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security"
   },
   "toast": {
