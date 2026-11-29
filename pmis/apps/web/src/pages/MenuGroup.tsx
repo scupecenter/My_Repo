@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Navigate, Link, useOutletContext, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavLayout } from '@/api/settings';
@@ -39,7 +40,7 @@ export function MenuGroup() {
   const grid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
   return (
     <section className="space-y-4" data-testid="page-menu-group" data-group={head.id}>
-      <h1 className="text-xl font-bold">{headingName(head, i18n.language)}</h1>
+      <PageHeader title={headingName(head, i18n.language)} />
       <div className={grid}>{cards(direct)}</div>
       {subs.map((s) => (
         <div key={s.id} className="space-y-2" data-testid={`menu-sub-${s.id}`}>

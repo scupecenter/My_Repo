@@ -1,6 +1,6 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { ScanButton } from '@/components/ScanButton';
-import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -472,10 +472,7 @@ export function Warehouse() {
   const [tab, setTab] = useState<Tab>('items');
   return (
     <div data-testid="page-warehouse">
-      <div className="mb-3 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
-      </div>
+      <PageHeader title={t('wh.title')} settings="warehouse" actions={<Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link>} />
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line">
         {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
