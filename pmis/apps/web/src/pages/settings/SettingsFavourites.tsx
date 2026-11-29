@@ -38,12 +38,14 @@ export function useSettingsPages() {
     const has = (side.settings_favs ?? []).includes(key);
     save({ settings_favs: has ? (side.settings_favs ?? []).filter((k) => k !== key) : [...(side.settings_favs ?? []), key].slice(-SETTINGS_FAVS_MAX) });
   };
-  const visit = (key: string) => {
+  /** The pages opened during one visit to Settings (oldest first), added to the stored list in one update. */
+  const remember = (visited: string[]) => {
     const cur = side.settings_recent ?? [];
-    if (cur[0] === key) return;
-    save({ settings_recent: [key, ...cur.filter((k) => k !== key)].slice(0, SETTINGS_RECENT_MAX) });
+    const next = [...[...visited].reverse(), ...cur].filter((k, i, all) => all.indexOf(k) === i).slice(0, SETTINGS_RECENT_MAX);
+    if (next.length === cur.length && next.every((k, i) => k === cur[i])) return;
+    save({ settings_recent: next });
   };
-  return { ready: version !== undefined, favs, recent, allFavs: side.settings_favs ?? [], resolve, toggleFav, visit };
+  return { ready: version !== undefined, favs, recent, allFavs: side.settings_favs ?? [], resolve, toggleFav, remember };
 }
 
 /** The key of the Settings page the address shows, or null on the first page (All) or an unknown address. */
@@ -55,7 +57,10 @@ export function pageKeyOf(pathname: string): string | null {
 
 const labelOf = (t: (k: string) => string, tab: string, section?: string) => (section ? `${t(`settings.tab_${tab}`)} > ${t(`settings.section_${tab}_${section}`)}` : t(`settings.tab_${tab}`));
 
-/** The star on the current page, and the recording of the page as recently opened (a moment after it opens, only when it changed). */
+/**
+ * The star on the current page. The pages opened during a visit to Settings are collected and written once, when the person leaves Settings, so a visit
+ * is one profile update (audited like any sidebar change) and not one per page. Starring and un-starring each save at once.
+ */
 export function FavouriteStar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -64,12 +69,12 @@ export function FavouriteStar() {
   const page = key ? pages.resolve(key) : null;
   const latest = useRef(pages);
   latest.current = pages;
+  const visited = useRef<string[]>([]);
   const ready = pages.ready;
   useEffect(() => {
-    if (!key || !ready) return undefined;
-    const timer = setTimeout(() => { if (latest.current.resolve(key)) latest.current.visit(key); }, 1500);
-    return () => clearTimeout(timer);
+    if (key && ready && latest.current.resolve(key) && !visited.current.includes(key)) visited.current.push(key);
   }, [key, ready]);
+  useEffect(() => () => { if (visited.current.length > 0) latest.current.remember(visited.current); }, []);
   if (!page || !ready) return null;
   const on = pages.allFavs.includes(page.key);
   return (
