@@ -13,6 +13,9 @@ export interface CardRow {
   shown: boolean;
 }
 
+/** DB-1: cards that lead the tab until a layout lists them (the Project Status card first in the first row); a saved layout always wins, and the card stays hideable. */
+export const DEFAULT_FIRST: readonly string[] = ["health_ps"];
+
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
 export function tabRows(
   layout: TabLayout | undefined,
@@ -25,6 +28,7 @@ export function tabRows(
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
       .filter((c) => !order.includes(c) && !hidden.includes(c))
+      .sort((a, b) => Number(DEFAULT_FIRST.includes(b)) - Number(DEFAULT_FIRST.includes(a)))
       .map((code) => ({ code, shown: true })),
     ...hidden
       .filter(known)
