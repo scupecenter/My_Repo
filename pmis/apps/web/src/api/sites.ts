@@ -49,7 +49,7 @@ export const useStageCodes = () => useFirstSite((s) => s?.rail.map((r) => r.code
 /** The view tabs (0.4.7), from the same call. */
 export const useViews = () => useFirstSite((s) => s?.views as ViewRef[] | undefined);
 
-export const useSite = (id: string) => useQuery({ queryKey: ['site', id], queryFn: () => api.get<SiteDetail>(`/sites/${id}`) });
+export const useSite = (id: string, enabled = true) => useQuery({ queryKey: ['site', id], enabled: enabled && !!id, queryFn: () => api.get<SiteDetail>(`/sites/${id}`) });
 /** `filter` (W8): the + Filter tree of the site's task list, compiled by the server against the `site-tasks` whitelist. */
 export const useSiteTasks = (id: string, stream?: string | null, enabled = true, view?: string | null, filter?: string | null) =>
   useQuery({ queryKey: ['site-tasks', id, stream ?? '', view ?? '', filter ?? ''], enabled, placeholderData: keepPreviousData, queryFn: () => api.get<SiteTasks>(`/sites/${id}/tasks`, { query: { stream, view, ...(filter ? { filter } : {}) } }) });

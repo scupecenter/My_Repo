@@ -6349,6 +6349,8 @@
     "error": "The draft could not be saved. Your input is still here."
   },
   "newSite": {
+    "duplicate": "Duplicate",
+    "duplicate_hint": "Start a new site draft with the same setup. The code, names, coordinates, address and status start blank.",
     "title": "New site",
     "subtitle": "Enter a site by hand. L1 sends it, and the site exists only when L2 approves it. For many sites at once, use the New sites template in the Site Master.",
     "back": "Back to Site Master",
