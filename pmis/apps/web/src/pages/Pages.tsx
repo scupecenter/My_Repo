@@ -1,5 +1,5 @@
 import { BookOpenText, EyeOff, History, Pencil, Plus, X } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useCreateWikiPage, useHideWikiPage, useUpdateWikiPage, useWikiPage, useWikiPages, useWikiSettings } from '@/api/wiki';
@@ -123,13 +123,14 @@ function Editor({ page, all, onDone, onCancel }: { page: WikiPage | null; all: W
   const ok = title.trim().length >= 1 && title.length <= 120 && body.length <= max;
   const input = { parent_id: parent || null, title: title.trim(), body, site_ids: sites.map((s) => s.id) };
   const dirty = title !== (page?.title ?? '') || body !== (page?.body ?? '') || parent !== (page?.parent_id ?? '') || sites.map((x) => x.id).join() !== (page?.sites ?? []).map((x) => x.id).join();
+  const savedRef = useRef(false);
   const submit = () => {
-    if (page) update.mutate({ ...input, id: page.id, version: page.version }, { onSuccess: () => onDone(page.id) });
-    else create.mutate(input, { onSuccess: (r) => onDone((r as WikiPage).id) });
+    if (page) update.mutate({ ...input, id: page.id, version: page.version }, { onSuccess: () => { savedRef.current = true; onDone(page.id); } });
+    else create.mutate(input, { onSuccess: (r) => { savedRef.current = true; onDone((r as WikiPage).id); } });
   };
   return (
     <form className="space-y-3" data-testid="wiki-editor" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) submit(); }}>
-      <UnsavedGuard scope="inline" dirty={dirty && !busy} label={t('wiki.f_title')} />
+      <UnsavedGuard scope="inline" dirty={() => dirty && !busy && !savedRef.current} label={t('wiki.f_title')} />
       <label className="block text-sm"><span className="font-semibold">{t('wiki.f_title')}</span>
         <input className="input mt-1" data-testid="wiki-title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" /></label>
       <label className="block text-sm"><span className="font-semibold">{t('wiki.f_parent')}</span>
