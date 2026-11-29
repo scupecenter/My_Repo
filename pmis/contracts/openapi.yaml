@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1045 (2026-11-29): Contractor hub on the company page (migration 1045, mirror `db/sql/1045_contractor_hub.sql`). Additive. `ui.features` gains the section `contractor_hub` {widgets, keys} (default all cards, keys procurement/issues/ncr/delay_damages). No endpoint change, no permission change: the cards read the performance row and GET /entities/company/{id}/related.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
@@ -27888,6 +27889,31 @@ components:
         mode: { type: string, enum: [popover, side_panel] }
         width: { type: string, enum: [narrow, medium, wide] }
         show_tabs: { type: boolean }
+    UiContractorHub:
+      type: object
+      description: '0.15.1045: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads.'
+      additionalProperties: false
+      properties:
+        widgets:
+          type: object
+          additionalProperties: false
+          properties:
+            orders: { type: boolean }
+            teams: { type: boolean }
+            score: { type: boolean }
+            docs: { type: boolean }
+            snags: { type: boolean }
+            issues: { type: boolean }
+            ncr: { type: boolean }
+            delay: { type: boolean }
+        keys:
+          type: object
+          additionalProperties: false
+          properties:
+            orders: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            issues: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            ncr: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            delay: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -27931,13 +27957,14 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, contractor_hub, map, unsaved_guard, finance_hub]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -27951,6 +27978,7 @@ components:
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
