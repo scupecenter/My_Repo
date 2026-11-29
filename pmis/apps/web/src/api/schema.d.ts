@@ -12655,6 +12655,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/issues-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Issues opened against closed per week (0.15.869)
+         * @description 0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+         *     `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+         *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+         */
+        get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/ops": {
         parameters: {
             query?: never;
@@ -19392,6 +19414,11 @@ export interface components {
             label_ar?: string;
         };
         DailyPlanRow: {
+            /**
+             * Format: uuid
+             * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
+             */
+            row_id?: string | null;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -19441,6 +19468,13 @@ export interface components {
             frozen: boolean;
         };
         DailyPlanRegion: {
+            /**
+             * Format: uuid
+             * @description The plan header (null until the first change); the target of a plan lock (0.15.409).
+             */
+            plan_id?: string | null;
+            /** @description The plan carries an open entity lock (0.15.409): a non-admin cannot edit it. */
+            entity_locked?: boolean;
             region_id: number;
             region_code?: string;
             region_name_en?: string;
@@ -22099,6 +22133,24 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        IssuesTrend: {
+            available: boolean;
+            weeks: number;
+            /** Format: date */
+            as_of?: string | null;
+            items: {
+                /** Format: date */
+                week_start: string;
+                /**
+                 * Format: date
+                 * @description The Sunday, or today for the current week.
+                 */
+                week_end: string;
+                opened: number;
+                closed: number;
+                open_end: number;
+            }[];
         };
         SnapshotScheduleInput: {
             /** @description The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday. */
@@ -48663,6 +48715,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getIssuesTrend: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDashboardOps: {
