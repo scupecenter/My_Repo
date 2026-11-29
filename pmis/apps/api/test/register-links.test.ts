@@ -142,3 +142,16 @@ describe('extra register links (migration 0596, L10)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('contractor links (migration 1082)', () => {
+  it('declares the six links, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, enforce FROM register_links WHERE sort_order BETWEEN 1260 AND 1310 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['deliverables.contractor_id', 'tools_equipment.contractor_id', 'tools_equipment.warehouse_record_id', 'daily_plan.contractor_id', 'risks.contractor_id', 'risks.meeting_id']);
+    expect(r.rows.every((x: { enforce: boolean }) => !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
