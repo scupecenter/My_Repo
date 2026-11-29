@@ -2,10 +2,20 @@ import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
+import { treemapLabelText } from './dashboardCharts';
 import { Dashboard } from './Dashboard';
 import { DashboardSettings } from './settings/DashboardSettings';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
+
+describe('Dashboard: treemap label size (N-035)', () => {
+  it('hides the label of a tile that is too small and keeps the others', () => {
+    expect(treemapLabelText('Completed', 50, 100)).toBe('Completed');
+    expect(treemapLabelText('Completed', 3, 100)).toBe('');
+    expect(treemapLabelText('Completed', 4, 100)).toBe('Completed');
+    expect(treemapLabelText('x', 0, 0)).toBe('');
+  });
+});
 
 describe('Dashboard: treemap and funnel cards (0.15.802)', () => {
   it('shows the treemap and the funnel with their numbers as text', async () => {

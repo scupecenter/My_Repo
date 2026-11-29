@@ -127,6 +127,15 @@ export const handlers = [
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
   }),
 
+  // 0.15.850 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
+  http.get(`${B}/me/day`, () => {
+    const g = guard(); if (g) return g;
+    const v = viewer()!;
+    const md = (db().cfg.uiFeatures?.sections as Record<string, { enabled?: boolean; change_days?: number }> | undefined)?.my_day ?? {};
+    const late = v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').length : 0;
+    return HttpResponse.json({ enabled: md.enabled !== false, late, due_today: 0, awaiting_my_approval: approvalsFor().length, followed_changed: 0, change_days: md.change_days ?? 3 });
+  }),
+
   // ---- approvals
   http.get(`${B}/approvals`, ({ request }) => {
     const g = guard(); if (g) return g;

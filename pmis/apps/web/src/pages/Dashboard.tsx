@@ -1,3 +1,8 @@
+import { CardToolsHost } from "@/components/CardTools";
+import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
+import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { Sparkline } from "./dashboardSpark";
+import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
@@ -13,7 +18,9 @@ import {
   useDashboard,
   useDashboardExtras,
   useDashboardOps,
+  useSparklines,
   useProjectStatusByPhase,
+  useIssuesTrend,
   useProjectStatusSnapshots,
   type Dashboard as Dash,
   type DashboardExtras,
@@ -32,7 +39,9 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { orderedVisible, type TabLayout } from "./dashboardLayout";
+import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { DashboardWidgets } from "./dashboardWidgets";
+import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
   Bar,
   Card,
@@ -46,6 +55,7 @@ import {
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { OpsPhaseCard } from "./dashboardPhase";
+import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
@@ -54,7 +64,10 @@ import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
+import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
 import { OpsFinanceCard } from "./dashboardFinance";
+import { OpsCompareCard } from "./dashboardCompare";
+import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
@@ -73,6 +86,7 @@ import {
   type DashTab,
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
+import { ShareDashboardButton } from "@/components/DashboardShare";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -551,7 +565,7 @@ export function Dashboard() {
   const gate = useDownloadGate();
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
-  const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason">("owner");
+  const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -570,6 +584,7 @@ export function Dashboard() {
     tabsAllowed,
   );
   const dashSettings = useDashboardSettings();
+  const myLayouts = useMyDashboardLayouts();
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -582,12 +597,20 @@ export function Dashboard() {
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
     filter: encodeFilter(decodeFilter(sp.get("adv"))),
   };
+  const cmp = parseCompare(sp.get("cmp"));
+  // N-066: the filter bar can stay in view while the cards scroll (a choice of this browser)
+  const [barSticky, setBarSticky] = useState<boolean>(() => loadPref<boolean>("dash.filtersSticky", false));
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
   const d = dash.data;
+  // N-066: the same view for an earlier reference date, only read while a comparison is chosen
+  const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
+  const pd = cmp ? prevDash.data : undefined;
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
+  const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
@@ -673,6 +696,7 @@ export function Dashboard() {
           itemStyle: { borderColor: p.card, borderWidth: 2 },
           data: STATUSES.filter((s) => s !== "cancelled").map((s) => ({
             name: t(`status.${s}`),
+            status: s,
             value: d?.headline.by_overall_status[s] ?? 0,
             itemStyle: {
               color: {
@@ -819,108 +843,27 @@ export function Dashboard() {
     [d, t, ar],
   );
 
-  const catBars = useMemo(
-    () => (p: Palette, rtl: boolean) => {
-      const rows = d?.issues?.by_category.slice(0, 8) ?? [];
-      const label = (r: (typeof rows)[number]) =>
-        (ar && r.label_ar ? r.label_ar : r.label_en) ??
-        t("dash.issues.no_category");
-      return {
-        textStyle: { fontFamily: FONT },
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-        grid: { left: 16, right: 24, top: 8, bottom: 8, containLabel: true },
-        xAxis: {
-          type: "value",
-          inverse: rtl,
-          minInterval: 1,
-          axisLabel: { color: p.mute },
-          splitLine: { lineStyle: { color: p.line } },
-        },
-        yAxis: {
-          type: "category",
-          inverse: true,
-          position: rtl ? "right" : "left",
-          data: rows.map(label),
-          axisLabel: {
-            color: p.ink,
-            width: ar ? 160 : 100,
-            overflow: "truncate",
-            ellipsis: "…",
-            align: rtl ? "left" : "right",
-            margin: 10,
-          },
-        },
-        series: [
-          {
-            type: "bar",
-            itemStyle: { color: p.open },
-            data: rows.map((r) => r.count),
-            label: {
-              show: true,
-              position: rtl ? "left" : "right",
-              color: p.ink,
-              formatter: (pt: { dataIndex: number }) =>
-                `${rows[pt.dataIndex]?.count ?? 0} · ${
-                  rows[pt.dataIndex]?.sites ?? 0
-                }`,
-            },
-          },
-        ],
-      };
-    },
-    [d, t, ar],
+  // 0.15.869: Pareto view of the category and reason bars: biggest first, cumulative share line with the 80 % marker (computed over all rows, not only the 8 shown)
+  const catPareto = useMemo(() => pareto(d?.issues?.by_category ?? []), [d]);
+  const reasonPareto = useMemo(() => pareto(d?.issues?.by_reason ?? []), [d]);
+  const paretoTexts = useMemo(
+    () => ({ cum: t("dash.issues.pareto_cum"), count: t("dash.issues.pareto_count"), marker: t("dash.issues.pareto_marker", { n: PARETO_MARKER }) }),
+    [t],
   );
-
+  const catBars = useMemo(
+    () => (p: Palette, rtl: boolean) =>
+      paretoOption(p, rtl, FONT, catPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_category"), paretoTexts, ar),
+    [catPareto, paretoTexts, t, ar],
+  );
   const reasonBars = useMemo(
-    () => (p: Palette, rtl: boolean) => {
-      const rows = d?.issues?.by_reason.slice(0, 8) ?? [];
-      const label = (r: (typeof rows)[number]) =>
-        (ar && r.label_ar ? r.label_ar : r.label_en) ??
-        t("dash.issues.no_reason");
-      return {
-        textStyle: { fontFamily: FONT },
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-        grid: { left: 16, right: 24, top: 8, bottom: 8, containLabel: true },
-        xAxis: {
-          type: "value",
-          inverse: rtl,
-          minInterval: 1,
-          axisLabel: { color: p.mute },
-          splitLine: { lineStyle: { color: p.line } },
-        },
-        yAxis: {
-          type: "category",
-          inverse: true,
-          position: rtl ? "right" : "left",
-          data: rows.map(label),
-          axisLabel: {
-            color: p.ink,
-            width: ar ? 160 : 100,
-            overflow: "truncate",
-            ellipsis: "…",
-            align: rtl ? "left" : "right",
-            margin: 10,
-          },
-        },
-        series: [
-          {
-            type: "bar",
-            itemStyle: { color: p.open },
-            data: rows.map((r) => r.count),
-            label: {
-              show: true,
-              position: rtl ? "left" : "right",
-              color: p.ink,
-              formatter: (pt: { dataIndex: number }) =>
-                `${rows[pt.dataIndex]?.count ?? 0} · ${
-                  rows[pt.dataIndex]?.sites ?? 0
-                }`,
-            },
-          },
-        ],
-      };
-    },
-    [d, t, ar],
+    () => (p: Palette, rtl: boolean) =>
+      paretoOption(p, rtl, FONT, reasonPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_reason"), paretoTexts, ar),
+    [reasonPareto, paretoTexts, t, ar],
+  );
+  const trendBars = useMemo(
+    () => (p: Palette, rtl: boolean) =>
+      trendOption(p, rtl, FONT, issuesTrend.data?.items ?? [], { opened: t("dash.issues.trend_opened"), closed: t("dash.issues.trend_closed"), open: t("dash.issues.trend_open") }),
+    [issuesTrend.data, t],
   );
 
   const delayBars = useMemo(
@@ -1095,13 +1038,18 @@ export function Dashboard() {
         sub={
           m ? (
             <>
-              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}{" "}
-              ·{" "}
-              <span
-                className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
-              >
-                {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
-              </span>
+              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m.plan ?? 0) > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span
+                    className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
+                  >
+                    {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
+                  </span>
+                </>
+              )}
             </>
           ) : undefined
         }
@@ -1111,6 +1059,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4" data-testid="page-dashboard">
+      {userId && <CardToolsHost userId={userId} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -1167,8 +1116,9 @@ export function Dashboard() {
       <div
         role="toolbar"
         aria-label={t("dash.filters.label")}
-        className="card flex flex-wrap items-end gap-3 p-3 print:hidden"
+        className={`card flex flex-wrap items-end gap-3 p-3 print:hidden ${barSticky ? "sticky top-14 z-20 shadow" : ""}`}
         data-testid="dash-filters"
+        data-sticky={barSticky ? "true" : "false"}
       >
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
@@ -1253,6 +1203,7 @@ export function Dashboard() {
             ))}
           </select>
         </label>
+        <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
         <label className="text-sm font-semibold">
           {t("dash.ref_date")}
           <DateInput
@@ -1270,6 +1221,17 @@ export function Dashboard() {
             }
           />
         </label>
+        <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <button
+          type="button"
+          className="btn"
+          data-testid="dash-bar-sticky"
+          aria-pressed={barSticky}
+          title={t("dash.compare.sticky_hint")}
+          onClick={() => { const n = !barSticky; setBarSticky(n); savePref("dash.filtersSticky", n); }}
+        >
+          {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
+        </button>
         <button
           className="btn"
           data-testid="dash-today"
@@ -1293,6 +1255,7 @@ export function Dashboard() {
                   adv: "",
                   stream: "",
                   view: "",
+                  cmp: "",
                 })
               }
             >
@@ -1320,6 +1283,7 @@ export function Dashboard() {
               data-testid="dash-share-panel"
               className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
             >
+              <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
                 <MonitorPlay size={16} />
                 {t("dash.tv")}
@@ -1444,8 +1408,22 @@ export function Dashboard() {
           {t("dash.central_hidden", { n: d.meta.central_items_hidden })}
         </p>
       )}
+      {dashSettings.data && (
+        <DashboardWidgets
+          tab={tab}
+          cards={dashSettings.data.catalogue.cards.map((c) => ({
+            code: c.code,
+            label: (i18n.language === "ar" && c.label_ar) || c.label_en,
+          }))}
+          personal={myLayouts.data}
+          versions={Object.fromEntries(
+            Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
+          )}
+          global={dashSettings.data.tabs}
+        />
+      )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty")} />
+        <EmptyState title={t("dash.empty_no_sites")} />
       )}
 
       {!d ? (
@@ -1456,8 +1434,7 @@ export function Dashboard() {
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
           {orderBlocks(
-            dashSettings.data?.tabs[tab] ??
-              (tab === "pmo" ? undefined : { order: [], hidden: ["counters"] }),
+            effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
               site_map: (
                 <>
@@ -1545,6 +1522,13 @@ export function Dashboard() {
                 </>
               ),
 
+              activity_calendar: <ActivityCalendarCard />,
+              ops_compare: (
+                <>
+                  {/* 0.15.207 (owner approval 2026-11-26, item 10): regions and contractors side by side */}
+                  <OpsCompareCard ops={ops.data} regions={d.regions.items} />
+                </>
+              ),
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
 
@@ -1554,6 +1538,10 @@ export function Dashboard() {
                   <OpsPhaseCard ops={ops.data} />
                 </>
               ),
+
+              ops_invoices: <OpsInvoicesCard ops={ops.data} />,
+              ops_warehouse: <OpsWarehouseCard ops={ops.data} />,
+              ops_stale: <OpsStaleCard ops={ops.data} />,
 
               ops_changes: (
                 <>
@@ -1596,6 +1584,8 @@ export function Dashboard() {
                         >
                           {pct(ps?.progress_pct)}
                         </span>
+                        <ChangeChip testid="dash-progress-change" mode={cmp} unit=" pt" goodUp delta={changeOf(ps?.progress_pct, pd?.headline.project_status?.progress_pct)} />
+                        <Sparkline points={sparks.data?.project ?? undefined} testid="dash-spark-project" />
                         <span
                           className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
                           data-testid="dash-planned"
@@ -1677,7 +1667,7 @@ export function Dashboard() {
                       aria-label={t("dash.kpi.sites")}
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-32 shrink-0">
+                        <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
                             height={128}
@@ -1690,6 +1680,10 @@ export function Dashboard() {
                                 .join(", "),
                             })}
                             testid="dash-status-chart"
+                            onClick={(p) => {
+                              const st = (p.data as { status?: string } | undefined)?.status;
+                              if (st) nav(sites({ dashboard_status: st }));
+                            }}
                           />
                         </div>
                         <div className="min-w-0">
@@ -1715,6 +1709,7 @@ export function Dashboard() {
                                 <b className="ms-1 tnum">
                                   {d.headline.by_overall_status[s]}
                                 </b>
+                                <ChangeChip testid={`dash-status-change-${s}`} mode={cmp} delta={changeOf(d.headline.by_overall_status[s], pd?.headline.by_overall_status[s])} />
                               </Link>
                             ))}
                           </div>
@@ -1740,19 +1735,24 @@ export function Dashboard() {
                             {t("dash.pipeline.done_of", {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
-                            })}{" "}
-                            ·{" "}
-                            <span
-                              className={
-                                (d.headline.on_air.vs_plan ?? 0) < 0
-                                  ? "font-semibold text-lateInk"
-                                  : ""
-                              }
-                            >
-                              {t("dash.kpi.vs_plan", {
-                                n: signed(d.headline.on_air.vs_plan ?? 0),
-                              })}
-                            </span>
+                            })}
+                            {(d.headline.on_air.plan ?? 0) > 0 && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <span
+                                  className={
+                                    (d.headline.on_air.vs_plan ?? 0) < 0
+                                      ? "font-semibold text-lateInk"
+                                      : ""
+                                  }
+                                >
+                                  {t("dash.kpi.vs_plan", {
+                                    n: signed(d.headline.on_air.vs_plan ?? 0),
+                                  })}
+                                </span>
+                              </>
+                            )}
                           </>
                         }
                       />
@@ -2473,7 +2473,7 @@ export function Dashboard() {
                             aria-label={t("dash.issues.switch")}
                             data-testid="dash-issues-switch"
                           >
-                            {(["owner", "category", "reason"] as const).map((k) => (
+                            {(["owner", "category", "reason", "trend"] as const).map((k) => (
                               <button
                                 key={k}
                                 type="button"
@@ -2540,6 +2540,9 @@ export function Dashboard() {
                                 })}
                                 testid="dash-issues-cat-chart"
                               />
+                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-category">
+                                {t("dash.issues.pareto_vital", { k: catPareto.vital, total: d.issues.by_category.length, n: PARETO_MARKER })}
+                              </p>
                               <MoreLine total={d.issues.by_category.length} testid="dash-issues-more-category" />
                             </div>
                           )}
@@ -2575,7 +2578,30 @@ export function Dashboard() {
                                 })}
                                 testid="dash-issues-reason-chart"
                               />
+                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-reason">
+                                {t("dash.issues.pareto_vital", { k: reasonPareto.vital, total: d.issues.by_reason.length, n: PARETO_MARKER })}
+                              </p>
                               <MoreLine total={d.issues.by_reason.length} testid="dash-issues-more-reason" />
+                            </div>
+                          )}
+                          {issuesBy === "trend" && (
+                            <div data-testid="dash-issues-trend">
+                              <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
+                              <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
+                              {!issuesTrend.data ? (
+                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                              ) : issuesTrend.data.items.length === 0 ? (
+                                <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
+                              ) : (
+                                <EChart
+                                  build={trendBars}
+                                  height={220}
+                                  label={t("dash.issues.trend_chart", {
+                                    list: issuesTrend.data.items.map((w) => `${w.week_start}: ${w.opened} / ${w.closed}`).join("; "),
+                                  })}
+                                  testid="dash-issues-trend-chart"
+                                />
+                              )}
                             </div>
                           )}
                           <ul
@@ -2740,6 +2766,7 @@ export function Dashboard() {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
+                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                                 </div>
                               </td>
                               <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
