@@ -286,3 +286,6 @@ export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type PresenceShare = S['PresenceShare'];
+export type PresenceSettings = S['PresenceSettings'];
+export type PresenceOnline = S['PresenceOnline'];

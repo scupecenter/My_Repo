@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, Radio, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { DefaultViewsSection } from '@/components/DefaultViewsSection';
@@ -18,6 +18,8 @@ import { PushSection } from '@/components/PushSection';
 import { PageHeader } from '@/components/PageHeader';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useMyPresenceShare, usePresenceOnline, useSetMyPresenceShare } from '@/api/settings';
+import { PersonTag } from '@/components/PersonTag';
 import { MyPasskeysSection } from '@/components/Passkeys';
 import { CodeField, codeComplete, codeErrorText, digitsOnly, QrCode, RecoveryCodesView, TwoFactorCard } from '@/components/TwoFactor';
 import { ruleKey } from '@/lib/passwordRules';
@@ -76,8 +78,48 @@ export function Profile() {
         <PushSection />
         <CalendarFeedSection />
         <DefaultViewsSection />
+        <PresenceSection />
       </div>
     </div>
+  );
+}
+
+
+/** 0.15.903 (N-103, migration 0903): the own shared-presence opt-in, and the opted-in colleagues online now (listed roles only). */
+function PresenceSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useMyPresenceShare();
+  const set = useSetMyPresenceShare();
+  const online = usePresenceOnline(q.data?.enabled === true);
+  const forbidden = online.isError && online.error instanceof ApiError && online.error.status === 403;
+  const toggle = (share: boolean) =>
+    set.mutate({ share }, { onSuccess: (r) => toast(t(r.share ? 'presence.my_on' : 'presence.my_off')), onError: (e) => toast(errText(e, t)) });
+  return (
+    <Section id="presence" icon={<Radio size={18} aria-hidden />} title={t('presence.my_title')}>
+      <p className="text-sm text-mute">{t('presence.my_note')}</p>
+      {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="my-presence-share" disabled={set.isPending || q.data.enabled !== true}
+            checked={q.data.share} onChange={(e) => toggle(e.target.checked)} />
+          <span><span className="font-semibold">{t('presence.my_share')}</span>
+            <span className="block text-xs text-mute" data-testid="my-presence-hint">{t(q.data.enabled ? 'presence.my_share_note' : 'presence.my_door_off')}</span></span>
+        </label>)}
+      {q.data?.enabled === true && online.data && online.data.enabled && (
+        <div className="space-y-1 border-t border-line pt-2" data-testid="presence-online">
+          <h3 className="text-sm font-semibold">{t('presence.online_title')}</h3>
+          {online.data.users.length === 0
+            ? <p className="text-sm text-mute" data-testid="presence-online-empty">{t('presence.online_empty')}</p>
+            : <ul className="space-y-1">
+                {online.data.users.map((u, i) => (
+                  <li key={i} className="flex items-center gap-2 text-sm" data-testid={`presence-online-${i}`}>
+                    <span className={`chip ${u.status === 'online' ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(`online.${u.status}`)}</span>
+                    <PersonTag name={u.user?.display_name ?? ''} employeeId={u.user?.employee_id ?? null} />
+                  </li>))}
+              </ul>}
+        </div>)}
+      {q.data?.enabled === true && forbidden && <p className="text-xs text-mute" data-testid="presence-online-hidden">{t('presence.online_hidden')}</p>}
+    </Section>
   );
 }
 
