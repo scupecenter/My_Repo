@@ -1,9 +1,9 @@
--- 0478_field_nearest_sites: Field mode shows the distance to each site and lists the nearest first (N-099). One additive change: two optional keys in the section
+-- 0846_field_nearest_sites: Field mode shows the distance to each site and lists the nearest first (N-099). One additive change: two optional keys in the section
 --   "field_pwa" of ui.features (Settings > Screens > Field mode): `show_distance` (boolean, default true) and `distance_unit` ('km' or 'mi', default 'km').
 --   The position of the device is read only when the person presses "Nearest first"; it is never stored or sent. A stored section without the keys stays valid and
 --   takes the defaults. No table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently
 --   (never rebuilt from an old base), so every section added by other migrations stays.
--- Mirror: db/sql/477_field_nearest_sites.sql (kept byte-identical).
+-- Mirror: db/sql/846_field_nearest_sites.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -38,7 +38,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('field_nearest_sites_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'keys show_distance and distance_unit added to section field_pwa', 'show_distance', true, 'distance_unit', 'km'),
-        'Field mode: distance to each site and nearest first (migration 0478, contract 0.15.541).');
+        'Field mode: distance to each site and nearest first (migration 0846, contract 0.15.846).');
 
 DO $$
 DECLARE f text;

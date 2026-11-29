@@ -19122,10 +19122,10 @@ export interface components {
             max_queue: number;
             max_photo_mb: number;
             sync_seconds: number;
-            /** @description 0.15.541. Optional (default true). Field mode shows the distance to each site and offers Nearest first. */
+            /** @description 0.15.846. Optional (default true). Field mode shows the distance to each site and offers Nearest first. */
             show_distance?: boolean;
             /**
-             * @description 0.15.541. Optional (default km). The unit of the distance in Field mode.
+             * @description 0.15.846. Optional (default km). The unit of the distance in Field mode.
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
