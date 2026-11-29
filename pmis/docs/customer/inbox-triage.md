@@ -5,4 +5,6 @@
 - Tick notices, or **Select all**, and use the bar to mark them Done, Later or unread in one step.
 - Keys on a focused notice: **J / K** move, **D** done, **L** later, **U** read or unread, **X** select. On Approvals and My Work, J / K and X (where the row has a select box) work the same way.
 
-A System Admin sets the keys, what Later snoozes to and the default grouping in Settings > Screens > Interface. Nothing here approves or changes a task.
+A bulk action on more items than the limit in Settings (20 unless changed) asks you to confirm first. This applies to the Inbox bar and to Pass and Approve on Approvals.
+
+A System Admin sets the keys, the limit, what Later snoozes to and the default grouping in Settings > Screens > Interface. Nothing here approves or changes a task.

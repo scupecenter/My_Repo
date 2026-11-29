@@ -15,6 +15,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { tripoliToday } from '@/lib/today';
 import { useUiFeatures } from '@/api/uiFeatures';
+import { useBulkConfirm } from '@/components/BulkConfirm';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
 import { groupInbox, type TriageGroupBy } from '@/lib/inboxTriage';
@@ -92,7 +93,9 @@ export function Inbox() {
   const later = (n: Notification) => ops.snooze.mutate({ id: n.id, until: snoozeDate(tri.later, today) }, { onSuccess: () => toast(t('inbox.later_ok')), onError: fail });
   const done = (n: Notification) => { if (!n.read_at) ops.mark.mutate({ id: n.id, read: true }, { onError: fail }); };
   const flip = (id: string) => setPicked((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x; });
-  const bulk = async (what: 'done' | 'later' | 'unread') => {
+  const confirmBulk = useBulkConfirm();
+  const bulk = (what: 'done' | 'later' | 'unread') => confirmBulk.guard(picked.size, () => { void runBulk(what); }, t(what === 'done' ? 'inbox.done' : what === 'later' ? 'inbox.later' : 'inbox.mark_unread'));
+  const runBulk = async (what: 'done' | 'later' | 'unread') => {
     const rows = items.filter((n) => picked.has(n.id));
     const res = await Promise.allSettled(rows.map((n) => (what === 'later' ? ops.snooze.mutateAsync({ id: n.id, until: snoozeDate(tri.later, today) }) : ops.mark.mutateAsync({ id: n.id, read: what === 'done' }))));
     const bad = res.filter((x) => x.status === 'rejected').length;
@@ -160,6 +163,7 @@ export function Inbox() {
           <>
           {picked.size > 0 && (
             <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2" role="toolbar" aria-label={t('inbox.bulk')} data-testid="inbox-bulk-bar">
+              {confirmBulk.dialog}
               <span className="flex-1 text-sm font-semibold">{t('inbox.selected_n', { count: picked.size })}</span>
               <button type="button" className="btn" data-testid="inbox-bulk-done" onClick={() => void bulk('done')}><Check size={14} aria-hidden />{t('inbox.done')}</button>
               <button type="button" className="btn" data-testid="inbox-bulk-later" onClick={() => void bulk('later')}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button>

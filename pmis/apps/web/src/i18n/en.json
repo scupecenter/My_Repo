@@ -9052,6 +9052,11 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "bulkconfirm": {
+    "title": "Confirm bulk action",
+    "go": "Continue",
+    "text": "{{what}} will be applied to {{count}} items. Continue?"
+  },
   "ui": {
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
@@ -9061,6 +9066,7 @@
     "triage_keys": "Keys on the Inbox: D done, L later, U read or unread, X select, J and K move",
     "triage_later": "Later snoozes until",
     "triage_group": "Default grouping",
+    "triage_bulk_confirm": "Ask before a bulk action on more than this many items (Inbox, Approvals)",
     "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",

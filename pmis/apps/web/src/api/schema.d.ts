@@ -15658,6 +15658,8 @@ export interface components {
             later?: "tomorrow" | "next_sunday" | "in_a_week";
             /** @enum {string} */
             group?: "none" | "record" | "kind";
+            /** @description A bulk action on more items than this asks for a confirmation first (2 to 500). */
+            bulk_confirm?: number;
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
