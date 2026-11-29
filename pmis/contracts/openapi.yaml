@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1045 (2026-11-29): Contractor hub on the company page (migration 1045, mirror `db/sql/1045_contractor_hub.sql`). Additive. `ui.features` gains the section `contractor_hub` {widgets, keys} (default all cards, keys procurement/issues/ncr/delay_damages). No endpoint change, no permission change: the cards read the performance row and GET /entities/company/{id}/related.
 
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -30746,6 +30747,31 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    UiContractorHub:
+      type: object
+      description: '0.15.1045: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads.'
+      additionalProperties: false
+      properties:
+        widgets:
+          type: object
+          additionalProperties: false
+          properties:
+            orders: { type: boolean }
+            teams: { type: boolean }
+            score: { type: boolean }
+            docs: { type: boolean }
+            snags: { type: boolean }
+            issues: { type: boolean }
+            ncr: { type: boolean }
+            delay: { type: boolean }
+        keys:
+          type: object
+          additionalProperties: false
+          properties:
+            orders: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            issues: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            ncr: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            delay: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30790,7 +30816,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, contractor_hub, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -30803,6 +30829,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -30826,6 +30853,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
