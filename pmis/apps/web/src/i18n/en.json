@@ -1037,6 +1037,20 @@
     "risks": "Risk Register",
     "reports": "Reports"
   },
+  "effAccess": {
+    "title": "What this person can open",
+    "hint": "The final result of their roles, profiles, regions, modules and delegations today. Read only.",
+    "none": "Nothing yet: no active assignment or delegation.",
+    "module": "Module",
+    "rights": "Rights",
+    "regions": "Regions",
+    "everything": "Everything (System Admin)"
+  },
+  "unopenable": {
+    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
+    "suggest": "profile \"{{name}}\" already has other rights here.",
+    "open": "Open profiles"
+  },
   "users": {
     "title": "Users & Roles",
     "subtitle": "Everyone who signed in. A new account stays pending until an admin assigns a role.",
@@ -5729,6 +5743,9 @@
     "tab_fields": "Task fields",
     "tab_role": "Role aliases",
     "tab_region": "Region aliases",
+    "tab_site": "Site names",
+    "tab_contractor": "Contractor names",
+    "tab_user": "People names",
     "fields_hint": "A calculated or register-owned field always stays grey; a test shows the impact before you save.",
     "add": "Add a task field",
     "col_task": "Task",
@@ -5751,6 +5768,9 @@
     "no_impact": "No template changes.",
     "impact_line": "{{id}}: v{{from}} → v{{to}}; added {{added}}; removed {{removed}}; {{open}} batch(es) in preview",
     "role_hint": "A Master StaffRole value and GSDN Workspace role it means. The owner approves the mapping; unmapped and ambiguous values are import exceptions, and an imported title never grants a right.",
+    "site_hint": "A name another file uses for a site and the site it means. The name is compared without case, accents, Arabic letter forms or punctuation. A name is never a right.",
+    "contractor_hint": "A name another file uses for a contractor and the contractor it means. The name is compared without case, accents, Arabic letter forms or punctuation.",
+    "user_hint": "A name another file uses for a person and the person it means (by email or employee ID). A name is never a right.",
     "region_hint": "A value of another file and the region it means (\"Tripoli Area\" is Tripoli). An unknown value is an import exception.",
     "acol_value": "Value",
     "acol_target": "Means",
@@ -5758,6 +5778,9 @@
     "acol_note": "Note",
     "target_role": "Workspace role code (empty: not mapped)",
     "target_region": "Region (id or code)",
+    "target_site": "Site ID",
+    "target_contractor": "Contractor name",
+    "target_user": "Email or employee ID",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",
@@ -8680,7 +8703,7 @@
   "slaTasks": {
     "title": "Tasks and their SLA",
     "note": "Every active task of the workflow in force and of the open draft is listed here. A task has an SLA, or it was explicitly marked as having none, or it is not decided yet. Nothing is decided for you.",
-    "banner_undecided": "{{n}} tasks are not decided yet: set an SLA for them or mark them as having no SLA.",
+    "banner_undecided": "{{n}} tasks are waiting for an SLA choice. You can set one below, or mark a task as having no SLA, whenever you are ready.",
     "banner_ok": "Every task has an SLA or an explicit \"no SLA\".",
     "filter": "Show",
     "f_all": "All tasks",
@@ -9188,6 +9211,15 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "open": "Related",
+    "empty": "Nothing is linked to this record.",
+    "error": "Related records could not be loaded.",
+    "group": {
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_movement": "Warehouse movements"
+    },
     "change_pending": "Change pending",
     "title": "Related records",
     "to": "Points to:",
