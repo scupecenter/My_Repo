@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const dir = join(__dirname, "..", "prisma", "migrations");
-const mig = readFileSync(join(dir, "0479_photo_checkpoint_blocking", "migration.sql"), "utf8");
+const mig = readFileSync(join(dir, "0847_photo_checkpoint_blocking", "migration.sql"), "utf8");
 const marker = "WHERE s.task_id = p_task AND s.status::text IN ('missing', 'rejected') AND coalesce(v.is_mandatory, dt.is_mandatory)";
 
 describe("N-100 photo checkpoint blocking migration", () => {
@@ -15,6 +15,6 @@ describe("N-100 photo checkpoint blocking migration", () => {
   it("is idempotent, additive and mirrored byte for byte", () => {
     expect(mig).toContain("position('doc_photo_block_unmet' IN def) = 0");
     expect(mig).not.toMatch(/DROP |DELETE FROM|TRUNCATE/i);
-    expect(readFileSync(join(__dirname, "..", "..", "..", "db", "sql", "478_photo_checkpoint_blocking.sql"), "utf8")).toBe(mig);
+    expect(readFileSync(join(__dirname, "..", "..", "..", "db", "sql", "847_photo_checkpoint_blocking.sql"), "utf8")).toBe(mig);
   });
 });

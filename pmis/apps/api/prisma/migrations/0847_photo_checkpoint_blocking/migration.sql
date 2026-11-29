@@ -1,11 +1,11 @@
--- 0479_photo_checkpoint_blocking: a photo document type can make its minimum of photos a checkpoint that blocks the submit of the task (N-100).
+-- 0847_photo_checkpoint_blocking: a photo document type can make its minimum of photos a checkpoint that blocks the submit of the task (N-100).
 --   The type's photo_rules (min_count, shot_types, ...) already inform: the slot shows how many photos are missing and nothing is blocked (D6). One new optional key,
 --   photo_rules.blocking (boolean, default off), set in Settings > Documents > Document types. When it is true and the type is mandatory, a slot whose current
 --   image files are fewer than min_count still counts as missing in the list of slots a task needs before it can be submitted (wf_missing_slots), so the existing
 --   "documents missing" refusal, its message and the historical-load waiver apply unchanged. Off for every existing type, so nothing changes until an admin turns it on.
 --   No table, no permission change. The stored text of wf_missing_slots(uuid) and hw_missing_codes(uuid) is patched IN PLACE and idempotently (never rebuilt from
 --   an old base). One new internal read-only function, doc_photo_block_unmet(uuid).
--- Mirror: db/sql/478_photo_checkpoint_blocking.sql (kept byte-identical).
+-- Mirror: db/sql/847_photo_checkpoint_blocking.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -47,4 +47,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('photo_checkpoint_blocking_applied', 'workflow', NULL,
         jsonb_build_object('photo_rules', 'optional key blocking (default off); wf_missing_slots and hw_missing_codes count a slot below its photo minimum as missing when it is set'),
-        'Photo checkpoints that block the submit of a task, off by default (migration 0479, contract 0.15.542).');
+        'Photo checkpoints that block the submit of a task, off by default (migration 0847, contract 0.15.847).');

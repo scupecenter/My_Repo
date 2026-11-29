@@ -17,7 +17,7 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 
 - A photo document type can set `photo_rules.blocking` in Settings > Documents > Document types ("Block submit below the minimum photos"). It is off for every type.
 - When it is on, the type is mandatory and `min_count` is set, a slot with fewer current image files than `min_count` counts as missing in the list a task needs before it can be submitted. The usual "documents missing" refusal and its message apply, and the historical-load waiver still opens the task.
-- Migration 0479 patches `wf_missing_slots` and `hw_missing_codes` in place and adds the read-only function `doc_photo_block_unmet`. No table, so nothing is added to the data reset plan. No permission is widened, nothing is deleted or hidden.
+- Migration 0847 patches `wf_missing_slots` and `hw_missing_codes` in place and adds the read-only function `doc_photo_block_unmet`. No table, so nothing is added to the data reset plan. No permission is widened, nothing is deleted or hidden.
 
 ## بالعربية
 

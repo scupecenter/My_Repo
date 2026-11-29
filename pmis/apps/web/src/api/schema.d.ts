@@ -22155,7 +22155,7 @@ export interface components {
             shot_types?: string[];
             formats?: ("JPG" | "PNG" | "HEIC" | "WEBM" | "MP4" | "MOV")[];
             max_size_mb?: number;
-            /** @description 0.15.542: when true (and the type is mandatory) a slot below min_count image files blocks the submit of its task. Default off. */
+            /** @description 0.15.847: when true (and the type is mandatory) a slot below min_count image files blocks the submit of its task. Default off. */
             blocking?: boolean;
         };
         DocumentPlacement: {
