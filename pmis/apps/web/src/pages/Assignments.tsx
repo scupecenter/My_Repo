@@ -1,12 +1,14 @@
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Assignment } from '@/api/types';
 import { BulkError, useAssignments, useEndByRole, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import { AccessGuide } from '@/components/AccessGuide';
 import { AssignDialog } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { useToast } from '@/components/Toast';
@@ -30,6 +32,16 @@ export function Assignments() {
   const chosen = rows.filter((r) => sel.has(r.id) && r.is_active_now);
   const toggle = (id: string, v: boolean) => setSel((p) => { const n = new Set(p); if (v) n.add(id); else n.delete(id); return n; });
   const bulkErr = end.error instanceof BulkError ? end.error : null;
+  const cols: StdCol<Assignment>[] = [
+    { id: 'select', label: '', w: 44, min: 44, max: 44, pinned: true, action: true, text: () => '', cell: (a) => <input type="checkbox" aria-label={t('assign.select_row')} data-testid={`assignment-select-${a.user.employee_id}-${a.role.code}`} disabled={!a.is_active_now} checked={sel.has(a.id)} onChange={(e) => toggle(a.id, e.target.checked)} /> },
+    { id: 'person', label: t('assign.person'), w: 220, min: 120, cell: (a) => <PersonTag name={a.user.display_name} employeeId={a.user.employee_id} />, text: (a) => `${a.user.display_name} ${a.user.employee_id}` },
+    { id: 'role', label: t('users.role'), w: 180, min: 90, cell: (a) => rname(a.role), text: (a) => rname(a.role) },
+    { id: 'level', label: t('assign.level'), w: 200, min: 100, cell: (a) => `${t(`level_name.${a.permission_level}`)} · ${t(`team.${a.team ?? 'none'}`)}`, text: (a) => `${t(`level_name.${a.permission_level}`)} ${t(`team.${a.team ?? 'none'}`)}` },
+    { id: 'regions', label: t('assign.regions'), w: 200, min: 100, multi: true, cell: (a) => (a.region_ids === 'all' ? t('common.all') : a.region_ids.map(regionName).join(', ')), text: (a) => (a.region_ids === 'all' ? t('common.all') : a.region_ids.map(regionName).join(', ')) },
+    { id: 'modules', label: t('assign.modules'), w: 140, min: 90, cell: (a) => (a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })), text: (a) => (a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })) },
+    { id: 'validity', label: t('assign.validity'), w: 220, min: 120, cell: (a) => <span className="mono text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</span>, text: (a) => `${a.valid_from.slice(0, 10)} ${a.valid_to ? a.valid_to.slice(0, 10) : ''}` },
+    { id: 'status', label: t('users.status'), w: 120, min: 80, cell: (a) => <span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span>, text: (a) => (a.is_active_now ? t('assign.status_active') : t('assign.status_ended')) },
+  ];
   return (
     <div data-testid="page-assignments">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -47,28 +59,9 @@ export function Assignments() {
         <UnifiedFilter screen="assignments" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr>
-          <th className="w-8 p-2" /><th className="p-2 text-start">{t('assign.person')}</th><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th>
-          <th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('users.status')}</th>
-        </tr></thead>
-        <tbody data-testid="assignments-list">
-          {rows.map((a) => (
-            <tr key={a.id} className="border-b border-line" data-testid={`assignment-row-${a.user.employee_id}-${a.role.code}`}>
-              <td className="p-2"><input type="checkbox" aria-label={t('assign.select_row')} data-testid={`assignment-select-${a.user.employee_id}-${a.role.code}`} disabled={!a.is_active_now} checked={sel.has(a.id)} onChange={(e) => toggle(a.id, e.target.checked)} /></td>
-              <td className="p-2"><PersonTag name={a.user.display_name} employeeId={a.user.employee_id} /></td>
-              <td className="p-2">{rname(a.role)}</td>
-              <td className="p-2">{t(`level_name.${a.permission_level}`)} · {t(`team.${a.team ?? 'none'}`)}</td>
-              <td className="p-2">{a.region_ids === 'all' ? t('common.all') : a.region_ids.map(regionName).join(', ')}</td>
-              <td className="p-2">{a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })}</td>
-              <td className="mono p-2 text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
-              <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
-            </tr>
-          ))}
-          {list.isSuccess && !rows.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
-        </tbody>
-      </table></div>
-      {list.hasNextPage && <button className="btn mt-3" data-testid="assignments-more" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('assign.load_more')}</button>}
+      <StandardTable<Assignment> screen="assignments" testid="assignments-table" noun="items" cols={cols} rows={rows} rowId={(a) => a.id} rowTestId={(a) => `assignment-row-${a.user.employee_id}-${a.role.code}`}
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('assign.empty')} exportName="assignments"
+        hasMore={list.hasNextPage} onMore={() => void list.fetchNextPage()} loadingMore={list.isFetchingNextPage} total={total} />
       {dlg === 'assign' && <AssignDialog open onClose={() => setDlg(null)} initialMode="role" initialRoleIds={[roleId]} />}
       {dlg === 'end' && (
         <FormDialog open onClose={() => setDlg(null)} testid="end-dialog" title={t('assign.end_title', { count: chosen.length })} submitLabel={t('assign.end_submit')} busy={end.isPending}
