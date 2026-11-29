@@ -518,6 +518,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  ['get', '/settings/access-explanation'],
+  ['get', '/settings/access-review'],
+  ['get', '/settings/view-log-settings'],
+  ['put', '/settings/view-log-settings'],
+  ['get', '/settings/view-log'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
