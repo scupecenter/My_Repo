@@ -39,3 +39,19 @@ describe("L4 dashboard rules", () => {
     expect(r.idle_aging.total).toBe(2);
   });
 });
+
+import { registersOpenSummary } from "../src/dashboard/dashboard-ops.rules";
+
+describe("L4 open registers card rules", () => {
+  it("counts waiting records per register, most waiting first, the oldest age, and leaves approved or voided ones out", () => {
+    const row = (k: string, state: string, days: number | null) => ({ register_key: k, name_en: k, name_ar: null, state, days });
+    const r = registersOpenSummary([row("b", "entry", 3), row("a", "in_review", 10), row("a", "in_approval", 4), row("a", "approved", 99), row("c", "voided", 5), row("b", "entry", null)]);
+    expect(r.total).toBe(4);
+    expect(r.registers.map((x) => [x.register_key, x.waiting])).toEqual([["a", 2], ["b", 2]]);
+    expect(r.registers[0]).toMatchObject({ in_review: 1, in_approval: 1, entry: 0, oldest_days: 10 });
+    expect(r.registers[1]).toMatchObject({ entry: 2, oldest_days: 3 });
+  });
+  it("is empty when nothing waits", () => {
+    expect(registersOpenSummary([])).toEqual({ total: 0, registers: [] });
+  });
+});

@@ -22468,6 +22468,7 @@ export interface components {
             invoices_due: components["schemas"]["DashboardOpsInvoicesDue"];
             warehouse_pending: components["schemas"]["DashboardOpsWarehousePending"];
             stale_open: components["schemas"]["DashboardOpsStaleOpen"];
+            registers_open: components["schemas"]["DashboardOpsRegistersOpen"];
             finance: components["schemas"]["DashboardOpsFinance"];
             compare: components["schemas"]["DashboardOpsCompare"];
             phase_scope: components["schemas"]["DashboardOpsPhaseScope"];
@@ -22719,6 +22720,24 @@ export interface components {
                 count: number;
             }[] | null;
             aging: components["schemas"]["DashboardOpsAging"] | null;
+        };
+        /** @description 0.15.891 (L4): the records still in entry, review or approval in every register of the catalogue the caller may see (view right of the register's own module and the dashboard region scope). Counts and ages, no amounts. */
+        DashboardOpsRegistersOpen: {
+            /** @description False when the caller may see no register. */
+            available: boolean;
+            total: number | null;
+            /** @description Most waiting first; a register with nothing waiting is left out. */
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                waiting: number;
+                entry: number;
+                in_review: number;
+                in_approval: number;
+                /** @description Days since the level opened (the last update when it has none) of the oldest waiting record. */
+                oldest_days: number | null;
+            }[] | null;
         };
         /** @description 0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right. */
         DashboardOpsStaleOpen: {
