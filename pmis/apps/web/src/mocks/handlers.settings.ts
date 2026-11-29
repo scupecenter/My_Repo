@@ -884,7 +884,7 @@ export const settingsHandlers = [
     csState = { ...csState, version: csState.version + 1, source: b.source!, updated_at: new Date().toISOString() };
     return HttpResponse.json(csView(), tag(csState.version));
   }),
-  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: csState.source, reports_applied: false, points: csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
+  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: csState.source, reports_applied: csState.source === 'tasks_reports', points: csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12, source: 'tasks', report_sites: 0 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18, source: 'tasks', report_sites: 0 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24, source: csState.source === 'tasks_reports' ? 'tasks_reports' : 'tasks', report_sites: csState.source === 'tasks_reports' ? 2 : 0 }] }); }),
   // ------------------------------------------------------------------ forecast method (contract 0.15.474, phase 5)
   http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(fmState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-method`, async ({ request }) => {

@@ -564,6 +564,13 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       expect(pc.body.source).toBe("tasks");
       expect(Array.isArray(pc.body.points)).toBe(true);
       expect((await admin.api.call("get", "/dashboard/progress-curve?weeks=1")).status).toBe(422);
+      const now2 = await admin.api.call("get", "/settings/dashboard/curve-source");
+      expect((await admin.api.call("put", "/settings/dashboard/curve-source", { source: "tasks_reports", reason: "Curve reads daily reports" }, { "If-Match": now2.headers.etag as string })).status).toBe(200);
+      const pr = await admin.api.call("get", "/dashboard/progress-curve?weeks=3");
+      expect(pr.status).toBe(200);
+      expect(pr.body.source).toBe("tasks_reports");
+      expect(pr.body.reports_applied).toBe(true);
+      for (const pt of pr.body.points as { source: string; report_sites: number }[]) expect(["tasks", "tasks_reports"]).toContain(pt.source);
       expect((await g.entry.api.call("get", "/dashboard/progress-curve")).status).toBeLessThan(500);
     } finally {
       const now = await admin.api.call("get", "/settings/dashboard/curve-source");
