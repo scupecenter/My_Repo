@@ -398,6 +398,8 @@ export class LogsService {
     if (requestId) conds.push(Prisma.sql`l.request_id = ${requestId}`);
     if (f.from) conds.push(Prisma.sql`l.at >= ${f.from as string}::timestamptz`);
     if (f.to) conds.push(Prisma.sql`l.at < ${f.to as string}::timestamptz`);
+    const adv = await this.filters.fromQuery('system-log', q); // the + Filter tree: it only narrows the rows of the table the reader may already see
+    if (adv) conds.push(Prisma.sql`(${adv})`);
     if (f.q) conds.push(Prisma.sql`(l.message ILIKE ${'%' + String(f.q).replace(/[\\%_]/g, (x) => '\\' + x) + '%'} OR l.request_id = ${f.q as string})`);
     if (c.cursor_at) conds.push(Prisma.sql`(l.at, l.id) < (${c.cursor_at}::timestamptz, ${c.cursor_id}::bigint)`);
     const rows = await this.db.tx.$queryRaw<{ id: bigint; at_text: string; level: string; source: string; message: string; context: Record<string, unknown> | null; user_id: string | null; request_id: string | null }[]>(Prisma.sql`

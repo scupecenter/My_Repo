@@ -209,7 +209,7 @@ function typed(text: Prisma.Sql, t: FilterFieldType): Prisma.Sql {
   return text;
 }
 
-export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'field-changes' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
+export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'field-changes' | 'security-log' | 'system-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
 
 @Injectable()
 export class FilterCatalogService {
@@ -220,7 +220,7 @@ export class FilterCatalogService {
 
   /** The screens with a filter builder. Other saved-view screens (the logs) keep their simple filters. */
   static supports(screen: string): boolean {
-    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'field-changes' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
+    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'field-changes' || screen === 'security-log' || screen === 'system-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
   }
 
   /**
@@ -250,7 +250,9 @@ export class FilterCatalogService {
     const r =
       screen === 'audit-log' || screen === 'field-changes'
         ? await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT jsonb_array_length(log_audit_scope_json()) > 0 AS ok`
-        : await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT sec_can_read() AS ok`;
+        : screen === 'system-log'
+          ? await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT log_can_read_ops() AS ok`
+          : await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT sec_can_read() AS ok`;
     if (!r[0]?.ok) throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot read this log.' });
   }
 
@@ -554,6 +556,23 @@ export class FilterCatalogService {
         field('client_type', 'Client', 'العميل', 'text', Prisma.sql`s.client_type`, undefined, g),
         field('ip', 'IP address', 'عنوان IP', 'text', Prisma.sql`s.ip`, undefined, g),
         field('person', 'Person', 'الشخص', 'text', Prisma.sql`(SELECT u.display_name FROM users u WHERE u.id = s.user_id)`, undefined, g),
+      ],
+    };
+  }
+
+  /** Admin > Logs > System Log (alias `l` = system_log, as in LogsService.systemList). The message text is a free search of the screen, not a filter field. */
+  private async systemLog(): Promise<Built> {
+    const g = { key: 'event', label_en: 'Entry', label_ar: 'السجل' };
+    return {
+      wants: new Map(),
+      fields: [
+        field('at', 'Date', 'التاريخ', 'date', Prisma.sql`cal_local_date(l.at)`, undefined, g),
+        field('level', 'Level', 'المستوى', 'enum', Prisma.sql`CASE WHEN l.level::text = 'debug' THEN 'info' ELSE l.level::text END`, opts(['info', 'warn', 'error']), g),
+        field('source', 'Source', 'المصدر', 'text', Prisma.sql`l.source`, undefined, g),
+        field('code', 'Code', 'الرمز', 'text', Prisma.sql`l.context ->> 'code'`, undefined, g),
+        field('route', 'Route', 'المسار', 'text', Prisma.sql`l.context ->> 'route'`, undefined, g),
+        field('request_id', 'Request ID', 'معرّف الطلب', 'text', Prisma.sql`l.request_id`, undefined, g),
+        field('person', 'Person', 'الشخص', 'text', Prisma.sql`(SELECT u.display_name FROM users u WHERE u.id = l.user_id)`, undefined, g),
       ],
     };
   }
@@ -873,6 +892,8 @@ export class FilterCatalogService {
                   ? await this.auditLog()
                   : screen === 'field-changes'
                     ? await this.fieldChangesLog()
+                    : screen === 'system-log'
+                    ? await this.systemLog()
                     : screen === 'security-log'
                     ? await this.securityLog()
                     : screen === 'warehouse-movements'

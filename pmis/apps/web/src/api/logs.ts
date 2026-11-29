@@ -228,4 +228,4 @@ export function sysQuery(f: SysFilter) {
     from: isDay(f.from) ? `${f.from}T00:00:00+02:00` : '', to: isDay(f.to) ? `${nextDay(f.to)}T00:00:00+02:00` : '',
   };
 }
-export const useSystemLog = (f: SysFilter) => usePaged<SystemLogEntry>('system-log', '/system-log', sysQuery(f));
+export const useSystemLog = (f: SysFilter, adv?: string) => usePaged<SystemLogEntry>('system-log', '/system-log', { ...sysQuery(f), filter: adv || undefined });
