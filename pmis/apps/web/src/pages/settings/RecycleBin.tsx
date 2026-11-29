@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
