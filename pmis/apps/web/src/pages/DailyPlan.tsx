@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { HistoryDialog } from '@/components/HistoryDialog';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
+import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { LayoutPanel } from '@/components/LayoutPanel';
@@ -218,6 +220,10 @@ export function DailyPlan() {
         </div>
       )}
 
+      {plans.map((p) => (
+        <DailyPlanPhotos key={p.region_id} region={p.region_id} date={shownDate} sites={rows.filter((r) => r.region_id === p.region_id).map((r) => ({ id: r.site_id, label: r.site_code }))} />
+      ))}
+
       <input ref={importInput} type="file" accept=".xlsx" className="sr-only" tabIndex={-1} data-testid="daily-plan-import-file" aria-label={t('dailyPlan.import')}
         onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); importer.reset(); e.target.value = ''; }} />
       {importFile && (
@@ -293,7 +299,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             </label>
           );
         })}
-        <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <span className="ms-1 text-lateInk">*</span>}
+        <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <RequiredMark />}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
