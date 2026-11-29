@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -175,13 +176,16 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-        <Dialog.Content data-testid="palette" className="card fixed inset-x-0 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto p-3">
+        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-4 z-50 mx-auto box-border max-h-[calc(100dvh-2rem)] w-auto max-w-[560px] overflow-x-hidden overflow-y-auto p-3 sm:top-24 sm:max-h-[70vh]" style={{ maxWidth: 'min(560px, calc(100vw - 1.5rem))' }}>
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
+          <div className="flex items-center gap-2">
           <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
             aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
-            className="input" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
+            className="input min-w-0 flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
+          <Dialog.Close className="btn shrink-0 px-2" data-testid="palette-close" aria-label={t('common.close')} title={t('common.close')}><X size={16} aria-hidden /></Dialog.Close>
+          </div>
           {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">
             {loading ? t('palette.searching') : search.isError && !ids ? t('palette.error') : ''}
@@ -199,7 +203,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
                       return (
                         <li key={o.testid} role="presentation">
                           <button type="button" role="option" id={`${listId}-${i}`} aria-selected={i === cur} data-testid={o.testid}
-                            className={`w-full rounded-md p-2 text-start hover:bg-hover ${i === cur ? 'bg-hover' : ''}`}
+                            className={`w-full min-w-0 break-words rounded-md p-2 text-start hover:bg-hover ${i === cur ? 'bg-hover' : ''}`}
                             onMouseEnter={() => setActive(i)} onClick={o.run}>{o.content}</button>
                         </li>
                       );
