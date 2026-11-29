@@ -308,6 +308,7 @@ info:
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
     - 0.15.408 (2026-11-27): hardening layer 1a, locks for the Warehouse (migration 0565). Additive. `GET /entity-locks` lists the open locks of a kind; `POST` and `DELETE` on `/entity-locks/{kind}/{id}` lock or unlock one Warehouse item or movement (the kinds `daily_plan` and `daily_plan_row` are used from the next migration), and `POST` and `DELETE` on `/entity-locks/columns/{kind}/{field}` lock or unlock a column for every record. Same model as the register locks: the administer right, a reason, step-up and an audit entry; a locked record or column answers 403 `register_locked` from the item and movement writers for everyone except a System Admin. `DELETE /warehouse/items/{id}` no longer deletes: it hides the item (`is_active` false, reason, audit); the response keeps `deleted` and adds `hidden`. No grant, role or permission change.
     - 0.15.562 (2026-11-28): a module with registers and no permission grant is told to the System Admins and shown on the Matrix coverage screen (L8; migration 0702, mirror `db/sql/701_module_no_grants_notice.sql`). `GET /matrix/coverage` gains `modules_without_grants` (module_key, name_en, registers). The daily job writes one in-app notification (kind `module_no_grants`, link the Matrix, the admin's language) per System Admin and module the first time the module is seen without grants. Read and notify only: no grant, role, profile or Matrix cell is changed and the seeds stay empty. Additive, no table or setting.
@@ -29010,7 +29011,7 @@ components:
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
-      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, finance, compare, phase_scope]
+      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, finance, compare, phase_scope]
       properties:
         as_of: {type: string, format: date-time}
         scope_regions:
@@ -29024,6 +29025,9 @@ components:
         quality: {$ref: '#/components/schemas/DashboardOpsQuality'}
         approvals: {$ref: '#/components/schemas/DashboardOpsApprovals'}
         changes_meetings: {$ref: '#/components/schemas/DashboardOpsChangesMeetings'}
+        invoices_due: {$ref: '#/components/schemas/DashboardOpsInvoicesDue'}
+        warehouse_pending: {$ref: '#/components/schemas/DashboardOpsWarehousePending'}
+        stale_open: {$ref: '#/components/schemas/DashboardOpsStaleOpen'}
         finance: {$ref: '#/components/schemas/DashboardOpsFinance'}
         compare: {$ref: '#/components/schemas/DashboardOpsCompare'}
         phase_scope: {$ref: '#/components/schemas/DashboardOpsPhaseScope'}
@@ -29270,6 +29274,66 @@ components:
               anyOf:
                 - $ref: '#/components/schemas/DashboardOpsAging'
                 - type: 'null'
+    DashboardOpsInvoicesDue:
+      type: object
+      description: "0.15.563 (L4): the open invoices (approved, not Paid, not Cancelled) of the regions in scope. Counts and ages only."
+      required: [available, open, overdue, due_soon, no_due_date, overdue_aging, age_aging]
+      properties:
+        available: {type: boolean, description: "False without the invoices view; every figure is then null."}
+        open: {type: [integer, 'null']}
+        overdue: {type: [integer, 'null'], description: "Due date before today."}
+        due_soon: {type: [integer, 'null'], description: "Due within the next 7 days."}
+        no_due_date: {type: [integer, 'null']}
+        overdue_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+        age_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+    DashboardOpsWarehousePending:
+      type: object
+      description: "0.15.563 (L4): the warehouse movements still in entry, review or approval."
+      required: [available, pending, by_state, aging]
+      properties:
+        available: {type: boolean, description: "False without the warehouse view; every figure is then null."}
+        pending: {type: [integer, 'null']}
+        by_state:
+          type: [array, 'null']
+          items:
+            type: object
+            required: [state, count]
+            properties:
+              state: {type: string, enum: [entry, in_review, in_approval]}
+              count: {type: integer}
+        aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+    DashboardOpsStaleOpen:
+      type: object
+      description: "0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right."
+      required: [available, stale_days, risks, issues, idle_aging]
+      properties:
+        available: {type: boolean, description: "False when the caller has neither the risks nor the issues view."}
+        stale_days: {type: [integer, 'null'], description: "The fixed threshold, 30 days."}
+        risks:
+          type: [object, 'null']
+          required: [open, stale]
+          properties:
+            open: {type: integer}
+            stale: {type: integer}
+        issues:
+          type: [object, 'null']
+          required: [open, stale]
+          properties:
+            open: {type: integer}
+            stale: {type: integer}
+        idle_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
     DashboardOpsCompare:
       type: object
       description: "0.15.207 (item 10): the contractors side by side. No amounts."
