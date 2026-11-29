@@ -3224,6 +3224,7 @@
     "rule_same": "Use the file you downloaded for this register, with its header row unchanged.",
     "rule_version": "A file from an older version is refused: download the template again when it changes.",
     "rule_xlsx": "Only .xlsx files up to 5 MB, with values (no formulas, no macros).",
+    "rule_xlsx_limits": "Only .xlsx files up to {{mb}} MB and {{rows}} data rows, with values (no formulas, no macros).",
     "rule_flow": "Nothing is saved to the register until the rows go through the approval levels.",
     "up_step_1": "File",
     "up_step_2": "Check",

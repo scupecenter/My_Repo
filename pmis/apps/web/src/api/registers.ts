@@ -247,6 +247,10 @@ const settleBatch = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records'] });
 };
 
+/** `GET /import-batches/limits` (N-038): the file size and row limits an upload is checked against. */
+export const useImportLimits = (enabled = true) =>
+  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number; max_rows: number }>('/import-batches/limits') });
+
 export function useUploadBatch() {
   const qc = useQueryClient();
   return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string }>({
