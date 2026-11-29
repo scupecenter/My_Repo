@@ -20093,7 +20093,7 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
-        /** @description 0.15.924 (migration 0924). Print and save as PDF of a register record or list view: the paper orientation of each, the printed-by line and a foot note per language. */
+        /** @description 0.15.925 (migration 0925). Print and save as PDF of a register record or list view: the paper orientation of each, the printed-by line and a foot note per language. */
         UiPrint: {
             /** @enum {string} */
             orientation_views: "landscape" | "portrait";
