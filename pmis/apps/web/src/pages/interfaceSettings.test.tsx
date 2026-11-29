@@ -185,4 +185,21 @@ describe('Avatar component', () => {
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]!.body).toMatchObject({ sections: { similar_warning: { enabled: false } } });
   });
+
+  it('saves the grid_add_row switches', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const puts: { body: unknown }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    settings();
+    const box = await screen.findByTestId('ui-grid_add_row-enabled');
+    expect(box).toBeChecked();
+    await u.click(box);
+    await u.click(screen.getByTestId('ui-save'));
+    const dlg = await screen.findByTestId('ui-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Switch off');
+    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({ sections: { grid_add_row: { enabled: false } } });
+  });
 });

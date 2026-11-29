@@ -42,6 +42,7 @@ import {
   useRegisterRecords,
   useTemplates,
   useUpdateRecord,
+  useCreateRecord,
   type RecordFilters,
 } from "@/api/registers";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
@@ -57,6 +58,7 @@ import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
+import { GridAddRow } from "@/components/GridAddRow";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
@@ -447,6 +449,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [loadingAll, setLoadingAll] = useState(false);
   const be = useUiFeatures().bulk_entry;
   const be2 = useUiFeatures().board_add;
+  const addRowOn = useUiFeatures().grid_add_row.enabled && !def.site_scoped && !def.record_types?.length;
+  const createRec = useCreateRecord(key);
   // contract 0.15.1103: how many of the selected records the server lets this action run on (the preview of a bulk approve and a bulk void)
   const eligibleCount = (action: "approve" | "void") => real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes(action)).length;
   const previewText = (action: "approve" | "void") => {
@@ -1218,6 +1222,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]}
           cell={cell}
           onOpen={setRecord}
+          footer={addRowOn ? (
+            <GridAddRow
+              columns={[{ id: "site", label: "" }, { id: "region", label: "" }, { id: "type", label: "" }, ...fieldCols.map((c) => ({ id: `f:${c.code}`, label: "" })), { id: "state", label: "" }, { id: "ball", label: "" }]}
+              fields={fieldCols}
+              onAdd={(d) => createRec.mutateAsync({ data: d }).then(() => { toast(t("registers.grid_added")); return true; }, (e) => { toast(registerErrorMessage(t, e), "err"); return false; })}
+            />
+          ) : undefined}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
             return (

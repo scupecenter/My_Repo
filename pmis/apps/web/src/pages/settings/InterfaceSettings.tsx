@@ -197,6 +197,14 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm">{t('ui.similar_warning_min_chars')}<input type="number" min={2} max={20} className="input w-20" disabled={!can || !v.similar_warning.enabled} data-testid="ui-similar_warning-min" value={v.similar_warning.min_chars} onChange={(e) => set('similar_warning', { min_chars: Number(e.target.value) })} /></label>
         <FieldErr errs={errs} path="/sections/similar_warning/min_chars" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-grid_add_row">
+        <div>
+          <h2 className="font-bold">{t('ui.grid_add_row_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.grid_add_row_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-grid_add_row-enabled" checked={v.grid_add_row.enabled} onChange={(e) => set('grid_add_row', { enabled: e.target.checked })} />{t('ui.grid_add_row_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/grid_add_row/enabled" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
