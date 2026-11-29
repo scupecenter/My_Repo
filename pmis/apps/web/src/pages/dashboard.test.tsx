@@ -207,4 +207,42 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });
+  it('compares with last week: reads the same view for the earlier date and shows the change (N-066)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    const seen: string[] = [];
+    server.use(http.get(`${API_BASE}/dashboard`, ({ request }) => {
+      const ref = new URL(request.url).searchParams.get('ref_date');
+      if (ref) seen.push(ref);
+      const earlier = !!ref;
+      return HttpResponse.json({ ...base, headline: { ...base.headline, by_overall_status: { ...base.headline.by_overall_status, completed: base.headline.by_overall_status.completed + (earlier ? -2 : 0) } } });
+    }));
+    page();
+    await screen.findByTestId('dash-kpi-progress');
+    expect(screen.queryByTestId('dash-status-change-completed')).toBeNull();
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    expect(await screen.findByTestId('dash-status-change-completed')).toHaveTextContent('+2 vs last week');
+    expect(seen.length).toBeGreaterThan(0);
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), '');
+    await waitFor(() => expect(screen.queryByTestId('dash-status-change-completed')).toBeNull());
+    await userEvent.click(screen.getByTestId('dash-bar-sticky'));
+    expect(screen.getByTestId('dash-filters')).toHaveAttribute('data-sticky', 'true');
+  }, 30_000);
+
+  it('shows "vs plan" only where a plan exists (N-004) and "No sites yet" when there are no sites (N-034)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({
+      ...base,
+      headline: { ...base.headline, on_air: { ...base.headline.on_air!, plan: 0, vs_plan: -3 } },
+    })));
+    page();
+    const k = await screen.findByTestId('dash-kpi-onair');
+    expect(k).not.toHaveTextContent('vs plan');
+    expect(screen.queryByText('No sites yet.')).toBeNull();
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({ ...base, headline: { ...base.headline, sites_total: 0 } })));
+    page();
+    expect((await screen.findAllByText('No sites yet.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No site matches these filters.')).toBeNull();
+  }, 30_000);
 });
