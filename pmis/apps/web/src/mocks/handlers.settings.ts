@@ -113,6 +113,7 @@ const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employe
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+const headerAliases: { register: string; template_header: string; alias: string; label: string; is_active: boolean }[] = [{ register: 'acquisition', template_header: 'Candidate', alias: 'candidate name', label: 'Candidate Name', is_active: true }];
 const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
 
 // ---- 0.2.6 helpers: rule sets and weight sets
@@ -1241,6 +1242,21 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     Object.assign(INBOX, { enabled: !!b.enabled, min_score: b.min_score ?? 2, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(inboxView(), tag(INBOX.version));
+  }),
+  http.get(`${B}/import-header-aliases`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const reg = new URL(request.url).searchParams.get('register');
+    return HttpResponse.json({ items: headerAliases.filter((x) => !reg || x.register === reg), can_edit: isAdmin() });
+  }),
+  http.put(`${B}/import-header-aliases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
+    const row = { register: b.register!.trim(), template_header: b.template_header!.trim(), alias: b.alias!.trim().toLowerCase(), label: b.alias!.trim(), is_active: b.is_active ?? true };
+    const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
+    if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
+    return HttpResponse.json(row);
   }),
   http.get(`${B}/settings/contractor-merge/preview`, ({ request }) => {
     const g = needAdmin(); if (g) return g;

@@ -173,6 +173,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
+  ['get', '/import-header-aliases'],
+  ['put', '/import-header-aliases'],
   ['get', '/import-intake'],
   ['get', '/import-intake/duplicates'],
   ['post', '/import-intake/stage'],
