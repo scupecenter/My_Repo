@@ -21,7 +21,7 @@ const me = (): Ref | null => { const v = viewer(); return v ? { id: uid(v.employ
 const bad = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const cfgView = () => ({ ...wbCfg, can_edit: isAdmin(), can_write: isAdmin() });
-const noteView = (n: NoteRow): WhiteboardNote => { const { hidden: _h, ...x } = n; return x; };
+const noteView = (n: NoteRow): WhiteboardNote => { const x: Partial<NoteRow> = { ...n }; delete x.hidden; return x as WhiteboardNote; };
 const boardView = (b: BoardRow, full: boolean): Whiteboard => {
   const live = b.notes.filter((n) => !n.hidden);
   const base = { id: b.id, title: b.title, version: b.version, updated_at: b.updated_at, updated_by: b.updated_by, note_count: live.length };
