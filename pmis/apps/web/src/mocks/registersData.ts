@@ -209,6 +209,31 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-5 (migration 1144): Site Material Reconciliation & Delivery.
+export const materialReconciliation: RegisterDefinition = {
+  register_key: 'material_reconciliation', name_en: 'Site Material Reconciliation & Delivery', name_ar: 'مطابقة المواد وتأكيد الاستلام', module_key: 'material_reconciliation', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('row_kind', 'Kind', 'النوع', 'list', 'Row', { required: true, in_list: true, options: ['Reconciliation', 'Delivery'] }),
+    F('item_desc', 'Item', 'الصنف', 'text', 'Row', { required: true, in_list: true }),
+    F('unit', 'Unit', 'الوحدة', 'text', 'Row'),
+    F('issued_qty', 'Issued', 'المصروف', 'number', 'Reconciliation', { in_list: true }),
+    F('installed_qty', 'Installed', 'المركّب', 'number', 'Reconciliation', { in_list: true }),
+    F('returned_qty', 'Returned', 'المرتجع', 'number', 'Reconciliation'),
+    F('variance_qty', 'Variance', 'الفرق', 'number', 'Reconciliation', { in_list: true }),
+    F('variance_reason', 'Variance Reason', 'سبب الفرق', 'list', 'Reconciliation', { in_list: true, options: ['None', 'Wastage', 'Damage', 'Theft', 'Return', 'Count', 'Other'] }),
+    F('received_date', 'Received On', 'تاريخ الاستلام', 'date', 'Delivery', { in_list: true }),
+    F('received_qty', 'Received', 'المستلم', 'number', 'Delivery'),
+    F('shortage_qty', 'Shortage', 'النقص', 'number', 'Delivery'),
+    F('damage_qty', 'Damaged', 'التالف', 'number', 'Delivery'),
+    F('carrier', 'Carrier', 'الناقل', 'text', 'Delivery'),
+    F('proof_ref', 'Proof Reference', 'مرجع الإثبات', 'text', 'Delivery'),
+    F('warehouse_record_id', 'Warehouse Record', 'سجل المخزن', 'text', 'Links'),
+    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
+    F('boq_record_id', 'Contract Quantity Line', 'بند كميات العقد', 'text', 'Links'),
+    F('incident_record_id', 'Incident', 'الحادث', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -267,7 +292,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, materialReconciliation, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -283,6 +308,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  material_reconciliation: 'TPL-MATERIAL-RECONCILIATION',
 };
 
 export type MockRecord = {

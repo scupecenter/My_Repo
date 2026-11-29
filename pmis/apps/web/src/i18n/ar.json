@@ -345,6 +345,7 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "material_reconciliation": "مطابقة المواد وتأكيد الاستلام",
     "incidents": "الحوادث والأمن"
   },
   "toast": {
