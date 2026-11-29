@@ -328,6 +328,11 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
     allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
   ].filter((x): x is { key: string; to: string; label: string } => x !== null);
   if (items.length === 0) return null;
+  // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
+  if (items.length === 1) {
+    const only = items[0]!;
+    return <button className="btn" data-testid="topbar-quick-create" data-direct={only.key} aria-label={only.label} title={only.label} onClick={() => nav(only.to)}><Plus size={16} /></button>;
+  }
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
