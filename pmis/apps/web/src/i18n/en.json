@@ -9181,6 +9181,7 @@
   "related": {
     "change_pending": "Change pending",
     "title": "Related records",
+    "show_more": "Show more ({{count}} left)",
     "to": "Points to:",
     "from": "Named by:",
     "register": {
