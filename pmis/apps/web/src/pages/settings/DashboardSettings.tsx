@@ -18,10 +18,12 @@ import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
+import { SettingsChangeLog } from "./SettingsChangeLog";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
+import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -161,6 +163,7 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <SettingsChangeLog scope="dashboard" />
 
       <fieldset
         className="space-y-2 rounded-md border border-line p-3"
@@ -347,6 +350,7 @@ export function DashboardSettings() {
       )}
     </section>
     <PartialCreditCard />
+      <ShareLinksCard />
     </>
   );
 }
