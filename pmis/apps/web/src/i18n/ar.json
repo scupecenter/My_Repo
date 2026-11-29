@@ -2427,6 +2427,8 @@
     "bulk_set_field": "الحقل",
     "bulk_set_pick": "اختر حقلا",
     "bulk_set_apply": "تطبيق على {{count}}",
+    "derive_sort": "الترتيب حسب القيمة المخزنة",
+    "derive_sort_none": "بلا ترتيب بالقيمة المخزنة",
     "bulk_exported": "تم تصدير {{count}} صفا",
     "history_title": "سجل التغييرات",
     "history_empty": "لا تغييرات محفوظة في هذه الشاشة بعد.",

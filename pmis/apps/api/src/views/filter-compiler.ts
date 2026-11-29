@@ -58,7 +58,7 @@ export interface FilterField {
 export type FilterCatalog = Map<string, FilterField>;
 
 // ---------------------------------------------------------------------------------------------------------------- shape
-const FIELD_ID = /^([a-z][a-z0-9_]{0,60}|[fc]:[a-z][a-z0-9_]{0,60}|ms:[A-Z][A-Z0-9_]{0,30}|m:[0-9]{1,4})$/;
+const FIELD_ID = /^([a-z][a-z0-9_]{0,60}|[fc]:[a-z][a-z0-9_]{0,60}|ms:[A-Z][A-Z0-9_]{0,30}|m:[0-9]{1,4}|derive:[a-z][a-z0-9_]{0,40})$/;
 const relDate = z.object({ rel: z.literal('today'), offset: z.number().int().min(-3650).max(3650).optional() }).strict();
 const scalar = z.union([z.string().max(FILTER_LIMITS.maxString), z.number().finite(), z.boolean(), relDate]);
 const condition = z.object({

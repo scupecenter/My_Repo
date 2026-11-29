@@ -252,6 +252,7 @@ export class RegistersService {
     for (const d of defs) {
       if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
       const fields = await this.fieldsOf(d.register_key);
+      const derivedColumns = await this.deriveColumns(d.register_key);
       const regs = await this.access.regions(d.module_key, 'view');
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
@@ -269,6 +270,8 @@ export class RegistersService {
         record_types: d.record_types,
         approval_levels: d.approval_levels,
         fields,
+        // 1199 (LH-14): the stored derive values (mode store) of this register, usable as a list column (`derive:<code>`)
+        derived_columns: derivedColumns,
         record_count: Number(cnt[0]?.n ?? 0),
         ...(scopes[0]?.s ? { entry_scopes: scopes[0].s } : {}),
         // 0054 (Q222): the permit types the caller may enter, with the streams they may choose (D220b); the database decides again on every write
@@ -276,6 +279,12 @@ export class RegistersService {
       });
     }
     return { items };
+  }
+
+  /** 1199 (LH-14): the enabled `store` derive rules whose target is this register (code = the rule output, names from the source field). `show` rules are never columns. */
+  private async deriveColumns(key: string): Promise<{ code: string; rule_key: string; name_en: string; name_ar: string | null; source_register: string }[]> {
+    const r = await this.db.tx.$queryRaw<{ j: { code: string; rule_key: string; name_en: string; name_ar: string | null; source_register: string }[] | null }[]>(Prisma.sql`SELECT derive_columns_for(${key}::text) AS j`);
+    return r[0]?.j ?? [];
   }
 
   private async entryPermitTypes(): Promise<unknown[]> {
@@ -432,7 +441,20 @@ export class RegistersService {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    // 1199 (LH-14): sort=derive:<code> (or -derive:<code>) orders by a stored derive value of this register; the page then follows an offset cursor (the default order keeps its keyset cursor)
+    const sortParam = oneParam(q, 'sort');
+    let derSort: { expr: Prisma.Sql; dir: Prisma.Sql } | null = null;
+    if (sortParam !== undefined) {
+      const m = /^(-?)derive:([a-z][a-z0-9_]{0,40})$/.exec(sortParam);
+      const col = m ? (await this.deriveColumns(key)).find((c) => c.code === m[2]) : undefined;
+      if (!m || !col) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is derive:<code> of a stored derive value of this register, with a leading - for descending.' }]);
+      await this.db.tx.$queryRaw`SELECT derive_refresh(NULL, 5000)`; // drain the queue first: the order is never behind a known change
+      derSort = { expr: Prisma.sql`derive_value_of(${col.rule_key}::text, r.entity_id)`, dir: m[1] ? Prisma.sql`DESC` : Prisma.sql`ASC` };
+    }
+    const cursor = derSort ? null : decodeCursor(oneParam(q, 'cursor'), 2);
+    const offsetCur = derSort ? decodeCursor(oneParam(q, 'cursor'), 1) : null;
+    const offset = offsetCur ? Number(offsetCur[0]) : 0;
+    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
@@ -486,15 +508,21 @@ export class RegistersService {
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
+    const order = derSort ? Prisma.sql`ORDER BY ${derSort.expr} ${derSort.dir} NULLS LAST, r.created_at DESC, r.id DESC LIMIT ${limit + 1} OFFSET ${offset}` : Prisma.sql`ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`;
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ${order}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
         this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
       : [];
+    if (derSort) {
+      const pos = new Map(ids.map((x, i) => [x.id, i]));
+      rows.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
+    }
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    const next = rows.length > limit && last ? (derSort ? encodeCursor([String(offset + limit)]) : encodeCursor([last.ts, last.id])) : null;
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: next }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {

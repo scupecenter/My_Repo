@@ -704,6 +704,15 @@ export class FilterCatalogService {
         out.push(field(`f:${c.code}`, c.label_en, c.label_ar ?? c.label_en, t, typed(Prisma.sql`(r.custom ->> ${c.code})`, t), undefined, G.custom));
       }
     }
+    // 1199 (LH-14): the stored derive values (mode store) of this register as text fields; the queue is drained first so a filter is not behind a known change.
+    const dc = await this.db.tx.$queryRaw<{ j: { code: string; rule_key: string; name_en: string; name_ar: string | null }[] | null }[]>(Prisma.sql`SELECT derive_columns_for(${key}::text) AS j`);
+    const derives = dc[0]?.j ?? [];
+    if (derives.length) {
+      await this.db.tx.$queryRaw`SELECT derive_refresh(NULL, 5000)`;
+      for (const c of derives) {
+        out.push(field(`derive:${c.code}`, c.name_en, c.name_ar ?? c.name_en, 'text', Prisma.sql`derive_value_of(${c.rule_key}::text, r.entity_id)`, undefined, G.related));
+      }
+    }
     return { fields: out, wants };
   }
 

@@ -72,6 +72,7 @@ info:
     - 0.15.331 (2026-11-27): register rules in Settings and the order's PR / PO on an invoice (migration 0430, mirror `db/sql/429_invoice_rules.sql`; decisions L1 and L2 of the relations review, on top of D58 / 0407). Additive. (1) `GET /settings/register-rules` (`listRegisterRules`) and `PUT /settings/register-rules/{register_key}` (`setRegisterRules`): the editable rules of a register (invoices: `currency`, `order_required`, `supplier_required`), System Admin or a `fields.edit` delegate, reason required, audited. (2) An invoice reads `order_pr_no` and `order_po_wo_no` from its Procurement order (derived, never typed). (3) Errors `order_required`, `supplier_required`, `unknown_rule`. The order and supplier links themselves are 0407's (`supplier_party_id`, `invoices/order-options`, `invoices/supplier-options`).
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.1193 (LH-14, migration 1193): a derive rule gets the optional `mode` (`show` default, `store`). In `store` mode the value is kept in `derive_stored`, queued when a target or source record changes (and when the rules change) and refreshed by the hourly tick and when a record is read; what a reader sees and the disclosure audit are unchanged. Additive; every existing rule stays `show`.
+    - 0.15.1199 (LH-14 stored derive values in lists, migration 1199): a derive rule in mode `store` (1193) gives its register a list column. `RegisterDefinition.derived_columns` lists them (code = the rule output); `GET /registers/{key}/records` takes `sort=derive:<code>` (`-` for descending; a record with no value sorts last; offset cursor); the filter fields of the register's screen carry `derive:<code>` (text); a view export of a register offers the column `derive:<code>`. Rules in mode `show` are unchanged and are never columns. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
@@ -15644,6 +15645,10 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - name: sort
+        in: query
+        description: '0.15.1199 (LH-14). `derive:<code>` or `-derive:<code>`: order by a stored derive value of this register (422 `invalid` otherwise). Records with no value come last. The page then follows an offset cursor. Without `sort` the order is newest first.'
+        schema: {type: string, pattern: '^-?derive:[a-z][a-z0-9_]{0,40}$'}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -24083,7 +24088,7 @@ components:
         - $ref: '#/components/schemas/SitesExportColumnCode'
         - $ref: '#/components/schemas/TasksExportColumnCode'
         - type: string
-          pattern: '^(cf:)?[a-z][a-z0-9_]{1,60}$'
+          pattern: '^((cf|derive):)?[a-z][a-z0-9_]{1,60}$'
     ExportColumn:
       type: object
       required: [code, label_en, label_ar]
@@ -29294,6 +29299,10 @@ components:
         triage_enabled: { type: boolean, description: '0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision.' }
         fields: { type: array, items: { $ref: '#/components/schemas/RegisterField' }, description: 'Base fields plus active custom fields visible to the caller.' }
         record_count: { type: integer }
+        derived_columns:
+          type: array
+          description: '0.15.1199 (LH-14). The stored derive values (rule mode `store`) of this register, usable as a list column (`derive:<code>`) to sort, filter and export. A rule in mode `show` is not listed.'
+          items: { $ref: '#/components/schemas/RegisterDerivedColumn' }
         entry_scopes:
           type: array
           items: { type: string }
@@ -29302,6 +29311,15 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PermitEntryType' }
           description: '0.12.2 (Q222). Permits & HSE only: the permit types the caller may enter (by their Matrix L1 rows and regions), in the order of the type list; a type the caller may not enter is left out. The server decides again on every write.'
+    RegisterDerivedColumn:
+      type: object
+      required: [code, rule_key, name_en, source_register]
+      properties:
+        code: { type: string, description: 'The rule output; the key of `RegisterRecord.derived`.' }
+        rule_key: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        source_register: { type: string }
     PermitEntryType:
       type: object
       required: [code, stream, choose_stream, streams]
@@ -33340,7 +33358,7 @@ components:
       required: [field, operator]
       description: 'One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty).'
       properties:
-        field: {type: string, pattern: '^([a-z][a-z0-9_]{0,60}|[fc]:[a-z][a-z0-9_]{0,60}|ms:[A-Z][A-Z0-9_]{0,30}|m:[0-9]{1,4})$', description: 'A key of `GET /saved-views/filter-fields`.'}
+        field: {type: string, pattern: '^([a-z][a-z0-9_]{0,60}|[fc]:[a-z][a-z0-9_]{0,60}|ms:[A-Z][A-Z0-9_]{0,30}|m:[0-9]{1,4}|derive:[a-z][a-z0-9_]{0,40})$', description: 'A key of `GET /saved-views/filter-fields`.'}
         operator: {$ref: '#/components/schemas/FilterOperator'}
         value:
           oneOf:

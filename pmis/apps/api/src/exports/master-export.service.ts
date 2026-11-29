@@ -26,7 +26,7 @@ import {
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
 } from './master-layout';
 
-const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
+const CODE = /^((cf|derive):)?[a-z][a-z0-9_]{1,60}$/;
 const viewSchema = z.object({
   source: z.enum(PART_KEYS),
   filters: z.record(z.string(), z.unknown()),
@@ -241,6 +241,11 @@ export class MasterExportService {
     for (const c of layout.columns) {
       if ((c.source !== 'field' && c.source !== 'custom') || !c.code || !CODE.test(c.code) || out.some((x) => x.code === c.code)) continue;
       out.push({ code: c.code, label_en: c.header, label_ar: c.header, master_column: null, custom: c.source === 'custom', default_visible: true });
+    }
+    // 1199 (LH-14): the stored derive values of this register (mode store; a `show` rule is not offered)
+    if (p.register) {
+      const dv = await this.db.tx.$queryRaw<{ j: { code: string; name_en: string; name_ar: string | null }[] | null }[]>(Prisma.sql`SELECT derive_columns_for(${p.register}::text) AS j`);
+      for (const c of dv[0]?.j ?? []) out.push({ code: `derive:${c.code}`, label_en: c.name_en, label_ar: c.name_ar ?? c.name_en, master_column: null, default_visible: false });
     }
     return out;
   }
@@ -558,7 +563,7 @@ export class MasterExportService {
       if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
-      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }));
+      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns, ...(v.sort ? { sort: v.sort } : {}) }));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
       const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
@@ -821,12 +826,18 @@ export class MasterExportService {
 
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
-    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
+    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean; sort?: string } | null, only?: Set<string>,
   ): Promise<SheetCount> {
     const layout = await this.exportLayout(p);
     let columns: RegisterSheetColumn[] = layout.columns;
+    const deriveNames = new Map<string, string>();
+    if (view?.columns.some((c) => c.startsWith('derive:'))) {
+      const dv = await this.db.tx.$queryRaw<{ j: { code: string; name_en: string }[] | null }[]>(Prisma.sql`SELECT derive_columns_for(${p.register as string}::text) AS j`);
+      for (const c of dv[0]?.j ?? []) deriveNames.set(`derive:${c.code}`, c.name_en);
+    }
     if (view) {
       columns = view.columns.map((code): RegisterSheetColumn => {
+        if (code.startsWith('derive:')) return { header: deriveNames.get(code) ?? code, source: 'derive', code, personal: false };
         if (code === 'site_code') return { header: 'Site ID', source: 'site', code, personal: false };
         if (code === 'region') return { header: 'Region', source: 'region', code, personal: false };
         if (code === 'record_type') return { header: 'Record Type', source: 'record_type', code, personal: false };
@@ -839,7 +850,8 @@ export class MasterExportService {
     sheet.write(layout.header_row, columns.map((c) => c.header), false);
     let n = layout.first_data_row;
     let no = 1;
-    const filters = view ? view.filters : {};
+    // the order of the list is kept only for a stored-derive sort (the other register exports keep the default order)
+    const filters = view ? { ...view.filters, ...(view.sort && /^-?derive:/.test(view.sort) ? { sort: view.sort } : {}) } : {};
     for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
       for (const it of items) {
         if (only && !only.has(String(it.entity_id))) continue;   // the archive of a reset: only the records it deletes, every state
@@ -859,6 +871,12 @@ export class MasterExportService {
             case 'record_id': return data.record_id ?? data.record_no ?? it.entity_id ?? null;
             case 'custom': return c.code ? (cust[c.code.replace(/^cf:/, '')] ?? cust[c.code] ?? null) : null;
             case 'field': return c.code ? (data[c.code] ?? null) : null;
+            case 'derive': {
+              // the value as the list shows it (a party value reads as its name); empty when the record has none
+              const x = c.code ? ((it.derived ?? {}) as Record<string, unknown>)[c.code.slice('derive:'.length)] : undefined;
+              if (x == null) return null;
+              return typeof x === 'object' ? ((x as { name?: unknown }).name ?? null) as string | null : (x as string | number | boolean);
+            }
             default: return null;
           }
         }));

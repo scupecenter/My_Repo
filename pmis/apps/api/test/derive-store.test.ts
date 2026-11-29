@@ -62,3 +62,38 @@ describe('derive store mode', () => {
     expect(g.rows[0].w).toBe(false);
   });
 });
+
+describe('derive list column (migration 1199)', () => {
+  it('offers a store rule as a column and sorts by it; a show rule is not a column', async () => {
+    const t = await team(app, db, 'gecol', 'gecol', 7);
+    await createRec(t, GECOL);
+    const party = await partyWithContract(db, { name: 'Column Co', type: 'cw_contractor' });
+    await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level, external_party_id)
+       VALUES (gen_random_uuid(), 1, 'procurement', $1, 7, 'approved', true, '{}'::jsonb, now(), 3, $2)`, [t.site.id, party]);
+    const admin = await plainAdmin(app, db);
+    const cur = (await admin.api.call('get', '/settings/derive-rules')).body as { version: number; rules: Record<string, unknown>[] };
+    const put = (rules: unknown[], version: number) => admin.api.call('put', '/settings/derive-rules', { reason: 'derive column test', rules }, { 'If-Match': `"${version}"` });
+    const cols = async () => {
+      const defs = (await t.entry.api.call('get', '/registers')).body.items as { register_key: string; derived_columns?: { code: string }[] }[];
+      return (defs.find((d) => d.register_key === 'gecol')?.derived_columns ?? []).map((c) => c.code);
+    };
+    const sortStatus = async (dir: string) => (await t.entry.api.call('get', '/registers/gecol/records?sort=' + dir + 'derive:procurement_contractor&limit=50')).status;
+
+    // show mode (as seeded): no column, and the sort is refused
+    expect((await put(cur.rules.map((r) => ({ ...r, enabled: true, mode: 'show' })), cur.version)).status).toBe(200);
+    expect(await cols()).not.toContain('procurement_contractor');
+    expect(await sortStatus('')).toBe(422);
+
+    // store mode: the column is offered and both directions answer, rows with a value first
+    const cur2 = (await admin.api.call('get', '/settings/derive-rules')).body as { version: number; rules: Record<string, unknown>[] };
+    expect((await put(cur2.rules.map((r) => ({ ...r, enabled: true, mode: 'store' })), cur2.version)).status).toBe(200);
+    expect(await cols()).toContain('procurement_contractor');
+    expect(await sortStatus('')).toBe(200);
+    expect(await sortStatus('-')).toBe(200);
+    const asc = (await t.entry.api.call('get', '/registers/gecol/records?sort=derive:procurement_contractor&limit=50')).body.items as { derived?: Record<string, { name?: string }> }[];
+    const names = asc.map((r) => r.derived?.procurement_contractor?.name).filter((n): n is string => !!n);
+    expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    expect(asc.slice(names.length).every((r) => !r.derived?.procurement_contractor)).toBe(true);
+  });
+});
