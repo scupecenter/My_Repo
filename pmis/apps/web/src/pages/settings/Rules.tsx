@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
+import { Switch } from '@/components/ui';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
@@ -63,7 +64,7 @@ export function Idle() {
     <section className="card space-y-3 p-4" data-testid="page-idle">
       <h2 className="font-bold">{t('rules.idle')}</h2>
       <p className="text-sm text-mute">{t('rules.idle_note')}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="idle-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('rules.idle_enabled')}</label>
+      <Switch label={t('rules.idle_enabled')} data-testid="idle-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
       <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="idle-invalid">{t('rules.range', { min: 1, max: 30 })}</p>}

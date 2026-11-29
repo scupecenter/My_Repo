@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, Security, Passkeys (migration 0294, contract 0.15.194). Off by default. When on, an account that already has two-step verification may add a passkey and
@@ -33,10 +34,7 @@ export function Passkeys() {
         <h2 className="flex items-center gap-2 font-bold"><Fingerprint size={16} aria-hidden />{t('passkeys.title')}</h2>
         <p className="text-sm text-mute">{t('passkeys.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="passkeys-enabled" checked={v} disabled={!cur.can_edit} onChange={(e) => setDraft(e.target.checked)} />
-        <span><span className="font-semibold">{t('passkeys.enable')}</span><span className="block text-xs text-mute">{t('passkeys.enable_note')}</span></span>
-      </label>
+      <Switch label={t('passkeys.enable')} description={t('passkeys.enable_note')} data-testid="passkeys-enabled" checked={v} disabled={!cur.can_edit} onChange={(e) => setDraft(e.target.checked)} />
       {!cur.ready && <p className="text-sm text-lateInk" data-testid="passkeys-not-ready">{t('passkeys.not_ready')}</p>}
       <p className="text-xs text-mute">{t('passkeys.recovery_note')}</p>
       <UnsavedGuard scope="settings" dirty={dirty && valid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, enabled: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />

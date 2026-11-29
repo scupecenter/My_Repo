@@ -24,6 +24,7 @@ import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { Switch } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -258,24 +259,7 @@ export function DashboardSettings() {
                   className="flex flex-wrap items-center gap-2"
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      data-testid={`dsettings-shown-${tab}-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) =>
-                        setTab(
-                          tab,
-                          rows.map((x) =>
-                            x.code === r.code
-                              ? { ...x, shown: e.target.checked }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    {label(cardsOf[r.code]!)}
-                  </label>
+                  <Switch label={label(cardsOf[r.code]!)} data-testid={`dsettings-shown-${tab}-${r.code}`} checked={r.shown} onChange={(e) => setTab( tab, rows.map((x) => x.code === r.code ? { ...x, shown: e.target.checked } : x, ), ) } />
                   <button
                     type="button"
                     className="btn btn-ghost p-1"

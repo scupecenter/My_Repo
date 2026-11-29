@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Switch } from '@/components/ui';
 
 const RIGHTS = [['templates.edit', 'templates'], ['fields.edit', 'fields'], ['documents.edit', 'documents'], ['warehouse.items.edit', 'warehouse']] as const;
 type Pending = { kind: 'set' } | { kind: 'grant' } | { kind: 'revoke'; id: string } | { kind: 'revoke_all' };
@@ -50,10 +51,7 @@ export function SupportAccess() {
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="support-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
-          <span><span className="font-semibold">{t('supportaccess.enable')}</span><span className="block text-xs text-mute">{t('supportaccess.enable_note')}</span></span>
-        </label>
+        <Switch label={t('supportaccess.enable')} description={t('supportaccess.enable_note')} data-testid="support-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('supportaccess.max_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
           <label>{t('supportaccess.default_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
