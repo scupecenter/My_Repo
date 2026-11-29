@@ -19548,6 +19548,11 @@ export interface components {
              * @default false
              */
             dry_run: boolean;
+            /**
+             * @description 1147 (G-8). For `reassign`: the caller has seen the warning that `to_user_id` has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning`; with the Settings switch `block` on it answers 422 `training_missing` whatever this says.
+             * @default false
+             */
+            training_ack: boolean;
         };
         ActOnBehalfRequest: {
             /**

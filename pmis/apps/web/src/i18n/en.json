@@ -1337,6 +1337,7 @@
     "decision_act_on_behalf": "Act on behalf",
     "do_keep": "Keep the person",
     "do_reassign": "Reassign",
+    "assign_anyway": "Assign anyway",
     "do_act_on_behalf": "Act on behalf",
     "scope": "Applies to",
     "scope_task": "This task",
