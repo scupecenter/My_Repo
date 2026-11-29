@@ -1083,6 +1083,7 @@
     "line_overwrites": "replaces existing: {{fields}}",
     "s_loading": "Checking the target task…",
     "s_missing": "This site has no task with this code. Nothing will be written.",
+    "s_missing_instance": "This site has no task #{{n}} of this type. It is not created here. Nothing will be written.",
     "s_locked": "You cannot edit this task on that site (locked or no right). Nothing will be written.",
     "s_same": "Already the same. Nothing to write.",
     "s_needs_overwrite": "Already has different entries. Not written unless you allow replacing.",
