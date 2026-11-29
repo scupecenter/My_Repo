@@ -70,6 +70,24 @@ function BudgetCard() {
           </tbody>
         </table>
       </div>
+      {r.equipment.length > 0 && (
+        <div className="overflow-x-auto" data-testid="fh-equipment">
+          <h3 className="mt-2 text-sm font-bold" title={t('fhub.equip_hint')}>{t('fhub.equip_title')}</h3>
+          <table className="w-full text-sm" data-testid="fh-equipment-table">
+            <thead><tr className="text-xs text-mute"><th className="p-1 text-start">{t('fhub.equip_item')}</th><th className="p-1 text-end">{t('fhub.equip_purchase')}</th><th className="p-1 text-end">{t('fhub.equip_invoiced')}</th><th className="p-1 text-end">{t('fhub.equip_total')}</th></tr></thead>
+            <tbody>
+              {r.equipment.map((e) => (
+                <tr key={e.entity_id} className="border-t border-line" data-testid={`fh-equipment-row-${e.entity_id}`}>
+                  <td className="p-1"><Link className="underline" to={`/registers/tools_equipment?record=${e.entity_id}`}>{e.equipment_no} {e.name}</Link></td>
+                  <td className="p-1 text-end tnum">{e.purchase_cost != null ? fmtAmount(e.purchase_cost, i18n.language) : '—'}{e.purchase_other_currency && <span className="ms-1 text-xs text-mute">{t('fhub.equip_other_cur')}</span>}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(e.invoiced, i18n.language)}</td>
+                  <td className="p-1 text-end tnum font-semibold">{fmtAmount(e.total, i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <p className="text-xs text-mute" data-testid="fh-budget-cpi-explain">{t('dash.index.cpi.explain')}</p>
       <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
     </section>

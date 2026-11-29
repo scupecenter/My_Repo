@@ -90,6 +90,7 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-contract-${party}`)).toHaveTextContent('75,000');
     expect(screen.getByTestId(`fh-budget-committed-site-${site}`)).toHaveTextContent('90,000');
     expect(screen.queryByTestId(`fh-budget-committed-party-${party}`)).toBeNull();
+    expect(screen.getByTestId('fh-equipment-table')).toHaveTextContent('12,800');
   });
 
   it('leaves the budget card out when the report has no lines', async () => {

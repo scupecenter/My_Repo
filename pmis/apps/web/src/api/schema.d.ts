@@ -18398,6 +18398,20 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        FinanceBudgetEquipment: {
+            entity_id: string;
+            equipment_no: string;
+            name: string;
+            /** @description Purchase cost in the budget currency; null when empty or in another currency. */
+            purchase_cost: number | null;
+            /** @description True when the purchase cost is in another currency (not converted, not in total). */
+            purchase_other_currency: boolean;
+            /** @description Sum of the current, not Cancelled invoices that name the item. */
+            invoiced: number;
+            invoices: number;
+            /** @description purchase_cost plus invoiced. */
+            total: number;
+        };
         FinanceBudgetReportLine: {
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
@@ -18442,6 +18456,8 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.1060. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
+            equipment: components["schemas"]["FinanceBudgetEquipment"][];
             /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
             committed_included: boolean;
             /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
