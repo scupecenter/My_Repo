@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { feedUrl, useMyCalendarFeed, useRevokeCalendarFeed, useSetCalendarFeed } from '@/api/calendarFeed';
 import { Tip } from '@/components/Tip';
-import { fmtDateTime } from '@/lib/time';
+import { fmtMoment } from '@/lib/format';
 
 /**
  * Profile > My calendar feed (D4, contract 0.15.460). A private link a calendar app subscribes to: it lists only my own dated items (my planned
@@ -43,7 +43,7 @@ export function CalendarFeedSection() {
             </>
             : <button type="button" className="btn btn-accent" data-testid="calfeed-enable" onClick={() => void make()}>{t('calFeed.enable')}</button>}
         </div>)}
-      {on && q.data?.last_read_at && <p className="text-xs text-mute" data-testid="calfeed-last">{t('calFeed.last_read')} <bdi>{fmtDateTime(q.data.last_read_at, i18n.language)}</bdi></p>}
+      {on && q.data?.last_read_at && <p className="text-xs text-mute" data-testid="calfeed-last">{t('calFeed.last_read')} <bdi>{fmtMoment(q.data.last_read_at)}</bdi></p>}
       {link && (
         <div className="space-y-1" data-testid="calfeed-link-box">
           <p className="text-sm font-semibold">{t('calFeed.once')}</p>

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
-import { fmtDateTime } from '@/lib/time';
+import { fmtMoment } from '@/lib/format';
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -20,7 +20,7 @@ export function HistoryDialog({ title, testid, entries, loading, onClose, onRest
           <li key={e.id} className="card p-2 text-sm" data-testid={`${testid}-entry`}>
             <div className="flex flex-wrap items-center gap-2">
               <b>{e.action}</b>
-              <span className="text-mute">{fmtDateTime(e.at, i18n.language)}</span>
+              <span className="text-mute">{fmtMoment(e.at)}</span>
               {e.actor?.display_name && <span>{e.actor.display_name}</span>}
               {onRestore && e.changes.length > 0 && <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid={`${testid}-restore`} onClick={() => onRestore(e)}>{t('history.restore')}</button>}
             </div>

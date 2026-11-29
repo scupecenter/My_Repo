@@ -1,7 +1,7 @@
 import { AlertOctagon, Archive, DatabaseBackup, Download, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fmtDateTime, fmtDay } from '@/lib/time';
+import { fmtDateTime } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import {
@@ -12,6 +12,7 @@ import {
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { fmtMomentDate } from '@/lib/format';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -513,7 +514,7 @@ function BackupView({ r, hours, testid = 'dr-request-backup' }: { r: DataResetRe
   );
 }
 
-const dayText = (d: string | undefined, lang: string) => (d ? fmtDay(`${d}T00:00:00`, (lang === 'ar' ? 'ar' : 'en')) : '');
+const dayText = (d: string | undefined, lang: string) => (d ? fmtMomentDate(`${d}T00:00:00`, lang === 'ar' ? 'ar' : 'en-GB', { dateStyle: 'medium' }) : '');
 
 /**
  * Contract 0.15.265 (migration 0370): narrow the chosen register parts to regions, import batches and a first-created period (every given filter must match).
