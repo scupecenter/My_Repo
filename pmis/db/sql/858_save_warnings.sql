@@ -1,5 +1,5 @@
 -- 0858_save_warnings: early conflict warning before save (L7). Read only, additive: one function, no table, no grant of a role changes.
--- Mirror: db/sql/857_save_warnings.sql (kept identical to prisma/migrations/0858_save_warnings/migration.sql).
+-- Mirror: db/sql/858_save_warnings.sql (kept identical to prisma/migrations/0858_save_warnings/migration.sql).
 --
 -- register_save_warnings(register, site, data): the conflicts a record would meet later, shown while it is still being typed. Nothing is blocked and nothing is saved.
 -- It reuses the rules that already decide the outcome, so the warning and the later answer never differ:

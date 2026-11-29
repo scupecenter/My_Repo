@@ -1,5 +1,5 @@
 -- 0856_link_suggest: suggested links on save (L2). Read only, additive: one function, no table, no grant of a role changes.
--- Mirror: db/sql/855_link_suggest.sql (kept identical to prisma/migrations/0856_link_suggest/migration.sql).
+-- Mirror: db/sql/856_link_suggest.sql (kept identical to prisma/migrations/0856_link_suggest/migration.sql).
 --
 -- register_link_suggest(register, field, site, hint): the closest records to propose for a link field that is still empty. The candidates are the ones the picker
 -- offers (register_link_options, 0409: the caller's register view, the region rule, the declared state, type and same-site rule), so a suggestion is never
