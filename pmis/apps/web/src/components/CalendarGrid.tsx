@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
+import { localeOf } from '@/lib/format';
 
 /**
  * The shared month calendar (decision V2): any screen hands it dated items and it draws the month grid, EN/AR with localized month and
@@ -19,8 +20,8 @@ export function CalendarGrid({ testid, items, onOpen, head }: {
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
   const g = monthGrid(ym.y, ym.m, items, 6);
   const step = (d: number) => setYm((p) => { const n = new Date(p.y, p.m - 1 + d, 1); return { y: n.getFullYear(), m: n.getMonth() + 1 }; });
-  const title = new Date(ym.y, ym.m - 1, 1).toLocaleDateString(i18n.language === 'ar' ? 'ar' : 'en', { month: 'long', year: 'numeric' });
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 7 + i)).toLocaleDateString(i18n.language === 'ar' ? 'ar' : 'en', { weekday: 'short', timeZone: 'UTC' }));
+  const title = new Date(ym.y, ym.m - 1, 1).toLocaleDateString(localeOf(i18n.language), { month: 'long', year: 'numeric' });
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 7 + i)).toLocaleDateString(localeOf(i18n.language), { weekday: 'short', timeZone: 'UTC' }));
   return (
     <div data-testid={testid}>
       <div className="mb-2 flex items-center gap-2">
