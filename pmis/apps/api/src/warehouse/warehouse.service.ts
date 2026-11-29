@@ -665,7 +665,7 @@ export class WarehouseService {
     const sites = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT DISTINCT s.id::text AS id FROM sites s JOIN task_instances t ON t.site_id = s.id
       WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
-        AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}
+        AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}::int
         ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`}
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }

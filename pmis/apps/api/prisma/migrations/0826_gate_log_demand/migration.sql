@@ -54,6 +54,9 @@ BEGIN
   RETURN jsonb_build_object('id', gid, 'movement_id', m.id, 'direction', p_direction, 'site_id', m.site_id, 'region_id', m.region_id);
 END $$;
 
+GRANT SELECT, INSERT ON wh_gate_log TO pmis_definer;
+GRANT SELECT ON wh_movements TO pmis_definer;
+
 ALTER FUNCTION wh_gate_log_add(uuid, text, text, text, text, timestamptz) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION wh_gate_log_add(uuid, text, text, text, text, timestamptz) FROM PUBLIC;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
