@@ -30,7 +30,6 @@ const LF_LINKS = [{ register_key: 'invoices', link_field: 'procurement_record_id
   source_fields: [{ code: 'invoice_no', label_en: 'Invoice No', label_ar: 'رقم الفاتورة', field_type: 'text' }, { code: 'due_date', label_en: 'Due Date', label_ar: 'تاريخ الاستحقاق', field_type: 'date' }],
   target_fields: [{ code: 'last_invoice_no', label_en: 'Last Invoice No', label_ar: 'آخر فاتورة', field_type: 'text' }, { code: 'delivery_date', label_en: 'Delivery Date', label_ar: 'تاريخ التسليم', field_type: 'date' }] }];
 const lfBody = () => ({ rows: lf, links: LF_LINKS, version: lfVersion, can_edit: isAdmin() });
-export const resetRegisterRules = () => { Object.assign(RULES, fresh()); lf = []; lfVersion = 0; };
 /** Contract 0.15.646 (migration 0770): the task source rules, as register_task_sources_json and admin_save_register_task_sources decide them. Synthetic. */
 type TsrRow = { register_key: string; task_code: string; date_field: string; data_eq: Record<string, string>; data_in: Record<string, string[]>; sort_order: number; is_active: boolean };
 const tsrRows0 = (): TsrRow[] => [
@@ -47,7 +46,7 @@ const TSR_REGISTERS = [{ register_key: 'procurement', name_en: 'Procurement (PR 
 ] }];
 const TSR_TASKS = [{ code: 'B1', name_en: 'Purchase request', name_ar: 'طلب الشراء' }, { code: 'B2', name_en: 'Order issued', name_ar: 'إصدار الأمر' }, { code: 'B3', name_en: 'Access permit', name_ar: 'تصريح الدخول' }];
 const tsrBody = () => ({ rows: tsr, registers: TSR_REGISTERS, tasks: TSR_TASKS, version: tsrVersion, can_edit: isAdmin() });
-export const resetRegisterRules = () => { Object.assign(RULES, fresh()); tsr = tsrRows0(); tsrVersion = 2; };
+export const resetRegisterRules = () => { Object.assign(RULES, fresh()); lf = []; lfVersion = 0; tsr = tsrRows0(); tsrVersion = 2; };
 
 export const registerRulesHandlers = [
   http.get(`${B}/settings/task-source-rules`, () => {
