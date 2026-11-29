@@ -134,7 +134,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('integrity-status-audit')).toBeVisible();
       await expect(page.getByTestId('integrity-count-audit')).toHaveText('1842');
       await page.getByTestId('seclog-outcome').selectOption('failure');
-      await expect(page.getByTestId('seclog-list').locator('tr').first()).toBeVisible();
+      await expect(page.getByTestId('seclog-tbl-body').locator('[role="row"]').first()).toBeVisible();
       await page.getByTestId('nav-admin.users').click(); await page.getByTestId('users-tab-online').click();
       await expect(page.getByTestId('session-own')).toBeVisible();
       const other = page.locator('[data-testid^="session-revoke-"]').first();

@@ -50,8 +50,7 @@ describe('Templates page', () => {
     const u = userEvent.setup();
     for (const id of ['TPL-PROCUREMENT', 'TPL-GECOL', 'TPL-HLC', 'TPL-PERMITS']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('tpl-version-TPL-GECOL')).toHaveTextContent('v1');
-    expect(screen.getByTestId('tpl-group-registers')).toBeInTheDocument();
-    expect(screen.getByTestId('tpl-group-master')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-row-TPL-PROCUREMENT')).toHaveAttribute('data-kind', 'register');
     expect(screen.getByTestId('tpl-streams-note')).toHaveTextContent(/stream templates/);
     await u.click(screen.getByTestId('tpl-download-TPL-GECOL'));
     await waitFor(() => expect(asked).toEqual(['TPL-GECOL?']));
@@ -91,7 +90,7 @@ describe('Templates page', () => {
   it('shows no template to somebody who holds no register module (permission)', async () => {
     await signIn('engineer');
     renderApp(<Routed />, { route: '/templates' });
-    expect(await screen.findByTestId('tpl-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('tpl-cat-empty')).toBeInTheDocument();
     const res = await api.get<{ items: unknown[] }>('/templates');
     expect(res.items.some((i) => (i as { register_key: string | null }).register_key)).toBe(false);
   });

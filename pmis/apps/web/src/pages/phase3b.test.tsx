@@ -209,7 +209,7 @@ describe('security log', () => {
     await u.selectOptions(screen.getByTestId('seclog-outcome'), 'failure');
     await waitFor(() => expect(screen.getAllByTestId(/^seclog-row-/).every((r) => /Failed|mismatch/i.test(r.textContent ?? ''))).toBe(true));
     await u.type(screen.getByTestId('seclog-q'), 'zzzz-no-match');
-    expect(await screen.findByTestId('seclog-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('seclog-tbl-empty')).toBeInTheDocument();
     await u.click(screen.getByTestId('integrity-security'));
     expect(await screen.findByTestId('integrity-status-security')).toHaveTextContent('Intact');
     expect(screen.getByTestId('integrity-count-security')).toHaveTextContent(/\d+/);

@@ -15,6 +15,7 @@ import { BatchProgress } from '@/components/BatchProgress';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalChoice } from '@/components/HistoricalLoadOption';
 import { PageHeader } from '@/components/PageHeader';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -37,6 +38,15 @@ export function ReconciliationPage() {
   const upload = useUploadLegacyMaster();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string } | null>(null);
+  const runCols: StdCol<MasterImportRun>[] = [
+    { id: 'file', label: t('mi.col_file'), w: 220, pinned: true, card: 'title', cell: (r) => <span className="font-semibold">{r.file_name}</span>, text: (r) => r.file_name },
+    { id: 'hash', label: t('mi.col_hash'), w: 130, cell: (r) => <span className="mono text-mute">{r.file_sha256.slice(0, 12)}</span>, text: (r) => r.file_sha256.slice(0, 12) },
+    { id: 'status', label: t('mi.col_status'), w: 150, card: 'status', groupable: true, cell: (r) => <span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span>, text: (r) => t(`mi.status_${r.status}`) },
+    { id: 'rows', label: t('mi.col_rows'), w: 90, card: 'line', cell: (r) => num(r.summary, 'rows'), text: (r) => String(num(r.summary, 'rows')), num: (r) => num(r.summary, 'rows') },
+    { id: 'diffs', label: t('mi.col_diffs'), w: 90, card: 'line', cell: (r) => num(r.summary, 'diffs'), text: (r) => String(num(r.summary, 'diffs')), num: (r) => num(r.summary, 'diffs') },
+    { id: 'exceptions', label: t('mi.col_exceptions'), w: 110, cell: (r) => num(r.summary, 'exceptions'), text: (r) => String(num(r.summary, 'exceptions')), num: (r) => num(r.summary, 'exceptions') },
+    { id: 'uploaded', label: t('mi.col_uploaded'), w: 220, cell: (r) => `${r.created_by?.display_name ?? '—'} · ${r.created_at.slice(0, 10)}`, text: (r) => `${r.created_by?.display_name ?? ''} ${r.created_at.slice(0, 10)}` },
+  ];
   const open = (id: string) => setSp((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true });
   const send = () => {
     if (!file) return;
@@ -83,28 +93,8 @@ export function ReconciliationPage() {
 
           <section className="mb-4" aria-labelledby="mi-runs">
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
-            <div className="card overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
-                <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
-                <tbody>
-                  {(runs.data?.items ?? []).map((r) => (
-                    <tr key={r.id} data-testid={`mi-run-${r.id}`} data-status={r.status} tabIndex={0} className={`cursor-pointer border-t border-line hover:bg-hover ${r.id === runId ? 'bg-accentSoft' : ''}`}
-                      onClick={() => open(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(r.id); }}>
-                      <td className="p-2 font-semibold">{r.file_name}</td>
-                      <td className="mono p-2 text-mute">{r.file_sha256.slice(0, 12)}</td>
-                      <td className="p-2"><span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span></td>
-                      <td className="p-2">{num(r.summary, 'rows')}</td>
-                      <td className="p-2">{num(r.summary, 'diffs')}</td>
-                      <td className="p-2">{num(r.summary, 'exceptions')}</td>
-                      <td className="p-2 text-mute">{r.created_by?.display_name ?? '—'} · {r.created_at.slice(0, 10)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {runs.isLoading && <LoadingSkeleton />}
-              {runs.isSuccess && !runs.data.items.length && <EmptyState testid="mi-no-runs" title={t('mi.no_runs')} />}
-              {runs.isError && !forbidden && <ErrorState onRetry={() => void runs.refetch()} />}
-            </div>
+            <StandardTable screen="master-runs" testid="mi-runs" cols={runCols} rows={runs.data?.items ?? []} rowId={(r) => r.id} rowTestId={(r) => `mi-run-${r.id}`} rowAttrs={(r) => ({ 'data-status': r.status })}
+              loading={runs.isLoading} error={runs.isError && !forbidden} onRetry={() => void runs.refetch()} empty={t('mi.no_runs')} noun="items" exportName="master-runs" onOpen={(r) => open(r.id)} activeId={runId ?? null} />
           </section>
           {runId && <RunDetail id={runId} />}
         </>
@@ -206,6 +196,19 @@ function RunDetail({ id }: { id: string }) {
   // 0.15.36 (owner decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
   const reapplyOffer = useHistoricalOffer(run.data?.status === 'previewed' && !!run.data?.applied_before);
   const [resolving, setResolving] = useState<MasterImportDiff | null>(null);
+  const diffCols: StdCol<MasterImportDiff>[] = [
+    { id: 'site', label: t('mi.col_site'), w: 120, pinned: true, card: 'title', cell: (d) => <span className="mono">{d.site_code ?? '—'}</span>, text: (d) => d.site_code ?? '' },
+    { id: 'source', label: t('mi.col_source'), w: 130, cell: (d) => <span className="mono text-mute">{d.source_ref ?? '—'}</span>, text: (d) => d.source_ref ?? '' },
+    { id: 'column', label: t('mi.col_column'), w: 100, cell: (d) => <span className="mono">{d.master_col ?? '—'}</span>, text: (d) => d.master_col ?? '' },
+    { id: 'field', label: t('mi.col_field'), w: 160, card: 'line', cell: (d) => d.header ?? d.field ?? '—', text: (d) => d.header ?? d.field ?? '' },
+    { id: 'master', label: t('mi.col_master'), w: 160, card: 'line', multi: true, cell: (d) => d.master_value ?? '—', text: (d) => String(d.master_value ?? '') },
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, multi: true, cell: (d) => d.pmis_value ?? '—', text: (d) => String(d.pmis_value ?? '') },
+    { id: 'kind', label: t('mi.col_kind'), w: 150, card: 'status', groupable: true, cell: (d) => <span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span>, text: (d) => t(`mi.kind_${d.kind}`) },
+    { id: 'reason', label: t('mi.col_reason'), w: 220, multi: true, cell: (d) => <span className="text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
+      {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</span>, text: (d) => t(`mi.reason_${d.reason}`, { defaultValue: d.reason }) },
+    { id: 'resolution', label: t('mi.col_resolution'), w: 200, multi: true, cell: (d) => <>{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</>, text: (d) => t(`mi.res_${d.resolution}`) },
+    { id: 'act', label: '', w: 90, action: true, cell: (d) => <button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button>, text: () => '' },
+  ];
   if (run.isLoading) return <LoadingSkeleton />;
   if (!run.data) return <ErrorState onRetry={() => void run.refetch()} />;
   const r = run.data;
@@ -258,30 +261,8 @@ function RunDetail({ id }: { id: string }) {
         </select>
         <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
-          <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {(diffs.data?.items ?? []).map((d) => (
-              <tr key={d.id} className="border-t border-line" data-testid={`mi-diff-${d.id}`} data-kind={d.kind} data-reason={d.reason}>
-                <td className="mono p-2">{d.site_code ?? '—'}</td>
-                <td className="mono p-2 text-mute">{d.source_ref ?? '—'}</td>
-                <td className="mono p-2">{d.master_col ?? '—'}</td>
-                <td className="p-2">{d.header ?? d.field ?? '—'}</td>
-                <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
-                <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
-                <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
-                  {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
-                <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>
-                <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {diffs.isLoading && <LoadingSkeleton />}
-        {diffs.isSuccess && !diffs.data.items.length && <EmptyState testid="mi-no-diffs" title={t('mi.no_diffs')} />}
-      </div>
+      <StandardTable screen="master-diffs" testid="mi-diffs" cols={diffCols} rows={diffs.data?.items ?? []} rowId={(d) => d.id} rowTestId={(d) => `mi-diff-${d.id}`} rowAttrs={(d) => ({ 'data-kind': d.kind, 'data-reason': d.reason })}
+        loading={diffs.isLoading} empty={t('mi.no_diffs')} noun="items" exportName="master-diffs" />
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
       {r.status === 'applied' && <ImportSitesPanel source="run" id={r.id} canManage />}
       {applying && <ApplyDialog run={r} reapply={applying === 'reapply'} onClose={() => setApplying(false)} />}

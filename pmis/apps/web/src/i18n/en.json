@@ -3226,6 +3226,7 @@
     "col_expires": "Download until"
   },
   "tpl": {
+    "col_group": "Group", 
     "tab_templates": "Templates and uploads",
     "tab_exports": "Exports",
     "title": "Templates and uploads",
