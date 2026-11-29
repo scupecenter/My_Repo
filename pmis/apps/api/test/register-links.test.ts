@@ -225,3 +225,26 @@ describe('save warnings (migration 0858, L7)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('remaining register links (migration 0888, L10)', () => {
+  it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const links = await db.query(
+      `SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links
+        WHERE (register_key, field_code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) ORDER BY 1`);
+    expect(links.rows).toEqual([
+      { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: false },
+      { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: false },
+      { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: false },
+      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: false, enforce: false },
+      { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: false },
+    ]);
+    const fields = await db.query(
+      `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) AND required = false AND derived = false`);
+    expect(fields.rows[0].c).toBe(5);
+    await db.query('ROLLBACK');
+  });
+});
