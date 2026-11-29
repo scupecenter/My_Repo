@@ -30,7 +30,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Web app | `apps/web` | React app, wired to the real API for the matrix (changelog entry 42); the rest was built on MSW mocks generated from the contract. Run: `cd apps/web && npm install && npm run dev`. Tests: `npm test`, `npm run e2e`. Scripts in `apps/web/package.json`. |
 | CI | `.github/workflows/ci.yml` | Four jobs: `api` (typecheck, lint, build, tests on PostgreSQL 16), `web` (typecheck, lint, unit tests, build, Playwright e2e), `contract` (Redocly lint of `openapi.yaml`), `installer` (bash syntax and shellcheck). Runs on pull requests to `main` and on pushes to `main`. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
-| Intake triage assignee | `db/sql/823_triage_assignee.sql`, `apps/web/src/pages/Register.tsx` | The assignment rules (0622) offer a record entering triage to one L2 person, notification only; plan `docs/plans/2026-11-28-triage-assignee.md`, customer text `docs/customer/triage-assignee.md`. |
+| Intake triage assignee | `db/sql/853_triage_assignee.sql`, `apps/web/src/pages/Register.tsx` | The assignment rules (0622) offer a record entering triage to one L2 person, notification only; plan `docs/plans/2026-11-28-triage-assignee.md`, customer text `docs/customer/triage-assignee.md`. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |

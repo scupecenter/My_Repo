@@ -163,7 +163,7 @@ describe('register triage (0340)', () => {
     expect(v2.body.triage).toMatchObject({ state: 'pending' });
   });
 
-  it('0824: an enabled assignment rule offers a new record to the L2 person and notifies them, and never decides', async () => {
+  it('0853: an enabled assignment rule offers a new record to the L2 person and notifies them, and never decides', async () => {
     const t = await team(app, db, 'issues', 'issues', 7);
     // no rule: nobody is assigned
     const none = await createRec(t, ISSUE);

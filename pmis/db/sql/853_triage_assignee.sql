@@ -1,5 +1,5 @@
--- 0824_triage_assignee: a record that enters intake triage (0340) is offered to one person by the assignment rules (0622), as a notification only.
--- Mirror: db/sql/823_triage_assignee.sql (kept identical to prisma/migrations/0824_triage_assignee/migration.sql).
+-- 0853_triage_assignee: a record that enters intake triage (0340) is offered to one person by the assignment rules (0622), as a notification only.
+-- Mirror: db/sql/853_triage_assignee.sql (kept identical to prisma/migrations/0853_triage_assignee/migration.sql).
 --
 --   Automation item m165 (a): when a new record of a triage-enabled register lands `pending`, the existing assignment rules (Settings > Alerts >
 --   Automation, applies_to = record) pick the person among the L2 (approve) holders of the register's matrix row. The person is stored in
