@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useDecideIntake, useIntakeDuplicates, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
+import { useDecideIntake, useIntakeDuplicates, useIntakeInbox, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -21,6 +21,9 @@ export function IntakeReview() {
   const q = useIntakeQueue(status);
   const stage = useStageIntake();
   const decide = useDecideIntake();
+  const inbox = useIntakeInbox();
+  const [file, setFile] = useState<File | null>(null);
+  const [plan, setPlan] = useState<NonNullable<typeof inbox.data> | null>(null);
   const [kind, setKind] = useState<(typeof KINDS)[number]>('site');
   const [names, setNames] = useState('');
   const [reason, setReason] = useState('');
@@ -46,9 +49,41 @@ export function IntakeReview() {
       onError,
     });
   };
+  const sendFile = (f: File | null, dry: boolean) => {
+    if (!f) return;
+    inbox.mutate({ file: f, dry }, {
+      onSuccess: (r) => { setErrs([]); if (r.dry) setPlan(r); else { toast(t('tmap.inbox_staged', { n: r.staged.reduce((a, x) => a + x.staged, 0) })); setPlan(null); setFile(null); } },
+      onError,
+    });
+  };
   return (
     <section className="space-y-3" data-testid="intake-review">
       <p className="text-sm text-mute">{t('tmap.review_hint')}</p>
+      <div className="card space-y-2 p-3" data-testid="intake-inbox">
+        <p className="text-sm text-mute">{t('tmap.inbox_hint')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{t('tmap.inbox_file')}
+            <input type="file" accept=".xlsx" className="input mt-1 block" data-testid="inbox-file" disabled={inbox.isPending} onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setPlan(null); sendFile(f, true); }} />
+          </label>
+          {plan?.dry && <button className="btn btn-primary px-3 py-1 text-sm" data-testid="inbox-confirm" disabled={inbox.isPending || !plan.tables.some((x) => !x.skipped_reason)} onClick={() => sendFile(file, false)}>{t('tmap.inbox_confirm')}</button>}
+          {plan?.dry && <button className="btn px-3 py-1 text-sm" data-testid="inbox-cancel" onClick={() => { setPlan(null); setFile(null); }}>{t('tmap.inbox_cancel')}</button>}
+        </div>
+        {plan && (
+          <table className="w-full text-sm" data-testid="inbox-plan">
+            <thead><tr><th className="text-start">{t('tmap.inbox_table')}</th><th className="text-start">{t('tmap.review_kind')}</th><th className="text-start">{t('tmap.inbox_column')}</th><th className="text-start">{t('tmap.inbox_names')}</th></tr></thead>
+            <tbody>
+              {plan.tables.map((x, i) => (
+                <tr key={i} data-testid={`inbox-table-${i}`}>
+                  <td>{x.sheet} / {x.header_row}</td>
+                  <td>{x.kind ? t(`tmap.tab_${x.kind}`) : '—'}</td>
+                  <td>{x.column ?? '—'}</td>
+                  <td>{x.skipped_reason ? t(`tmap.inbox_skip_${x.skipped_reason}`) : x.names}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
       <form className="card grid gap-2 p-3 sm:grid-cols-[10rem_1fr_auto]" data-testid="intake-stage-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="text-sm">{t('tmap.review_kind')}
           <select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>

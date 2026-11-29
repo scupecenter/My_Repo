@@ -140,4 +140,22 @@ describe('data intake review queue', () => {
     expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
     await set(true);
   });
+
+  it('keeps the rules of the file inbox in a setting that only the System Admin changes, with a reason', async () => {
+    const admin = await plainAdmin(app, db);
+    const owner = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const cur = await admin.api.call('get', '/settings/imports/inbox');
+    expect(cur.status).toBe(200);
+    expect(cur.body).toMatchObject({ enabled: true, min_score: 2, can_edit: true });
+    const rules = [{ kind: 'site', words: ['site', 'موقع'] }];
+    const put = (who: typeof admin, body: Record<string, unknown>, v: unknown) => who.api.call('put', '/settings/imports/inbox', body, { 'If-Match': `"${v}"` });
+    expect((await put(owner, { enabled: true, min_score: 2, rules, reason: 'not an admin' }, cur.body.version)).status).toBe(403);
+    expect((await put(admin, { enabled: true, min_score: 2, rules: [{ kind: 'asset', words: ['x'] }], reason: 'bad kind here' }, cur.body.version)).status).toBe(422);
+    const ok = await put(admin, { enabled: true, min_score: 3, rules, reason: 'only exact headers' }, cur.body.version);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ min_score: 3, rules });
+    expect((await owner.api.call('get', '/settings/imports/inbox')).body.can_edit).toBe(false);
+    const back = await put(admin, { enabled: true, min_score: 2, rules: cur.body.rules, reason: 'restore the rules' }, ok.body.version);
+    expect(back.status).toBe(200);
+  });
 });

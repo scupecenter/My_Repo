@@ -158,6 +158,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-intake'],
   ['get', '/import-intake/duplicates'],
   ['post', '/import-intake/stage'],
+  ['post', '/import-intake/inbox'],
   ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
@@ -485,6 +486,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],
+  // Contract 0.15.936 (migration 0936): the rules of the file inbox.
+  ['get', '/settings/imports/inbox'],
+  ['put', '/settings/imports/inbox'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
