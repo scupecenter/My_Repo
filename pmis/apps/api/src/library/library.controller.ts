@@ -20,8 +20,8 @@ export class LibraryMenuController {
   ) {}
 
   @Get('library/forms')
-  forms() {
-    return this.lib.forms();
+  forms(@Query() q: Record<string, unknown>) {
+    return this.lib.forms(q);
   }
 
   @Post('library/forms/:id/preview')
