@@ -34,7 +34,8 @@ import { RowActions } from './RowActions';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
-import { useCreatableRegisters, visitRegister } from '@/lib/quickCreate';
+import { useCreatableRegisters, useRecentRegisters, visitRegister } from '@/lib/quickCreate';
+import { useRecordMemory } from '@/lib/recordMemory';
 import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
@@ -218,6 +219,17 @@ function ShellFrame() {
   const createRegs = useCreatableRegisters(allowed);
   const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; applyLocale(l); savePref({ locale: l }); };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
+  // palette: recents (recent sites and registers) and the two switches
+  const memory = useRecordMemory();
+  const recentRegKeys = useRecentRegisters();
+  const paletteRecents = [
+    ...memory.recent.map((r) => ({ key: `site-${r.id}`, to: r.path, label: `${r.code} ${r.name}`.trim() })),
+    ...recentRegKeys.map((k) => ({ key: `reg-${k}`, to: `/registers/${k}`, label: createRegs.find((c) => c.key === k)?.name ?? '' })).filter((x) => x.label),
+  ];
+  const paletteActions = [
+    { key: 'theme', label: theme === 'light' ? t('palette.action_dark') : t('palette.action_light'), run: switchTheme },
+    { key: 'lang', label: lang === 'en' ? 'العربية' : 'English', run: switchLang },
+  ];
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
@@ -319,7 +331,7 @@ function ShellFrame() {
       <RowActions />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} create={createRegs} />
+      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} create={createRegs} actions={paletteActions} recents={paletteRecents} />
     </div>
   );
 }

@@ -381,6 +381,10 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "recent": "Recent",
+    "actions": "Actions",
+    "action_dark": "Switch to the dark theme",
+    "action_light": "Switch to the light theme",
     "create": "Create",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
