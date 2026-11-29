@@ -19,6 +19,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
+import { RecordLink } from '../../components/RecordLink';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -147,7 +148,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
   const cell = (id: string): ReactNode => {
     switch (id) {
       case 'rowno': return <RowNo n={n} />;
-      case 'site': return <Link to={`/sites/${r.site_id}?tab=documents`} className="mono font-semibold" data-testid={`lib-row-site-${r.site_code}`}>{r.site_code}</Link>;
+      case 'site': return <RecordLink to={`/sites/${r.site_id}?tab=documents`} className="mono font-semibold" data-testid={`lib-row-site-${r.site_code}`}>{r.site_code}</RecordLink>;
       case 'site_name': return r.site_name ? <Trunc text={r.site_name} /> : <Empty />;
       case 'region': return r.region_name ? <Trunc text={(ar && r.region_name_ar) || r.region_name} /> : <Empty />;
       case 'cluster': return r.cluster ? <span className="mono">{r.cluster}</span> : <Empty />;

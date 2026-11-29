@@ -14,6 +14,7 @@ import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { TabList } from '@/components/TabList';
 
 const STATUSES = ['validated', 'in_approval', 'partially_approved', 'approved', 'rejected', 'discarded'];
 const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
@@ -61,12 +62,12 @@ export function TemplatesPage() {
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
         </span>} />
-      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line" data-testid="tpl-tabs">
+      <TabList aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line" data-testid="tpl-tabs">
         {(['templates', 'exports'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
         ))}
-      </div>
+      </TabList>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
         <div className="card overflow-x-auto">

@@ -1,9 +1,9 @@
 import { FileWarning, Link2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { recordTarget, taskTarget, useRecordSlots, useTaskSlots } from '@/api/documents';
 import type { RegisterRecord } from '@/api/types';
 import { SlotList } from './DocSlots';
+import { RecordLink } from './RecordLink';
 
 /**
  * The Documents section of the register drawer (owner answer Q131): the record's own slots, keyed on its logical record so every version shows the same
@@ -39,7 +39,7 @@ export function RecordDocuments({ record }: { record: RegisterRecord }) {
           <h3 id="rec-docs-task" className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} />{t('recDocs.task_title')}</h3>
           <p className="mb-2 text-sm text-mute">
             {t('recDocs.task_note')}{' '}
-            <Link className="text-link underline" data-testid="rec-docs-task-link" to={`/sites/${record.site_id}?task=${taskId}`}>{record.task?.task_code ?? t('recDocs.open_task')}</Link>
+            <RecordLink className="text-link underline" data-testid="rec-docs-task-link" to={`/sites/${record.site_id}?task=${taskId}`}>{record.task?.task_code ?? t('recDocs.open_task')}</RecordLink>
           </p>
           {taskSlots.data && <SlotList slots={taskSlots.data} target={taskTarget({ id: taskId, site_id: record.site_id })} edit={record.state === 'entry'} />}
         </section>

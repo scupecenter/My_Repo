@@ -11,6 +11,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { RecordLink } from '../components/RecordLink';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -181,7 +182,7 @@ export function NewSite() {
                         {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => act(discard, d, t('newSite.discarded'))}><Trash2 size={12} />{t('newSite.discard')}</button>}
                         {may('approve') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-approve-${d.site_code}`} disabled={decide.isPending} onClick={() => act(decide, { draft: d, action: 'approve' }, t('newSite.approved_toast', { code: d.site_code }))}><Check size={12} />{t('newSite.approve')}</button>}
                         {may('reject') && <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`ns-return-${d.site_code}`} onClick={() => setReturning(d)}><Undo2 size={12} />{t('newSite.return')}</button>}
-                        {d.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-open-${d.site_code}`} to={`/sites/${d.site_id}`}>{t('newSite.open_site')}</Link>}
+                        {d.site_id && <RecordLink className="btn px-2 py-0.5 text-xs" data-testid={`ns-open-${d.site_code}`} to={`/sites/${d.site_id}`}>{t('newSite.open_site')}</RecordLink>}
                         {d.batch_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-batch-${d.site_code}`} to={`/templates/batches/${d.batch_id}`}>{t('newSite.open_batch')}</Link>}
                       </span>
                     </td>

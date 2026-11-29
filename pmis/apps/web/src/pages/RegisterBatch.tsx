@@ -19,6 +19,7 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { RecordLink } from '../components/RecordLink';
 
 
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
@@ -254,8 +255,8 @@ export function RegisterBatch() {
                       <td className="p-2">
                         <span className="flex flex-wrap gap-1">
                           {r.record_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-record-${rowId(r)}`} to={`/registers/${key}?record=${r.record_id}`}>{t('batch.open_record')}</Link>}
-                          {siteBatch && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-site-${rowId(r)}`} to={`/sites/${r.site_id}`}>{t('batch.open_site')}</Link>}
-                          {r.task_id && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
+                          {siteBatch && r.site_id && <RecordLink className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-site-${rowId(r)}`} to={`/sites/${r.site_id}`}>{t('batch.open_site')}</RecordLink>}
+                          {r.task_id && r.site_id && <RecordLink className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</RecordLink>}
                           {canDecide && r.decision === 'pending' && (r.record_id || stream || siteBatch) && (
                             <>
                               <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>

@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { TabList } from '@/components/TabList';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -162,12 +163,12 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
 
   return (
     <section className="card space-y-3 rounded-xl p-3 sm:p-4" data-testid="studio-lists" aria-label={t('studioLists.title')}>
-      <div role="tablist" aria-label={t('studioLists.title')} className="flex flex-wrap gap-1 border-b border-line">
+      <TabList aria-label={t('studioLists.title')} className="flex flex-wrap gap-1 border-b border-line">
         {tabs.map((k) => (
           <button key={k} role="tab" type="button" aria-selected={kind === k} data-testid={`studio-view-${k}`} onClick={() => { onKind(k); setSort({ key: 'order', dir: 1 }); }}
             className={`min-h-11 px-4 text-sm ${kind === k ? 'border-b-2 border-accent font-semibold' : 'text-mute hover:text-ink'}`}>{t(`studioLists.tab_${k}`)} <span className="text-xs text-mute" dir="ltr">{total[k]}</span></button>
         ))}
-      </div>
+      </TabList>
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
           <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>

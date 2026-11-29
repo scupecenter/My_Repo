@@ -20,6 +20,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { TabList } from '@/components/TabList';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -109,14 +110,14 @@ export function Approvals() {
         <section className="card overflow-hidden">
           {/* P3: tabs, quick filters and sort share one row */}
           <div className="flex flex-wrap items-center border-b border-line">
-          <div role="tablist" className="flex">
+          <TabList className="flex">
             {TABS.map((k) => (
               <button key={k} role="tab" aria-selected={tab === k} data-testid={`approvals-tab-${k}`} onClick={() => setTab(k)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-accentText' : 'text-mute'}`}>
                 {t(`approvals.tab_${k}`)}
               </button>
             ))}
-          </div>
+          </TabList>
           <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>

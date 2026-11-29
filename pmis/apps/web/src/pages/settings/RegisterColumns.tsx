@@ -18,6 +18,7 @@ import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { TabList } from '@/components/TabList';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -45,12 +46,12 @@ function RegisterColumnsTabs({ register }: { register: string }) {
   const go = (x: 'columns' | 'structure') => setSp(x === 'structure' ? { register, tab: 'structure' } : { register }, { replace: true });
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label={t('regcols.title')} className="flex gap-1 border-b border-line">
+      <TabList aria-label={t('regcols.title')} className="flex gap-1 border-b border-line">
         <button type="button" role="tab" aria-selected={tab === 'columns'} className={`btn btn-ghost rounded-b-none ${tab === 'columns' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-columns" onClick={() => go('columns')}>{t('struct.tab_columns')}</button>
         <button type="button" role="tab" aria-selected={tab === 'structure'} className={`btn btn-ghost rounded-b-none ${tab === 'structure' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-structure" onClick={() => go('structure')}>
           {t('struct.tab_structure')}{pending > 0 && <span className="ms-1 chip" data-testid="regcols-tab-structure-n">{pending}</span>}
         </button>
-      </div>
+      </TabList>
       {tab === 'structure' ? <StructureChangesTab register={register} /> : <RegisterColumnsOf />}
     </div>
   );

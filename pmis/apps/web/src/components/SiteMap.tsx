@@ -22,6 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
+import { RecordLink } from './RecordLink';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -336,7 +337,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         </ul>
       ) : <p className="text-sm text-mute">—</p>}
       <button type="button" className="btn mt-4 me-2" data-testid="card-add-route" disabled={!item.has_coordinates || inRoute} title={item.has_coordinates ? undefined : t('route.no_coords_site')} onClick={() => onAddStop(item)}><Plus size={14} />{inRoute ? t('route.in_route') : t('route.add')}</button>
-      <Link className="btn btn-primary mt-4" to={`/sites/${id}`} data-testid="card-open-site"><ExternalLink size={14} />{t('siteMap.open_site')}</Link>
+      <RecordLink className="btn btn-primary mt-4" to={`/sites/${id}`} data-testid="card-open-site"><ExternalLink size={14} />{t('siteMap.open_site')}</RecordLink>
     </div>
   );
 }

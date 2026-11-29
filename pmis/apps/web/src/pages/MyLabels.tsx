@@ -4,12 +4,13 @@ import { Link } from 'react-router-dom';
 import { useLabelLinks, useLabels } from '@/api/labels';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { RecordLink } from '../components/RecordLink';
 
 const MAX = 50;
 
 function SiteLink({ id }: { id: string }) {
   const s = useSite(id);
-  return <Link className="text-accentText underline" to={`/sites/${id}`}>{s.data ? <><b className="mono">{s.data.site_code}</b> {s.data.name}</> : id.slice(0, 8)}</Link>;
+  return <RecordLink className="text-accentText underline" to={`/sites/${id}`}>{s.data ? <><b className="mono">{s.data.site_code}</b> {s.data.name}</> : id.slice(0, 8)}</RecordLink>;
 }
 
 /**

@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
+import { RecordLink } from '../components/RecordLink';
 
 type Ops = DashboardOps | undefined;
 type Aging = NonNullable<
@@ -208,12 +209,12 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
                       data-testid={`dash-ops-short-${r.site_code}-${r.item_code}`}
                     >
                       <td className="py-1 pe-2">
-                        <Link
+                        <RecordLink
                           className="mono font-bold hover:underline"
                           to={`/sites/${r.site_id}`}
                         >
                           {r.site_code}
-                        </Link>
+                        </RecordLink>
                       </td>
                       <td className="py-1 pe-2">
                         {r.item_code} · {r.item_name}
