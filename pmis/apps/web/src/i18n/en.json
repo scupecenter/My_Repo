@@ -8390,6 +8390,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
@@ -8828,6 +8829,8 @@
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
+    "extra_peek_keys": "Row keys and row peek",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
