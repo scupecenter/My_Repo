@@ -124,6 +124,8 @@ export const meetings: RegisterDefinition = {
         options: [{ value: 'Open', label_en: 'Open', label_ar: 'مفتوح' }, { value: 'In Progress', label_en: 'In Progress', label_ar: 'قيد التنفيذ' }, { value: 'Done', label_en: 'Done', label_ar: 'منجز', groups: ['closed'] }, { value: 'Cancelled', label_en: 'Cancelled', label_ar: 'ملغى', groups: ['closed'] }] },
       { code: 'closed_date', label_en: 'Closed date', label_ar: 'تاريخ الإغلاق', type: 'date', required: false },
       { code: 'task_id', label_en: 'Task', label_ar: 'المهمة', type: 'task', required: false },
+      { code: 'issue_id', label_en: 'Issue', label_ar: 'المشكلة', type: 'issue', required: false },
+      { code: 'risk_id', label_en: 'Risk', label_ar: 'الخطر', type: 'risk', required: false },
     ] },
     F('attendees', 'Attendees (old text)', 'الحضور (نص قديم)', 'text', 'Old text (to convert)', { read_only: true }),
     F('linked_sites', 'Linked sites (old text)', 'المواقع (نص قديم)', 'text', 'Old text (to convert)', { read_only: true }),
