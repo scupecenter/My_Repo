@@ -36,6 +36,7 @@ import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { useCreatableRegisters, useRecentRegisters, visitRegister } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
+import { lastListAddress, listOfRecordPath, rememberList } from '@/lib/listMemory';
 import { useHomePins } from '@/api/views';
 import { targetOf } from '@/pages/dashboardPins';
 import { QuickTour } from './QuickTour';
@@ -216,6 +217,9 @@ function ShellFrame() {
     </div>
   );
 
+  // the list screens remember their filters for the back crumb of a record page (lib/listMemory)
+  useEffect(() => { rememberList(loc.pathname, loc.search); }, [loc.pathname, loc.search]);
+  const recordList = listOfRecordPath(loc.pathname);
   // the register pages visited, for the order of the "+" menu and the palette Create entries (lib/quickCreate)
   useEffect(() => { const m = /^\/registers\/([a-z][a-z0-9_]*)(?:\/|$)/.exec(loc.pathname); if (m?.[1]) visitRegister(m[1]); }, [loc.pathname]);
   const createRegs = useCreatableRegisters(allowed);
@@ -289,9 +293,12 @@ function ShellFrame() {
             <ol className="flex flex-wrap items-center gap-1">
               <li><Link className="hover:text-ink" to="/my-work">{t('app.name')}</Link></li>
               {current && groupFirst && t(`nav.group_${current.group}`) !== t(`nav.${current.key}`) && <li className="flex gap-1"><span aria-hidden>/</span><Link className="hover:text-ink" to={groupFirst.to}>{t(`nav.group_${current.group}`)}</Link></li>}
-              {current && <li className="flex gap-1"><span aria-hidden>/</span>{view || stream
+              {current && <li className="flex gap-1"><span aria-hidden>/</span>{recordList
+                ? <Link className="hover:text-ink" to={lastListAddress(recordList)} data-testid="breadcrumb-back-to-list">{t(`nav.${current.key}`)}</Link>
+                : view || stream
                 ? <Link className="hover:text-ink" to={sideItems.find((i) => i.key === current.key)?.to ?? current.to}>{t(`nav.${current.key}`)}</Link>
                 : <b className="text-ink" aria-current="page">{t(`nav.${current.key}`)}</b>}</li>}
+              {current && recordList && <li className="flex gap-1"><span aria-hidden>/</span><b className="text-ink" aria-current="page" data-testid="breadcrumb-record">{t('breadcrumb.record')}</b></li>}
               {current && (view || stream) && <li className="flex gap-1"><span aria-hidden>/</span><b className="text-ink" aria-current="page" data-testid="breadcrumb-sub">{stream && !view ? t(`stream.${stream}`, { defaultValue: stream }) : view}</b></li>}
             </ol>
           </nav>
