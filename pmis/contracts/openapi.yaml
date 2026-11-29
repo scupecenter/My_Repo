@@ -86,6 +86,7 @@ info:
     - 0.15.225 (2026-11-27): Change Control names the order and the task it affects (migration 0325; CHANGELOG ChangeControlAffected). Additive. New optional fields `procurement_order_id` (an approved, active Procurement order of the same site that the caller may see; 422 `order_not_active`, `order_other_site`, `invalid`) and `affected_task_code` (a task code of the workflow; 422 `unknown_task`), checked on a version in entry only. New `GET /registers/change_control/order-options` (the order picker; Change Control view plus Procurement view). `GET /registers/{register_key}/{entity_id}/related` also lists the change requests that name an order, so the order shows a change-pending mark. No permission change.
     - 0.15.342 (2026-11-27): logistics depth, phase 3 (migration 0413, mirror `db/sql/412_logistics_rma.sql`). Additive. Reorder limits: `GET /warehouse/reorder-limits` (optional `below=true`) and `PUT /warehouse/reorder-limits/{item_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; null level clears). Supplier returns (RMA): `GET /warehouse/rma`, `POST /warehouse/rma` (needs the warehouse create right) and `POST /warehouse/rma/{rma_id}/status`; tracking only, the stock still leaves quarantine through the existing returned-to-supplier exit. New schemas `ReorderLimit` and `WarehouseRma`. No permission change.
     - 0.15.340 (2026-11-27): field mode, phase 1 (migration 0411, mirror `db/sql/410_field_pwa.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `field_pwa` (`UiFieldPwa`: the switch, off by default, the read-cache hours, the queue size, the largest photo, the retry interval); `POST /snags/{snag_id}/photos` and `POST /snags/{snag_id}/submit` accept `Idempotency-Key` (a replay of a queued action returns the first answer; kept in the API process for 24 h). No permission change; the server checks the rights again when a queued action is sent.
+    - 0.15.844 (2026-11-29): board options (N-085; migration 0844, mirror `db/sql/844_board_extras.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `board` (`UiBoard`: `collapse_columns`, `column_totals`, `quick_add`); a stored value without the section takes the seed. No endpoint, no permission change.
     - 0.15.341 (2026-11-27): the site map on real tiles, field mode phase 2 (migration 0412, mirror `db/sql/411_map_tiles.sql`; design note approved, option C). Additive: `UiFeatures` and `UiFeaturesPatch` gain `map` (`UiMap`: the switch, off by default; a same-origin tile URL template, empty by default; zoom range, attribution, start view). Only a path on this server is accepted, never another host, so the Content-Security-Policy is unchanged; tiles are served by the customer server. No endpoint, no permission change.
     - 0.15.244 (2026-11-27): list-value colours reach the register fields (item 15 of the improvement research, owner request 2026-11-27; no migration; CHANGELOG ListCellDisplay). Additive. `RegisterField.options[]` (and the child-list column options) gain the optional `colour` of the list value as set in Settings, Lists (#RRGGBB; absent when none). Display only: no permission, visibility, validation or stored-data change; a value keeps storing its code.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 improvement research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -27832,6 +27833,15 @@ components:
         center_lat: { type: number, minimum: -85, maximum: 85 }
         center_lon: { type: number, minimum: -180, maximum: 180 }
         default_zoom: { type: integer, minimum: 0, maximum: 19 }
+    UiBoard:
+      type: object
+      description: '0.15.844. Board options. `collapse_columns` (default true): a column can be folded; `column_totals` (default false): the total of the first listed number field in each column header; `quick_add` (default false): a + in each column header opens a new record with that status.'
+      additionalProperties: false
+      required: [collapse_columns, column_totals, quick_add]
+      properties:
+        collapse_columns: { type: boolean }
+        column_totals: { type: boolean }
+        quick_add: { type: boolean }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -27848,7 +27858,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, board]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -27859,6 +27869,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        board: { $ref: '#/components/schemas/UiBoard' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -27872,6 +27883,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        board: { $ref: '#/components/schemas/UiBoard' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

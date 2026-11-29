@@ -133,6 +133,16 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-board">
+        <div>
+          <h2 className="font-bold">{t('ui.board_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.board_note')}</p>
+        </div>
+        {(['collapse_columns', 'column_totals', 'quick_add'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid={`ui-board-${k}`} checked={v.board[k]} onChange={(e) => set('board', { [k]: e.target.checked })} />{t(`ui.board_${k}`)}</label>
+        ))}
+        <FieldErr errs={errs} path="/sections/board" />
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />

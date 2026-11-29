@@ -219,6 +219,12 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   const laneName = (l: string) => (lane === 'region' ? (l ? regionName(Number(l)) : t('regviews.no_region')) : lane === 'type' ? (l ? t(`regTypes.${def.register_key}.${l}`, { defaultValue: l.toUpperCase() }) : t('regviews.not_set')) : t('regviews.all_records'));
   const cells = new Map<string, RegisterRecord[]>();
   for (const r of records) { const k = `${keys.get(raw(r)) ?? ''}|${laneKey.get(laneOf(r))}`; const a = cells.get(k); if (a) a.push(r); else cells.set(k, [r]); }
+  // N-085: column totals (the first listed number field) and the + of a column (a list field only)
+  const totalField = numericFields(def).find((f) => f.in_list);
+  const totals: Record<string, string> = {};
+  if (totalField) for (const x of values) { const k = keys.get(x.v)!; totals[k] = `${fieldLabel(totalField, lang)}: ${records.filter((r) => raw(r) === x.v).reduce((n, r) => n + (Number(r.data[totalField.code]) || 0), 0).toLocaleString(lang, { maximumFractionDigits: 2 })}`; }
+  const [, setBoardSp] = useSearchParams();
+  const addTo = (k: string) => { const v = valueOfKey(k); if (!field || v === undefined || v === '') return; setBoardSp((p) => { const n = new URLSearchParams(p); n.set('record', 'new'); n.set('quick', `${field.code}~${v}`); return n; }); };
   const columns: BoardColumn[] = values.map((x) => ({ key: keys.get(x.v)!, name: x.name, count: records.filter((r) => raw(r) === x.v).length }));
   const valueOfKey = (k: string): string | undefined => values.find((x) => keys.get(x.v) === k)?.v;
   /** why a card may not go to this column (null = it may); the server still has the last word */
@@ -244,7 +250,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-board-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
         <span className="ms-auto text-xs text-mute" data-testid="register-board-note">{onMove && field ? t('regviews.board_drag_note') : t('regviews.board_read_only')}</span>
       </div>
-      <BoardGrid<RegisterRecord> size={size} testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
+      <BoardGrid<RegisterRecord> size={size} foldKey={`register.${def.register_key}.${groupBy}`} totals={totals} {...(field && field.type === 'list' ? { onAdd: addTo } : {})} testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
         columns={columns} lanes={laneIds.map((l) => ({ key: laneKey.get(l)!, name: laneName(l), count: records.filter((r) => laneOf(r) === l).length }))}
         label={(c, l) => `${c.name} · ${l.name}`}
         {...(onMove ? {
