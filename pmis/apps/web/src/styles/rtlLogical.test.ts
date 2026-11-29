@@ -9,7 +9,7 @@ function files(dir: string): string[] {
   });
 }
 // physical-side utilities that would not mirror in Arabic
-const PHYSICAL = /className="[^"]*(?:^|\s)(?:ml|mr|pl|pr|text-left|text-right)-?[0-9a-z\[]*(?=\s|")/;
+const PHYSICAL = /className="[^"]*(?:^|\s)(?:ml|mr|pl|pr|text-left|text-right)-?[0-9a-z[]*(?=\s|")/;
 
 describe('N-036 logical properties and adaptive columns', () => {
   it('no component uses a physical left/right class', () => {
