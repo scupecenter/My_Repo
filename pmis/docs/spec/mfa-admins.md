@@ -13,3 +13,9 @@ A guarded switch makes two-factor sign-in mandatory for System Admin accounts. O
 ## Data reset
 
 No new table; the setting row is part of the settings kept by a reset.
+
+## Lockout safety (security review)
+- Fresh install with the policy on: the installer creates the first System Admin, then runs `reset-two-factor.sh <email> --require`, which puts the account into "required, not enrolled" and prints a one-time enrolment code (shown once, 72 hours). At the first sign-in the admin enters the password, then the code, and sets up the authenticator app. Without this step the only admin had no way in (password alone refused, nobody to issue a code).
+- Anyone locked out later (policy turned on, no two-factor yet, no other admin): `sudo bash pmis/tools/install/reset-two-factor.sh <email> --require`. For an admin who lost the authenticator the plain reset (no option) still applies, `--disable` switches two-factor off for the account.
+- The installer-only door is `idm_installer_require_two_factor` (migration 0908): it only acts on an account whose two-factor is off, needs the installer's database role, and writes the audit row `two_factor_installer_required`.
+- SSO sign-ins of a System Admin are held to the same rule (a multi-factor claim from the identity provider, see sso.md).

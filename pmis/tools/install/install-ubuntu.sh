@@ -740,8 +740,16 @@ if (( NEED_ADMIN )); then
     | psql_su -d "$DB_NAME" >/dev/null
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
+  if (( ${MFA_ADMINS_ON:-0} )); then
+    # S-1: with two-factor required for System Admins the first admin could not sign in with the password alone and no other admin exists
+    # to issue a code. Put the account into "required, not enrolled" now and print the one-time enrolment code (shown once).
+    bash "$PMIS_DIR/tools/install/reset-two-factor.sh" "$ADMIN_EMAIL" --require \
+      || echo "WARNING: could not issue the enrolment code. Run: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh $ADMIN_EMAIL --require"
+    echo "At the first sign-in, enter the password and then the enrolment code above to set up the authenticator app."
+  else
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
+  fi
 fi
 
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
