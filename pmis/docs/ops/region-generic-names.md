@@ -2,7 +2,7 @@
 
 The seven seeded regions now show as "Region 1" to "Region 7" (English) and "منطقة 1" to "منطقة 7" (Arabic). Region ids and codes are unchanged, so rights, assignments, imports by code and the staff registry are not affected.
 
-What the migration (0940) does:
+What the migration (0948) does:
 - Renames a region only while it still holds the name the first migration seeded. A name an administrator already changed in Settings > Regions is kept. A second run changes nothing.
 - Adds the new names as region aliases, so an import or a site creation that writes "Region 7" or "منطقة 7" resolves. The aliases that already exist (the old names, the codes, the "Area" values) are kept.
 

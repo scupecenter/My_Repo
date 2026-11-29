@@ -245,7 +245,7 @@ describe('validation (field errors in the usual problem format)', () => {
     expect(alias.body.region_id).toBe(R);
     const arabic = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'سبها' }));
     expect(arabic.status).toBe(201);
-    // the generic names of migration 0940 resolve through the aliases too
+    // the generic names of migration 0948 resolve through the aliases too
     for (const nm of ['Region 7', 'منطقة 7']) {
       const g = await l1.api.call('post', '/sites', input({ region_id: undefined, region: nm }));
       expect(g.status).toBe(201);
