@@ -26,8 +26,8 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
   writer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: [5], modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
-  site5 = await makeSite(db, 5);
-  site6 = await makeSite(db, 6);
+  site5 = (await makeSite(db, 5)).id;
+  site6 = (await makeSite(db, 6)).id;
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'wiki.pages'`, [JSON.stringify(DEFAULT)]);
