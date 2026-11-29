@@ -53,7 +53,8 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   await globalCell('car_dispatcher', 2, [carReview.user.id]);
   // region-scoped for the site-scoped register: a parallel file may replace the GLOBAL cell of financial_advances, and the region cell wins over it.
   await regCell(db, 'financial_advances', R, 'entry', { user: [finEntry.user.id] });
-  await globalCell('permits_hse', 1, [siteReqEntry.user.id]);
+  // region-scoped like financial_advances: levels-permits/expiry-radar suites write region-7 permits_hse cells, and a region cell wins over the GLOBAL one.
+  await regCell(db, 'permits_hse', R, 'entry', { user: [siteReqEntry.user.id] });
   const site = await newSite(db, R);
   if (permit) {
     await db.query(
