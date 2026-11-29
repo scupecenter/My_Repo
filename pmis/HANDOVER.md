@@ -40,6 +40,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Agents | `../.claude/agents/*.md`, `ORCHESTRATION.md` | 9 agents with their models and folders |
 | Personal coloured labels | `docs/specs/personal-labels.md` | Coloured labels on records and sites, personal, with filter and group (migration 0740, contract 0.15.620) |
 | Context menu | `docs/specs/standard-context-menu.md` | Right-click or Shift+F10 menu on rows, cards, Gantt rows and document rows; actions come from the row's own enabled controls |
+| Card swipe | `docs/specs/card-swipe.md` | Swipe gestures on board cards on phones, with a switch in Motion settings (`pmis.swipe`, per browser) |
 | On-Air celebration | `docs/specs/onair-celebration.md` | A short celebration when the open site reaches On-Air; switch in Motion settings (`pmis.celebrate`, per browser), respects reduced motion |
 | Merge duplicate sites | `db/sql/822_merge_sites.sql`, `apps/web/src/pages/settings/SiteMerge.tsx`, spec `docs/plans/specs/extra-6-merge-sites.md` | Settings > Data > Imports: preview, then merge a duplicate site into the one that stays (records, tasks, document slots and baselines move; a clash is settled per row, default the row with progress; duplicate hidden, audited) |
 | People availability chip | `docs/specs/people-availability.md` | A chip "Away: kind" on people chips from the absences list, with a switch in Records settings (`pmis.availability`, per browser) |

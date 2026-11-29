@@ -90,6 +90,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Personal labels (0740).** `user_labels` and `user_label_links` belong to the caller (`users`). A link names a record or a site by id and a context, so a label never changes the record and is never seen by others.
 **Context menu.** No table and no link. It only offers the controls the row already shows to the caller, so it cannot widen a right.
+
+**Card swipe.** No table and no link. A swipe triggers the same action the card's own control triggers, so rights are unchanged.
 **On-Air celebration.** No table and no link. It listens to the site status the page already loads.
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
 
