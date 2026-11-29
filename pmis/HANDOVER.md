@@ -110,4 +110,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
 
-- 2026-11-28 (record-event webhooks, migration 0830, contract 0.15.830): the outbound engine (#563) gains record created, status changed, approved and deleted kinds with an optional register filter, ids only. Source: `outbound_on_register_record()`, spec `docs/spec/record-event-webhooks.md`.
+- 2026-11-28 (record-event webhooks, migration 0860, contract 0.15.860): the outbound engine (#563) gains record created, status changed, approved and deleted kinds with an optional register filter, ids only. Source: `outbound_on_register_record()`, spec `docs/spec/record-event-webhooks.md`.

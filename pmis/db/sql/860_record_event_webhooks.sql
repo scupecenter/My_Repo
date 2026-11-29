@@ -1,4 +1,4 @@
--- Record-event webhooks (contract 0.15.830): four new event kinds in the existing outbound engine (D8, 0613). No new queue, no new signing, no new log.
+-- Record-event webhooks (contract 0.15.860): four new event kinds in the existing outbound engine (D8, 0613). No new queue, no new signing, no new log.
 -- A destination may also list the registers it wants (empty = every register). The payload carries ids, the register key, the kind, the time and a link path only.
 ALTER TABLE outbound_destinations ADD COLUMN IF NOT EXISTS registers text[] NOT NULL DEFAULT '{}';
 
