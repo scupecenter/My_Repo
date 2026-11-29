@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-const insert = (site: string, snag: string | null) => db.query(`INSERT INTO quality_inspections (site_id, region_id, snag_id) VALUES ($1, 5, $2) RETURNING id`, [site, snag]);
+const insert = (site: string, snag: string | null) => db.query(`INSERT INTO quality_inspections (record_code, site_id, region_id, snag_id) VALUES ('QI-' || substr(gen_random_uuid()::text, 1, 8), $1, 5, $2) RETURNING id`, [site, snag]);
 
 describe('quality inspection snag site (0882)', () => {
   it('accepts a snag of the same site and no snag', async () => {
