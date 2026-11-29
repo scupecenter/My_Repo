@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -19,7 +20,6 @@ import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByTiming, type TimingSort } from '@/components/TaskTiming';
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
-import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -91,8 +91,7 @@ export function Approvals() {
 
   return (
     <div data-testid="page-approvals">
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
-      <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
+      <PageHeader title={t('approvals.title')} subtitle={t('approvals.subtitle')} settings="approvals" />
       <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
       <TableToolbar testid="approvals-toolbar" kind="list"

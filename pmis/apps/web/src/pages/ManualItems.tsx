@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { ArrowLeft, History, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,8 +126,7 @@ export function ManualItems() {
     <div className="space-y-4" data-testid="page-manual-items">
       <header>
         <Link to="/dashboard" className="text-sm text-link hover:underline" data-testid="manual-back"><ArrowLeft size={14} className="inline rtl:rotate-180" /> {t('manual.back')}</Link>
-        <h1 className="mt-1 text-2xl font-bold">{t('manual.title')}</h1>
-        <p className="text-mute">{t('manual.subtitle')}</p>
+        <PageHeader title={t('manual.title')} subtitle={t('manual.subtitle')} />
       </header>
       {q.isLoading && <LoadingSkeleton rows={6} testid="manual-loading" />}
       {q.isError && <ErrorState onRetry={() => void q.refetch()} message={errText(q.error, t)} testid="manual-error-state" />}

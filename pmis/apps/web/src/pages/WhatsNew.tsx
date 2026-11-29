@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -20,8 +21,7 @@ export function WhatsNew() {
   useEffect(() => { if (WHATS_NEW[0]) savePref(WHATS_NEW_SEEN_KEY, WHATS_NEW[0].date); }, []);
   return (
     <main className="space-y-4 p-4" data-testid="page-whats-new">
-      <h1 className="text-xl font-bold">{t('whatsNewPage.title')}</h1>
-      <p className="text-sm text-mute">{t('whatsNewPage.note')}</p>
+      <PageHeader title={t('whatsNewPage.title')} subtitle={t('whatsNewPage.note')} />
       <ol className="space-y-3">
         {WHATS_NEW.map((e) => (
           <li key={e.id} className="card p-3" data-testid={`whats-new-${e.id}`}>

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -25,10 +26,7 @@ export function MyLabels() {
   const shown = (labels.data ?? []).filter((l) => !only || l.id === only);
   return (
     <section className="space-y-4" data-testid="page-my-labels">
-      <div>
-        <h2 className="text-lg font-bold">{t('labels.page_title')}</h2>
-        <p className="text-mute">{t('labels.personal')}</p>
-      </div>
+      <PageHeader title={t('labels.page_title')} subtitle={t('labels.personal')} />
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
         <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
           <option value="">{t('labels.all')}</option>
