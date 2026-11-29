@@ -103,6 +103,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA before the pilot |
 | Real staff registry and real Master data | Owner | Pilot (Tripoli) |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
+| Public intake security tests (Gap 4) | `docs/ops/public-intake-forms.md` | API tests of the shared link: same 404 for every dead link, no cookie, no cache, rate limits. Tests and docs only. |
 
 ## 6. Working agreement
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
