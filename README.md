@@ -38,6 +38,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Auditability**: a full audit log of data and configuration changes.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
+- **Pages (wiki)**: SOPs, site rules and method statements as pages linked to sites, with search, version history and hide (never delete). Menu Library > Pages; switch and page size in Settings > Documents > Pages (EN/AR). Plan `pmis/docs/plans/2026-11-29-wiki-pages.md`.
 
 ## Modules and Records
 

@@ -264,6 +264,8 @@ import { DuplicateRowsSettingsController } from './settings/duplicate-rows-setti
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
+import { WikiController } from './wiki/wiki.controller';
+import { WikiService } from './wiki/wiki.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -307,6 +309,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
+      WikiController, // 0.15.834 (Pages wiki)
     ],
     providers: [
       CustomRegistersService,
@@ -357,6 +360,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      WikiService, // 0.15.834
     ],
   })
   class AppModule {}

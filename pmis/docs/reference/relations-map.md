@@ -177,3 +177,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
+
+**Pages wiki (0834, N-096).** `wiki_page_sites` links a page to any number of sites (`page_id`, `site_id`); the API returns only the links to sites the caller can see and keeps the others on a save. `wiki_pages.parent_id` links a page to its parent page (a tree, no cycles). `wiki_page_versions` keeps each earlier text of a page. Written through `wiki_save` and `wiki_hide`; the switch is the setting `wiki.pages`. The three tables are KEPT by the data reset.

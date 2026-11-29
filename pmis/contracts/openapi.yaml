@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.834 (2026-11-29): Pages, a wiki for SOPs, site rules and method statements with links to sites (N-096, C-098, migration 0834, mirror `db/sql/834_wiki_pages.sql`). `GET`/`PUT /settings/wiki-pages` (on by default; System Admin, reason, step-up, If-Match, audited `wiki_pages_update`), `GET /wiki-pages?q&site_id`, `POST /wiki-pages`, `GET`/`PUT /wiki-pages/{id}` (PUT carries the version read), `POST /wiki-pages/{id}/hide`. Additive. Everyone signed in reads; writing needs `documents.edit` (no permission widened). Site links are returned only for sites the caller can see. Pages are hidden, never deleted; every save keeps the earlier text.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
@@ -20857,6 +20858,156 @@ paths:
                   view_id: {type: string, format: uuid}
                   pinned_home: {type: boolean, enum: [false]}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/wiki-pages:
+    get:
+      tags: [wiki]
+      operationId: getWikiPagesSettings
+      summary: The Pages settings (0.15.834)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only; `can_write` is true for whoever may write pages (documents.edit or System Admin).
+      x-db-path: wiki_pages_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [wiki]
+      operationId: setWikiPagesSettings
+      summary: Change the Pages settings (System Admin, reason, step-up, If-Match, audited) (0.15.834)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `wiki_pages_update`.
+      x-step-up: true
+      x-db-path: admin_set_wiki_pages
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPagesSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki-pages:
+    get:
+      tags: [wiki]
+      operationId: listWikiPages
+      summary: The active pages, by title (0.15.834)
+      description: At most 500. `q` matches the title or the text; `site_id` keeps the pages linked to that site. `sites` holds only the sites the caller can see.
+      x-db-path: wiki_list
+      parameters:
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Pages without the text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [wiki]
+      operationId: createWikiPage
+      summary: Write a page (documents.edit) (0.15.834)
+      description: 403 without the right. 404 when a linked site is not visible to the caller. 409 `invalid_transition` while Pages is off. 422 for a title or text outside its limits.
+      x-db-path: wiki_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki-pages/{id}:
+    get:
+      tags: [wiki]
+      operationId: getWikiPage
+      summary: One page with its text and history (0.15.834)
+      x-db-path: wiki_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [wiki]
+      operationId: updateWikiPage
+      summary: Save a page (documents.edit) (0.15.834)
+      description: Carries the `version` the caller read; a different one is 412. Nothing changed is 409. The earlier text is kept. Links to sites the caller cannot see are kept as they are. 422 for a page under itself.
+      x-db-path: wiki_save
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageUpdate'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki-pages/{id}/hide:
+    post:
+      tags: [wiki]
+      operationId: hideWikiPage
+      summary: Hide a page (never deleted) (0.15.834)
+      description: Its sub-pages stay and move to the top level. 403 without documents.edit.
+      x-db-path: wiki_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -33060,3 +33211,72 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    WikiSiteRef:
+      type: object
+      description: '0.15.834. A linked site the caller can see.'
+      required: [id, site_code, name]
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+    WikiPage:
+      type: object
+      description: '0.15.834. A page. The list omits body, created_at, created_by and history.'
+      required: [id, parent_id, title, version, updated_at, updated_by, sites]
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        title: {type: string, minLength: 1, maxLength: 120}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        sites: {type: array, items: {$ref: '#/components/schemas/WikiSiteRef'}}
+        body: {type: string}
+        created_at: {type: string, format: date-time}
+        created_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        history:
+          type: array
+          items:
+            type: object
+            required: [version, title, changed_by, changed_at]
+            properties:
+              version: {type: integer}
+              title: {type: string}
+              changed_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+              changed_at: {type: string, format: date-time}
+    WikiPageInput:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        parent_id: {type: [string, 'null'], format: uuid}
+        title: {type: string, minLength: 1, maxLength: 120}
+        body: {type: string, maxLength: 100000, description: The setting `max_body` is the working limit.}
+        site_ids: {type: array, maxItems: 200, items: {type: string, format: uuid}}
+    WikiPageUpdate:
+      allOf:
+        - $ref: '#/components/schemas/WikiPageInput'
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer, minimum: 1}
+    WikiPagesSettings:
+      type: object
+      description: '0.15.834. The setting `wiki.pages` (migration 0834).'
+      required: [enabled, max_body, version, can_edit, can_write]
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+        can_write: {type: boolean, description: Whoever may write pages.}
+    WikiPagesSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, max_body]
+          properties:
+            enabled: {type: boolean}
+            max_body: {type: integer, minimum: 1000, maximum: 100000}
