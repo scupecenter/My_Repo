@@ -6,7 +6,7 @@
 --   add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1.
 -- Limits: depth 6, 40 nodes. Fields must be active number columns of the register and not computed themselves.
 -- A missing value gives no result; a division by zero gives no result. The result is rounded to 4 decimals.
--- Additive: replaces rcol_check_formula and reg_computed_apply (same owner, same rights), adds two helpers. No table or permission change.
+-- Additive: patches rcol_check_formula and reg_computed_apply in place (same owner, same rights), adds three helpers. No table or permission change.
 
 CREATE OR REPLACE FUNCTION rcol_expr_nodes(p_node jsonb, p_depth int DEFAULT 1) RETURNS int
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public AS $$
@@ -75,49 +75,25 @@ BEGIN
   RETURN r;
 END $$;
 
-CREATE OR REPLACE FUNCTION rcol_check_formula(p_register text, p_formula jsonb) RETURNS void
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
-DECLARE k text;
+-- rcol_check_formula and reg_computed_apply are patched in place (never a whole redefinition), anchored on a marker and idempotent.
+DO $$
+DECLARE def text; marker text; new_def text;
 BEGIN
-  IF jsonb_typeof(p_formula) = 'object' AND p_formula ? 'expr' THEN
-    IF public.rcol_expr_nodes(p_formula -> 'expr') > 40 THEN
-      PERFORM public.rcol_err('/formula/expr', 'invalid', 'The formula is too long or too deep (at most 40 parts, 6 levels).');
-    END IF;
-    PERFORM public.rcol_check_expr(p_register, p_formula -> 'expr', '/formula/expr');
-    RETURN;
+  def := pg_get_functiondef('public.rcol_check_formula(text,jsonb)'::regprocedure);
+  IF position('rcol_check_expr' IN def) = 0 THEN
+    marker := 'IF p_formula IS NULL OR jsonb_typeof(p_formula) <> ''object''';
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_check_formula() has no formula check to patch'; END IF;
+    new_def := replace(def, marker, E'IF jsonb_typeof(p_formula) = ''object'' AND p_formula ? ''expr'' THEN\n    IF public.rcol_expr_nodes(p_formula -> ''expr'') > 40 THEN\n      PERFORM public.rcol_err(''/formula/expr'', ''invalid'', ''The formula is too long or too deep (at most 40 parts, 6 levels).'');\n    END IF;\n    PERFORM public.rcol_check_expr(p_register, p_formula -> ''expr'', ''/formula/expr'');\n    RETURN;\n  END IF;\n  ' || marker);
+    EXECUTE new_def;
   END IF;
-  IF p_formula IS NULL OR jsonb_typeof(p_formula) <> 'object' OR coalesce(p_formula ->> 'op', '') NOT IN ('sum', 'diff', 'product', 'ratio', 'days_between') THEN
-    PERFORM public.rcol_err('/formula', 'invalid', 'A formula needs op (sum, diff, product, ratio or days_between), a and b, or an expr.');
-  END IF;
-  FOREACH k IN ARRAY ARRAY['a', 'b'] LOOP
-    IF NOT EXISTS (SELECT 1 FROM public.register_fields x WHERE x.register_key = p_register AND x.code = p_formula ->> k AND x.is_active AND NOT x.derived
-                   AND x.field_type = CASE WHEN p_formula ->> 'op' = 'days_between' THEN 'date' ELSE 'number' END) THEN
-      PERFORM public.rcol_err('/formula/' || k, 'invalid', CASE WHEN p_formula ->> 'op' = 'days_between' THEN 'A date column of this register.' ELSE 'A number column of this register (not computed).' END);
-    END IF;
-  END LOOP;
-END $$;
 
-CREATE OR REPLACE FUNCTION reg_computed_apply() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE f record; fm jsonb; a numeric; b numeric; res numeric;
-BEGIN
-  FOR f IN SELECT x.code, x.options -> 'formula' AS fm FROM public.register_fields x
-           WHERE x.register_key = NEW.register_key AND x.is_active AND x.derived AND x.field_type = 'number' AND jsonb_typeof(x.options) = 'object' AND x.options ? 'formula' LOOP
-    fm := f.fm; res := NULL;
-    BEGIN
-      IF fm ? 'expr' THEN
-        res := round(public.reg_expr_eval(fm -> 'expr', NEW.data), 4);
-      ELSIF fm ->> 'op' = 'days_between' THEN
-        res := (NEW.data ->> (fm ->> 'b'))::date - (NEW.data ->> (fm ->> 'a'))::date;
-      ELSE
-        a := (NEW.data ->> (fm ->> 'a'))::numeric; b := (NEW.data ->> (fm ->> 'b'))::numeric;
-        res := CASE fm ->> 'op' WHEN 'sum' THEN a + b WHEN 'diff' THEN a - b WHEN 'product' THEN a * b WHEN 'ratio' THEN CASE WHEN b = 0 THEN NULL ELSE round(a / b, 4) END END;
-      END IF;
-    EXCEPTION WHEN others THEN res := NULL;
-    END;
-    NEW.data := CASE WHEN res IS NULL THEN NEW.data - f.code ELSE jsonb_set(NEW.data, ARRAY[f.code], to_jsonb(res)) END;
-  END LOOP;
-  RETURN NEW;
+  def := pg_get_functiondef('public.reg_computed_apply()'::regprocedure);
+  IF position('reg_expr_eval' IN def) = 0 THEN
+    marker := 'IF fm ->> ''op'' = ''days_between'' THEN';
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'reg_computed_apply() has no formula branch to patch'; END IF;
+    new_def := replace(def, marker, E'IF fm ? ''expr'' THEN\n        res := round(public.reg_expr_eval(fm -> ''expr'', NEW.data), 4);\n      ELSIF fm ->> ''op'' = ''days_between'' THEN');
+    EXECUTE new_def;
+  END IF;
 END $$;
 
 DO $$
