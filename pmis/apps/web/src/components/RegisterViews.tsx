@@ -173,14 +173,20 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
   );
 }
 
-export type RegisterLane = 'none' | 'region' | 'type';
+export type RegisterLane = 'none' | 'region' | 'type' | `f:${string}`;
+/** The fields a swimlane can follow (any list field of the register) and the fields a card can show (the fields the register lists, as set in Settings > Registers). */
+export const laneFields = (def: RegisterDefinition): RegisterField[] => def.fields.filter((f) => f.type === 'list');
+export const cardFieldChoices = (def: RegisterDefinition): RegisterField[] => def.fields.filter((f) => f.in_list);
+export const MAX_CARD_FIELDS = 4;
+/** `f:<code>` of a lane, or null for the other lanes */
+export const laneFieldCode = (lane: string): string | null => (lane.startsWith('f:') ? lane.slice(2) : null);
 
 /**
  * The board of a register (owner decision W2: its columns are the register's status field): one column per value of the chosen status field in
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */
-export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
+export function RegisterBoard({ def, records, by, lane, cardFields = [], regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
   def: RegisterDefinition; records: RegisterRecord[]; by: string; lane: RegisterLane;
   regionName: (id: number | null | undefined) => string; onOpen: (id: string) => void;
   /** the board holds only the first records of a larger filtered set */
@@ -194,6 +200,8 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   onPreview?: (id: string) => void;
   /** V6 (0.15.574): the card size (Display option of the screen) */
   size?: CardSize;
+  /** the fields shown on each card under its title, in this order (codes of the fields the register lists; at most 4) */
+  cardFields?: string[];
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -213,11 +221,13 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
     ]
     : RECORD_STATES.map((s) => ({ v: s, name: t(`regState.${s}`) }));
   const keys = new Map(values.map((x) => [x.v, keyOf(x.v, used)]));
-  const laneOf = (r: RegisterRecord): string => (lane === 'region' ? String(r.region_id ?? '') : lane === 'type' ? r.record_type ?? '' : 'all');
+  const laneField = laneFieldCode(lane) ? laneFields(def).find((f) => f.code === laneFieldCode(lane)) : undefined;
+  const laneOf = (r: RegisterRecord): string => (lane === 'region' ? String(r.region_id ?? '') : lane === 'type' ? r.record_type ?? '' : laneField ? (r.data[laneField.code] === undefined || r.data[laneField.code] === null ? '' : String(r.data[laneField.code])) : 'all');
+  const laneOptionRank = (v: string): number => { const i = (laneField?.options ?? []).findIndex((o) => o.value === v); return i < 0 ? 9999 : i; };
   const laneKeys = new Set<string>();
-  const laneIds = lane === 'none' ? ['all'] : [...new Set(records.map(laneOf))].sort((a, b) => (lane === 'region' ? regionName(Number(a)).localeCompare(regionName(Number(b))) : a.localeCompare(b)));
+  const laneIds = lane === 'none' ? ['all'] : [...new Set(records.map(laneOf))].sort((a, b) => (lane === 'region' ? regionName(Number(a)).localeCompare(regionName(Number(b))) : laneField ? (a === '' ? 1 : b === '' ? -1 : laneOptionRank(a) - laneOptionRank(b) || a.localeCompare(b)) : a.localeCompare(b)));
   const laneKey = new Map(laneIds.map((l) => [l, keyOf(l || 'none', laneKeys)]));
-  const laneName = (l: string) => (lane === 'region' ? (l ? regionName(Number(l)) : t('regviews.no_region')) : lane === 'type' ? (l ? t(`regTypes.${def.register_key}.${l}`, { defaultValue: l.toUpperCase() }) : t('regviews.not_set')) : t('regviews.all_records'));
+  const laneName = (l: string) => (lane === 'region' ? (l ? regionName(Number(l)) : t('regviews.no_region')) : lane === 'type' ? (l ? t(`regTypes.${def.register_key}.${l}`, { defaultValue: l.toUpperCase() }) : t('regviews.not_set')) : laneField ? (l ? valueText(laneField, l, lang, t) : t('regviews.not_set')) : t('regviews.all_records'));
   const cells = new Map<string, RegisterRecord[]>();
   for (const r of records) { const k = `${keys.get(raw(r)) ?? ''}|${laneKey.get(laneOf(r))}`; const a = cells.get(k); if (a) a.push(r); else cells.set(k, [r]); }
   const columns: BoardColumn[] = values.map((x) => ({ key: keys.get(x.v)!, name: x.name, count: records.filter((r) => raw(r) === x.v).length }));
@@ -282,6 +292,12 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
                 {r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
               </div>
               {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
+              {cardFields.slice(0, MAX_CARD_FIELDS).map((code) => {
+                const cf = def.fields.find((y) => y.code === code);
+                const v = cf ? r.data[cf.code] : undefined;
+                if (!cf || cf.code === groupBy || v === undefined || v === null || v === '') return null;
+                return <div key={code} className="mt-1 truncate text-xs" data-testid={`board-card-field-${code}-${r.id}`}><span className="text-mute">{fieldLabel(cf, lang)}: </span>{valueText(cf, v, lang, t)}</div>;
+              })}
             </button>
           );
         }} />

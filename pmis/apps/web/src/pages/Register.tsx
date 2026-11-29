@@ -89,6 +89,9 @@ import {
   pivotDrillTree,
   BY_REGION,
   RegisterBoard,
+  laneFields,
+  cardFieldChoices,
+  MAX_CARD_FIELDS,
   RegisterFeed,
   RegisterCalendar,
   RegisterGallery,
@@ -135,12 +138,13 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "cf", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
   board_by?: string;
   lane?: string;
+  cf?: string;
   calf?: string;
   chx?: string;
   chm?: string;
@@ -158,6 +162,7 @@ const VIEW_EMPTY: RegisterView = {
   layout: "",
   board_by: "",
   lane: "",
+  cf: "",
   calf: "",
   chx: "",
   chm: "",
@@ -239,11 +244,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ? (layoutParam as RegisterLayout)
     : "list";
   const boardBy = sp.get("board_by") || defaultBoardBy(def);
+  const laneParam = sp.get("lane") ?? "";
   const lane: RegisterLane =
-    sp.get("lane") === "region" ||
-    (sp.get("lane") === "type" && !!def.record_types?.length)
-      ? (sp.get("lane") as RegisterLane)
+    laneParam === "region" ||
+    (laneParam === "type" && !!def.record_types?.length) ||
+    (laneParam.startsWith("f:") && laneFields(def).some((f) => `f:${f.code}` === laneParam))
+      ? (laneParam as RegisterLane)
       : "none";
+  // the fields shown on each board card (kept in the URL and the saved views): only fields the register lists, at most MAX_CARD_FIELDS
+  const cardChoices = cardFieldChoices(def);
+  const cardFields = (sp.get("cf") ?? "").split(",").filter((c, i, a) => c && a.indexOf(c) === i && cardChoices.some((f) => f.code === c)).slice(0, MAX_CARD_FIELDS);
   // V4: the chart's axis (`chx`: empty = the approval state, else a list or yes/no field), measure (`chm`: empty = a count, else a number
   // field to sum) and kind (`chk`: bar by default, or pie), in the URL and the saved views
   const pvAxes = pivotAxes(def);
@@ -861,6 +871,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 layout: layout === "list" ? "" : layout,
                 board_by: layout === "board" ? (sp.get("board_by") ?? "") : "",
                 lane: layout === "board" ? (sp.get("lane") ?? "") : "",
+                cf: layout === "board" ? (sp.get("cf") ?? "") : "",
                 chx: layout === "chart" ? (sp.get("chx") ?? "") : "",
                 chm: layout === "chart" ? (sp.get("chm") ?? "") : "",
                 chk: layout === "chart" ? (sp.get("chk") ?? "") : "",
@@ -973,8 +984,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("board.swimlane")}</span>
                   <select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}
+                    {laneFields(def).map((f) => <option key={f.code} value={`f:${f.code}`}>{t("regviews.lane_field", { field: fieldLabel(f, i18n.language) })}</option>)}
                   </select>
                 </label>
+                {cardChoices.length > 0 && (
+                  <details className="relative text-sm" data-testid="register-card-fields">
+                    <summary className="btn cursor-pointer py-1">{t("regviews.card_fields")}{cardFields.length ? ` (${cardFields.length})` : ""}</summary>
+                    <fieldset className="card absolute z-20 mt-1 max-h-64 min-w-48 overflow-auto p-2">
+                      <legend className="sr-only">{t("regviews.card_fields")}</legend>
+                      <p className="mb-1 text-xs text-mute">{t("regviews.card_fields_hint", { max: MAX_CARD_FIELDS })}</p>
+                      {cardChoices.map((f) => {
+                        const on = cardFields.includes(f.code);
+                        return (
+                          <label key={f.code} className="flex items-center gap-2 py-0.5">
+                            <input type="checkbox" data-testid={`register-card-field-${f.code}`} checked={on} disabled={!on && cardFields.length >= MAX_CARD_FIELDS}
+                              onChange={() => setParams({ cf: (on ? cardFields.filter((c) => c !== f.code) : [...cardFields, f.code]).join(",") })} />
+                            {fieldLabel(f, i18n.language)}
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                  </details>
+                )}
               </>
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
@@ -1276,6 +1307,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               records={real}
               by={boardBy}
               lane={lane}
+              cardFields={cardFields}
               regionName={(id) => rname(id as number | null)}
               onOpen={setRecord}
               partial={partial}
