@@ -174,3 +174,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (TA-1 batch 3 and fixed text sizes, no migration): Export log, Activity report, Contractor performance on StandardTable; fixed px text sizes to rem. Spec `docs/plans/2026-11-29-table-batch-3.md`.
 - 2026-11-29 (TA-1 batch 4, no migration): Security log, Announcement results, Reconciliation, Templates, Workload on StandardTable. Spec `docs/plans/2026-11-29-table-batch-4.md`.
 - 2026-11-29 (TA-1 batch 5, no migration): Mail delivery, Recycle bin, Scheduled export on StandardTable. Spec `docs/plans/2026-11-29-table-batch-5.md`.
+- 2026-11-29 (TA-1 batch 6, no migration): Lists catalogue, Number sequences, Matrix coverage, Health jobs, Outbound log on StandardTable. Spec `docs/plans/2026-11-29-table-batch-6.md`.

@@ -10,6 +10,7 @@ import {
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 
 type Dlg =
@@ -57,6 +58,12 @@ export function OutboundSettings() {
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   const hasRecordKind = events.some((e) => e.startsWith("record_"));
   const toggle = (e: string) => setEvents((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
+  const logCols: StdCol<NonNullable<typeof dq.data>['items'][number]>[] = [
+    { id: 'when', label: t("outbound.log_when"), w: 170, card: 'line', cell: (r) => <span className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</span>, text: (r) => r.created_at },
+    { id: 'dest', label: t("outbound.log_dest"), w: 220, card: 'title', cell: (r) => r.destination, text: (r) => r.destination },
+    { id: 'event', label: t("outbound.log_event"), w: 180, groupable: true, cell: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }), text: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }) },
+    { id: 'status', label: t("outbound.log_status"), w: 240, card: 'status', groupable: true, cell: (r) => `${t(`outbound.status_${r.status}`)}${r.last_error ? ` (${r.last_error})` : ""}`, text: (r) => t(`outbound.status_${r.status}`) },
+  ];
   return (
     <div className="space-y-4" data-testid="outbound-settings">
       {/* N-063 (first part): messenger channels today go through a webhook destination of the owner's own gateway; no provider key lives in the app. */}
@@ -127,29 +134,7 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <table className="w-full text-xs" data-testid="outbound-log">
-          <thead>
-            <tr className="text-start">
-              <th className="text-start">{t("outbound.log_when")}</th>
-              <th className="text-start">{t("outbound.log_dest")}</th>
-              <th className="text-start">{t("outbound.log_event")}</th>
-              <th className="text-start">{t("outbound.log_status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(dq.data?.items ?? []).map((r) => (
-              <tr key={r.id}>
-                <td className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</td>
-                <td>{r.destination}</td>
-                <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
-                <td>
-                  {t(`outbound.status_${r.status}`)}
-                  {r.last_error ? ` (${r.last_error})` : ""}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div data-testid="outbound-log"><StandardTable screen="outbound-log" testid="outbound-log-tbl" cols={logCols} rows={dq.data?.items ?? []} rowId={(r) => String(r.id)} noun="items" empty="-" exportName="outbound-log" /></div>
       </fieldset>
 
       {dlg?.t === "enabled" && (

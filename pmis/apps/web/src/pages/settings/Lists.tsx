@@ -16,6 +16,7 @@ import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { fieldErrors } from "@/lib/fields";
 
 const split = (s: string) =>
@@ -100,6 +101,25 @@ export function Lists() {
       ? (all.find((x) => x.code === c.parent_catalogue) ?? null)
       : null;
 
+  const usedBy = (c: { used_by: { register_key: string; field_code: string; column?: string | null }[] }) =>
+    c.used_by.map((u) => `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`).join(", ") || "-";
+  type Cat = (typeof items)[number];
+  const catCols: StdCol<Cat>[] = [
+    { id: 'code', label: t("lists.code"), w: 180, card: 'title', cell: (c) => <span className="mono">{c.code}</span>, text: (c) => c.code },
+    { id: 'name', label: t("lists.name"), w: 220, card: 'line', cell: (c) => nameOf(c, lang), text: (c) => nameOf(c, lang) },
+    { id: 'status', label: t("lists.status"), w: 320, card: 'status', groupable: true, cell: (c) => (
+      <>
+        <span className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`} data-testid={`lists-status-${c.code}`}>{t(`lists.status_${c.status}`)}</span>
+        {c.critical && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`lists-critical-${c.code}`}>{t("lists.critical")}</span>}
+        {c.allow_other && <span className="chip ms-1 bg-card2">{t("lists.allow_other")}</span>}
+        {(c.value_type ?? "text") !== "text" && <span className="chip ms-1 bg-card2" data-testid={`lists-type-${c.code}`}>{t(`lists.type_${c.value_type}`)}</span>}
+        {c.multi_select && <span className="chip ms-1 bg-card2">{t("lists.multi_select")}</span>}
+        {c.parent_catalogue && <span className="chip ms-1 bg-card2" data-testid={`lists-parent-${c.code}`}>{t("lists.depends_on", { code: c.parent_catalogue })}</span>}
+        {!c.is_active && <span className="chip ms-1 bg-lockBg text-lockInk">{t("lists.inactive")}</span>}
+      </>), text: (c) => t(`lists.status_${c.status}`) },
+    { id: 'values', label: t("lists.values"), w: 90, num: (c) => c.values.filter((v) => v.is_active).length, cell: (c) => <span className="mono">{c.values.filter((v) => v.is_active).length}</span>, text: (c) => String(c.values.filter((v) => v.is_active).length) },
+    { id: 'used', label: t("lists.used_by"), w: 280, cell: (c) => <span className="text-mute">{usedBy(c)}</span>, text: (c) => usedBy(c) },
+  ];
   return (
     <section className="space-y-3" data-testid="page-lists">
       <div className="card space-y-3 p-4">
@@ -126,88 +146,7 @@ export function Lists() {
         </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="lists-table">
-            <thead className="text-mute">
-              <tr>
-                <th className="p-2 text-start">{t("lists.code")}</th>
-                <th className="p-2 text-start">{t("lists.name")}</th>
-                <th className="p-2 text-start">{t("lists.status")}</th>
-                <th className="p-2 text-end">{t("lists.values")}</th>
-                <th className="p-2 text-start">{t("lists.used_by")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((c) => (
-                <tr
-                  key={c.code}
-                  className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
-                  data-testid={`lists-row-${c.code}`}
-                  onClick={() => setSel(c.code)}
-                >
-                  <td className="p-2 mono">{c.code}</td>
-                  <td className="p-2">{nameOf(c, lang)}</td>
-                  <td className="p-2">
-                    <span
-                      className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                      data-testid={`lists-status-${c.code}`}
-                    >
-                      {t(`lists.status_${c.status}`)}
-                    </span>
-                    {c.critical && (
-                      <span
-                        className="chip ms-1 bg-lateBg text-lateInk"
-                        data-testid={`lists-critical-${c.code}`}
-                      >
-                        {t("lists.critical")}
-                      </span>
-                    )}
-                    {c.allow_other && (
-                      <span className="chip ms-1 bg-card2">
-                        {t("lists.allow_other")}
-                      </span>
-                    )}
-                    {(c.value_type ?? "text") !== "text" && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-type-${c.code}`}
-                      >
-                        {t(`lists.type_${c.value_type}`)}
-                      </span>
-                    )}
-                    {c.multi_select && (
-                      <span className="chip ms-1 bg-card2">
-                        {t("lists.multi_select")}
-                      </span>
-                    )}
-                    {c.parent_catalogue && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-parent-${c.code}`}
-                      >
-                        {t("lists.depends_on", { code: c.parent_catalogue })}
-                      </span>
-                    )}
-                    {!c.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
-                        {t("lists.inactive")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-2 text-end mono">
-                    {c.values.filter((v) => v.is_active).length}
-                  </td>
-                  <td className="p-2 text-mute">
-                    {c.used_by
-                      .map(
-                        (u) =>
-                          `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`,
-                      )
-                      .join(", ") || "-"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StandardTable screen="lists-catalogues" testid="lists-tbl" cols={catCols} rows={items} rowId={(c) => c.code} rowTestId={(c) => `lists-row-${c.code}`} onOpen={(c) => setSel(c.code)} activeId={sel ?? undefined} noun="items" empty={t("lists.none", { defaultValue: "-" })} exportName="lists" />
         </div>
       </div>
 
