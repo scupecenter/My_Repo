@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.881 (2026-11-29): favourite UI profile (migration 0881). New GET, POST /ui-profiles, PATCH /ui-profiles/{id}, POST /ui-profiles/{id}/archive (the caller's own, hidden never deleted) and GET, PUT /settings/ui-profile-default (System Admin writes, with a reason, a step-up and If-Match; audited ui_profile_default_update). Additive; it changes no data, mail or permission.
     - 0.15.876 (2026-11-29): admin default of the comfort switches (migration 0876). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
@@ -12818,6 +12819,127 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingMode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /ui-profiles:
+    get:
+      tags: [settings]
+      operationId: listUiProfiles
+      summary: The caller's own UI profiles (0.15.881)
+      responses:
+        '200':
+          description: Active profiles, the favourite first, then by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UiProfile'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: saveUiProfile
+      summary: Save the display choices as a named profile (0.15.881)
+      description: At most 20 active profiles per person; names are unique per person among the active ones (409 `duplicate`). `favourite` makes it the only favourite.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UiProfileInput'}
+      responses:
+        '201':
+          description: The profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ui-profiles/{id}:
+    patch:
+      tags: [settings]
+      operationId: updateUiProfile
+      summary: Rename a profile, replace its choices or make it the favourite (0.15.881)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UiProfilePatch'}
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ui-profiles/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveUiProfile
+      summary: Delete a profile from the list (0.15.881)
+      description: Stays stored and drops out of the list. Never removed from the database.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The hidden profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/ui-profile-default:
+    get:
+      tags: [settings]
+      operationId: getUiProfileDefault
+      summary: The admin default of the display choices a device has not set (0.15.881)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. It is empty until an admin sets something.
+      x-db-path: ui_profile_default_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProfileDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setUiProfileDefault
+      summary: Set the admin default profile (System Admin, reason, step-up, If-Match, audited) (0.15.881)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        `values` replaces the default: send every choice that should have a default (celebrate, swipe, nav_icons, nav_auto, motion, site_layout); a choice left out has none.
+        The six comfort switches have their own default (`/settings/comfort-defaults`). 422 for an unknown choice or a wrong value. Saving what is already in force is 409 `invalid_transition`.
+        Audited `ui_profile_default_update` with the value before and after. The default only fills choices a device has not set; a person's own choice and favourite profile win.
+      x-step-up: true
+      x-db-path: admin_set_ui_profile_default
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UiProfileDefaultInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProfileDefault'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -30133,6 +30255,77 @@ components:
             on: { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
+    UiProfileValues:
+      type: object
+      description: The display choices a profile holds. A key left out is not part of the profile.
+      additionalProperties: false
+      properties:
+        copy_link: { type: boolean }
+        skip_link: { type: boolean }
+        peek_keys: { type: boolean }
+        filter_folders: { type: boolean }
+        table_options: { type: boolean }
+        remember_scroll: { type: boolean }
+        celebrate: { type: boolean }
+        swipe: { type: boolean }
+        nav_icons: { type: boolean }
+        nav_auto: { type: boolean }
+        motion: { type: string, enum: [auto, reduced] }
+        site_layout: { type: string, enum: [list, row, timeline] }
+    UiProfileDefaultValues:
+      type: object
+      description: The choices an admin may set a default for (the six comfort switches have their own default).
+      additionalProperties: false
+      properties:
+        celebrate: { type: boolean }
+        swipe: { type: boolean }
+        nav_icons: { type: boolean }
+        nav_auto: { type: boolean }
+        motion: { type: string, enum: [auto, reduced] }
+        site_layout: { type: string, enum: [list, row, timeline] }
+    UiProfile:
+      type: object
+      description: '0.15.881. One of the caller''s own display profiles (migration 0881).'
+      required: [id, name, values, favourite, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        values: { $ref: '#/components/schemas/UiProfileValues' }
+        favourite: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    UiProfileInput:
+      type: object
+      required: [name, values]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        values: { $ref: '#/components/schemas/UiProfileValues' }
+        favourite: { type: boolean }
+    UiProfilePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        values: { $ref: '#/components/schemas/UiProfileValues' }
+        favourite: { type: boolean }
+    UiProfileDefault:
+      type: object
+      description: '0.15.881. The admin default of the display choices a device has not set (setting `ui.profile_default`, migration 0881).'
+      required: [values, version, can_edit]
+      properties:
+        values: { $ref: '#/components/schemas/UiProfileDefaultValues' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    UiProfileDefaultInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [values]
+          properties:
+            values: { $ref: '#/components/schemas/UiProfileDefaultValues' }
     ComfortDefaults:
       type: object
       description: '0.15.876. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 0876).'

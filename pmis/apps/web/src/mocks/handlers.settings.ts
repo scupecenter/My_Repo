@@ -10,6 +10,7 @@ import { NAV_SIDE } from '@/lib/navLayout';
 import { accountKeyOf, cred, db, identity, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
+import { validValues } from './handlers.uiProfiles';
 import { guard, page, problem, stepUp } from './handlers';
 import { byId, uid } from './ids';
 import type { TableDisplaySetting } from '@/api/display';
@@ -301,6 +302,10 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
 /** 0.15.876: the admin default of the comfort switches, in memory, all on. */
 const comfort: { values: Record<string, boolean>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { values: { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true }, version: 1, updated_at: null, updated_by: null };
+/** 0.15.881: the admin default of the display choices a device has not set, in memory, empty. */
+const profDef: { values: Record<string, boolean | string>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { values: {}, version: 1, updated_at: null, updated_by: null };
+const profDefView = () => ({ ...profDef, can_edit: isAdmin() });
 const comfortView = () => ({ ...comfort, can_edit: isAdmin() });
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
@@ -1320,6 +1325,24 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.312: operational limits
+  http.get(`${B}/settings/ui-profile-default`, () => { const g = guard(); if (g) return g; const j = profDefView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/ui-profile-default`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ values?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['values', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!validValues(b.values, false)) errs.push({ path: '/values', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, profDef.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const next = b.values as Record<string, boolean | string>;
+    if (JSON.stringify(next) === JSON.stringify(profDef.values)) return problem(409, 'invalid_transition', 'This is already the default profile in force.');
+    const v = viewer()!;
+    Object.assign(profDef, { values: next, version: profDef.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = profDefView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/comfort-defaults`, () => { const g = guard(); if (g) return g; const j = comfortView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comfort-defaults`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

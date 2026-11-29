@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { ComfortDefaultsCard, DisplayExtrasCard } from '@/components/DisplayExtrasCard';
+import { UiProfileDefaultCard, UiProfilesCard } from '@/components/UiProfileCards';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
@@ -136,6 +137,8 @@ export function InterfaceSettings() {
       <HomeScreenCard />
       <ComfortDefaultsCard />
       <DisplayExtrasCard />
+      <UiProfilesCard />
+      <UiProfileDefaultCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
