@@ -23,3 +23,10 @@ describe('DS-4 stage 1 primitives', () => {
     warn.mockRestore();
   });
 });
+
+describe('DS-1 page chrome', () => {
+  it('the toolbar carries the one-size class', () => {
+    render(<Toolbar label="x"><Button>a</Button></Toolbar>);
+    expect(screen.getByRole('toolbar')).toHaveClass('toolbar-one-size');
+  });
+});

@@ -8,7 +8,7 @@ export function Toolbar({ label, end, className = '', children, ...rest }: Omit<
     if (primaries > 1) console.warn(`Toolbar "${label}" holds ${primaries} primary buttons; keep one.`);
   }
   return (
-    <div role="toolbar" aria-label={label} className={['flex flex-wrap items-center gap-2', className].filter(Boolean).join(' ')} {...rest}>
+    <div role="toolbar" aria-label={label} className={['toolbar-one-size flex flex-wrap items-center gap-2', className].filter(Boolean).join(' ')} {...rest}>
       {children}
       {end && <div className="ms-auto flex items-center gap-2">{end}</div>}
     </div>

@@ -22,7 +22,7 @@ export function PageHeader({ title, subtitle, context, testid, settings }: { tit
 /** Toolbar (plan T1/T3/T5), fixed order: filters › active-filter count › count › primary action › secondary tools. Page, row and global actions stay in separate groups. */
 export function Toolbar({ filters, activeFilters = 0, count, primary, tools, activeLabel, settings }: { settings?: ScreenKey; filters?: ReactNode; activeFilters?: number; count?: ReactNode; tools?: ReactNode; primary?: ReactNode; activeLabel?: string }) {
   return (
-    <div role="toolbar" className="mb-3 flex flex-wrap items-center gap-2">
+    <div role="toolbar" className="toolbar-one-size mb-3 flex flex-wrap items-center gap-2">
       {filters}
       {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{activeLabel ?? ''} {activeFilters}</span>}
       <span className="ms-auto flex flex-wrap items-center gap-2">
