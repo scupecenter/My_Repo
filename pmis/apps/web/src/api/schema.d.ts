@@ -8575,6 +8575,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/site-linked/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records of a site per register, with the records they point to (0.15.511)
+         * @description 0.15.511 (D60, phase 3). For every enabled register: the count of the current records of the site the caller can see (register view and region rule), the latest ten with the records they point to through the declared links, and `linked` (false = no link is declared for the register yet). Read only.
+         */
+        get: operations["getSiteLinkedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -21093,7 +21113,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task";
+            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk";
             required?: boolean;
             list?: components["schemas"]["ListRef"];
             options?: {
@@ -21132,6 +21152,14 @@ export interface components {
             };
             /** @description id -> task code. */
             tasks?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.883. id -> issue title (the action items of a meeting can name an issue). */
+            issues?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.883. id -> risk code (the action items of a meeting can name a risk). */
+            risks?: {
                 [key: string]: string;
             };
         };
@@ -42451,6 +42479,42 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["WarehouseOrderOption"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteLinkedRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registers with records at the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            name_en: string;
+                            name_ar?: string | null;
+                            count: number;
+                            linked: boolean;
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
                     };
                 };
             };
