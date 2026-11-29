@@ -1109,13 +1109,18 @@ export function Dashboard() {
         sub={
           m ? (
             <>
-              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}{" "}
-              ·{" "}
-              <span
-                className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
-              >
-                {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
-              </span>
+              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m.plan ?? 0) > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span
+                    className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
+                  >
+                    {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
+                  </span>
+                </>
+              )}
             </>
           ) : undefined
         }
@@ -1487,7 +1492,7 @@ export function Dashboard() {
         />
       )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty")} />
+        <EmptyState title={t("dash.empty_no_sites")} />
       )}
 
       {!d ? (
@@ -1793,19 +1798,24 @@ export function Dashboard() {
                             {t("dash.pipeline.done_of", {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
-                            })}{" "}
-                            ·{" "}
-                            <span
-                              className={
-                                (d.headline.on_air.vs_plan ?? 0) < 0
-                                  ? "font-semibold text-lateInk"
-                                  : ""
-                              }
-                            >
-                              {t("dash.kpi.vs_plan", {
-                                n: signed(d.headline.on_air.vs_plan ?? 0),
-                              })}
-                            </span>
+                            })}
+                            {(d.headline.on_air.plan ?? 0) > 0 && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <span
+                                  className={
+                                    (d.headline.on_air.vs_plan ?? 0) < 0
+                                      ? "font-semibold text-lateInk"
+                                      : ""
+                                  }
+                                >
+                                  {t("dash.kpi.vs_plan", {
+                                    n: signed(d.headline.on_air.vs_plan ?? 0),
+                                  })}
+                                </span>
+                              </>
+                            )}
                           </>
                         }
                       />

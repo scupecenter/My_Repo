@@ -3477,6 +3477,7 @@
   },
   "dash": {
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
+    "empty_no_sites": "No sites yet.",
     "charts": {
       "treemap_title": "Sites by region and status",
       "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
@@ -5642,6 +5643,7 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
+  "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
@@ -7902,6 +7904,7 @@
     "defaults": "Columns of the owner sheet"
   },
   "lib": {
+    "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
     "forms_title": "Forms",
     "forms_sub": "Every approved document form. Pick a form and a site to see it filled, then download or print it.",
     "archive_title": "Archive",
@@ -8666,7 +8669,17 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
-    "copied": "Row copied"
+    "copied": "Row copied",
+    "copy_link": "Copy link",
+    "link_copied": "Link copied",
+    "copy_value": "Copy value",
+    "value_copied": "Value copied",
+    "act_edit": "Edit",
+    "act_assign": "Assign",
+    "act_status": "Change status",
+    "act_duplicate": "Duplicate",
+    "act_delete": "Delete",
+    "confirm_delete": "Confirm delete"
   },
   "records": {
     "pin": "Pin",
