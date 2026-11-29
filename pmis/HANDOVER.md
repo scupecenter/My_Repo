@@ -142,6 +142,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Board extras: fold a column, column totals, quick add (N-085) | `apps/web/src/components/Board.tsx` | Settings > Screens > Interface (section `board`): a person can fold a column (kept on the device, on by default); the total of the first listed number field in each column header (off); a + in the column header that opens a new record with that status, for a list field (off). Migration 0844 (mirror `db/sql/844_board_extras.sql`). No cover image on cards. |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
