@@ -183,6 +183,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
+  // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
+  ['get', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links/:id/revoke'],
+  ['get', '/dashboard/shared/:token'],
   // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
   ['get', '/dashboard/export'],
@@ -575,6 +580,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
@@ -771,6 +777,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/overrides'],
   ['post', '/overrides/:override_id/revert'],
   ['get', '/me/tasks'],
+  ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
