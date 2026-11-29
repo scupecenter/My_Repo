@@ -63,9 +63,9 @@ export function ReportCenter() {
     URL.revokeObjectURL(a.href);
   };
   const [pdfErr, setPdfErr] = useState(false);
-  const pdf = async () => {
+  const pdf = async (fmt: 'pdf' | 'xlsx' | 'docx' | 'png' = 'pdf') => {
     setPdfErr(false);
-    try { await postDownload(`/reports/${key}/pdf`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { setPdfErr(true); }
+    try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { setPdfErr(true); }
   };
   const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
   const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
@@ -116,6 +116,11 @@ export function ReportCenter() {
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.pdf_hint')}>
                 {allowed.includes('pdf') && <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>}
               </Tip>
+              {(['xlsx', 'docx', 'png'] as const).map((f) => allowed.includes(f === 'xlsx' ? 'csv' : 'pdf') && (
+                <Tip key={f} text={gate.exportLocked ? gate.note(true) : t(`reportCenter.${f}_hint`)}>
+                  <button type="button" className="btn" data-testid={`rc-${f}`} aria-label={t(`reportCenter.${f}`)} disabled={gate.exportLocked} onClick={() => void pdf(f)}><FileText size={16} />{t(`reportCenter.${f}`)}</button>
+                </Tip>
+              ))}
               <Tip text={t('reportCenter.send_hint')}>
                 {allowed.includes('email') && <button type="button" className="btn" data-testid="rc-send-open" aria-label={t('reportCenter.send')} disabled={!!snap} onClick={() => { setSentOk(false); setSending(true); }}><Mail size={16} />{t('reportCenter.send')}</button>}
               </Tip>

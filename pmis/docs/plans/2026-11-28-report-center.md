@@ -63,3 +63,6 @@ Additive migrations only; no permission widened; a report never shows more than 
 
 ## Drill-down (R5, contract 0.15.605, no migration)
 `ReportRun.register` (optional) names the register the rows come from. Each row already carries `id`; in the table view the first cell links to `/registers/{register}/records/{id}`. The ranking report has no register, so it has no links. The record page applies its own grants, so nothing is widened.
+
+## Formats (R7, contract 0.15.606, no migration)
+`POST /reports/{key}/xlsx` gives an Excel workbook (sheets Rows and Groups, text cells that start with a formula sign written as text), `/docx` a Word document (HTML that Word opens, same content as the PDF), `/png` a PNG picture from the PDF engine (503 without it). Each runs the report like `/run`, follows the format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock. The settings list of formats is unchanged. The web page shows Excel, Word and Picture buttons beside PDF, hidden by the same settings and disabled by the same lock.

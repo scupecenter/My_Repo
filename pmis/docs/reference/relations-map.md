@@ -225,3 +225,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Report Center drill-down.** No new relation; a report row (`id`) opens its register record at `/registers/{register}/records/{id}`, `register` comes from the report definition. The record page applies its own grants.
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+
+**Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.

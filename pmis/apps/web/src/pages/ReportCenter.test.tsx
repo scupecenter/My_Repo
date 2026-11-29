@@ -22,6 +22,9 @@ describe('Report Center', () => {
     expect(screen.getByTestId('rc-table')).toBeInTheDocument();
     expect(screen.getByTestId('rc-download')).toHaveAttribute('aria-label', 'Download');
     expect(screen.getByTestId('rc-pdf')).toHaveAttribute('aria-label', 'PDF');
+    expect(screen.getByTestId('rc-xlsx')).toHaveAttribute('aria-label', 'Excel');
+    expect(screen.getByTestId('rc-docx')).toHaveAttribute('aria-label', 'Word');
+    expect(screen.getByTestId('rc-png')).toHaveAttribute('aria-label', 'Picture');
     expect(screen.getByTestId('rc-print')).toBeInTheDocument();
   });
 

@@ -5,7 +5,8 @@ import { etagHeader } from '../common/etag';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
-import { reportHtml } from './report-html';
+import { reportHtml, reportWordDoc } from './report-html';
+import { reportXlsx } from './report-xlsx';
 import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService } from './reports.service';
 
@@ -81,6 +82,42 @@ export class ReportsController {
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(buf);
+  }
+  /** The report as an Excel workbook (rows sheet and groups sheet). Follows the csv format setting. A file out of the system, so the export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/xlsx')
+  async xlsxOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('csv');
+    const run = await this.svc.run(auth, key, body);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.xlsx"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(await reportXlsx(run));
+  }
+
+  /** The report as a Word document. Follows the pdf format setting. Export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/docx')
+  async docOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('pdf');
+    const run = await this.svc.run(auth, key, body);
+    res.setHeader('Content-Type', 'application/msword');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.doc"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(Buffer.from(reportWordDoc(run, await this.svc.logoDataUri(run)), 'utf8'));
+  }
+
+  /** The report as a PNG picture made by the PDF engine. Follows the pdf format setting. Export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/png')
+  async pngOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('pdf');
+    const run = await this.svc.run(auth, key, body);
+    const buf = await this.pdf.renderPng(reportHtml(run, await this.svc.logoDataUri(run)), { title: run.title_en, height: 600 + run.rows.length * 22 });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.png"`);
     res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(buf);
   }

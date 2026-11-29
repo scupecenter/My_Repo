@@ -18,3 +18,9 @@ export function reportHtml(run: ReportRun, logo?: string | null): string {
     + `<p>${escapeHtml(filters)}<br>As of / كما في: ${escapeHtml(run.as_of)}${run.truncated ? ` | first ${run.rows.length} rows only` : ''}</p>`
     + `${groups}<h2 style="font-size:13px;margin-top:14px">Rows / الصفوف (${run.rows.length})</h2>${rows}`;
 }
+
+/** The report as a Word document: an HTML file that Word opens (`.doc`), with the same content as the PDF. No library is added. */
+export function reportWordDoc(run: ReportRun, logo?: string | null): string {
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">`
+    + `<title>${escapeHtml(run.title_en)}</title><style>@page { size: A4 landscape; margin: 14mm 12mm } body { font-family: Calibri, Arial, sans-serif; font-size: 10pt } table { border-collapse: collapse; width: 100% } th, td { border: 1px solid #bbb; padding: 3px 5px } th { background: #eee }</style></head><body>${reportHtml(run, logo)}</body></html>`;
+}
