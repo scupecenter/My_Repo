@@ -1,4 +1,4 @@
--- 0872: guest access, part of the security section (section 3 of the PM-platforms proposal; owner approval "implement fully" 2026-11-28).
+-- 0872: guest access, part of the security section.
 --
 -- WHY. A System Admin sometimes needs to let an outside person (a client, an auditor, a visiting manager) look at chosen parts of the project for a limited
 -- time, without giving them an employee account. A guest is a local account that can only VIEW the regions and modules the admin chose, never writes, never
