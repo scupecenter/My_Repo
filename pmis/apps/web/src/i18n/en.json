@@ -3476,6 +3476,7 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "empty_no_sites": "No sites yet.",
     "charts": {
       "treemap_title": "Sites by region and status",
       "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
