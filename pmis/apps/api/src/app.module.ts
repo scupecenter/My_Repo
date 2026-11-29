@@ -267,7 +267,6 @@ import { CompanyOnboardingService } from './contractors/company-onboarding.servi
 import { CompanyRecordsController } from './contractors/company-records.controller';
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
-      SiteHealthController, // 0.15.591 (own line)
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
@@ -301,6 +300,7 @@ TrainingModeController, DashboardController, DashboardSettingsController, Dashbo
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      SiteHealthController, // 0.15.591 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
