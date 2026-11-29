@@ -3228,6 +3228,24 @@
     "col_rows": "Rows",
     "col_expires": "Download until"
   },
+  "wizard": {
+    "title": "Smart import",
+    "subtitle": "One place to walk an import: upload, names, fix, approve. Each step opens the screen that does the work.",
+    "step1": "Upload",
+    "step2": "Names",
+    "step3": "Check and fix",
+    "step4": "Sent for approval",
+    "step1_note": "Pick the approved template and upload the filled file. The same checks as the Templates page apply.",
+    "step2_note": "Names a file wrote for a site, a contractor or a person wait here for a decision. Nothing is linked by itself.",
+    "step3_note": "Your uploads that were not sent. Open one to fix refused rows, approve the valid rows or download the error report.",
+    "step4_note": "Uploads sent into the approval flow.",
+    "template": "Template",
+    "choose": "Choose a template",
+    "upload": "Upload a file",
+    "open_names": "Open the review queue",
+    "none_open": "No upload is waiting.",
+    "none_sent": "Nothing is waiting for approval."
+  },
   "tpl": {
     "tab_templates": "Templates and uploads",
     "tab_exports": "Exports",
