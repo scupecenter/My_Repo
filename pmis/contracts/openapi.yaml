@@ -9751,7 +9751,7 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/company-status-policy:
     get:
-      tags: [Settings]
+      tags: [settings]
       operationId: getCompanyStatusPolicy
       summary: What a Suspended or Blacklisted company does on new orders (0.15.880)
       description: Q294 (migration 0880). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate. ETag carries the version.
@@ -9763,7 +9763,7 @@ paths:
               schema: {$ref: '#/components/schemas/CompanyStatusPolicy'}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
-      tags: [Settings]
+      tags: [settings]
       operationId: setCompanyStatusPolicy
       summary: Choose block or warn for a Suspended or Blacklisted company (0.15.880)
       description: Q294 (migration 0880). System Admin, or a delegate of `settings` edit for all regions. A reason and If-Match are required; the change is audited and applies at once to the companies that already have the status.
