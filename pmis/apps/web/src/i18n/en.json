@@ -3591,6 +3591,7 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
+      "no_rows": "No matching records.",
       "hint": {
         "count": "Records matching the filter.",
         "share": "Matching records as a percentage of all the records you can see.",
@@ -6018,7 +6019,8 @@
       "share": "Number: share of all records",
       "avg_days": "Number: average days between two dates",
       "by_state_bar": "Bar chart: records by state",
-      "by_state_donut": "Donut chart: records by state"
+      "by_state_donut": "Donut chart: records by state",
+      "latest_list": "List: the latest matching records"
     },
     "view_label": "Fill the filter from a saved view",
     "view_hint": "Copies the filter of one of your saved views of this register into the widget. The widget keeps its own copy.",
@@ -6050,6 +6052,7 @@
     "chart_none": "Number only",
     "chart_bar": "Bars by state",
     "chart_donut": "Donut by state",
+    "chart_list": "List of the latest records",
     "date_from": "From date",
     "date_to": "To date"
   },
