@@ -50,10 +50,14 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | HLC record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
 | Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
+| Dashboard card tools | Site Master list (`/sites?dashboard_status=`), the card's own figures | derived link; notes are local (`pmis.dash.card_notes`) | click a part of the status chart to open the matching sites; per-card note and one-card PDF | notes chosen, kept in this browser only |
 | Dashboard period compare | The same dashboard read for an earlier reference date (`GET /dashboard?ref_date`) | derived, URL param `cmp` (week or month) | change chips beside progress and the status counts | derived, nothing stored |
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
+| Register records | Tasks (`task_instances`) | register link (`register_records.task_id`, 0019) | rows of `register_task_sources`, editable in Settings (0770) | the task takes the record's date at final approval; open tasks only |
+| Company onboarding statuses | Contractor company (`external_parties`) and onboarding items (`company_onboarding_items`, Settings) | foreign key (0746) | `party_id`, `item_code` | chosen; approver and date recorded; "applies to" company types seeded empty |
+| Company templates (contacts, documents, checklist) | Contractor company, contacts, documents, statuses | template import and export | TPL-COMPANY-CONTACTS, -DOCUMENTS, -ONBOARDING | filled by the template; a refused row refuses the file |
 | Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
 | Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
@@ -200,6 +204,7 @@ JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
 
+**Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
@@ -208,6 +213,10 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Row keys and peek (N-071).** `components/RowActions.tsx` adds Enter, X, E, N and Space on a focused grid row and a hover/Space peek card (`rowPeek` in `lib/rowNav.ts`). It only clicks controls the row already has, so permissions do not change. It is gated by the per-device switch `peek_keys` in `lib/uiExtras.ts` (Settings, interface extras); J / K and the context menu are untouched. No API, no migration. Spec `docs/spec/row-keys-peek.md`.
 
 Access requests: `access_requests` rows are written and read only by three database doors; the decision is recorded after the grant is made through the profile PUT; the requester and the System Admins are told through `notifications` (N-045 option B).
+**Table sort and pin options (N-083).** The Site Master grid (`SiteMasterGrid.tsx`, `lib/multiSort.ts`) gets Then-sort (up to four keys) in the column menu and pinned rows (`data-pinnable`, `data-pin-code`), and `RowActions.tsx` adds Pin / Unpin in the row menu and Arrow Up / Down row movement. The pins live in the open grid only. All of it sits behind the per-device switch `table_options` in `lib/uiExtras.ts`. No API, no migration. Spec `docs/spec/table-multisort-pin.md`.
+**Related-record filters, recent filters and view folders (N-089).** `FilterCatalogService` (`views/filter-catalog.service.ts`) adds a "Related records" group of number fields for sites (counts over `register_records` by `site_id`, read inside the caller's row-level security). `SavedViews.tsx` keeps the last 6 filter states per screen in the browser and a folder name per view (`_folder` in the view's filters, `lib/viewFolders.ts`). The folder picker and recent list sit behind the per-device switch `filter_folders` in `lib/uiExtras.ts`. No migration, no contract change. Spec `docs/spec/filters-related-folders.md`.
+
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
 
+2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.

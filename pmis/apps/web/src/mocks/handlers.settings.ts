@@ -295,6 +295,10 @@ const opsView = () => ({
   items: OPS_CATALOGUE.map((c) => ({ ...c, value: opsLimits.stored[c.key] ?? c.default, is_default: !(c.key in opsLimits.stored) })),
   updated_at: opsLimits.updated_at, updated_by: opsLimits.updated_by, version: opsLimits.version, can_edit: isAdmin(),
 });
+/** 0.15.829: the training mode banner, in memory, off by default. */
+const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
+const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -324,6 +328,7 @@ const finReaders: { enabled: boolean; role_codes: string[]; version: number; upd
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
+const CARD_FIELDS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar'] as const;
 const loginPageView = () => ({ ...loginPage(), server_version: '0.15.97', can_edit: isAdmin() });
 const NL = () => (C().navLayout ??= initCfg().navLayout);
 const navView = () => {
@@ -994,7 +999,7 @@ export const settingsHandlers = [
   http.put(`${B}/settings/login-page`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ announcement_en?: unknown; announcement_ar?: unknown; announcement_kind?: unknown; animation?: unknown; default_locale?: unknown; support_links?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['announcement_en', 'announcement_ar', 'announcement_kind', 'animation', 'default_locale', 'support_links', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['announcement_en', 'announcement_ar', 'announcement_kind', 'animation', 'default_locale', 'support_links', 'reason', ...CARD_FIELDS].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.announcement_en !== 'string' || b.announcement_en.trim().length > 280) errs.push({ path: '/announcement_en', code: 'invalid' });
     if (typeof b.announcement_ar !== 'string' || b.announcement_ar.trim().length > 280) errs.push({ path: '/announcement_ar', code: 'invalid' });
     if (b.announcement_kind !== 'info' && b.announcement_kind !== 'maintenance') errs.push({ path: '/announcement_kind', code: 'invalid' });
@@ -1008,6 +1013,8 @@ export const settingsHandlers = [
       typeof (l as { url?: unknown }).url === 'string' && /^(https?:\/\/|mailto:)/i.test((l as { url: string }).url.trim()) && (l as { url: string }).url.trim().length <= 300;
     if (!links || links.length > 5 || !links.every(linkOk)) errs.push({ path: '/support_links', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    for (const k of ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help']) if (k in b && typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'invalid' });
+    for (const [k, max] of [['welcome_title_en', 80], ['welcome_title_ar', 80], ['welcome_subtitle_en', 160], ['welcome_subtitle_ar', 160]] as const) if (k in b && (typeof b[k] !== 'string' || (b[k] as string).trim().length > max)) errs.push({ path: `/${k}`, code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, loginPage().version); if (p) return p;
@@ -1017,9 +1024,10 @@ export const settingsHandlers = [
       announcement_kind: b.announcement_kind as 'info' | 'maintenance', animation: b.animation as boolean,
       default_locale: b.default_locale as 'en' | 'ar' | null,
       support_links: (links ?? []).map((l) => ({ label_en: l.label_en.trim(), label_ar: l.label_ar.trim(), url: l.url.trim() })),
+      ...Object.fromEntries(CARD_FIELDS.map((k) => [k, k in b ? (typeof b[k] === 'string' ? (b[k] as string).trim() : b[k]) : loginPage()[k]])),
     };
     const cur = loginPage();
-    if (JSON.stringify(nxt) === JSON.stringify({ announcement_en: cur.announcement_en, announcement_ar: cur.announcement_ar, announcement_kind: cur.announcement_kind, animation: cur.animation, default_locale: cur.default_locale, support_links: cur.support_links }))
+    if (JSON.stringify(nxt) === JSON.stringify({ announcement_en: cur.announcement_en, announcement_ar: cur.announcement_ar, announcement_kind: cur.announcement_kind, animation: cur.animation, default_locale: cur.default_locale, support_links: cur.support_links, ...Object.fromEntries(CARD_FIELDS.map((k) => [k, cur[k]])) }))
       return problem(409, 'invalid_transition', 'These are already the login page settings.');
     const v = viewer()!;
     Object.assign(cur, { ...nxt, version: cur.version + 1, updated_at: new Date().toISOString(),
@@ -1308,6 +1316,25 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.312: operational limits
+  http.get(`${B}/settings/training-mode`, () => { const g = guard(); if (g) return g; const j = trainingView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/training-mode`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ on?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['on', 'text_en', 'text_ar', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.on !== 'boolean') errs.push({ path: '/on', code: 'required' });
+    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'too_long' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, training.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const en = String(b.text_en ?? '').trim(), ar = String(b.text_ar ?? '').trim();
+    if (training.on === b.on && training.text_en === en && training.text_ar === ar) return problem(409, 'invalid_transition', 'This is already the training mode in force.');
+    const v = viewer()!;
+    Object.assign(training, { on: b.on as boolean, text_en: en, text_ar: ar, version: training.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = trainingView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1683,8 +1710,10 @@ export const settingsHandlers = [
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {
-        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        if (o.show_distance !== undefined && typeof o.show_distance !== 'boolean') errs.push({ path: `${path}/show_distance`, code: 'invalid' });
+        if (o.distance_unit !== undefined && o.distance_unit !== 'km' && o.distance_unit !== 'mi') errs.push({ path: `${path}/distance_unit`, code: 'invalid' });
         for (const [k, lo, hi] of [['cache_hours', 1, 168], ['max_queue', 5, 200], ['max_photo_mb', 1, 25], ['sync_seconds', 15, 600]] as const) {
           const n = o[k];
           if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' });
