@@ -22,6 +22,7 @@ import { OutboundSettings } from './OutboundSettings';
 import { useMe } from '@/api/hooks';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
+import { CompanyStatusPolicy } from './CompanyStatusPolicy';
 import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { CompanyOnboardingItems } from './CompanyOnboardingItems';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
@@ -268,7 +269,7 @@ export function SettingsRoutes() {
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
-          <Route path="contractors" element={<><ContractorRules /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /></>} />
+          <Route path="contractors" element={<><ContractorRules /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyStatusPolicy /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />

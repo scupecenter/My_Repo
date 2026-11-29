@@ -264,6 +264,8 @@ import { CompanyOnboardingController } from './contractors/company-onboarding.co
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
 import { CompanyRecordsController } from './contractors/company-records.controller';
 import { CompanyRecordsService } from './contractors/company-records.service';
+import { CompanyStatusPolicyController } from './contractors/company-status-policy.controller';
+import { CompanyStatusPolicyService } from './contractors/company-status-policy.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
@@ -317,7 +319,7 @@ TrainingModeController, DashboardController, DashboardSettingsController, Dashbo
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
-      CompanyRecordsController, CompanyOnboardingController,
+      CompanyRecordsController, CompanyOnboardingController, CompanyStatusPolicyController,
       PresenceController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
@@ -365,7 +367,7 @@ TrainingModeService, DashboardService, DashboardActivityService, DashboardSparkl
       { provide: MailPort, useClass: OutboxMail },
       MasterImportService, MappingService,
       ContractorsService,
-      CompanyRecordsService, CompanyOnboardingService,
+      CompanyRecordsService, CompanyOnboardingService, CompanyStatusPolicyService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620

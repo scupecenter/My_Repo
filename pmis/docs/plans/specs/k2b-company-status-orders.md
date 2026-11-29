@@ -39,3 +39,6 @@ Arabic changelog entry (PR body only): تفاصيل حالة الشركة (ال�
 - Duplicate check: already enforced today as an error on the exact company name (024, 'This company is registered already.'); not rebuilt. Registration number does not exist as a field, so name only (question 2 answered by the data).
 - Order value: `po_value` and `po_currency` (LYD, USD, EUR) are register fields on Procurement, shown by the generic form.
 - Not in this commit: the status history line and the Orders tab totals on `/companies/:id` (that page is #621); the history is already returned by the endpoint. Warehouse PO value display follows.
+
+## Block or warn (Q294 choice, 2026-11-29, migration 0880)
+The block on new orders is a Settings choice (Settings > Contractors > Suspended and blacklisted companies): `block` (default, what the system did before) deactivates the party of a Suspended or Blacklisted company so it is not offered and an order that names it is refused (party_inactive); `warn` keeps the party active so the company stays selectable and the status warning of this spec is shown. Terminated, Inactive, Expired and Closed always deactivate. A change needs a reason, is audited, and applies at once to the companies that already have the status. `GET/PUT /settings/company-status-policy`.

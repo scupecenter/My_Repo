@@ -43,6 +43,7 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+let statusPolicy = { status_block: 'block' as 'warn' | 'block', version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
@@ -1780,6 +1781,17 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ contractor rules and the two reports (0.12.9, P4b: Q142, Q145, Q147, D145b)
+  http.get(`${B}/settings/company-status-policy`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...statusPolicy, can_edit: true, updated_at: '2026-11-29T00:00:00.000Z' }, tag(statusPolicy.version)); }),
+  http.put(`${B}/settings/company-status-policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, statusPolicy.version); if (p) return p;
+    const b = await body<{ reason?: string; status_block: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (b.status_block !== 'warn' && b.status_block !== 'block') return fields({ path: '/status_block', code: 'invalid' });
+    statusPolicy = { status_block: b.status_block, version: statusPolicy.version + 1 };
+    return HttpResponse.json({ ...statusPolicy, can_edit: true, updated_at: '2026-11-29T00:00:00.000Z' }, tag(statusPolicy.version));
+  }),
   http.get(`${B}/settings/contractor-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CR(), tag(CR().version)); }),
   http.put(`${B}/settings/contractor-rules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

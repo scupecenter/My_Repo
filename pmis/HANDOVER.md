@@ -145,6 +145,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
+- Company status policy (Q294, 0880): Settings > Contractors > Suspended and blacklisted companies. `GET/PUT /settings/company-status-policy` (`block` default = today: a Suspended or Blacklisted company is deactivated as a party, not offered and refused on new orders; `warn` keeps it selectable with the K2b warning; reason, If-Match, audited, applies at once to existing companies). `catalog_on_approved()` patched in place; table in `data_reset_plan()` as KEEP.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
