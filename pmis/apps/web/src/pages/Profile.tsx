@@ -98,7 +98,7 @@ function PresenceSection() {
   return (
     <Section id="presence" icon={<Radio size={18} aria-hidden />} title={t('presence.my_title')}>
       <p className="text-sm text-mute">{t('presence.my_note')}</p>
-      {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
+      {q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data ? <LoadingSkeleton /> : (
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="my-presence-share" disabled={set.isPending || q.data.enabled !== true}
             checked={q.data.share} onChange={(e) => toggle(e.target.checked)} />
