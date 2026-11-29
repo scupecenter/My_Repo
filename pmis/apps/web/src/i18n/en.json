@@ -6164,6 +6164,7 @@
     "edit_group": "Edit this group in Advanced",
     "applied_mark": "Applied",
     "clear_all": "Clear all",
+    "count": "Filters: {{count}}",
     "no_fields": "No field matches your search",
     "or_note": "This filter uses OR between its parts. Edit it in Advanced (AND / OR)."
   },
