@@ -136,5 +136,6 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
+- 2026-11-29 (N-080, no migration, no contract change; appends to the Ctrl+Z undo): the register page keeps the last 10 saved edits in a change-history panel (button in the toolbar count); each row reverts its change through the same If-Match save. Browser only. Source: `Register.tsx` `savedToast` + `register-history`.
 - 2026-11-28 (A6, no migration, contract 0.15.782): `GET /tasks/{id}/delay-periods` carries `suggestion`, a delay period computed on read (dates prefilled, party guessed from the task group C1/C2 gecol, C3/C4 hlc); the task drawer panel offers it as a fill-the-form button. Source: `delay-periods.service.ts` `suggestDelay`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
