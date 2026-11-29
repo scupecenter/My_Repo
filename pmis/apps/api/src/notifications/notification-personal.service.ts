@@ -41,6 +41,7 @@ const orgSchema = z
     allow_dnd: z.boolean().optional(),
     dedupe_minutes: z.number().int().min(0).max(1440).optional(),
     decision_retention_days: z.number().int().min(1).max(365).optional(),
+    max_alert_rules: z.number().int().min(1).max(100).optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();

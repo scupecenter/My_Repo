@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS public.user_alert_rule_fires (
   PRIMARY KEY (rule_id, period_key, target)
 );
 
+-- The cap of rules per person is a setting (Settings > Alerts > Policy, key max_alert_rules of notifications.personal, 1 to 100, default 25).
+CREATE OR REPLACE FUNCTION my_alert_rule_cap() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE WHEN (public.notif_personal_cfg() ->> 'max_alert_rules') ~ '^[0-9]{1,3}$' THEN (public.notif_personal_cfg() ->> 'max_alert_rules')::integer ELSE 25 END
+$$;
+ALTER FUNCTION my_alert_rule_cap() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION my_alert_rule_cap() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION my_alert_rule_cap() TO pmis_definer;
+
+
 CREATE OR REPLACE FUNCTION my_alert_rules() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor();
@@ -41,7 +51,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object(
     'allowed', coalesce((public.notif_personal_cfg() ->> 'allow_personal')::boolean, true),
-    'max_rules', 25,
+    'max_rules', public.my_alert_rule_cap(),
     'items', coalesce((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'label', r.label, 'register_key', r.register_key, 'states', to_jsonb(r.states),
         'days', r.days, 'enabled', r.enabled, 'version', r.version, 'created_at', r.created_at) ORDER BY r.created_at, r.id)
       FROM public.user_alert_rules r WHERE r.user_id = a), '[]'::jsonb));
@@ -65,8 +75,8 @@ BEGIN
     IF p_version IS NULL OR p_version <> cur.version THEN
       PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The rule changed since you read it. Reload and try again.'));
     END IF;
-  ELSIF (SELECT count(*) FROM public.user_alert_rules x WHERE x.user_id = a) >= 25 THEN
-    errs := errs || jsonb_build_object('path', '/', 'code', 'too_many', 'message', 'At most 25 rules. Switch one off or change it instead.');
+  ELSIF (SELECT count(*) FROM public.user_alert_rules x WHERE x.user_id = a) >= public.my_alert_rule_cap() THEN
+    errs := errs || jsonb_build_object('path', '/', 'code', 'too_many', 'message', 'The rule limit is reached. Switch one off or change it instead.');
   END IF;
 
   lbl := nullif(btrim(coalesce(p_rule ->> 'label', '')), '');
@@ -150,6 +160,25 @@ END $$;
 
 -- Data reset coverage (0152): the rules are a personal preference (KEEP, as the personal notification choices); the fires are a LOG kept on a reset.
 -- data_reset_plan() is an accumulating function: patched in place, idempotently, with an anchor check.
+-- The org settings function learns the new key (patched in place; the anchors are checked, a second run changes nothing).
+DO $$
+DECLARE def text; reg regprocedure := to_regprocedure('public.notif_personal_set(jsonb,integer,text)');
+BEGIN
+  def := pg_get_functiondef(reg);
+  IF position('max_alert_rules' IN def) = 0 THEN
+    IF position('ap boolean; ad boolean;' IN def) = 0 OR position('  nv := (bef ->> ''version'')::integer + 1;' IN def) = 0 OR position('''decision_retention_days'', r, ''version'', nv' IN def) = 0 THEN
+      RAISE EXCEPTION 'notif_personal_set: an anchor was not found, patch not applied';
+    END IF;
+    def := replace(def, 'ap boolean; ad boolean;', 'ap boolean; ad boolean; mr integer;');
+    def := replace(def, E'  nv := (bef ->> ''version'')::integer + 1;',
+      E'  mr := CASE WHEN (p_cfg ->> ''max_alert_rules'') ~ ''^[0-9]{1,3}$'' THEN (p_cfg ->> ''max_alert_rules'')::integer WHEN p_cfg ? ''max_alert_rules'' THEN -1 ELSE coalesce((bef ->> ''max_alert_rules'')::integer, 25) END;\n'
+      || E'  IF mr NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION ''max_alert_rules is 1 to 100'' USING ERRCODE = ''check_violation''; END IF;\n'
+      || E'  nv := (bef ->> ''version'')::integer + 1;');
+    def := replace(def, '''decision_retention_days'', r, ''version'', nv', '''decision_retention_days'', r, ''max_alert_rules'', mr, ''version'', nv');
+    EXECUTE def;
+  END IF;
+END $$;
+
 DO $$
 DECLARE def text;
 BEGIN

@@ -9,7 +9,7 @@ export interface NotificationPrefs {
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
-export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; version: number }
+export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; max_alert_rules?: number; version: number }
 export interface NotificationPrefsInput {
   types?: Record<string, { in_app?: boolean; email?: boolean }>;
   dnd?: { enabled?: boolean; start?: number; end?: number; days?: number[]; timezone?: string | null };

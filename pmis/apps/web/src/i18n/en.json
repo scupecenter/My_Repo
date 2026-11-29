@@ -7980,6 +7980,7 @@
     "org_personal": "People may choose their own types, do-not-disturb and snooze",
     "org_dnd": "People may use a scheduled do-not-disturb",
     "org_dedupe": "Dedupe window (minutes, 0 = off)",
+    "org_cap": "Most personal alert rules per person",
     "org_keep": "Keep held-notice history (days)",
     "org_dedupe_note": "The dedupe window drops the same unread notice (same person, type, title and link) sent again inside it."
   },

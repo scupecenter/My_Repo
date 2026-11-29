@@ -13582,6 +13582,8 @@ export interface components {
             allow_dnd: boolean;
             dedupe_minutes: number;
             decision_retention_days: number;
+            /** @description Most personal alert rules per person (0.15.737, default 25). */
+            max_alert_rules?: number;
             version: number;
         };
         MyPush: {
@@ -25924,6 +25926,8 @@ export interface operations {
                     allow_dnd?: boolean;
                     dedupe_minutes?: number;
                     decision_retention_days?: number;
+                    /** @description Most personal alert rules per person (0.15.737, default 25). */
+                    max_alert_rules?: number;
                     reason: string;
                 };
             };

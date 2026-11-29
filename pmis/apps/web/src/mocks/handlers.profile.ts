@@ -127,7 +127,7 @@ const NP_TYPES = [
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
 const npState = { version: 0, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
-  org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
+  org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, max_alert_rules: 25, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
 const npBody = () => ({
   version: npState.version,
   types: NP_TYPES.map((x) => ({ ...x, in_app: x.mandatory ? true : (npState.types[x.code]?.in_app ?? true), email: x.mandatory ? true : (npState.types[x.code]?.email ?? true) })),
@@ -139,7 +139,7 @@ let npLastTest = 0;
 type MyRule = { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string };
 const myRules: MyRule[] = [];
 const npHandlers = [
-  http.get(`${B}/me/alert-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ allowed: npState.org.allow_personal, max_rules: 25, items: myRules }); }),
+  http.get(`${B}/me/alert-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ allowed: npState.org.allow_personal, max_rules: npState.org.max_alert_rules, items: myRules }); }),
   http.post(`${B}/me/alert-rules`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
