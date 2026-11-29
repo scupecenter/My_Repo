@@ -3,6 +3,7 @@ import {
   BarChart3,
   Sigma,
   CalendarDays,
+  CalendarRange,
   Columns3,
   Download,
   Grid3x3,
@@ -66,6 +67,7 @@ import {
 } from "@/components/GridColumnAdmin";
 import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
+import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
@@ -87,6 +89,7 @@ import {
   RegisterFeed,
   RegisterCalendar,
   RegisterMap,
+  RegisterTimeline,
   RegisterWide,
   statusFields,
   type RegisterLane,
@@ -127,7 +130,7 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -137,6 +140,7 @@ type RegisterView = RecordFilters & {
   chx?: string;
   chm?: string;
   chk?: string;
+  tl?: string;
   pvr?: string;
   pvc?: string;
   pvm?: string;
@@ -298,7 +302,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "feed");
+  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "timeline" || layout === "feed");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
@@ -363,6 +367,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
     { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
     ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
+    ...(layouts.includes("timeline") ? [{ id: "timeline", label: t("timeline.title"), hint: t("view.timeline_hint"), icon: <CalendarRange size={14} />, testid: "register-layout-timeline" }] : []),
   ];
   const applyView = (id: string) => setParams({ view: id === "grid" ? "grid" : "", layout: id === "grid" || id === "list" ? "" : id });
   const remember = useRememberedView(
@@ -423,6 +428,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const voidRec = useRecordOp(key);
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
+  const [bulkSet, setBulkSet] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
     code: string;
@@ -464,6 +470,43 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length)
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
+  };
+  // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
+  const runBulkSet = async (code: string, value: unknown) => {
+    const fc = def.fields.find((x) => x.code === code);
+    let done = 0;
+    const notDone: string[] = [];
+    for (const r of real.filter((x) => picked.has(x.id))) {
+      const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
+      if (!ok) {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+        continue;
+      }
+      try {
+        await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+        done += 1;
+      } catch {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+      }
+    }
+    toast(t("registers.bulk_result", { done, refused: notDone.length }));
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+    setBulkSet(false);
+  };
+  // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
+  const exportPicked = () => {
+    const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
+    const lines = real
+      .filter((r) => picked.has(r.id))
+      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
+    const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${key}-selected.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(t("registers.bulk_exported", { count: picked.size }));
   };
   // a card dragged to another board column: the status field is saved through the normal edit path (If-Match); the server may still refuse; undo for 8 seconds
   const moveCard = (r: RegisterRecord, code: string, value: string | null) => {
@@ -752,6 +795,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvc: layout === "pivot" ? (sp.get("pvc") ?? "") : "",
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
+                tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -1193,6 +1237,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "calendar" && (
             <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
           )}
+          {layout === "timeline" && (
+            <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
+          )}
           {layout === "list" && (
           <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
@@ -1339,6 +1386,22 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.void_selected")}
             </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="register-bulk-set"
+              onClick={() => setBulkSet(true)}
+            >
+              {t("registers.bulk_set")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="register-bulk-export"
+              onClick={exportPicked}
+            >
+              {t("registers.bulk_export")}
+            </button>
             {picked.size === 1 && (
               <button
                 type="button"
@@ -1366,6 +1429,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {t("table.copy_codes")}
             </button>
           </BulkBar>
+          <BulkSetFieldDialog
+            key={bulkSet ? "open" : "closed"}
+            open={bulkSet}
+            count={picked.size}
+            fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
+            onClose={() => setBulkSet(false)}
+            onApply={(c, v) => void runBulkSet(c, v)}
+          />
           <RegisterQuickPreview
             def={def}
             record={real.find((x) => x.id === previewId) ?? null}
@@ -1409,9 +1480,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
 }
 
-export function RegisterPage() {
+/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
+export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   const { t } = useTranslation();
-  const { key = "" } = useParams();
+  const params = useParams();
+  const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
   if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
