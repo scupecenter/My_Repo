@@ -243,7 +243,7 @@ describe('validation (field errors in the usual problem format)', () => {
     const alias = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'Sebha Area' }));
     expect(alias.status).toBe(201);
     expect(alias.body.region_id).toBe(R);
-    const arabic = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'سبها' }));
+    const arabic = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'منطقة 7' }));
     expect(arabic.status).toBe(201);
     const unknown = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'Atlantis' }));
     expect(unknown.status).toBe(422);
