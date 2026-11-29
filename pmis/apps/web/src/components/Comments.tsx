@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import { useCommentThreadSettings } from '@/api/x';
+import { useCommentResolveSettings } from '@/api/commentResolve';
+import { fmtDateTime } from '@/lib/time';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
@@ -71,13 +73,19 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
   error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
+  const rs = useCommentResolveSettings();
+  const [openOnly, setOpenOnly] = useState<boolean | null>(null);
+  const [shown, setShown] = useState<string[]>([]);
+  const onlyOpen = openOnly ?? rs.open_only;
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [cell, setCell] = useState('');
   const known = new Set((items ?? []).map((x) => x.id));
   // a reply sits under its first comment; a reply whose first comment is not in the list is shown as a comment of its own
   const tops = (items ?? []).filter((x) => !x.parent_id || !known.has(x.parent_id));
+  const nResolved = tops.filter((x) => x.resolved).length;
+  const shownTops = onlyOpen ? tops.filter((x) => !x.resolved) : tops;
   const repliesOf = (id: string) => (items ?? []).filter((x) => x.parent_id === id);
   const cellLabel = (k: string) => cells?.find((c) => c.key === k)?.label ?? k;
   const row = (x: Comment, top: boolean) => {
@@ -103,11 +111,11 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             )}
             {onToggleResolved && top && (x.resolved ? (
               <>
-                <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
+                <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`} title={t('comment.resolved_at', { name: x.resolved.by.display_name, when: fmtDateTime(x.resolved.at, i18n.language === 'ar' ? 'ar' : 'en') })}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
                 <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-reopen-${x.id}`} onClick={() => onToggleResolved(x.id, false)}>{t('comment.reopen')}</button>
               </>
             ) : (
-              <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-resolve-${x.id}`} onClick={() => onToggleResolved(x.id, true)}>{t('comment.resolve')}</button>
+              <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-resolve-${x.id}`} onClick={() => { setShown((v) => (v.includes(x.id) ? v : [...v, x.id])); onToggleResolved(x.id, true); }}>{t('comment.resolve')}</button>
             ))}
           </div>
         )}
@@ -117,12 +125,35 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   return (
     <section aria-labelledby="dr-comments">
       <h3 id="dr-comments" className="mb-1 flex items-center gap-1 font-semibold"><MessageSquare size={14} />{heading ?? t('drawer.comments')}</h3>
+      {threads && nResolved > 0 && (
+        <div className="mb-1 flex items-center gap-2 text-xs text-mute" data-testid="comment-filter">
+          <span data-testid="comment-open-count">{t('comment.open_count', { open: tops.length - nResolved, total: tops.length })}</span>
+          <button type="button" className="underline hover:bg-hover" aria-pressed={onlyOpen} data-testid="comment-open-only" onClick={() => setOpenOnly(!onlyOpen)}>{onlyOpen ? t('comment.show_all') : t('comment.open_only')}</button>
+        </div>
+      )}
       <ul data-testid="comment-list" className="space-y-1 text-sm">
-        {tops.map((x) => {
+        {shownTops.map((x) => {
           const replies = repliesOf(x.id);
+          if (x.resolved && rs.collapse && !shown.includes(x.id)) {
+            return (
+              <li key={x.id}>
+                <div className="flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`comment-collapsed-${x.id}`}>
+                  <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk"><Check size={12} aria-hidden />{t('comment.resolved')}</span>
+                  <b>{x.author.display_name}</b>
+                  <span className="min-w-0 flex-1 truncate text-mute">{x.body}</span>
+                  {replies.length > 0 && <span className="text-mute">{t('comment.replies_n', { count: replies.length })}</span>}
+                  <span className="text-mute">{t('comment.resolved_at', { name: x.resolved.by.display_name, when: fmtDateTime(x.resolved.at, i18n.language === 'ar' ? 'ar' : 'en') })}</span>
+                  <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-expand-${x.id}`} aria-expanded={false} onClick={() => setShown([...shown, x.id])}>{t('comment.expand')}</button>
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={x.id}>
               {row(x, true)}
+              {x.resolved && rs.collapse && (
+                <button type="button" className="mt-1 text-xs text-mute underline hover:bg-hover" data-testid={`comment-collapse-${x.id}`} aria-expanded onClick={() => setShown(shown.filter((i) => i !== x.id))}>{t('comment.collapse')}</button>
+              )}
               {(replies.length > 0 || replyTo === x.id) && (
                 <ul className="ms-4 mt-1 space-y-1 border-s border-line ps-2" data-testid={`comment-replies-${x.id}`}>
                   {replies.map((r) => <li key={r.id}>{row(r, false)}</li>)}
@@ -136,6 +167,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             </li>
           );
         })}
+        {loaded && !!items?.length && !shownTops.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
         {loaded && !items?.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}

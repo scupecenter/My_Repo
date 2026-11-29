@@ -84,6 +84,21 @@ describe('comment threads (0833)', () => {
     expect((await post(stranger, task, { body: 'hi', parent_id: top.id })).status).toBe(404);
   });
 
+  it('tells the author when another person resolves or reopens the thread, once per change, never about their own change (1049)', async () => {
+    const count = async (u: Actor, title: string): Promise<number> =>
+      (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = $2`, [u.user.id, title])).rows[0].n;
+    const top = (await post(a, task, { body: 'close me' })).body;
+    const r0 = await count(a, 'Your comment thread was resolved'), o0 = await count(a, 'Your comment thread was reopened');
+    expect((await b.api.call('put', `/comments/${top.id}/resolved`)).status).toBe(204);
+    expect(await count(a, 'Your comment thread was resolved')).toBe(r0 + 1);
+    expect((await b.api.call('put', `/comments/${top.id}/resolved`)).status).toBe(204);
+    expect(await count(a, 'Your comment thread was resolved')).toBe(r0 + 1);
+    expect((await b.api.call('delete', `/comments/${top.id}/resolved`)).status).toBe(204);
+    expect(await count(a, 'Your comment thread was reopened')).toBe(o0 + 1);
+    expect((await a.api.call('put', `/comments/${top.id}/resolved`)).status).toBe(204);
+    expect(await count(a, 'Your comment thread was resolved')).toBe(r0 + 1);
+  });
+
   it('the switch: everyone reads it, only a System Admin saves it (reason, If-Match, audit), and off refuses replies and field comments', async () => {
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'comments.threads'`, [JSON.stringify(ON)]);
     const cur = await a.api.call('get', '/settings/comment-threads');

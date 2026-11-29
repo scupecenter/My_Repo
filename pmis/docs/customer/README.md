@@ -39,3 +39,4 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [comment-resolve.md](comment-resolve.md) | Resolve and reopen a comment thread, collapse it, show open threads only |

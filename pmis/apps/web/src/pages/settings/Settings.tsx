@@ -8,6 +8,7 @@ import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { CommentResolveSettings } from './CommentResolveSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -272,7 +273,7 @@ export function SettingsRoutes() {
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="policy" element={<Notifications />} />
-          <Route path="threads" element={<CommentThreadsSettings />} />
+          <Route path="threads" element={<><CommentThreadsSettings /><CommentResolveSettings /></>} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="rules" element={<AlertRules />} />
