@@ -1,9 +1,9 @@
--- 0879 (Package 2, owner-approved 2026-11-29): the site-complexity coefficients derive from _dic, the request's
+-- 0879 (Package 2): the site-complexity coefficients derive from _dic, the request's
 -- own applicability aggregation, instead of a separate pass over task_instances / site_snapshots (0871 measured
 -- that pass at ~40-60 ms per call; from _dic it is ~3-18 ms). An unfiltered request gets exactly the 0593/0871
 -- map. A filtered or regional view now averages the coefficient denominator over its in-scope sites and follows
 -- the request's exclude-overrides flag, so the weights are consistent with the counts the view shows; the
--- weighted figures of those views change with this migration (owner decision 2026-11-29). The map is
+-- weighted figures of those views change with this migration. The map is
 -- scope-local now, so the 0871 per-transaction memoization (_dscf_meta) is removed. Every block is idempotent.
 
 -- ------------------------------------------------------------------ dash_build_items (live)
@@ -36,7 +36,7 @@ DECLARE def text;
     DELETE FROM _dscf_meta;
     INSERT INTO _dscf_meta (k) VALUES ('live|' || p_ws::text || '|' || v_on::text);
   END IF;$b$;
-  new_b text := $b$  -- 0879 (Package 2, owner-approved 2026-11-29): the coefficients derive from _dic, the request's own
+  new_b text := $b$  -- 0879 (Package 2): the coefficients derive from _dic, the request's own
   -- applicability aggregation, instead of a separate pass over task_instances. An unfiltered request gets exactly
   -- the 0593/0871 map. A filtered or regional view averages over its in-scope sites and follows the request's
   -- exclude-overrides flag, so the weights match the counts the view shows; those views' weighted figures change.
@@ -88,7 +88,7 @@ DECLARE def text;
     DELETE FROM _dscf_meta;
     INSERT INTO _dscf_meta (k) VALUES ('snap|' || p_date::text || '|' || p_ws::text || '|' || v_on::text);
   END IF;$b$;
-  new_b text := $b$  -- 0879 (Package 2, owner-approved 2026-11-29): the coefficients derive from _dic, the snapshot's stored
+  new_b text := $b$  -- 0879 (Package 2): the coefficients derive from _dic, the snapshot's stored
   -- items of the in-scope sites, instead of a separate pass over site_snapshots for every site that has a row on
   -- that date. An unfiltered historical view over the same sites gets the same map; a filtered or regional
   -- historical view now averages over its in-scope sites, consistent with the live views. The map is scope-local
