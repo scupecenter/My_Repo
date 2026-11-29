@@ -1,6 +1,6 @@
 # Training mode banner (N-095, part 1)
 
-Status: built, draft PR. Migration 0829 (db/sql 828), contract 0.15.829.
+Status: built, draft PR. Migration 0829 (db/sql 829), contract 0.15.829.
 **Reading to confirm with Ahmed.** The request only said "training mode". This is the small, safe reading: a banner. If a real training sandbox is wanted, that is a separate, larger decision.
 
 ## What it does
