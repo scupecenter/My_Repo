@@ -61,14 +61,14 @@ describe('GET /matrix/coverage', () => {
       const g = await db.query('SELECT count(*)::int AS n FROM permission_grants WHERE module_key = $1', [m.module_key]);
       expect(g.rows[0].n).toBe(0);
     }
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     const grants = await db.query('SELECT count(*)::int AS n FROM permission_grants');
-    await db.query('BEGIN');
     await db.query('SELECT modules_no_grants_notify()');
     const again = await db.query('SELECT modules_no_grants_notify() AS n');
     expect(again.rows[0].n).toBe(0);
     const dup = await db.query(`SELECT count(*)::int AS n FROM (SELECT user_id, module_key FROM notifications WHERE kind = 'module_no_grants' GROUP BY 1, 2 HAVING count(*) > 1) x`);
     expect(dup.rows[0].n).toBe(0);
-    await db.query('ROLLBACK');
     expect((await db.query('SELECT count(*)::int AS n FROM permission_grants')).rows[0].n).toBe(grants.rows[0].n);
+    await db.query('ROLLBACK');
   });
 });
