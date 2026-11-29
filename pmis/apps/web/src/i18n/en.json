@@ -1395,6 +1395,9 @@
     "6": "Saturday"
   },
   "settings": {
+    "mode_show_advanced": "Show advanced tabs",
+    "mode_hide_advanced": "Hide advanced tabs",
+    "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
@@ -4516,7 +4519,8 @@
       "contrast": "Contrast",
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
-      "more_menu": "More menu"
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode"
     },
     "opt": {
       "density": {
@@ -4576,6 +4580,10 @@
       "more_menu": {
         "list": "List (default)",
         "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
       }
     }
   },
