@@ -215,6 +215,24 @@ export const dashboardHandlers = [
       },
     });
   }),
+  // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
+  http.get(`${B}/dashboard/issues-trend`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
+    if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
+    const today = new Date(`${tripoliToday()}T00:00:00Z`);
+    const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);
+    let open = 14;
+    const items = Array.from({ length: weeks }, (_, i) => {
+      const ws = new Date(monday.getTime() - (weeks - 1 - i) * 7 * 86_400_000);
+      const we = new Date(Math.min(ws.getTime() + 6 * 86_400_000, today.getTime()));
+      const opened = 2 + (i % 4), closed = 1 + ((i * 3) % 4);
+      open = Math.max(0, open + opened - closed);
+      return { week_start: ws.toISOString().slice(0, 10), week_end: we.toISOString().slice(0, 10), opened, closed, open_end: open };
+    });
+    return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
@@ -316,6 +334,20 @@ export const dashboardHandlers = [
         ],
         total: { phase: null, sites: 105, completed: 16, in_progress: 51, not_started: 34, on_hold: 4, on_air: 27, progress_pct: 25.7, target_sites: 105 },
         monthly_on_air_auto: { value: 20, source: 'derived', derived: 20, remaining: 78, planned_end: '2027-03-15', months_left: 4 },
+      },
+      // 0.15.563: invoices, pending warehouse movements, stale open risks and issues, synthetic figures
+      invoices_due: {
+        available: true, open: 31, overdue: 9, due_soon: 6, no_due_date: 2,
+        overdue_aging: { buckets: [{ key: 'd0_7', count: 4 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 9, oldest_days: 52 },
+        age_aging: { buckets: [{ key: 'd0_7', count: 8 }, { key: 'd8_14', count: 9 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 6 }], total: 31, oldest_days: 77 },
+      },
+      warehouse_pending: {
+        available: true, pending: 12, by_state: [{ state: 'entry', count: 5 }, { state: 'in_review', count: 4 }, { state: 'in_approval', count: 3 }],
+        aging: { buckets: [{ key: 'd0_7', count: 6 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 12, oldest_days: 33 },
+      },
+      stale_open: {
+        available: true, stale_days: 30, risks: { open: 14, stale: 5 }, issues: { open: 22, stale: 7 },
+        idle_aging: { buckets: [{ key: 'd0_7', count: 0 }, { key: 'd8_14', count: 0 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 4 }], total: 12, oldest_days: 91 },
       },
       // 0.15.205: change requests and overdue meeting actions, synthetic figures
       changes_meetings: {

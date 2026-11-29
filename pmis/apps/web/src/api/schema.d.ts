@@ -12655,6 +12655,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/issues-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Issues opened against closed per week (0.15.869)
+         * @description 0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+         *     `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+         *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+         */
+        get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/ops": {
         parameters: {
             query?: never;
@@ -19415,6 +19437,11 @@ export interface components {
             label_ar?: string;
         };
         DailyPlanRow: {
+            /**
+             * Format: uuid
+             * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
+             */
+            row_id?: string | null;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -19464,6 +19491,13 @@ export interface components {
             frozen: boolean;
         };
         DailyPlanRegion: {
+            /**
+             * Format: uuid
+             * @description The plan header (null until the first change); the target of a plan lock (0.15.409).
+             */
+            plan_id?: string | null;
+            /** @description The plan carries an open entity lock (0.15.409): a non-admin cannot edit it. */
+            entity_locked?: boolean;
             region_id: number;
             region_code?: string;
             region_name_en?: string;
@@ -21545,6 +21579,9 @@ export interface components {
             quality: components["schemas"]["DashboardOpsQuality"];
             approvals: components["schemas"]["DashboardOpsApprovals"];
             changes_meetings: components["schemas"]["DashboardOpsChangesMeetings"];
+            invoices_due: components["schemas"]["DashboardOpsInvoicesDue"];
+            warehouse_pending: components["schemas"]["DashboardOpsWarehousePending"];
+            stale_open: components["schemas"]["DashboardOpsStaleOpen"];
             finance: components["schemas"]["DashboardOpsFinance"];
             compare: components["schemas"]["DashboardOpsCompare"];
             phase_scope: components["schemas"]["DashboardOpsPhaseScope"];
@@ -21771,6 +21808,47 @@ export interface components {
                 no_due_date: number | null;
                 overdue_aging: components["schemas"]["DashboardOpsAging"] | null;
             };
+        };
+        /** @description 0.15.563 (L4): the open invoices (approved, not Paid, not Cancelled) of the regions in scope. Counts and ages only. */
+        DashboardOpsInvoicesDue: {
+            /** @description False without the invoices view; every figure is then null. */
+            available: boolean;
+            open: number | null;
+            /** @description Due date before today. */
+            overdue: number | null;
+            /** @description Due within the next 7 days. */
+            due_soon: number | null;
+            no_due_date: number | null;
+            overdue_aging: components["schemas"]["DashboardOpsAging"] | null;
+            age_aging: components["schemas"]["DashboardOpsAging"] | null;
+        };
+        /** @description 0.15.563 (L4): the warehouse movements still in entry, review or approval. */
+        DashboardOpsWarehousePending: {
+            /** @description False without the warehouse view; every figure is then null. */
+            available: boolean;
+            pending: number | null;
+            by_state: {
+                /** @enum {string} */
+                state: "entry" | "in_review" | "in_approval";
+                count: number;
+            }[] | null;
+            aging: components["schemas"]["DashboardOpsAging"] | null;
+        };
+        /** @description 0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right. */
+        DashboardOpsStaleOpen: {
+            /** @description False when the caller has neither the risks nor the issues view. */
+            available: boolean;
+            /** @description The fixed threshold, 30 days. */
+            stale_days: number | null;
+            risks: {
+                open: number;
+                stale: number;
+            } | null;
+            issues: {
+                open: number;
+                stale: number;
+            } | null;
+            idle_aging: components["schemas"]["DashboardOpsAging"] | null;
         };
         /** @description 0.15.207 (item 10): the contractors side by side. No amounts. */
         DashboardOpsCompare: {
@@ -22078,6 +22156,24 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        IssuesTrend: {
+            available: boolean;
+            weeks: number;
+            /** Format: date */
+            as_of?: string | null;
+            items: {
+                /** Format: date */
+                week_start: string;
+                /**
+                 * Format: date
+                 * @description The Sunday, or today for the current week.
+                 */
+                week_end: string;
+                opened: number;
+                closed: number;
+                open_end: number;
+            }[];
         };
         SnapshotScheduleInput: {
             /** @description The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday. */
@@ -48666,6 +48762,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getIssuesTrend: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDashboardOps: {
