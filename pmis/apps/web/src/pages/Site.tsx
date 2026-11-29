@@ -1,3 +1,5 @@
+import { LabelPicker } from '@/components/LabelPicker';
+import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
 import { SiteStageTimes } from '@/components/StageTimes';
 import { LayoutPanel } from '@/components/LayoutPanel';
@@ -114,6 +116,7 @@ export function Site() {
 
   return (
     <div data-testid="page-site">
+      <OnAirCelebration key={siteId} code={s?.site_code ?? ''} onAir={s ? (s.pipeline ?? []).find((n) => n.code === 'on_air')?.state === 'done' : undefined} />
       {s && <SiteSheet s={s} region={region} />}
       <Link to={`/sites${new URLSearchParams([...(stream ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`} className="mb-2 inline-flex items-center gap-1 text-sm text-link"><ArrowLeft size={14} className="rtl:rotate-180" />{t('site.back')}</Link>
       {s && (
@@ -122,6 +125,7 @@ export function Site() {
             <div className="flex-1">
               <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</button></div>
               {s.name_ar && <p dir="rtl" lang="ar" className="text-lg text-mute" data-testid="site-name-ar">{s.name_ar}</p>}
+              <div className="my-1"><LabelPicker kind="site" refId={s.id} /></div>
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
             </div>
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
