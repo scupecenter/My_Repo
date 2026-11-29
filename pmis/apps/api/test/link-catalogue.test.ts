@@ -76,4 +76,23 @@ describe('register link settings (table register_links)', () => {
     const after = await db.query(`SELECT is_active FROM register_links WHERE register_key = 'lessons_learned' AND field_code = $1`, [field]);
     expect(after.rows[0].is_active).toBe(false);
   });
+
+  it('accepts the whole answer of GET as the body of PUT (N-030), and a stale version in it is refused', async () => {
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const cur = (await admin.call('get', '/settings/register-links')).body as { links: L[]; version: number; can_edit: boolean };
+    // The unchanged answer is accepted as a body (the door then says there is nothing to change: 409), a changed one is saved with the version it carries.
+    const same = await admin.call('put', '/settings/register-links', { ...cur, reason: 'round trip' });
+    expect(same.status).toBe(409);
+    const flipped = cur.links.map((l, i) => (i === 0 ? { ...l, same_site: !l.same_site } : l));
+    const saved = await admin.call('put', '/settings/register-links', { ...cur, links: flipped, reason: 'round trip changed' });
+    expect(saved.status).toBe(200);
+    const back = (saved.body as { links: L[]; version: number });
+    await admin.call('put', '/settings/register-links', { links: cur.links, version: back.version, reason: 'round trip back' });
+    const cur2 = (await admin.call('get', '/settings/register-links')).body as { links: L[]; version: number; can_edit: boolean };
+    Object.assign(cur, cur2);
+    const stale = await admin.call('put', '/settings/register-links', { ...cur, version: cur.version + 99, reason: 'stale round trip' });
+    expect(stale.status).toBe(412);
+    const unknown = await admin.call('put', '/settings/register-links', { ...cur, other: 1, reason: 'unknown key' });
+    expect(unknown.status).toBe(422);
+  });
 });
