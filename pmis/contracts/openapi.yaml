@@ -30455,9 +30455,10 @@ components:
       allOf:
       - {$ref: '#/components/schemas/DormantDisableInput'}
       - type: object
-        required: [version]
+        required: [version, can_edit]
         properties:
           version: { type: integer, minimum: 0 }
+          can_edit: { type: boolean }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     MailPolicyInput:

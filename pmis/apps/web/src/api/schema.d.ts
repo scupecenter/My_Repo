@@ -22649,6 +22649,7 @@ export interface components {
         /** @description 0.15.909. The setting `security.dormant_disable` (migration 0909). */
         DormantDisable: components["schemas"]["DormantDisableInput"] & {
             version: number;
+            can_edit: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
