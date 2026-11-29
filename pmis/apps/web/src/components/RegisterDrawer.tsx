@@ -348,7 +348,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
-        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type, auto) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); if (auto) { setPrefilled((p) => new Set([...p].filter((k) => !(k in d)))); return; } setPrefilled(new Set()); setDirty(true); }} />
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">

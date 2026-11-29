@@ -234,6 +234,7 @@ info:
     - 0.15.401 (2026-11-27): change the structure of a register by uploading a modified template (Data entry proposals S1 to S9, owner decision 2026-11-27 09:50 and 09:54; migration 0560, mirror `db/sql/559_structure_proposals.sql`). Additive. (1) The download of a register template carries a `Structure` sheet for who may edit the columns (`fields.edit`); the data upload ignores it. (2) New paths `GET|POST /structure-proposals`, `POST /structure-proposals/upload` (multipart `file` and `reason`; the Structure sheet becomes a proposal and nothing is written to the register), `GET /structure-proposals/{id}`, `GET /structure-proposals/{id}/differences` (.xlsx), `POST /structure-proposals/{id}/decision` (approve: System Admin with step-up, applied through the column doors of 0095 in one transaction, a new template version follows; reject needs a note) and `POST /structure-proposals/{id}/revert` (an undo is a proposal of its own). A blocked item (system column, values that do not convert, unknown section or list) disables the approval; a proposal that changes a type or hides a column needs a second System Admin.
     - 0.15.403 (2026-11-27): the rules of structure-change proposals (Data entry proposals S1 to S9, slice 2; owner decision 2026-11-27 09:55 "the settings are complete"; migration 0562, mirror `db/sql/561_structure_policy.sql`). Additive. New paths `GET|PUT /settings/structure-policy` (setting `registers.structure_change`: who proposes, who approves, the second person for every proposal or only for a type change or a hide, the most items in one proposal 1 to 500, the notice to the approvers and to the proposer; PUT needs a reason, If-Match and the step-up, audited). The doors of 0560 follow the setting; a proposal over the limit is 422 `too_many`. Two notification kinds, `structure_proposal` and `structure_decision`, join the mail catalogue (never mailed until an admin lists them).
     - 0.15.520 (2026-11-27): alternative names of a register column (Data entry proposals S1, owner decision 2026-11-27 21:29 "build what remains"; migration 0640, mirror `db/sql/639_structure_aliases.sql`). `import_aliases` (up to 20 names of up to 200 characters) is read and written with the column (`RegisterColumn`, `RegisterColumnCreate`, `RegisterColumnPatch`), travels in the Structure sheet (column "Import aliases") and in structure proposals and their undo, and the data upload accepts a header that equals the label or one of the aliases of its column (case and spaces ignored). The order of the columns, the typed values and the version rules (D112) are unchanged. Additive.
+    - 0.15.949 (2026-11-29): per-user field defaults (review backlog E11; migration 0949). Additive. `RecordTemplate.is_default`; `POST /record-templates/{id}/default` sets or clears the caller's own default template of a register (a new record of that register opens filled with it; the normal create still checks everything). New section `field_defaults` of the guarded setting `ui.features` (`UiFieldDefaults`: `enabled`, on by default).
     - 0.15.842 (2026-11-29): Settings Basic / Advanced mode (review backlog N-051; migration 0842, mirror `db/sql/842_settings_mode.sql`). `UiPrefs` gains one dimension, `settings_mode` (`advanced` default = every Settings tab, `basic` = the rarely used tabs are hidden behind a "Show advanced" link). Additive: the same personal door, organization default, personal-choice lock and audit as every other appearance dimension; no table, column or permission change.
     - 0.15.875 (2026-11-29): blocking photo minimum per document type (review backlog N-100; no migration, no table). Additive. `PhotoRules` gains `blocks_send` (set in Settings > Documents > Document types, off by default) and now lists `camera_only`. When on together with `min_count`, `POST /tasks/{id}/submit` (and the lead's act-on-behalf submit, and bulk submit) is refused with 422 `mandatory_slots_missing` (`errors[].path` `/slots/<code>`) until every photo slot of the type on the task has the minimum of current image files; `TaskDetail.missing_for_submit` lists the gaps. Slots built from an earlier version of the type, and tasks accepted under the historical-load waiver, are exempt. No permission or right changes.
     - 0.15.460 (2026-11-28): the personal, revocable calendar feed (D4, spec #520; migration 0600, mirror `db/sql/599_calendar_feed.sql`). Additive. `GET/POST/DELETE /me/calendar-feed` (own settings: state, turn on or rotate with the link shown once, revoke) and `GET /me/calendar-feed/{file}` (the feed, secret link, no session; 404 when wrong, rotated or revoked). Table `calendar_feed_tokens` (SHA-256 hash only, one row per person, KEEP in the data reset). Nothing is public by default. Lists only the owner's own dated items.
@@ -21521,6 +21522,33 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /record-templates/{id}/default:
+    post:
+      tags: [record-templates]
+      operationId: setRecordTemplateDefault
+      summary: Make a template your default for new records, or stop (0.15.949)
+      description: "Only the caller's own, active template. At most one default per person and register, so setting one clears the previous. A new record of the register opens filled with it (when Settings > Interface > Field defaults is on). The normal create still checks every right and field rule."
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [default]
+              additionalProperties: false
+              properties:
+                default: {type: boolean}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /labels:
     get:
       tags: [labels]
@@ -22422,7 +22450,7 @@ components:
         - {type: 'null'}
     RecordTemplate:
       type: object
-      required: [id, register_key, name, record_type, data, created_at]
+      required: [id, register_key, name, record_type, data, is_default, created_at]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
@@ -22430,6 +22458,7 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        is_default: {type: boolean, description: '0.15.949. The caller''s default template of this register: a new record opens filled with it.'}
         created_at: {type: string, format: date-time}
     RecordTemplateInput:
       type: object
@@ -27928,10 +27957,17 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+    UiFieldDefaults:
+      type: object
+      description: '0.15.949 (migration 0949). Per-user field defaults: whether a new register record opens filled with the person''s own default template.'
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, field_defaults]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -27942,6 +27978,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        field_defaults: { $ref: '#/components/schemas/UiFieldDefaults' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -27955,6 +27992,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        field_defaults: { $ref: '#/components/schemas/UiFieldDefaults' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
