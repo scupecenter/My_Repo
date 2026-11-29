@@ -90,6 +90,19 @@ export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 
   });
 };
 
+export type DashboardBaselineVariance = S['DashboardBaselineVariance'];
+/** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.951). */
+export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor', enabled = true) => {
+  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, group });
+  return useQuery({
+    queryKey: ['dashboard-baseline-variance', query],
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => api.get<DashboardBaselineVariance>('/dashboard/baseline-variance', { query }),
+  });
+};
+
 // ---------------------------------------------------------------- 0.7.2: the saved weekly Project Status snapshots (the S-curve card, dashboard proposals item 2)
 export type ProjectStatusSnapshot = S['ProjectStatusSnapshot'];
 type PageEnvelope = { page?: { limit: number; next_cursor: string | null; total?: number } };

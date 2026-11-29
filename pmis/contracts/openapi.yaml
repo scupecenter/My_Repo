@@ -20437,6 +20437,38 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/baseline-variance:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardBaselineVariance
+      summary: Baseline against actual per region or contractor and milestone (0.15.951, R2-2)
+      description: |
+        Read only; not audited. Same rights, scope and filters as `GET /dashboard/progress-groups` (`dashboard.view`, the caller's regions, `region_id`, `project_phase`, `ref_date`).
+        **Baseline snapshot.** `baseline` names the latest approved baseline version the dates come from, with its label and the time it was approved (the plan as frozen at approval); null when none is approved.
+        A unit is one milestone of one site with an approved baseline date. For an achieved unit `variance` is the working days (project calendar) from the baseline date to the actual date
+        (negative = early); an open unit whose baseline date is before `ref_date` is overdue by the working days from the baseline to `ref_date`.
+        Per group and milestone: `units`, `achieved`, `on_time` (achieved with variance 0 or less), `overdue_open`, `avg_variance_wd` (achieved units) and `max_overdue_wd`.
+        Groups are listed with the most overdue open units first.
+      parameters:
+      - name: group
+        in: query
+        schema: {type: string, enum: [region, contractor], default: region}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: ref_date
+        in: query
+        schema: {type: string, format: date}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardBaselineVariance'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/milestone-pipeline:
     get:
       tags: [dashboard]
@@ -30586,6 +30618,53 @@ components:
                     date: {type: string, format: date}
                     planned_pct: {type: number}
                     earned_pct: {type: number}
+    DashboardBaselineVariance:
+      type: object
+      description: '0.15.951 (R2-2): baseline against actual per group and milestone.'
+      required: [as_of, ref_date, group, scope_regions, baseline, groups]
+      properties:
+        as_of: {type: string, format: date-time}
+        ref_date: {type: string, format: date}
+        group: {type: string, enum: [region, contractor]}
+        scope_regions:
+          anyOf:
+          - type: array
+            items: {type: integer}
+          - type: 'null'
+        baseline:
+          anyOf:
+          - type: object
+            required: [version, label, approved_at]
+            properties:
+              version: {type: integer}
+              label: {type: [string, 'null']}
+              approved_at: {type: [string, 'null']}
+          - type: 'null'
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group_key, name, units, achieved, on_time, overdue_open, milestones]
+            properties:
+              group_key: {type: string}
+              name: {type: string}
+              units: {type: integer}
+              achieved: {type: integer}
+              on_time: {type: integer}
+              overdue_open: {type: integer}
+              milestones:
+                type: array
+                items:
+                  type: object
+                  required: [milestone_code, units, achieved, on_time, overdue_open, avg_variance_wd, max_overdue_wd]
+                  properties:
+                    milestone_code: {type: string}
+                    units: {type: integer}
+                    achieved: {type: integer}
+                    on_time: {type: integer}
+                    overdue_open: {type: integer}
+                    avg_variance_wd: {type: [number, 'null']}
+                    max_overdue_wd: {type: [integer, 'null']}
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'

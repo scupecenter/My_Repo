@@ -13,4 +13,11 @@ export class DashboardProgressGroupsController {
   get(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.svc.get(auth, q);
   }
+
+  /** R2-2 (contract 0.15.951): baseline against actual per group and milestone. */
+  @Get('dashboard/baseline-variance')
+  @Header('Cache-Control', 'no-store')
+  variance(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.variance(auth, q);
+  }
 }
