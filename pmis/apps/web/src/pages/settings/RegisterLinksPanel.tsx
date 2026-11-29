@@ -70,15 +70,9 @@ export function RegisterLinksPanel() {
         }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>
-        <Select className="input" data-testid="link-add-from" aria-label={t('links.from')} value={add.from} onChange={(e) => setAdd({ ...add, from: e.target.value, field: '' })}>
-          <option value="">{t('links.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{nameOf(d.register_key)}</option>)}
-        </Select>
-        <Select className="input" data-testid="link-add-field" aria-label={t('links.field')} value={add.field} onChange={(e) => setAdd({ ...add, field: e.target.value })}>
-          <option value="">{t('links.choose')}</option>{textFields.filter((f) => !links.some((l) => l.from_register === add.from && l.field === f.code)).map((f) => <option key={f.code} value={f.code}>{f.label_en} ({f.code})</option>)}
-        </Select>
-        <Select className="input" data-testid="link-add-to" aria-label={t('links.to')} value={add.to} onChange={(e) => setAdd({ ...add, to: e.target.value })}>
-          <option value="">{t('links.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{nameOf(d.register_key)}</option>)}
-        </Select>
+        <ChooserSelect testid="link-add-from" label={t('links.from')} value={add.from} onChange={(v) => setAdd({ ...add, from: v, field: '' })} placeholder={t('links.choose')} noneLabel={t('links.choose')} options={regs.map((d) => ({ id: d.register_key, label: nameOf(d.register_key) }))} />
+        <ChooserSelect testid="link-add-field" label={t('links.field')} value={add.field} onChange={(v) => setAdd({ ...add, field: v })} placeholder={t('links.choose')} noneLabel={t('links.choose')} options={textFields.filter((f) => !links.some((l) => l.from_register === add.from && l.field === f.code)).map((f) => ({ id: f.code, label: `${f.label_en} (${f.code})` }))} />
+        <ChooserSelect testid="link-add-to" label={t('links.to')} value={add.to} onChange={(v) => setAdd({ ...add, to: v })} placeholder={t('links.choose')} noneLabel={t('links.choose')} options={regs.map((d) => ({ id: d.register_key, label: nameOf(d.register_key) }))} />
       </FormDialog>
     </div>
   );
