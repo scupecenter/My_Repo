@@ -230,3 +230,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 
 **Layout switcher as icons (1042, LI-8).** No new table and no new link: the section `layout_switch` of the setting `ui.features` sets how `LayoutPanel` shows the view modes (icon buttons or the list in the panel).
+
+**Segmented choices (LI-8 follow-up).** No new table and no new link: seven selects use `IconSegmented`; values and handlers are unchanged.

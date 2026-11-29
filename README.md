@@ -43,6 +43,7 @@ The system models the standard telecom site-delivery pipeline:
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Layout switcher as icons**: the view modes of a screen (List, Board, Calendar, Map) are icon buttons with tooltips beside the Layout button; modes beyond the set limit are listed under More views. Style and limit are set in Settings > Screens > Interface. Display only. Plan `pmis/docs/plans/2026-11-29-layout-switch.md`.
+- **Yes / No / All as one segmented control**: the short choices (filter Yes/No, custom field Yes/No, SLA pause filter, list status, Daily Plan scope, bulk edit Yes/No) use the same segmented control as the layout switcher instead of a dropdown. Look only. Plan `pmis/docs/plans/2026-11-29-segmented-choices.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records

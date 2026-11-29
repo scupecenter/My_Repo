@@ -71,6 +71,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Layout switcher as icons | `docs/plans/2026-11-29-layout-switch.md` | ui.features section layout_switch (migration 1042, contract 0.15.1042): icon buttons for the view modes, display only |
+| Segmented choices | `docs/plans/2026-11-29-segmented-choices.md` | Yes/No/All selects replaced by `IconSegmented` in 7 places; no setting, no migration, look only |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 

@@ -1,3 +1,4 @@
+import { IconSegmented } from '@/components/IconSegmented';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -71,10 +72,7 @@ export function DailyPlanSettings() {
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
-            <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
-            <option value="all">{t('dailyPlanSettings.scope_all')}</option>
-          </select>
+          <IconSegmented label={t('dailyPlanSettings.scope')} testid="dps-scope" value={f.scope} onChange={(v) => setForm({ ...f, scope: v as Form['scope'] })} items={[{ id: 'mine', label: t('dailyPlanSettings.scope_mine'), testid: 'dps-scope-mine' }, { id: 'all', label: t('dailyPlanSettings.scope_all'), testid: 'dps-scope-all' }]} />
           <FieldErr errs={errs} path="/default_region_scope" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
