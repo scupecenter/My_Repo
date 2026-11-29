@@ -151,6 +151,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
+- 2026-11-29 (RAID completion, gap 5, migration 0910, contract 0.15.910): the Risks register gets the record type assumption and the Issues register the record type dependency (external: customs, utility, landlord, permit authority; may have no site), each with its own fields, two lists, two register_links (assumption to issue, dependency to the issue it blocks) and a radar entry. The expiry radar (0360) gets an optional "done" condition so closed items do not warn. Source: `0910_raid_assumptions_dependencies`, `registerForms.ts` TYPE_FIELDS, spec `docs/plans/specs/raid-types.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
 - Changelog fragments (N-027): a PR may add one file in `docs/changelog-fragments` instead of editing `CHANGELOG.md`; `node tools/assemble-changelog.mjs` prints them for the owner to join. Nothing is written by the script.
