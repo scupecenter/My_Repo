@@ -1449,7 +1449,8 @@
     "access_matrix": "Who is responsible for which task and where.",
     "access_open": "Open",
     "access_no": "You do not have access to this.",
-    "section_data_health": "System health"
+    "section_data_health": "System health",
+    "section_data_changes": "Configuration changes"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -2158,6 +2159,17 @@
     "saved": "Profile saved.",
     "field_rules_one": "{{count}} field rule kept as it is",
     "field_rules_other": "{{count}} field rules kept as they are",
+    "used_by_one": "Used as the default profile of {{count}} role.",
+    "used_by_other": "Used as the default profile of {{count}} roles.",
+    "used_by_open": "Open the roles",
+    "grid_search": "Find a module",
+    "start_from": "Start from another profile",
+    "start_none": "Choose a profile",
+    "start_apply": "Copy its grants here",
+    "diff": "Not saved yet: {{added}} added, {{removed}} removed.",
+    "diff_none": "No change from the saved grants.",
+    "row_all": "All",
+    "col_all": "Select the whole column:",
     "empty": "No profiles.",
     "action": {
       "view": "View",
@@ -3485,6 +3497,9 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "spark": {
+      "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
+    },
     "activity": {
       "title": "Activity per day",
       "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
@@ -4312,6 +4327,7 @@
     "theme": "Theme",
     "theme_light": "Light",
     "theme_dark": "Dark",
+    "theme_system": "Same as this device",
     "saved": "Profile saved.",
     "err_name": "Enter a name of 1 to 200 characters.",
     "err_phone": "Use the international form, for example +218911234567.",
@@ -7625,6 +7641,7 @@
     "display_zebra": "Zebra rows",
     "display_groupbar": "Group summary: count and status bar on each group header",
     "display_colors": "Value colours",
+    "display_card": "Card size",
     "display_reset": "Back to the defaults",
     "display_settings": "Defaults in Settings",
     "size_sm": "Small",
@@ -9029,6 +9046,8 @@
     "kind_invoice_due_soon": "Invoice due soon",
     "kind_advance_unsettled_help": "Fires weekly for every approved advance still disbursed or in settlement for at least the days. Leave the days empty to use the Finance hub warning days. Placeholders: {{record}}, {{state}}, {{days}}.",
     "kind_invoice_due_soon_help": "Fires once per invoice and due date for every approved invoice that is not paid or cancelled and is due within the days (7 when empty) or already late. Placeholders: {{record}}, {{due}}, {{days}}.",
+    "kind_stock_below_reorder": "Item at or under its reorder level",
+    "kind_stock_below_reorder_help": "Fires weekly for every active warehouse item whose available stock is at or under its reorder level (set on the Warehouse Reorder tab). Takes no params. Placeholders: {{item}}, {{available}}, {{level}}, {{qty}}.",
     "kind_date_approaching": "Date approaching",
     "kind_date_approaching_help": "Fires once per record and date for every approved record of the register whose chosen date falls from today up to the days ahead (permit end, contract end, safety certificate expiry, invoice due and any other date field). Dates already past do not fire. Placeholders: {{record}}, {{due}}, {{days}}, {{field}}, {{register}}.",
     "date_field": "Date field",
@@ -9463,5 +9482,16 @@
     "result": "Replaced in {{done}} records, {{refused}} refused.",
     "undo": "Undo",
     "undone": "Restored {{done}} records, {{left}} changed since and left as they are."
+  },
+  "configChanges": {
+    "title": "Configuration changes",
+    "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
+    "filter": "Setting key (optional)",
+    "empty": "No setting change found.",
+    "by": "By {{name}} on {{when}}",
+    "system": "the system",
+    "reason": "Reason",
+    "no_values": "No values were recorded for this change.",
+    "more": "Show older changes"
   }
 }
