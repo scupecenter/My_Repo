@@ -4555,7 +4555,10 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "motion_level": "مستوى الحركة",
+      "motion_speed": "سرعة الحركة",
+      "depth": "العمق"
     },
     "opt": {
       "density": {
@@ -4619,6 +4622,21 @@
       "settings_mode": {
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
+      },
+      "motion_level": {
+        "off": "إيقاف (بلا حركة)",
+        "reduced": "مخفّض (تلاشٍ فقط)",
+        "standard": "قياسي",
+        "expressive": "معبّر (نابض خفيف)"
+      },
+      "motion_speed": {
+        "fast": "سريع",
+        "normal": "عادي"
+      },
+      "depth": {
+        "flat": "مسطّح (بلا ظلال)",
+        "standard": "قياسي",
+        "raised": "بارز (ظلال أقوى)"
       }
     }
   },

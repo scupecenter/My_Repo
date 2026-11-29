@@ -83,3 +83,14 @@ html[data-theme=dark][data-ui-contrast=high]{
 /* Floating inbox (0526): the docked notification panel gives the page room at the inline-end edge instead of covering it. */
 html[data-inbox-docked] body { padding-inline-end: 26rem; }
 @media (max-width: 1024px) { html[data-inbox-docked] body { padding-inline-end: 0; } }
+
+/* Depth (MO-6): how much shadow the cards and panels carry. flat replaces the soft shadows by a thin line, raised deepens them; standard has no attribute.
+   Only the shadow tokens read by Tailwind's shadow-sm / md / lg change; the status colours stay. */
+html[data-ui-depth=flat] { --shadow-sm: none; --shadow-base: none; --shadow-md: 0 0 0 1px var(--line); --shadow-lg: 0 0 0 1px var(--line); --shadow-xl: 0 0 0 1px var(--line); }
+html[data-ui-depth=raised] {
+  --shadow-sm: 0px 1px 3px 0px #00000033, 0px 2px 6px 0px #00000026;
+  --shadow-base: 0px 2px 6px 0px #00000033, 0px 4px 10px 0px #00000026;
+  --shadow-md: 0px 4px 10px -2px #0000003d, 0px 10px 20px -4px #00000029;
+  --shadow-lg: 0px 10px 24px -6px #00000047, 0px 22px 34px -8px #00000030;
+  --shadow-xl: 0px 16px 32px -8px #0000004d, 0px 30px 44px -10px #00000033;
+}

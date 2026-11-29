@@ -4531,7 +4531,10 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "motion_level": "Motion level",
+      "motion_speed": "Motion speed",
+      "depth": "Depth"
     },
     "opt": {
       "density": {
@@ -4595,6 +4598,21 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "motion_level": {
+        "off": "Off (no animation)",
+        "reduced": "Reduced (fades only)",
+        "standard": "Standard",
+        "expressive": "Expressive (light spring)"
+      },
+      "motion_speed": {
+        "fast": "Fast",
+        "normal": "Normal"
+      },
+      "depth": {
+        "flat": "Flat (no shadows)",
+        "standard": "Standard",
+        "raised": "Raised (stronger shadows)"
       }
     }
   },

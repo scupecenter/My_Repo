@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.950 (2026-11-29): motion levels, speed and depth (MO-6; migration 0950, mirror `db/sql/950_motion_levels.sql`). Additive. `UiPrefs` and its organization defaults gain three dimensions: `motion_level` (off, reduced, standard, expressive), `motion_speed` (fast, normal) and `depth` (flat, standard, raised). Same audited personal door and admin default as the other appearance dimensions; no endpoint, role or grant change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -29713,6 +29714,9 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        motion_level: { type: string, enum: [off, reduced, standard, expressive], description: '0.15.950 (0950): how much the interface moves; standard is today.' }
+        motion_speed: { type: string, enum: [fast, normal], description: '0.15.950 (0950): the speed of every transition; normal is today.' }
+        depth: { type: string, enum: [flat, standard, raised], description: '0.15.950 (0950): the shadow and layering of cards; standard is today.' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
