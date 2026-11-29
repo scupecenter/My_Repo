@@ -58,6 +58,8 @@
     "menu": "Column menu",
     "sort_asc": "Sort A to Z",
     "sort_desc": "Sort Z to A",
+    "then_asc": "Then by, ascending",
+    "then_desc": "Then by, descending",
     "sort_clear": "Clear sort",
     "filter": "Filter by value",
     "filter_search": "Search values",
@@ -111,8 +113,8 @@
       }
     }
   },
-  "field": {"title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
-  "fps": {"title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
+  "field": {"nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
+  "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "tileMap": {"cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
   "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data."},
   "fhs": {
@@ -213,6 +215,9 @@
     "kind_sites": "New sites",
     "kind_list_values": "List values",
     "kind_daily_plan": "Daily Plan",
+    "kind_company_contacts": "Company contacts",
+    "kind_company_documents": "Company documents",
+    "kind_company_onboarding": "Company onboarding checklist",
     "kind_holidays": "Holidays",
     "my_downloads": "Your last downloads",
     "prefilled": "pre-filled",
@@ -1063,6 +1068,22 @@
     "deleted_empty": "No deleted accounts.",
     "department": "Department"
   },
+  "access_guide": {
+    "title": "How access works",
+    "step_role": "Role", "step_role_note": "What the person does. Gives the starting profile.",
+    "step_profile": "Profile", "step_profile_note": "Which module and action boxes are ticked.",
+    "step_scope": "Regions and modules", "step_scope_note": "Where and on what the assignment applies, and for which dates.",
+    "step_result": "What the person sees", "step_result_note": "Only what all three allow. The server decides.",
+    "why_title": "Why can't this person see this?",
+    "pick_person": "Person", "pick_module": "Module", "any_region": "Any region",
+    "v_no_assignment": "This person has no assignment, so nothing opens.",
+    "v_ended": "All of this person's assignments have ended.",
+    "v_module_not_in_assignment": "The active assignments do not include this module.",
+    "v_region_not_in_assignment": "The active assignments do not cover this region.",
+    "v_profile_lacks_grant": "The profile on the assignment does not tick View for this module.",
+    "v_profile_unknown": "The assignment uses the role's default profile. Open the role to see its ticked boxes.",
+    "v_ok": "Nothing here stops access: an active assignment covers this module and region and its profile ticks View."
+  },
   "assign": {
     "title": "Assign roles",
     "mode": "Assign",
@@ -1471,7 +1492,8 @@
     "access_open": "Open",
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
-    "section_data_changes": "Configuration changes"
+    "section_data_changes": "Configuration changes",
+    "section_data_training": "Training mode"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -2335,6 +2357,10 @@
     "grid": "Grid"
   },
   "registers": {
+    "duplicate": "Duplicate",
+    "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
+    "dup_banner": "Copy of {{code}}: the values are copied, nothing is saved yet. Check them, then save or submit.",
+    "dup_note": "Created as a copy of {{code}}.",
     "bulk_set": "Set a field",
     "bulk_export": "Export selected",
     "bulk_set_title": "Set a field on {{count}} records",
@@ -3233,6 +3259,7 @@
     "mode_draft_hint": "The planned dates and values are saved without submitting. Nothing goes to L2 and no milestone moves.",
     "kind_sites": "New sites",
     "kind_daily_plan": "Daily Plan (download here, upload on the Daily Plan page)",
+    "kind_company": "Company template (download here, upload on the Companies page)",
     "kind_holidays": "Holidays (upload in Settings > Calendar)",
     "kind_list_values": "List values (upload in the list)",
     "rule_sites": "One row per new site. Each valid row becomes a site draft when you send the batch; no site exists until L2 approves it.",
@@ -3527,6 +3554,7 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -5720,7 +5748,7 @@
     "closed": "Order statuses that end an order, separated by commas"
   },
   "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
-  "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
+  "companies": {"title": "Companies", "tabs": "Company views", "tab_onboarding": "Onboarding", "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
     "mismatch": "Running orders that no longer match",
@@ -6167,6 +6195,11 @@
     "imported_other": "{{count}} views from this browser moved to your account",
     "stripped_one": "{{count}} hidden column left out",
     "stripped_other": "{{count}} hidden columns left out",
+    "folder": "Folder",
+    "folder_hint": "Show only the views of one folder. Type a folder name when you save a view.",
+    "all_folders": "All folders",
+    "recent": "Recent filters",
+    "recent_hint": "The filters you used lately on this screen (kept in this browser)",
     "stripped_hint": "This view has columns you may not see; they are not shown to you.",
     "owner_left": "Owner left",
     "share_title": "Share “{{name}}”",
@@ -7695,6 +7728,15 @@
     "noun_documents": "documents",
     "display_pin": "Freeze the first columns"
   },
+  "riskmx": {
+    "title": "Risk matrix",
+    "label": "Risk matrix of {{name}}",
+    "chip": "Risk {{label}}",
+    "drag_note": "Drag a risk to another cell to re-rate it, or press Alt and an arrow key. The edit rules of the register apply.",
+    "read_only": "You can look at the matrix but not re-rate from it.",
+    "unrated": "Not rated yet ({{count}}): drop one in a cell to rate it",
+    "moved": "Re-rated: probability {{probability}}, impact {{impact}}"
+  },
   "regviews": {
     "pivot_title": "Pivot table",
     "pivot_rows": "Rows",
@@ -8310,6 +8352,7 @@
     "feed_hint": "Latest changes first, one line per record",
     "map": "Map",
     "map_hint": "Items on the map",
+    "matrix_hint": "Risks in a probability by impact grid; drag one to re-rate it.",
     "pivot_hint": "Summarise the rows by two fields, for example sites per region and status.",
     "chart_hint": "The rows as bars or a ring, by a field you choose",
     "calendar_hint": "On a month grid, by a date you choose",
@@ -8781,12 +8824,15 @@
     "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields."
   },
   "rowActions": {
+    "duplicate": "Duplicate record",
     "label": "Row actions",
     "open": "Open",
     "open_tab": "Open in a new tab",
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
+    "pin": "Pin row to top",
+    "unpin": "Unpin row",
     "copied": "Row copied",
     "copy_link": "Copy link",
     "link_copied": "Link copied",
@@ -8864,6 +8910,10 @@
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_filter_folders": "View folders and recent filters",
+    "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_table_options": "Table sort and pin options",
+    "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -9147,6 +9197,16 @@
     "progress": "Progress"
   },
   "media": {
+    "compare": "Compare",
+    "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
+    "compare_title": "Before and after",
+    "compare_hint": "The older photo is before, the newer one is after. Your choice of view is remembered on this device.",
+    "compare_slider": "Slider",
+    "compare_side": "Side by side",
+    "compare_slide": "Move to reveal the later photo",
+    "compare_before": "Before",
+    "compare_after": "After",
+    "compare_no_preview": "No preview for this photo. Thumbnails are off or the file is too large.",
     "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
     "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
     "pick": "Select",
@@ -9574,6 +9634,43 @@
     "shown": "Shown",
     "code": "Code"
   },
+  "companyOnb": {
+    "page_title": "Companies",
+    "title": "Onboarding checklist",
+    "note": "What a company must go through before work starts. One status per item; Approved records who approved and when.",
+    "none": "No checklist item applies to this company type. Pick the types in Settings > Contractors > Onboarding.",
+    "saved": "Saved.",
+    "status": "Status",
+    "note_label": "Note",
+    "s_not_started": "Not started",
+    "s_in_progress": "In progress",
+    "s_approved": "Approved",
+    "approved_by": "Approved by {{name}} on {{date}}",
+    "progress": "{{approved}} of {{total}} approved",
+    "type": "Type",
+    "docs": "Documents",
+    "item": "Checklist item",
+    "pick_item": "Choose an item",
+    "apply": "Apply to picked",
+    "picked": "{{count}} picked",
+    "bulk_title": "Change many companies",
+    "bulk_done": "{{changed}} changed, {{unchanged}} already had this status.",
+    "search": "Search companies",
+    "no_companies": "No company matches.",
+    "templates": "Import and export",
+    "templates_note": "The three company templates, blank or filled with the companies picked (all companies when none is picked). Upload a filled file to apply it: one refused row refuses the whole file, and a blank cell changes nothing. Files of documents are attached on the company page.",
+    "tpl_contacts": "Company contacts",
+    "tpl_documents": "Company documents",
+    "tpl_onboarding": "Onboarding checklist",
+    "blank": "Blank",
+    "filled_all": "Filled, all companies",
+    "filled_picked": "Filled, {{count}} picked",
+    "upload": "Upload a filled template",
+    "imported": "Imported: {{added}} added, {{updated}} updated, {{unchanged}} unchanged.",
+    "items_title": "Company onboarding",
+    "items_note": "The checklist items of a company: label and the company types each applies to (empty until you set it). An item is hidden, never deleted.",
+    "applies_to": "Applies to"
+  },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."}
 ,
   "siteSheet": {
@@ -9644,6 +9741,21 @@
     "o_failed": "Failed",
     "o_running": "Running",
     "o_skipped": "Skipped"
+  },
+  "training": {
+    "label": "Training mode",
+    "default": "This is a training session. Nothing here is a real decision.",
+    "title": "Training mode",
+    "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
+    "on": "Show the training mode banner",
+    "on_note": "Everyone who is signed in sees it, in their own language.",
+    "text_en": "Banner text (English)",
+    "text_ar": "Banner text (Arabic)",
+    "text_note": "Leave a text empty to show the built-in wording.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. The mode is off.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the training mode? The change is audited with your reason."
   },
   "findReplace": {
     "button": "Find and replace",

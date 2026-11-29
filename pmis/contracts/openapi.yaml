@@ -31,10 +31,12 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
@@ -158,6 +160,7 @@ info:
     - 0.15.620 (2026-11-28): personal coloured labels on records (migration 0740, mirror `db/sql/739_personal_labels.sql`). Additive, personal. `GET /labels`, `POST /labels`, `PATCH /labels/{id}`, `POST /labels/{id}/archive` (hidden, never deleted), `POST /labels/{id}/assign` and `/unassign` (a label on a `site` or `register_record`), `GET /labels/links?kind=` (the caller's labels per record, for the filter and the chips). A label and its links belong to the person who made them; nobody else sees or uses them (another person's id answers 404). At most 30 active labels, 1 to 40 characters, unique per person among the active ones (409 `duplicate`), colour from a fixed palette (422 `validation_failed`). No grant, role or permission change.
     - 0.15.434 (2026-11-28): the weights preview lists the item level differences against the set in force (Settings review gap 7, approved by the owner 2026-11-27; no migration). Web only, no path or schema change: Settings > Weights > Preview now also shows, from the saved draft and the set in force (`GET /settings/weight-sets/{id}` and the list), which activities and items are added, removed or changed (name, weight, unit, measure rule). Nothing is written.
     - 0.15.510 (2026-11-27): the orphans alert of the register links (D60 follow-up; migration 0650, mirror `db/sql/649_link_orphans_alert.sql`). Additive. New alert kind `link_orphans` for the generic alert rules (params `register_key`, `field_code`, `min_rows`; one in-app notification per declared link with at least `min_rows` dangling rows, once per working week) and `GET /settings/alert-rules/link-orphans` (`getLinkOrphans`, System Admin): the dangling counts per link with up to 20 example record ids.
+    - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
@@ -319,6 +322,7 @@ info:
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.646 (2026-11-28): the task source rules of the registers (which register record is the source of which task, with an optional order status or other field condition) can be read and edited in Settings (GET and PUT /settings/task-source-rules, reason, If-Match, audited, migration 0770). The workflow path is unchanged: only an open task is linked, an approved task is never reopened or re-dated.
+    - 0.15.626 (2026-11-28): Companies K4, onboarding checklist, bulk status and the company templates (migration 0746, mirror `db/sql/745_company_onboarding_templates.sql`). Additive. New tables `company_onboarding_items` (Settings: label EN/AR, the company types it applies to, seeded empty, hide not delete) and `company_onboarding` (Not started, In progress or Approved per company and item, who approved and when, a note). `GET/PUT /settings/company-onboarding-items` (reason, If-Match, audited `company_onboarding_items_update`). `GET /companies/{id}/onboarding` and `PUT /companies/{id}/onboarding/{item}` (one step, audited `company_onboarding_set`; no workflow engine). `GET /companies/onboarding` gives the progress of every active company for the list. `POST /companies/onboarding-bulk` sets one item to one status for up to 200 companies, all or nothing (errors at `/parties/<n>`). Three templates join the catalogue and the Data hub: `TPL-COMPANY-CONTACTS`, `TPL-COMPANY-DOCUMENTS` and `TPL-COMPANY-ONBOARDING` (`Template.template_kind` lists `company_contacts`, `company_documents`, `company_onboarding`). `GET /templates/{id}/download` gives them blank, or filled with `prefill=true` or `party_ids` (the companies picked in the list: this is the export of the bulk bar). `POST /companies/import` (`importCompanyTemplate`) applies a filled file at once, all or nothing, through the doors of K3 and of the checklist (rights and audit per row, errors at `/rows/<line>/<field>`, a blank cell changes nothing, a company is found by name; other files are 422 `template_rejected`). Files are never part of a template. The manual entries, notes and custom factors of a company (K5) are not covered yet: their tables do not exist. The tables are KEEP in the data reset plan. No grant, role or permission change.
     - 0.15.625 (2026-11-28): Companies K3, contacts and documents with expiry (migration 0745, mirror `db/sql/744_company_contacts_documents.sql`). Additive. New tables `company_contacts`, `company_documents` and `company_document_types`, hung on the company (external_parties). `GET/PUT /settings/company-document-types` (the one list of document types: label EN/AR, required for company types, alert lead days, hide not delete; reason, If-Match, audited `company_doc_types_update`). `GET/POST /companies/{id}/contacts` and `PATCH /companies/{id}/contacts/{contact_id}` (name, role, phone, email, one primary; hide not delete; audited `company_contact_save`). `GET/POST /companies/{id}/documents`, `PATCH /companies/{id}/documents/{doc_id}` and `GET /companies/{id}/documents/{doc_id}/file` (type, number, issue and expiry date, notes, one file through the same store, scan and encryption as every document; the download is audited and covered by the uploaded files download lock). `GET /companies/compliance` and `GET /companies/{id}/compliance` give expired, expiring and missing required documents per company (information only). The daily job alerts once per document and stage (due, expired) to the contractor alert roles, like the safety certificate. Needs the Contractors or Procurement view to read, an edit right on either to write. The tables are KEEP in the data reset plan. No grant, role or permission change.
     - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
@@ -9838,6 +9842,180 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/company-onboarding-items:
+    get:
+      tags: [settings]
+      operationId: getCompanyOnboardingItems
+      summary: The onboarding checklist items of the companies (label EN/AR, the company types each applies to)
+      description: 0.15.626 (migration 0746, Companies K4). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole list. An item applies to nobody until its company types are set.
+      responses:
+        '200':
+          description: The items.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyOnboardingItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyOnboardingItems
+      summary: Save the checklist items (reason, If-Match, audited)
+      description: |
+        0.15.626. System Admin, or a delegation of `admin.settings` edit for all regions. An item is added or changed, hidden with `is_active` false, and never deleted. Audited as `company_onboarding_items_update`.
+        Field errors: `invalid`, `duplicate`, `unknown_type`.
+      x-db-path: admin_save_company_onboarding_items
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyOnboardingItemsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyOnboardingItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /companies/onboarding:
+    get:
+      tags: [registers]
+      operationId: listCompanyOnboarding
+      summary: The onboarding progress of every active company (the chip of the company list)
+      description: 0.15.626 (Companies K4). Needs the Contractors or Procurement view. `status` is `none` (no item applies), `not_started`, `in_progress` or `approved` (every applicable item approved).
+      responses:
+        '200':
+          description: One row per active company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyOnboardingProgress'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/onboarding-bulk:
+    post:
+      tags: [registers]
+      operationId: bulkCompanyOnboarding
+      summary: Set one checklist item to one status for many companies
+      description: 0.15.626 (Companies K4). An edit right on Contractors or Procurement. At most 200 companies; all or nothing (422 `errors[]` at `/parties/<n>` with `not_found`, `not_applicable`, `unknown_item`). Audited per company as `company_onboarding_set`. Safe to retry with the same Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyOnboardingBulkInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [companies, changed, unchanged, item, status]
+                properties:
+                  companies: {type: integer}
+                  changed: {type: integer}
+                  unchanged: {type: integer}
+                  item: {type: string}
+                  status: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/import:
+    post:
+      tags: [registers]
+      operationId: importCompanyTemplate
+      summary: Apply a filled company template (contacts, documents or onboarding checklist)
+      description: |
+        0.15.626 (Companies K4). The templates `TPL-COMPANY-CONTACTS`, `TPL-COMPANY-DOCUMENTS` and `TPL-COMPANY-ONBOARDING` only; any other file is 422 `template_rejected`
+        (`not_xlsx`, `tpl_missing`, `wrong_template`, `outdated_version`, `checksum_mismatch`, `size_or_rows_exceeded`). Applied at once and all or nothing through the doors of the screens
+        (rights and audit per row); one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`). A blank cell changes nothing; a company is found by its name.
+        An edit right on Contractors or Procurement.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '202':
+          description: Applied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/{id}/onboarding:
+    get:
+      tags: [registers]
+      operationId: getCompanyOnboarding
+      summary: The onboarding checklist of one company
+      description: 0.15.626 (Companies K4). Needs the Contractors or Procurement view. The items that apply to the company type, plus any item that was already given a status.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The checklist.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyOnboardingStatus'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /companies/{id}/onboarding/{item}:
+    put:
+      tags: [registers]
+      operationId: setCompanyOnboardingStatus
+      summary: Set the status of one checklist item
+      description: 0.15.626 (Companies K4). An edit right on Contractors or Procurement. Approved records who approved and when; any other status clears them. 422 `not_applicable` when the item does not apply to the company type. Audited as `company_onboarding_set`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: item, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}, description: The item code.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyOnboardingSetInput'}
+      responses:
+        '200':
+          description: Saved; `changed` is false when nothing differed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [party_id, item, status, changed]
+                properties:
+                  party_id: {type: string, format: uuid}
+                  item: {type: string}
+                  status: {type: string, enum: [not_started, in_progress, approved]}
+                  changed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /companies/compliance:
     get:
       tags: [registers]
@@ -12592,6 +12770,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OpsLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/training-mode:
+    get:
+      tags: [settings]
+      operationId: getTrainingMode
+      summary: The training mode banner state (0.15.829)
+      description: Every signed-in user may read it (the banner). `can_edit` is true for a System Admin only. It is off until an admin turns it on.
+      x-db-path: training_mode_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingMode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setTrainingMode
+      summary: Turn the training mode banner on or off (System Admin, reason, step-up, If-Match, audited) (0.15.829)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        The two texts are optional (200 characters at most); an empty text shows the built-in wording. 422 for a text that is too long. Saving what is already in force is 409 `invalid_transition`.
+        Audited `training_mode_update` with the value before and after. The mode shows a banner only: no data, mail or permission changes.
+      x-step-up: true
+      x-db-path: admin_set_training_mode
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrainingModeInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingMode'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -26205,7 +26430,7 @@ components:
         name_ar: { type: [string, 'null'] }
         kind: { type: string, enum: [data_import, assignment_import, config_import, master] }
         module_key: { $ref: '#/components/schemas/ModuleKey' }
-        template_kind: { type: string, enum: [register, stream, master, sites, list_values, holidays, daily_plan], description: 'A register template (one per register), a Site Register stream template (`TPL-DESIGN-ACQ`, `-CW`, `-TE`, `-CL`), the whole Master (`TPL-MASTER`) or, since 0.14.0, the New sites template (`TPL-NEW-SITES`, kind `sites`: one row per new site, entered through batch and L2). `list_values` (0.15.23): the values of a list (`TPL-LISTVALUES`). `holidays` (0.15.61): the holidays of the work calendar (`TPL-HOLIDAYS`, for a System Admin or a delegate of the calendar). `daily_plan` (0.15.407): the Daily Plan (`TPL-DAILY-PLAN`), downloaded here and uploaded with `POST /daily-plans/import`.' }
+        template_kind: { type: string, enum: [register, stream, master, sites, list_values, holidays, daily_plan, company_contacts, company_documents, company_onboarding], description: 'A register template (one per register), a Site Register stream template (`TPL-DESIGN-ACQ`, `-CW`, `-TE`, `-CL`), the whole Master (`TPL-MASTER`) or, since 0.14.0, the New sites template (`TPL-NEW-SITES`, kind `sites`: one row per new site, entered through batch and L2). `list_values` (0.15.23): the values of a list (`TPL-LISTVALUES`). `holidays` (0.15.61): the holidays of the work calendar (`TPL-HOLIDAYS`, for a System Admin or a delegate of the calendar). `daily_plan` (0.15.407): the Daily Plan (`TPL-DAILY-PLAN`), downloaded here and uploaded with `POST /daily-plans/import`. `company_contacts`, `company_documents`, `company_onboarding` (0.15.626): the company templates, uploaded with `POST /companies/import`.' }
         register_key: { type: [string, 'null'], description: 'The register the template enters (`gecol` for TPL-GECOL). Null for a Site Register stream template or TPL-MASTER.' }
         stream: { type: [string, 'null'], description: 'The stream of a Site Register stream template (Q73): DESIGN_ACQ, CW, TE or CLOSURE.' }
         current_version: { type: integer, minimum: 1, description: 'Shown as "v3". Exactly one version is current; older versions are rejected on upload. A new version is issued by the database when the register''s fields or custom fields change.' }
@@ -27000,6 +27225,90 @@ components:
         expiring: {type: integer}
         missing: {type: integer}
         valid: {type: integer}
+    CompanyOnboardingItem:
+      type: object
+      required: [code, label_en, required_for, is_active]
+      properties:
+        code: {type: string}
+        label_en: {type: string}
+        label_ar: {type: [string, 'null']}
+        required_for: {type: array, items: {type: string}}
+        is_active: {type: boolean}
+    CompanyOnboardingItems:
+      type: object
+      required: [items, party_types, version, can_edit]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CompanyOnboardingItem'}}
+        party_types: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    CompanyOnboardingItemsInput:
+      type: object
+      required: [items, reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        items:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            required: [code, label_en]
+            properties:
+              code: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+              label_en: {type: string, minLength: 1, maxLength: 80}
+              label_ar: {type: [string, 'null'], maxLength: 80}
+              required_for: {type: array, items: {type: string}}
+              is_active: {type: boolean}
+    CompanyOnboardingStatus:
+      type: object
+      required: [code, label_en, status]
+      properties:
+        code: {type: string}
+        label_en: {type: string}
+        label_ar: {type: [string, 'null']}
+        status: {type: string, enum: [not_started, in_progress, approved]}
+        approver_id: {type: [string, 'null'], format: uuid}
+        approver_name: {type: [string, 'null']}
+        decided_at: {type: [string, 'null'], format: date-time}
+        note: {type: [string, 'null']}
+        updated_at: {type: [string, 'null'], format: date-time}
+    CompanyOnboardingSetInput:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [not_started, in_progress, approved]}
+        note: {type: [string, 'null'], maxLength: 1000}
+    CompanyOnboardingBulkInput:
+      type: object
+      required: [party_ids, item, status]
+      properties:
+        party_ids: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+        item: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        status: {type: string, enum: [not_started, in_progress, approved]}
+        note: {type: [string, 'null'], maxLength: 1000}
+    CompanyOnboardingProgress:
+      type: object
+      required: [party_id, total, approved, in_progress, status]
+      properties:
+        party_id: {type: string, format: uuid}
+        total: {type: integer}
+        approved: {type: integer}
+        in_progress: {type: integer}
+        status: {type: string, enum: [none, not_started, in_progress, approved]}
+    CompanyImportResult:
+      type: object
+      required: [id, rows, added, updated, unchanged, template_id, template_version, status]
+      properties:
+        id: {type: string, format: uuid}
+        rows: {type: integer}
+        added: {type: integer}
+        updated: {type: integer}
+        unchanged: {type: integer}
+        template_id: {type: string}
+        template_version: {type: integer}
+        source: {type: string}
+        file_name: {type: string}
+        status: {type: string}
     CompanyContact:
       type: object
       required: [id, party_id, name, role, phone, email, is_primary, is_active, version, updated_at]
@@ -27506,6 +27815,8 @@ components:
         max_queue: { type: integer, minimum: 5, maximum: 200 }
         max_photo_mb: { type: integer, minimum: 1, maximum: 25 }
         sync_seconds: { type: integer, minimum: 15, maximum: 600 }
+        show_distance: { type: boolean, description: '0.15.846. Optional (default true). Field mode shows the distance to each site and offers Nearest first.' }
+        distance_unit: { type: string, enum: [km, mi], description: '0.15.846. Optional (default km). The unit of the distance in Field mode.' }
     UiMap:
       type: object
       description: '0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key.'
@@ -29753,6 +30064,27 @@ components:
           required: [values]
           properties:
             values: { type: object, additionalProperties: { type: integer }, description: 'The limits that differ from their default, key to value. A key that is left out returns to its default.' }
+    TrainingMode:
+      type: object
+      description: '0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829).'
+      required: [on, text_en, text_ar, version, can_edit]
+      properties:
+        on: { type: boolean }
+        text_en: { type: string, maxLength: 200 }
+        text_ar: { type: string, maxLength: 200 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    TrainingModeInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [on]
+          properties:
+            on: { type: boolean }
+            text_en: { type: string, maxLength: 200 }
+            text_ar: { type: string, maxLength: 200 }
     NavLayout:
       type: object
       description: '0.15.1. The shared order of the side menu (setting `nav.layout`).'
