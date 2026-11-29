@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPersonal, loadRegisterMaps, normaliseValue, parseDateText } from '../src/master-import/register-sheets';
+import { isPersonal, loadRegisterMaps, normaliseValue, parseDateText, withHeaderAliases } from '../src/master-import/register-sheets';
 
 /** Migration 0093: the shipped register maps (one source of truth with tools/master-import) and the mechanical normalisation. No database. */
 describe('register sheets of the legacy Master (0093)', () => {
@@ -37,5 +37,17 @@ describe('register sheets of the legacy Master (0093)', () => {
     expect(normaliseValue('Maybe', list)).toEqual({ value: 'Maybe', note: 'outside_list' });
     expect(normaliseValue('No', yn)).toEqual({ value: false });
     expect(normaliseValue('  two   spaces ', { code: 't', kind: 'field', type: 'text', header: 'T' })).toEqual({ value: 'two spaces' });
+  });
+
+  it('adds the written column names of Settings after the file\'s own names and changes nothing else (0939)', () => {
+    const maps = loadRegisterMaps();
+    const acq = maps.find((m) => m.register === 'acquisition')!;
+    const col = acq.columns.find((c) => c.master_header && !isPersonal(c))!;
+    expect(withHeaderAliases(maps, [])).toBe(maps);
+    const out = withHeaderAliases(maps, [{ register: 'acquisition', template_header: col.template_header.toUpperCase(), label: 'Written | Name' }]);
+    const oc = out.find((m) => m.register === 'acquisition')!.columns.find((c) => c.template_header === col.template_header)!;
+    expect(oc.master_header).toBe(`${col.master_header}|Written   Name`);
+    expect(out.find((m) => m.register === 'risks')).toEqual(maps.find((m) => m.register === 'risks'));
+    expect(acq.columns.find((c) => c.template_header === col.template_header)!.master_header).toBe(col.master_header);
   });
 });

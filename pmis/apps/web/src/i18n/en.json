@@ -9817,6 +9817,18 @@
     "revoke_failed": "The link could not be revoked."
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "headerAliases": {
+    "title": "Column names",
+    "note": "A column name written in a file and the register column it means. The import reads the file's own names first, then these. Nothing is deleted.",
+    "register": "Register",
+    "column": "Register column",
+    "written": "Written name",
+    "add": "Add",
+    "none": "No written names yet.",
+    "off": "(off)",
+    "switch_off": "Switch off",
+    "switch_on": "Switch on"
+  },
   "contractorMerge": {
     "title": "Merge duplicate contractors",
     "note": "Name the contractor that stays and the duplicate. Every register row that points at the duplicate moves to the contractor that stays, its aliases follow, and the duplicate is hidden, never deleted. A reason is required and the counts are audited. The same people may merge as for sites.",
