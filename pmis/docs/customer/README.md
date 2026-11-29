@@ -38,3 +38,4 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [people-tables.md](people-tables.md) | Columns, Display options and export on Users and Assignments |
+| [people-tables-2.md](people-tables-2.md) | Columns, Display options and export on invitations, departments, email/phone changes, deleted users |

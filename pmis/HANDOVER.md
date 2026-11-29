@@ -71,6 +71,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Standard table on Users and Assignments | `docs/plans/2026-11-29-people-tables.md` | Users and Assignments lists on StandardTable; no migration, no contract change, defaults from Settings > Screens > Tables |
+| Standard table on the secondary Users tables | `docs/plans/2026-11-29-people-tables-2.md` | 5 tables on StandardTable; no migration, no contract change |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 
