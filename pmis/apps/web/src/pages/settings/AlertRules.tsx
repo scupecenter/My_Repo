@@ -62,7 +62,7 @@ const toBody = (f: Form): AlertRuleInput => ({
     : f.kind === 'link_orphans' ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
-    : f.kind === 'stuck_site' ? { days: Number(f.days) }
+    : (f.kind === 'stuck_site' || f.kind === 'role_assignment_old' || f.kind === 'account_dormant') ? { days: Number(f.days) }
     : f.kind === 'contractor_rejection_spike' ? { days: Number(f.days), min_rejections: Number(f.min_rej), factor: Number(f.factor) }
     : (f.kind === 'advance_unsettled' || f.kind === 'invoice_due_soon') && f.days.trim() !== '' ? { days: Number(f.days) }
     : f.kind === 'kpi_threshold' ? { kpi: f.kpi, op: f.op, value: Number(f.value) } : {},
@@ -94,6 +94,7 @@ export function AlertRules() {
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
+    || ((v.kind === 'role_assignment_old' || v.kind === 'account_dormant') && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 7 || Number(v.days) > 365))
     || (v.kind === 'contractor_rejection_spike' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90 || !/^[0-9]+$/.test(v.min_rej) || Number(v.min_rej) < 1 || Number(v.min_rej) > 1000 || v.factor.trim() === '' || isNaN(Number(v.factor)) || Number(v.factor) < 1 || Number(v.factor) > 100))
     || ((v.kind === 'advance_unsettled' || v.kind === 'invoice_due_soon') && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365 || (v.kind === 'advance_unsettled' && Number(v.days) < 1)))
     || (v.kind === 'kpi_threshold' && (v.kpi === '' || v.value.trim() === '' || isNaN(Number(v.value)) || Number(v.value) < 0 || Number(v.value) > 100000))
@@ -217,6 +218,10 @@ export function AlertRules() {
           {v.kind === 'stuck_site' && (
             <label className="block text-sm font-semibold" title={t('alertRules.idle_hint')}>{t('alertRules.idle_days')}
               <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+          )}
+          {(v.kind === 'role_assignment_old' || v.kind === 'account_dormant') && (
+            <label className="block text-sm font-semibold" title={t(`alertRules.${v.kind === 'role_assignment_old' ? 'recert_hint' : 'dormant_hint'}`)}>{t(v.kind === 'role_assignment_old' ? 'alertRules.recert_days' : 'alertRules.dormant_days')}
+              <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
           )}
           {v.kind === 'contractor_rejection_spike' && (
             <div className="flex flex-wrap gap-3">

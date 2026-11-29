@@ -447,6 +447,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/dormant-disable'],
+  ['put', '/settings/dormant-disable'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the

@@ -106,6 +106,21 @@ describe('Settings, alert rules', () => {
     await u.selectOptions(screen.getByTestId('ar-kind'), 'invoice_due_soon');
     expect(screen.getByTestId('ar-days')).toBeInTheDocument();
   });
+  it('offers the S-8 kinds (recertification reminder and dormant account) with days from 7 to 365', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'role_assignment_old');
+    expect(screen.getByTestId('ar-days')).toHaveValue(7);
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '3');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '180');
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'account_dormant');
+    expect(screen.getByTestId('ar-days')).toBeInTheDocument();
+  });
   it('date_approaching picks a register, one of its date fields and the days ahead, in English and Arabic', async () => {
     const u = userEvent.setup();
     await signIn('pm');
