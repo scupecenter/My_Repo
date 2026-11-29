@@ -266,3 +266,33 @@ BEGIN
   RETURNING id INTO sid;
   RETURN sid;
 END $$;
+
+-- First SSO sign-in provisions the account by email (status pending_assignment; a System Admin assigns roles later), or
+-- finds the existing one. Owned by pmis_identity_owner so the users backstop (0009) passes; callable only from the API's
+-- SSO callback after a verified identity token. The issuer's subject (sub) is kept in m365_object_id (the historical
+-- "external subject" column); a user who already has one keeps it.
+CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text) RETURNS TABLE (user_id uuid, created boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE u uuid;
+BEGIN
+  IF p_email IS NULL OR btrim(p_email) = '' OR char_length(p_email) > 254 THEN
+    RAISE EXCEPTION 'invalid email' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT id INTO u FROM public.users WHERE lower(email) = lower(btrim(p_email)) AND deleted_at IS NULL;
+  IF u IS NOT NULL THEN
+    UPDATE public.users SET m365_object_id = coalesce(m365_object_id, left(coalesce(p_sub, ''), 200)), last_login_at = now(), updated_at = now() WHERE id = u;
+    RETURN QUERY SELECT u, false; RETURN;
+  END IF;
+  INSERT INTO public.users (email, display_name, m365_object_id, status, updated_at)
+  VALUES (lower(btrim(p_email)), left(nullif(btrim(coalesce(p_display_name, '')), ''), 120), left(coalesce(p_sub, ''), 200), 'pending_assignment', now())
+  RETURNING id INTO u;
+  RETURN QUERY SELECT u, true;
+END $$;
+ALTER FUNCTION oidc_user_upsert(text, text, text) OWNER TO pmis_identity_owner;
+REVOKE ALL ON FUNCTION oidc_user_upsert(text, text, text) FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION oidc_user_upsert(text, text, text) TO pmis_app;
+  END IF;
+END $$;
