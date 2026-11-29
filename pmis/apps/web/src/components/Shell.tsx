@@ -350,7 +350,7 @@ function ViewAsBanner() {
   const session = useSession();
   const end = useEndViewAs();
   const viewAs = session.data?.authenticated ? session.data.view_as : null;
-  if (!viewAs) return null;
+  if (!viewAs?.user) return null;
   return (
     <div role="status" data-testid="viewas-banner" className="flex items-center justify-center gap-2 bg-warnSoft px-4 py-1 text-center text-sm font-semibold text-warnText">
       <Eye size={15} aria-hidden />{t('viewas.banner', { name: viewAs.user.display_name })}

@@ -42,7 +42,7 @@ export function ViewAsSettings() {
         <h2 className="flex items-center gap-2 font-bold"><Eye size={16} aria-hidden />{t('viewas.title')}</h2>
         <p className="text-sm text-mute">{t('viewas.note')}</p>
       </div>
-      {viewAs ? (
+      {viewAs?.user ? (
         <div className="space-y-3">
           <p className="text-sm" data-testid="viewas-current">{t('viewas.current', { name: viewAs.user.display_name, when: fmtDateTime(viewAs.started_at, ar ? 'ar' : 'en') })}</p>
           <button className="btn btn-accent" data-testid="viewas-end" onClick={() => setOpenEnd(true)}>{t('viewas.end')}</button>
