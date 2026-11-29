@@ -44,6 +44,7 @@ const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true,
 const BULK_SEED = { approve_selected: true, preview_counts: true, select_matching: true };
 const FIEL_SEED = { enabled: true, items: {} };
 const BOAR_SEED = { enabled: true };
+const SIMI_SEED = { enabled: true, min_chars: 4 };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
@@ -58,7 +59,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       inbox: INBOX_SEED,
       data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED,
       panel: PANEL_SEED,
-      unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED,
+      unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED,
       finance_hub: FIN_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
@@ -97,11 +98,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await put(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' }, etag(res));
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED });
     const back = await put(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     }, etag(both));
@@ -120,7 +121,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.inbox).toEqual(INBOX);
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.inbox).toEqual(INBOX);
-    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED, finance_hub: FIN_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -150,7 +151,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.unsaved_guard).toEqual(OFF);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.unsaved_guard).toEqual(OFF);
-    const back = await put(admin, { sections: { unsaved_guard: GUARD_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { unsaved_guard: GUARD_SEED, similar_warning: SIMI_SEED, board_add: BOAR_SEED, field_hints: FIEL_SEED, bulk_entry: BULK_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -203,6 +204,22 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.status).toBe(200);
     expect(ok.body.sections.board_add).toEqual(off);
     const back = await put(admin, { sections: { board_add: BOAR_SEED }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
+  it('the similar_warning section (1106): switches, closed, saved on its own', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await put(admin, { sections: { similar_warning: { enabled: 'yes', extra: 1 } }, reason: 'Bad section' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/similar_warning/enabled:invalid', '/sections/similar_warning/extra:unknown_key']));
+    const badMin = await put(admin, { sections: { similar_warning: { enabled: true, min_chars: 1 } }, reason: 'Bad min' }, etag(cur));
+    expect(badMin.status).toBe(422);
+    expect(codes(badMin)).toEqual(expect.arrayContaining(['/sections/similar_warning/min_chars:invalid']));
+    const off = { enabled: false, min_chars: 6 };
+    const ok = await put(admin, { sections: { similar_warning: off }, reason: 'Switches off' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.similar_warning).toEqual(off);
+    const back = await put(admin, { sections: { similar_warning: SIMI_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 });

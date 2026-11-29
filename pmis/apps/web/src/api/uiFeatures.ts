@@ -23,6 +23,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   bulk_entry: { approve_selected: true, preview_counts: true, select_matching: true },
   field_hints: { enabled: true, items: {} },
   board_add: { enabled: true },
+  similar_warning: { enabled: true, min_chars: 4 },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
 };
 

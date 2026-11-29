@@ -1740,6 +1740,10 @@ export const settingsHandlers = [
           if (!/^[a-z0-9_]{1,60}[.][a-z0-9_]{1,60}$/.test(k) || !v || typeof v !== 'object' || Object.entries(v).some(([x, y]) => !['en', 'ar'].includes(x) || typeof y !== 'string' || y.length > 300)) errs.push({ path: `${path}/items/${k}`, code: 'invalid' });
         }
       } else if (name === 'board_add') {
+        for (const k of Object.keys(o)) if (!['enabled', 'min_chars'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        if (!Number.isInteger(o.min_chars) || (o.min_chars as number) < 2 || (o.min_chars as number) > 20) errs.push({ path: `${path}/min_chars`, code: 'invalid' });
+      } else if (name === 'similar_warning') {
         const keys = ["enabled"];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });

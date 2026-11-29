@@ -187,6 +187,16 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-board_add-enabled" checked={v.board_add.enabled} onChange={(e) => set('board_add', { enabled: e.target.checked })} />{t('ui.board_add_enabled')}</label>
         <FieldErr errs={errs} path="/sections/board_add/enabled" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-similar_warning">
+        <div>
+          <h2 className="font-bold">{t('ui.similar_warning_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.similar_warning_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-similar_warning-enabled" checked={v.similar_warning.enabled} onChange={(e) => set('similar_warning', { enabled: e.target.checked })} />{t('ui.similar_warning_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/similar_warning/enabled" />
+        <label className="flex items-center gap-2 text-sm">{t('ui.similar_warning_min_chars')}<input type="number" min={2} max={20} className="input w-20" disabled={!can || !v.similar_warning.enabled} data-testid="ui-similar_warning-min" value={v.similar_warning.min_chars} onChange={(e) => set('similar_warning', { min_chars: Number(e.target.value) })} /></label>
+        <FieldErr errs={errs} path="/sections/similar_warning/min_chars" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
