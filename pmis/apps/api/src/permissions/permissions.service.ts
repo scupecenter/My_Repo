@@ -54,6 +54,7 @@ export interface ProfileDto {
 /** Contract pattern of a new profile code. The seeded profiles (viewer, data_entry, ...) predate it, so only create checks it. */
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,40}$/;
 const PROFILE_VIEWERS = ['admin.roles', 'admin.users'];
+const WATCHED_MODULES = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
 
 @Injectable()
 export class PermissionsService {
@@ -140,6 +141,26 @@ export class PermissionsService {
     await this.stepUp.require(auth);
     const b = parse(z.object({ status: z.enum(['granted', 'declined']), profile_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     await this.door<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
+  }
+
+  /**
+   * N-045: modules that no active profile gives View to, so nobody but a System Admin can open them. Read-only. The suggestion is an
+   * active profile that already carries another right on the module; granting View stays a manual step in the profile editor
+   * (step-up, reason, audit), never done here.
+   */
+  async unopenableModules(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, PROFILE_VIEWERS);
+    const items = [];
+    for (const key of WATCHED_MODULES) {
+      const mod = MODULES.find((m) => m.key === key);
+      const grants = await this.db.tx.permissionGrant.findMany({ where: { module_key: key, profile: { is_active: true } }, select: { action: true, profile_id: true } });
+      const withView = new Set(grants.filter((g) => g.action === 'view').map((g) => g.profile_id));
+      if (withView.size > 0) continue;
+      const other = grants.find((g) => !withView.has(g.profile_id));
+      const prof = other ? await this.db.tx.permissionProfile.findUnique({ where: { id: other.profile_id }, select: { id: true, code: true, name_en: true } }) : null;
+      items.push({ module_key: key, name_en: mod?.name_en ?? key, suggested_profile: prof ? { id: prof.id, code: prof.code, name_en: prof.name_en } : null });
+    }
+    return { items };
   }
 
   async list(auth: AuthContext, q: Query): Promise<{ items: ProfileDto[] }> {

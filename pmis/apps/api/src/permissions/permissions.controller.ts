@@ -40,6 +40,11 @@ export class PermissionsController {
     await this.permissions.decideRequest(auth, id, body);
   }
 
+  @Get('permissions/unopenable-modules')
+  unopenable(@Auth() auth: AuthContext) {
+    return this.permissions.unopenableModules(auth);
+  }
+
   @Get('permissions/catalogue')
   catalogue() {
     return this.permissions.catalogue();
