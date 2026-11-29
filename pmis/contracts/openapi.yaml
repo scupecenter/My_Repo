@@ -35,6 +35,7 @@ info:
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -11686,6 +11687,69 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/imports/match:
+    get:
+      tags: [settings]
+      operationId: getImportsMatch
+      summary: The score thresholds of the data intake match engine (imports.match)
+      description: '0.15.931. Every signed-in user may read it. `auto` (50 to 100, default 90): the top score at which a name counts as a match. `review` (10 up to `auto`, default 60): the lowest top score that is worth a reviewer. `gap` (0 to 50, default 10): how far the top candidate must lead the second one for a match.'
+      responses:
+        '200':
+          description: The thresholds.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsMatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsMatch
+      summary: Change the thresholds (reason, If-Match, audited)
+      description: '0.15.931. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range or `review` is above `auto`. Audited `imports_match_update` with before and after.'
+      x-db-path: admin_set_imports_match
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsMatchInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsMatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/imports/match/test:
+    post:
+      tags: [settings]
+      operationId: testImportsMatch
+      summary: Try written names against the match engine (writes nothing)
+      description: '0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.'
+      x-db-path: data_match_test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsMatchTestInput'}
+      responses:
+        '200':
+          description: One result per name, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsMatchTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/pm-schedules:
     get:
       tags: [settings]
@@ -30062,6 +30126,72 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    ImportsMatch:
+      type: object
+      description: '0.15.931. The setting `imports.match`: score thresholds of the data intake match engine.'
+      required: [auto, review, gap, defaults, version, can_edit]
+      properties:
+        auto: { type: integer, minimum: 50, maximum: 100 }
+        review: { type: integer, minimum: 10, maximum: 100 }
+        gap: { type: integer, minimum: 0, maximum: 50 }
+        defaults:
+          type: object
+          required: [auto, review, gap]
+          properties:
+            auto: { type: integer }
+            review: { type: integer }
+            gap: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ImportsMatchInput:
+      type: object
+      additionalProperties: false
+      required: [auto, review, gap, reason]
+      properties:
+        auto: { type: integer, minimum: 50, maximum: 100 }
+        review: { type: integer, minimum: 10, maximum: 100 }
+        gap: { type: integer, minimum: 0, maximum: 50 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ImportsMatchTestInput:
+      type: object
+      additionalProperties: false
+      required: [kind, values]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        values: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 200 } }
+    ImportsMatchTest:
+      type: object
+      required: [thresholds, results]
+      properties:
+        thresholds:
+          type: object
+          required: [auto, review, gap]
+          properties:
+            auto: { type: integer }
+            review: { type: integer }
+            gap: { type: integer }
+        results:
+          type: array
+          items:
+            type: object
+            required: [value, normalised, candidates, decision]
+            properties:
+              value: { type: string }
+              normalised: { type: string }
+              decision: { type: string, enum: [match, review, none] }
+              candidates:
+                type: array
+                items:
+                  type: object
+                  required: [target_id, code, label, score, reason]
+                  properties:
+                    target_id: { type: string, format: uuid }
+                    code: { type: string }
+                    label: { type: string }
+                    score: { type: integer, minimum: 0, maximum: 100 }
+                    reason: { type: string, enum: [code, alias, name, similar] }
     TemplateChangeNotice:
       type: object
       description: '0.15.203. The setting `templates.change_notice`.'
