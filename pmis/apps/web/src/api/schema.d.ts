@@ -7886,8 +7886,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The relations map of a site, from the declared links (0.15.661)
-         * @description 0.15.661 (L8, migration 0830). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+         * The relations map of a site, from the declared links (0.15.859)
+         * @description 0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
          */
         get: operations["getSiteRelations"];
         put?: never;
