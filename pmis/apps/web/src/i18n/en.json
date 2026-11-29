@@ -5764,6 +5764,12 @@
     "range": "Numbers from {{min}} to {{max}}.",
     "order": "Green must not be below amber."
   },
+  "changeLog": {
+    "title": "Change log",
+    "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
+    "empty": "No change has been saved yet.",
+    "reason": "Reason"
+  },
   "outbound": {
     "title": "Outbound notifications",
     "note": "Send chosen notifications to a webhook or an email address. Off until you turn it on. Each message carries the kind, the title, the ids and the link only, never the recipient or the body. A webhook is signed (HMAC SHA-256) and tried 3 times. The export lock stops all sending.",
