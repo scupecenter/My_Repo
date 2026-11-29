@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useUpdateRecord } from '@/api/registers';
+import { useRecordBulkBatch, useUpdateRecord } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { planReplace, type FrChange } from '@/lib/findReplace';
 import { fieldLabel } from './RegisterFields';
@@ -18,6 +18,7 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const update = useUpdateRecord(registerKey);
+  const recordBatch = useRecordBulkBatch(registerKey);
   const fields = def.fields.filter((f) => f.type === 'text' && !f.read_only);
   const [field, setField] = useState('');
   const [find, setFind] = useState('');
@@ -53,6 +54,8 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
     }
     setBusy(false);
     setDone(ok);
+    // FR-13: kept in the audit log, so the change can also be undone from the register's bulk changes list after a reload
+    if (ok.length) recordBatch.mutate({ kind: 'find_replace', items: ok.map((d) => ({ id: d.id, field: d.field, before: d.before, after: d.record.data?.[d.field] ?? null })) });
     toast(t('findReplace.result', { done: ok.length, refused }));
   };
   const undo = async () => {
