@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
+import { rowPad } from './TableKit';
+import { useTableDisplayDefaults } from '@/api/display';
 import { DateInput } from '@/components/DateInput';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
@@ -26,6 +28,7 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
  */
 export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
+  const pad = rowPad(useTableDisplayDefaults().density);
   const toast = useToast();
   const [paste, setPaste] = useState('');
   const [status, setStatus] = useState<GridStatus | ''>('');
@@ -103,13 +106,13 @@ export function DocumentsGrid() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.site_id} data-ctx className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
-                  <th scope="row" className="sticky start-0 bg-card p-2 text-start font-mono">{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
+                  <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
-                    if (!cell) return <td key={c.doc_code} className="p-1" />;
+                    if (!cell) return <td key={c.doc_code} className={`px-1 ${pad}`} />;
                     const { tone, Icon } = LOOK[cell.status];
                     return (
-                      <td key={c.doc_code} className="p-1">
+                      <td key={c.doc_code} className={`px-1 ${pad}`}>
                         <button type="button" data-testid={`docs-grid-cell-${r.site_code}-${c.doc_code}`} data-status={cell.status}
                           onClick={() => { setOpen({ row: r, col: c }); setReason(''); }}
                           className={`chip ${tone} inline-flex items-center gap-1`} title={cell.reason ?? label(cell.status)}>
