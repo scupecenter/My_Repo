@@ -20235,6 +20235,9 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DashboardWarehouseStock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/issues-trend:
     get:
       tags: [dashboard]
