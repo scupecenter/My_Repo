@@ -200,6 +200,7 @@ info:
     - 0.15.593 (2026-11-28): the warehouse stock card of the dashboard (migration 0885, mirror `db/sql/885_dash_stock_card.sql`). Additive. `GET /dashboard/warehouse-stock` (`getDashboardWarehouseStock`, `dashboard.view` and `warehouse.view`): per item group the quantities received, issued and returned in a period (`from`, `to`, default the last 30 days) and the stock on hand, reserved and available today, with issued and returned split by region. The card code `warehouse_stock` joins the dashboard settings catalogue. No table or setting.
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.903 (2026-11-29): opt-in online presence, visible to specified roles only (N-103 of the security section; migration 0903, mirror `db/sql/903_presence_sharing.sql`). New `GET/PUT /me/presence-share` (`getMyPresenceShare` / `setMyPresenceShare`): the person's own opt-in (`users.presence_share`, default false; only the person, never an admin; audited `presence_share_update`). New `GET/PUT /settings/presence-settings` (`getPresenceSettings` / `setPresenceSettings`, System Admin, reason, step-up, If-Match, change-only, audited `presence_settings_update`): the guarded setting `security.presence` (disabled, no viewer roles, by default). New `GET /presence/online` (`getPresenceOnline`): the opted-in users with a live session, online/idle only (no location, no IP, no screen), for a System Admin or a holder of a listed role. New schemas `PresenceShare`, `PresenceSettings`, `PresenceSettingsInput`, `PresenceOnline`. No permission change.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3, approved by the owner 2026-11-27; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
     - 0.15.431 (2026-11-28): the number of weeks the dashboard forecast averages is editable (Settings review gap 4, approved by the owner 2026-11-27; migration 0572, mirror `db/sql/571_forecast_window.sql`). Additive. `GET /settings/dashboard/forecast-window` (`getForecastWindow`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-window` (`setForecastWindow`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_window_update` with before and after): the new setting `dashboard.forecast_window_weeks` (a whole number 2 to 12, default 4, the value that was fixed in the web code). The progress curve card reads it when it is drawn: the forecast date uses the mean weekly gain over that many last weeks of the saved snapshots. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
@@ -13212,6 +13213,112 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /me/presence-share:
+    get:
+      tags: [me]
+      operationId: getMyPresenceShare
+      summary: My shared-presence opt-in (0.15.903)
+      description: |
+        The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+      x-db-path: me_presence
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [me]
+      operationId: setMyPresenceShare
+      summary: Opt in or out of shared presence (audited) (0.15.903)
+      description: |
+        Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+      x-db-path: me_set_presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [share]
+              properties:
+                share: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/presence-settings:
+    get:
+      tags: [settings]
+      operationId: getPresenceSettings
+      summary: The shared-presence setting (System Admin only) (0.15.903)
+      description: |
+        The `security.presence` setting (migration 0903). Disabled by default; `visible_to_roles` empty by default.
+      x-db-path: presence_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPresenceSettings
+      summary: Set the shared-presence door and its viewer roles (System Admin, reason, step-up, If-Match, audited) (0.15.903)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Every `visible_to_roles` entry is the code of a role (422 `invalid` otherwise). Saving the setting already in force is
+        409 `invalid_transition`. Audited `presence_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_presence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresenceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /presence/online:
+    get:
+      tags: [settings]
+      operationId: getPresenceOnline
+      summary: The opted-in colleagues online now (listed roles only) (0.15.903)
+      description: |
+        The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+        while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+        N-103 (migration 0903).
+      x-db-path: presence_online
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceOnline'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/security-locks:
     get:
       tags: [settings]
@@ -33089,6 +33196,47 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    PresenceShare:
+      type: object
+      description: '0.15.903. The own shared-presence choice (migration 0903).'
+      required: [share, enabled]
+      properties:
+        share: { type: boolean, description: 'false until the person opts in.' }
+        enabled: { type: boolean, description: 'Whether shared presence is on at all (security.presence).' }
+    PresenceSettings:
+      type: object
+      description: '0.15.903. The shared-presence setting (`security.presence`, migration 0903).'
+      required: [enabled, visible_to_roles, known_roles, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        visible_to_roles: { type: array, items: { type: string }, description: 'Role codes whose holders see shared presence. Empty by default.' }
+        known_roles: { type: array, items: { type: object, required: [code], properties: { code: { type: string }, name_en: { type: string }, name_ar: { type: string } } }, description: The roles the setting accepts. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    PresenceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, visible_to_roles]
+          properties:
+            enabled: { type: boolean }
+            visible_to_roles: { type: array, items: { type: string }, maxItems: 200, description: 'Role codes.' }
+    PresenceOnline:
+      type: object
+      description: '0.15.903. The opted-in colleagues online now (migration 0903).'
+      required: [enabled, users]
+      properties:
+        enabled: { type: boolean }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, status]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              status: { type: string, enum: [online, idle] }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
