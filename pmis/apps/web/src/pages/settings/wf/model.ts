@@ -80,7 +80,7 @@ export function resolveDrop(activeId: string, overId: string | null, milestones:
 }
 
 export type Diff = { milestones: { added: string[]; removed: string[]; renamed: string[]; reordered: boolean }; gates: { added: string[]; removed: string[]; changed: string[] };
-  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[] } };
+  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[]; pool: string[] } };
 
 /** What a draft changes against its parent version (the preview of the impact before publishing). */
 export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: P[] }, draft: { milestones: M[]; gates: G[]; placements: P[] }): Diff {
