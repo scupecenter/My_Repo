@@ -10,6 +10,8 @@ Settings > Screens > Interface > "On this device" holds personal switches for sm
 
 - نسخ الرابط في اللوحات: زر في شريط لوحة المهمة أو سجل السجلات ينسخ العنوان الكامل لذلك السجل. من تُرسل له الرابط يحتاج صلاحية رؤية السجل.
 
+- Remember my place in long lists: when you go back from a record or a site page to a long list, the list comes back where you left it. (Arabic: تذكّر موضعي في القوائم الطويلة.)
+
 ## Default for everyone (EN)
 A System Admin sets the default of each switch in Settings > Screens > Interface > "Default for everyone". It applies to everyone who has not chosen for their own device. If you change a switch under "On this device", your choice stays. "Use the default" gives the choice back to the admin default.
 

@@ -1,7 +1,7 @@
 -- 0876: Admin default for the comfort switches (owner decision 2026-11-29, option 3). The small display features (copy link, skip link, row keys and peek card, table sort and pin options,
--- view folders) are switched on or off by each person "On this device". This adds the default an admin sets for everyone; a person who has chosen for their own device keeps their choice.
+-- view folders, remembered scroll position) are switched on or off by each person "On this device". This adds the default an admin sets for everyone; a person who has chosen for their own device keeps their choice.
 --
--- WHAT THIS ADDS. A guarded setting ui.comfort_defaults = {"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true} (like 0829).
+-- WHAT THIS ADDS. A guarded setting ui.comfort_defaults = {"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true} (like 0829).
 --   1. comfort_defaults_value(): the stored value made safe (a missing or wrong key reads as on).
 --   2. comfort_defaults_state(): the read door (values, version, can_edit, updated_by, updated_at). Every signed-in user reads it, so the screens can apply it.
 --   3. admin_set_comfort_defaults(p_values, p_reason, p_version): System Admin only, reason of 3+ characters, If-Match, known keys with true or false only,
@@ -12,7 +12,7 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true}'::jsonb,
+VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true}'::jsonb,
         '0876: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -32,7 +32,7 @@ DECLARE v jsonb; k text; o jsonb := '{}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'ui.comfort_defaults';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
-  FOREACH k IN ARRAY ARRAY['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options'] LOOP
+  FOREACH k IN ARRAY ARRAY['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll'] LOOP
     o := o || jsonb_build_object(k, coalesce(NOT (jsonb_typeof(v -> k) = 'boolean' AND (v ->> k)::boolean = false), true));
   END LOOP;
   RETURN o;
@@ -62,11 +62,11 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_values IS NULL OR jsonb_typeof(p_values) <> 'object' THEN PERFORM public.wfe_err1('/values', 'required', 'Send the switches as an object.'); END IF;
   FOR k IN SELECT jsonb_object_keys(p_values) LOOP
-    IF k NOT IN ('copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options') THEN PERFORM public.wfe_err1('/values/' || k, 'unknown_field', 'This switch does not exist.'); END IF;
+    IF k NOT IN ('copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll') THEN PERFORM public.wfe_err1('/values/' || k, 'unknown_field', 'This switch does not exist.'); END IF;
     IF jsonb_typeof(p_values -> k) <> 'boolean' THEN PERFORM public.wfe_err1('/values/' || k, 'invalid', 'Use true or false.'); END IF;
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true}'::jsonb,
+  VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true}'::jsonb,
           '0876: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'ui.comfort_defaults' FOR UPDATE;

@@ -323,7 +323,7 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 /** 0.15.876: the admin default of the comfort switches, in memory, all on. */
 const comfort: { values: Record<string, boolean>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { values: { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true }, version: 1, updated_at: null, updated_by: null };
+  { values: { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true }, version: 1, updated_at: null, updated_by: null };
 const comfortView = () => ({ ...comfort, can_edit: isAdmin() });
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
