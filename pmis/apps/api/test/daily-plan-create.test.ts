@@ -87,7 +87,7 @@ describe('the Create-plan door (0826)', () => {
     // the CW engineer defaults to the CW view (a view default, never a permission)
     const res2 = await needs(cwEng);
     expect(res2.body.discipline.default).toBe('cw');
-    const site = listed(res2.body, openSite.id);
+    const site = listed(res2.body, openSite.id) as J;
     expect(site.cw).toBe(true);
     expect(site.te).toBe(false);
   });
@@ -108,7 +108,7 @@ describe('the Create-plan door (0826)', () => {
     const plan = (dayBefore.body.plans as J[]).find((x) => x.region_id === REGION);
     const add = await l1.api.call('post', `/daily-plans/${date}/regions/${REGION}/sites`, { site_code: openSite.code }, plan ? { 'if-match': `"${plan.version}"` } : undefined);
     expect(add.status).toBe(200);
-    const ver = `"${(add.body.plans as J[]).find((p) => p.region_id === REGION).version}"`;
+    const ver = `"${(add.body.plans as J[]).find((p) => p.region_id === REGION)!.version}"`;
     const bad = await l1.api.call('patch', `/daily-plans/${date}/regions/${REGION}/sites/${openSite.id}`, { plan_type: 'nonsense' }, { 'if-match': ver });
     expect(bad.status).toBe(422);
     const ok = await l1.api.call(
@@ -118,7 +118,7 @@ describe('the Create-plan door (0826)', () => {
       { 'if-match': ver },
     );
     expect(ok.status).toBe(200);
-    const row = (ok.body.rows as J[]).find((r) => r.site_id === openSite.id);
+    const row = (ok.body.rows as J[]).find((r) => r.site_id === openSite.id) as J;
     expect(row.plan_type).toBe('other');
     expect(row.values.plan_type).toBe('Other (write it)');
     expect(row.values.plan_type_other).toBe('Cable rerun (synthetic)');
