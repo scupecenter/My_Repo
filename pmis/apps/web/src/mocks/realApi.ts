@@ -458,6 +458,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/site-map'],
   // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
   ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
+  ['get', '/dashboard/sparklines'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -498,6 +500,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  ['get', '/media/geo/settings'],
+  ['put', '/media/geo/settings'],
+  ['get', '/media/geo/status'],
+  ['post', '/media/geo/scan'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
@@ -571,6 +577,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
   ['put', '/settings/register-rules/:key'],
+  // Contract 0.15.646 (migration 0770, automation item 4): the task source rules of the registers.
+  ['get', '/settings/task-source-rules'],
+  ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
   ['put', '/settings/register-links'],
   ['get', '/settings/register-state'],
@@ -866,6 +875,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/structure-proposals/:id/differences'],
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
+  // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/company-document-types'],
+  ['put', '/settings/company-document-types'],
+  ['get', '/companies/compliance'],
+  ['get', '/companies/:id/compliance'],
+  ['get', '/companies/:id/contacts'],
+  ['post', '/companies/:id/contacts'],
+  ['patch', '/companies/:id/contacts/:contact_id'],
+  ['get', '/companies/:id/documents'],
+  ['post', '/companies/:id/documents'],
+  ['patch', '/companies/:id/documents/:doc_id'],
+  ['get', '/companies/:id/documents/:doc_id/file'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

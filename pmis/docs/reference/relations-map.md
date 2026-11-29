@@ -50,9 +50,14 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | HLC record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
 | Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
+| Dashboard period compare | The same dashboard read for an earlier reference date (`GET /dashboard?ref_date`) | derived, URL param `cmp` (week or month) | change chips beside progress and the status counts | derived, nothing stored |
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
+| Register records | Tasks (`task_instances`) | register link (`register_records.task_id`, 0019) | rows of `register_task_sources`, editable in Settings (0770) | the task takes the record's date at final approval; open tasks only |
+| Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
+| Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
+| Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |
@@ -62,6 +67,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Financial advances (expense, settlement) | Advance | register link | `advance_id` | checked in entry (approved advance of the same site, 0407); disbursed rule at submit; picker `advance-options` |
 | Financial advances (advance page) | Expense / settlement draft | prefilled create (D59) | `advance_id`, site, today, balance to return | web buttons on an approved, disbursed advance; the draft goes through the normal create and the 0407 check |
 | Alert rules (Settings > Security > Alerts) | Advances, invoices | notification kinds (0408) | `advance_unsettled`, `invoice_due_soon` | weekly per open advance, once per invoice and due date; days default to the Finance hub `settle_warn_days` |
+| Alert rules (Settings > Security > Alerts) | Warehouse reorder limits | notification kind (0475) | `stock_below_reorder` | weekly per active item at or under its reorder level (Warehouse > Reorder); audience system admin or the warehouse module; no region |
 | Dashboard permits section, status count (N-001 fix) | Permit records, sites | read only, computed | none | follows the dashboard permits view; no setting of its own |
 | Alert rules (Settings > Security > Alerts) | Any register with a date field: permits (`valid_to`), contractors (`contract_end`, team `safety_cert_expiry`), invoices (`due_date`), C4 calibration due when it exists | notification kind (0700) | `date_approaching` {register_key, date_field, days_before} | once per record and date for approved records from today to N days ahead; past dates do not fire; the form lists date fields from `register_fields`, so a new date field needs no code |
 | Matrix (Settings > Workflow > Matrix coverage and the Matrix screen) | every module of an active register vs the permission profiles | notice kind `module_no_grants` (0702) and `modules_without_grants` on `GET /matrix/coverage` | System Admins | one bell notice per admin and module the first time a module has no grant in any profile; a badge on both screens; grants nothing, seeds stay empty |
@@ -80,6 +86,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Change Control | Procurement order, task | register link, typed by pick-list | `procurement_order_id`, `affected_task_code` (0325); the order shows the change-pending mark through `record_related` | chosen |
 | Issues | Task | text field filled by a task picker | `blocked_gate_or_task` (the task code) | chosen |
 | Register decisions, task approvals, snags | Notifications | `x_notify_watchers`, policy in setting `notifications.policy` | `notifications` | derived |
+| Photo or document image file | Its location record (`media_geo`, 0477) | derived, one per file, removed with the file | `file_id`, `lat`, `lon`, `media_kind` | derived; distance to the site is computed when listed |
 
 **Declared links (0409, D60 phase 1).** Every register link field is declared once in `register_links` (register, field, target register, target record type, same site, label fields, `enforce`). `record_related()` reads the declaration, `GET /registers/{key}/links` and `GET /registers/{key}/link-options/{field}` serve the web (generic `RecordLinkSelect`, used for any declared field without a hand-coded picker), and a link with `enforce = true` is checked in entry (the id is a current approved record of the target that the caller can see, of the same site when `same_site`). The links above are declared with the check off (declared only, so no old row is refused); `register_link_orphans()` reports the ids that point nowhere, to decide when to switch a link on. A new link is one row. Phase 2 (0410) adds the filters `data_in` and `data_not_like` and the label tokens (`a|b`, `field>key`, `@party`), so the generic picker replaces the hand-coded order and advance pickers in the drawer (the Dismantle order and RN pickers, the risk picker and the supplier picker stay: they filter by part, by status or read another table).
 
@@ -88,6 +95,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Orphans alert (0650, D60 follow-up).** `register_link_orphans()` (0409) counts, per declared link, the current rows whose id is no current record of the target. The alert kind `link_orphans` of the generic alert rules (`Settings > Alerts > Rules`; params `register_key`, `field_code`, `min_rows`) sends one in-app notification per link at or above `min_rows`, once per working week while it keeps dangling, to the rule's audience. `GET /settings/alert-rules/link-orphans` (System Admin) returns the same counts with up to 20 example record ids per link. Nothing is changed or cleared by the alert (hide, never delete), and no `enforce` value moves: the report is what the owner checks before switching a link on. The Settings editor of the links (#359) is not on main yet, so the per-link badge and the warning when switching `enforce` on are for that editor to add.
 
+**Anomaly alerts (0801, dashboard item 6).** Three more kinds of the generic alert rules (`Settings > Alerts > Rules`): `region_progress_drop` reads `progress_snapshots`, `stuck_site` reads `sites` and `task_instances`, `contractor_rejection_spike` counts `task_reject` rows of `audit_log` per `external_parties` company. Weekly, notifications only, same audience, templates and journal (`alert_rule_fires`) as 0342. Spec: `docs/spec/anomaly-alerts.md`.
+
 **Personal labels (0740).** `user_labels` and `user_label_links` belong to the caller (`users`). A link names a record or a site by id and a context, so a label never changes the record and is never seen by others.
 **Context menu.** No table and no link. It only offers the controls the row already shows to the caller, so it cannot widen a right.
 
@@ -95,6 +104,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **On-Air celebration.** No table and no link. It listens to the site status the page already loads.
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
 
+**Profile grid helpers (N-043).** No new table and no new link. The editor changes only the ticked boxes before the same save; the used-by count reads `roles.default_profile_id` from the existing `GET /roles`.
 **Role list meaning (N-041).** No new table and no new link. The column reads `roles.description_en` and `roles.description_ar` from the existing `GET /roles` list; the people count is the existing `active_assignment_count`.
 
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
@@ -193,7 +203,15 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Skeleton loading (N-003).** The standalone "Loading..." paragraphs of the site, register and settings panels now render `LoadingSkeleton` (`role="status"`, aria-label "Loading"); no table, endpoint or setting.
 
+**Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
+
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
 
+**Row keys and peek (N-071).** `components/RowActions.tsx` adds Enter, X, E, N and Space on a focused grid row and a hover/Space peek card (`rowPeek` in `lib/rowNav.ts`). It only clicks controls the row already has, so permissions do not change. It is gated by the per-device switch `peek_keys` in `lib/uiExtras.ts` (Settings, interface extras); J / K and the context menu are untouched. No API, no migration. Spec `docs/spec/row-keys-peek.md`.
+
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
+
+2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
+**Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+

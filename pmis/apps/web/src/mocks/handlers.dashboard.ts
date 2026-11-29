@@ -374,6 +374,12 @@ export const dashboardHandlers = [
       },
     });
   }),
+  http.get(`${B}/dashboard/sparklines`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const series = (base: number) => Array.from({ length: 12 }, (_, i) => ({ date: `2026-0${1 + Math.floor(i / 4)}-${String(7 + (i % 4) * 7).padStart(2, '0')}`, actual_pct: base + i * 1.5 }));
+    return HttpResponse.json({ points: 12, project: series(20), regions: [1, 2, 3].map((r) => ({ region_id: r, points: series(10 + r * 5) })) });
+  }),
   http.get(`${B}/dashboard/activity-calendar`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
