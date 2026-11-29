@@ -365,6 +365,8 @@ describe('hybrid mode list', () => {
       'GET /dashboard/site-map',
       // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
       'GET /dashboard/activity-calendar',
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      'GET /dashboard/sparklines',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
@@ -376,7 +378,10 @@ describe('hybrid mode list', () => {
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
-      'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail', 'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
+      'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
+      // contract 0.15.539: the media geotag
+      'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
+      'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/download-locks', 'PUT /settings/download-locks',
       'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all', 'POST /support-access/:id/revoke', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass', 'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify', 'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
       // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
@@ -409,6 +414,9 @@ describe('hybrid mode list', () => {
       // contract 0.15.403: the rules of structure changes
       'GET /settings/structure-policy', 'PUT /settings/structure-policy',
       'GET /structure-proposals', 'POST /structure-proposals', 'POST /structure-proposals/upload', 'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences', 'POST /structure-proposals/:id/decision', 'POST /structure-proposals/:id/revert',
+      // contract 0.15.625 (migration 0745): company contacts, documents with expiry, compliance and the document types
+      'GET /settings/company-document-types', 'PUT /settings/company-document-types', 'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts', 'PATCH /companies/:id/contacts/:contact_id',
+      'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

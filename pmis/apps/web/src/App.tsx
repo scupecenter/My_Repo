@@ -14,6 +14,7 @@ import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { StatusUpdates } from '@/pages/StatusUpdates';
+import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -124,6 +125,7 @@ function gated(session: Session) {
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="companies" element={<Companies />} />
+        <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />

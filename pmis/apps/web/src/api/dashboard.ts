@@ -36,9 +36,10 @@ export type ExportFormat = 'xlsx' | 'csv';
 
 const clean = (q: DashboardQuery): Record<string, string> => Object.fromEntries(Object.entries(q).filter(([, v]) => !!v)) as Record<string, string>;
 
-export const useDashboard = (q: DashboardQuery) =>
+export const useDashboard = (q: DashboardQuery, enabled = true) =>
   useQuery({
     queryKey: ['dashboard', clean(q)],
+    enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
     queryFn: () => api.get<Dashboard>('/dashboard', { query: clean(q) }),
@@ -112,6 +113,11 @@ export const useSiteMap = (enabled = true, filter = '') =>
 export type ActivityCalendar = S['ActivityCalendar'];
 export const useActivityCalendar = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
+
+// ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
+export type Sparklines = S['Sparklines'];
+export const useSparklines = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
