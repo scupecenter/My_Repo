@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
-/** Migration 0824, contract 0.15.826: the tentative-holiday reminder days are a setting (calendar.tentative_reminder_days), written by a System Admin with a reason and audited. */
+/** Migration 0849, contract 0.15.849: the tentative-holiday reminder days are a setting (calendar.tentative_reminder_days), written by a System Admin with a reason and audited. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;

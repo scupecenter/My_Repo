@@ -822,7 +822,7 @@ export const settingsHandlers = [
     return changed(h);
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
-  // 0.15.826 (B-025): days before a tentative holiday that the daily job reminds the System Admins
+  // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
   http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
   http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

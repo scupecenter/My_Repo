@@ -13,7 +13,7 @@ import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
 
-// 0.15.826 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
+// 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
 export type Decision = 'reassign' | 'act_on_behalf' | 'keep';
 type Scope = 'task' | 'site' | 'person';

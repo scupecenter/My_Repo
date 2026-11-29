@@ -154,7 +154,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
-  it('the polling, records, charts and data_hub.change_days settings (0824): ranges checked, closed, saved on their own, other sections keep their value', async () => {
+  it('the polling, records, charts and data_hub.change_days settings (0849): ranges checked, closed, saved on their own, other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     const bad = await put(admin, { sections: { polling: { menu_seconds: 2, presence_seconds: 'x', extra: 1 }, records: { recent_max: 99 }, charts: { tones: ['#fff', 'red', '#000000', '#111111'] }, data_hub: { ...HUB_SEED, change_days: 3 } }, reason: 'Bad values' }, etag(cur));
     expect(bad.status).toBe(422);
@@ -170,7 +170,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
-  it('the fixed lists SiteStatus and AbsenceKind (0824): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
+  it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
     for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
       const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
       expect(r.rows[0].n).toBe(n);

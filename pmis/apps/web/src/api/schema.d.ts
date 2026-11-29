@@ -6411,12 +6411,12 @@ export interface paths {
         };
         /**
          * Days before a tentative holiday that the daily job reminds (B-025)
-         * @description 0.15.826. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
+         * @description 0.15.849. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
          */
         get: operations["getCalendarReminderDays"];
         /**
          * Set the tentative-holiday reminder days (reason, audited)
-         * @description 0.15.826. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
+         * @description 0.15.849. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
          *     with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
          */
         put: operations["setCalendarReminderDays"];
@@ -18905,28 +18905,28 @@ export interface components {
                 /** @enum {string} */
                 master_import: "cards" | "rows" | "table" | "compact";
             };
-            /** @description 0.15.826 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45. */
+            /** @description 0.15.849 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45. */
             change_days?: number;
         };
         CalendarReminderDays: {
-            /** @description 0.15.826 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
+            /** @description 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
             reminder_days: number;
         };
         CalendarReminderDaysInput: {
             reminder_days: number;
             reason: components["schemas"]["Reason"];
         };
-        /** @description 0.15.826 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge. */
+        /** @description 0.15.849 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge. */
         UiPolling: {
             menu_seconds?: number;
             presence_seconds?: number;
             data_hub_seconds?: number;
         };
-        /** @description 0.15.826 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
+        /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
         UiRecords: {
             recent_max?: number;
         };
-        /** @description 0.15.826 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
+        /** @description 0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
         UiCharts: {
             tones?: string[];
         };

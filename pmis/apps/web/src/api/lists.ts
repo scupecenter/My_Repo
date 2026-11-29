@@ -6,7 +6,7 @@ import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, Li
 export const useListCatalogues = (includeInactive = true) =>
   useQuery({ queryKey: ['list-catalogues', includeInactive], queryFn: () => api.get<{ items: ListCatalogue[] }>('/list-catalogues', { query: { include_inactive: includeInactive } }).then((r) => r.items) });
 
-/** One catalogue with its values (0.15.826, B-025: the fixed-code lists SiteStatus and AbsenceKind that replaced hardcoded rows). */
+/** One catalogue with its values (0.15.849, B-025: the fixed-code lists SiteStatus and AbsenceKind that replaced hardcoded rows). */
 export const useListCatalogue = (code: string) =>
   useQuery({ queryKey: ['list-catalogues', 'one', code], queryFn: () => api.get<ListCatalogue>(`/list-catalogues/${code}`) });
 

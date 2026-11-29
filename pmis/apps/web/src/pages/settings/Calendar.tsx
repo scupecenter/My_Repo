@@ -85,7 +85,7 @@ function Confirmation() {
   );
 }
 
-/** 0.15.826 (B-025): how many days before a tentative holiday the daily job reminds the System Admins (setting calendar.tentative_reminder_days; audited with a reason). */
+/** 0.15.849 (B-025): how many days before a tentative holiday the daily job reminds the System Admins (setting calendar.tentative_reminder_days; audited with a reason). */
 function ReminderDays() {
   const { t } = useTranslation();
   const toast = useToast();

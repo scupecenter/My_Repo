@@ -212,7 +212,7 @@ export class CalendarService {
     return this.confirmation();
   }
 
-  /** GET /settings/calendar/reminder-days (every signed-in user): the days before a tentative holiday that the daily job reminds (0824, B-025). */
+  /** GET /settings/calendar/reminder-days (every signed-in user): the days before a tentative holiday that the daily job reminds (0849, B-025). */
   async reminderDays(): Promise<{ reminder_days: number }> {
     const r = await this.db.tx.$queryRaw<{ d: number | null }[]>(Prisma.sql`
       SELECT coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14) AS d`);

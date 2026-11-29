@@ -12,7 +12,7 @@ type Memory = { pins: RecRef[]; recent: RecRef[]; seen: Record<string, string> }
 const K = { pins: 'pmis.records.pins', recent: 'pmis.records.recent', seen: 'pmis.records.seen' };
 export const RECENT_RECORDS_MAX = 6;
 export const PINNED_RECORDS_MAX = 8;
-/** 0.15.826 (B-025): the live cap, the setting ui.features records.recent_max (RECENT_RECORDS_MAX until it loads). */
+/** 0.15.849 (B-025): the live cap, the setting ui.features records.recent_max (RECENT_RECORDS_MAX until it loads). */
 let recentMax = RECENT_RECORDS_MAX;
 export function setRecentRecordsMax(n: number): void {
   const v = Math.max(1, Math.min(50, Math.floor(n) || RECENT_RECORDS_MAX));

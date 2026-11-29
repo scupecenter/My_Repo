@@ -87,7 +87,7 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
-  // 0.15.826 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
+  // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
   const recentMax = useUiFeatures().records?.recent_max;
   useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
   // 0241: the appearance profile follows the signed-in user (own choices, else the organization defaults)

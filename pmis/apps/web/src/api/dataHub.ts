@@ -17,7 +17,7 @@ export const HUB_VIEWS: readonly HubView[] = ['cards', 'rows', 'table', 'compact
 export const HUB_WIDGETS: readonly HubWidget[] = ['quick_bar', 'batches', 'template_changes', 'recent', 'health', 'admin'];
 export const HUB_SCREENS: readonly HubScreen[] = ['templates', 'uploads', 'exports', 'master_import'];
 
-/** The look before anything is saved (the seed of migration 0400; change_days of 0824). */
+/** The look before anything is saved (the seed of migration 0400; change_days of 0849). */
 export const DATA_HUB_SEED: UiDataHub = {
   widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true },
   badge: true,
@@ -31,7 +31,7 @@ export function useDataHubSettings(): UiDataHub {
   return { ...DATA_HUB_SEED, ...d, widgets: { ...DATA_HUB_SEED.widgets, ...d?.widgets }, default_view: { ...DATA_HUB_SEED.default_view, ...d?.default_view } };
 }
 
-/** GET /data-hub/summary: batches waiting for the caller, template changes and the caller's last downloads. Polled lightly while the page is open (0.15.826: the interval is the setting ui.features polling.data_hub_seconds). */
+/** GET /data-hub/summary: batches waiting for the caller, template changes and the caller's last downloads. Polled lightly while the page is open (0.15.849: the interval is the setting ui.features polling.data_hub_seconds). */
 export const useDataHubSummary = (enabled = true) => {
   const poll = usePollMs().dataHub;
   return useQuery({ queryKey: ['data-hub', 'summary'], enabled, staleTime: 15_000, refetchInterval: poll, refetchIntervalInBackground: false, queryFn: () => api.get<DataHubSummary>('/data-hub/summary') });

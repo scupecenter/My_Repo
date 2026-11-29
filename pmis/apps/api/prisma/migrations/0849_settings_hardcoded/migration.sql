@@ -1,4 +1,4 @@
--- 0824_settings_hardcoded (review item B-025): hardcoded values move into Settings. One additive migration, no table, no permission change:
+-- 0849_settings_hardcoded (review item B-025): hardcoded values move into Settings. One additive migration, no table, no permission change:
 --   1. ui.features (the guarded setting) gains three sections and one key:
 --        polling  {menu_seconds, presence_seconds, data_hub_seconds} - the refresh intervals of the menu counts, presence and the Data hub summary
 --        records  {recent_max} - how many recent records the browser keeps
@@ -11,7 +11,7 @@
 --      in Settings > Registers > Lists.
 --   3. The 14-day reminder of tentative holidays (jobs) reads the key calendar.tentative_reminder_days (default 14) through calc_setting();
 --      admin_set_cal_reminder_days() writes it with a reason and an audit row (Settings > Workflow > Calendar).
--- Mirror: db/sql/823_settings_hardcoded.sql (kept byte-identical).
+-- Mirror: db/sql/848_settings_hardcoded.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -206,4 +206,4 @@ GRANT EXECUTE ON FUNCTION admin_set_cal_reminder_days(integer, text) TO pmis_def
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_hardcoded_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'sections polling, records, charts and data_hub.change_days added to ui.features', 'lists', 'SiteStatus and AbsenceKind seeded as fixed-code lists', 'calendar.tentative_reminder_days', 14),
-        'Hardcoded values move into Settings (migration 0824, review item B-025, contract 0.15.826).');
+        'Hardcoded values move into Settings (migration 0849, review item B-025, contract 0.15.849).');
