@@ -6189,6 +6189,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/company-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company score ranking (computed on read)
+         * @description K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+         *     adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
+         *     and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
+         */
+        get: operations["getCompanyScoreRanking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Score of one company with its factors
+         * @description K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
+         */
+        get: operations["getCompanyScore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score/adjustment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the bounded manual adjustment of the total (reason required, audited)
+         * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+         */
+        post: operations["setCompanyScoreAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/company-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weights, adjustment bound and delay ceiling of the company score
+         * @description K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getCompanyScoreSettings"];
+        /**
+         * Save the settings (reason, If-Match, audited)
+         * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
+         */
+        put: operations["setCompanyScoreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/contractor-performance": {
         parameters: {
             query?: never;
@@ -6868,6 +6954,31 @@ export interface paths {
          * @description Recalculates open tasks. The Friday/Saturday default is data here, not code.
          */
         put: operations["setWeekendDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar/reminder-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days before a tentative holiday that the daily job reminds (B-025)
+         * @description 0.15.849. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
+         */
+        get: operations["getCalendarReminderDays"];
+        /**
+         * Set the tentative-holiday reminder days (reason, audited)
+         * @description 0.15.849. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
+         *     with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
+         */
+        put: operations["setCalendarReminderDays"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9354,6 +9465,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/curve-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the dashboard progress curve reads its figures (0.15.1190)
+         * @description 0.15.1190. The setting `dashboard.curve_source`: `snapshots` (the frozen weekly Project Status snapshots, the default and the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getCurveSource"];
+        /**
+         * Save where the dashboard progress curve reads its figures (reason, If-Match, audited)
+         * @description 0.15.1190. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid` (`source` is `snapshots`, `tasks` or `tasks_reports`). One audit row with before and after values and the reason. Nothing stored is recomputed.
+         */
+        put: operations["setCurveSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-method": {
         parameters: {
             query?: never;
@@ -10763,6 +10898,26 @@ export interface paths {
          *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns GSDN Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-batches/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The size and row limits a template upload is checked against
+         * @description 0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.
+         */
+        get: operations["getImportLimits"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13159,6 +13314,26 @@ export interface paths {
          * @description A System Admin or `view` on `admin.system_log` (403 `action_forbidden` otherwise). Separate from the Audit Log. Template rejections appear here (`source = template-check`, message `template upload rejected: <reason>`). Newest first (0.15.2: documented).
          */
         get: operations["listSystemLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/progress-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The progress curve computed from task data (0.15.1190)
+         * @description 0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+         */
+        get: operations["getProgressCurve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20027,6 +20202,8 @@ export interface components {
             zebra: boolean;
             /** @description 0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             groupbar?: boolean;
+            /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
+            rangeedit?: boolean;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];
@@ -20076,6 +20253,30 @@ export interface components {
                 /** @enum {string} */
                 master_import: "cards" | "rows" | "table" | "compact";
             };
+            /** @description 0.15.849 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45. */
+            change_days?: number;
+        };
+        CalendarReminderDays: {
+            /** @description 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
+            reminder_days: number;
+        };
+        CalendarReminderDaysInput: {
+            reminder_days: number;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.849 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge. */
+        UiPolling: {
+            menu_seconds?: number;
+            presence_seconds?: number;
+            data_hub_seconds?: number;
+        };
+        /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
+        UiRecords: {
+            recent_max?: number;
+        };
+        /** @description 0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
+        UiCharts: {
+            tones?: string[];
         };
         DataHubBatch: {
             /** Format: uuid */
@@ -20229,6 +20430,9 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            polling: components["schemas"]["UiPolling"];
+            records: components["schemas"]["UiRecords"];
+            charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
         };
         UiFeaturesPatch: {
@@ -20241,6 +20445,9 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            polling?: components["schemas"]["UiPolling"];
+            records?: components["schemas"]["UiRecords"];
+            charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
         };
         UiFeaturesSetting: {
@@ -23392,6 +23599,32 @@ export interface components {
             /** @description How many of the last real weeks the forecast averages the weekly gain over. */
             weeks: number;
         };
+        /** @description 0.15.1190. The setting dashboard.curve_source (default snapshots). */
+        CurveSource: components["schemas"]["CurveSourceInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        CurveSourceInput: {
+            /**
+             * @description Where the progress curve reads its figures.
+             * @enum {string}
+             */
+            source: "snapshots" | "tasks" | "tasks_reports";
+        };
+        /** @description 0.15.1190. Weekly points of the progress curve computed from task data. */
+        ProgressCurve: {
+            /** @enum {string} */
+            source: "snapshots" | "tasks" | "tasks_reports";
+            reports_applied: boolean;
+            points: {
+                /** Format: date */
+                date: string;
+                progress_pct: number;
+                planned_pct: number | null;
+            }[];
+        };
         /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
         ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
             version: number;
@@ -25550,6 +25783,7 @@ export interface components {
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
+                rangeedit?: boolean;
             };
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
             rules?: {
@@ -38319,6 +38553,152 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getCompanyScoreRanking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The score. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setCompanyScoreAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    points: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCompanyScoreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyScoreSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    weights: {
+                        [key: string]: number;
+                    };
+                    /**
+                     * @description Cap of the manual adjustment in points, plus or minus; 100 means no limit.
+                     * @enum {integer}
+                     */
+                    adjust_bound: 5 | 10 | 20 | 100;
+                    delay_ceiling: number;
+                    grace_days: number;
+                    cost_ceiling_pct: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getContractorPerformanceThresholds: {
         parameters: {
             query?: never;
@@ -39570,6 +39950,54 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCalendarReminderDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarReminderDays"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCalendarReminderDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarReminderDaysInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarReminderDays"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -43770,6 +44198,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getCurveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCurveSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CurveSourceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getForecastMethod: {
         parameters: {
             query?: never;
@@ -46470,6 +46954,30 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getImportLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        max_bytes: number;
+                        max_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getImportBatch: {
@@ -51017,6 +51525,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getProgressCurve: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The points. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressCurve"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getIssuesTrend: {

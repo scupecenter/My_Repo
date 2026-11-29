@@ -115,6 +115,10 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { CurveSourceController } from './dashboard/curve-source.controller';
+import { CurveSourceService } from './dashboard/curve-source.service';
+import { ProgressCurveController } from './dashboard/progress-curve.controller';
+import { ProgressCurveService } from './dashboard/progress-curve.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
@@ -262,6 +266,8 @@ import { MappingService } from './master-import/mapping.service';
 import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
 import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
+import { CompanyScoreController } from './contractors/company-score.controller';
+import { CompanyScoreService } from './contractors/company-score.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -310,6 +316,8 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
+      CurveSourceController, // 0.15.1190 (own line)
+      ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
@@ -320,6 +328,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
+      CompanyScoreController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -358,6 +367,8 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
+      CurveSourceService, // 0.15.1190 (own line)
+      ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
@@ -370,6 +381,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ContractorsService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
+      CompanyScoreService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
