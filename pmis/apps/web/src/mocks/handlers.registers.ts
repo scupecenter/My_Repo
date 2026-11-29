@@ -508,6 +508,7 @@ export const registerHandlers = [
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
   })),
+  http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;

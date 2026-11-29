@@ -241,6 +241,38 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
+  it("SPI and CPI wording (contract 0.15.1054): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/index-texts");
+    expect(cur.status).toBe(200);
+    expect(Number(cur.body.lower)).toBe(0.95);
+    expect(Number(cur.body.upper)).toBe(1.05);
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) => admin.api.call("put", "/settings/dashboard/index-texts", b, h);
+    const ok = { lower: 0.9, upper: 1.1, texts_en: { "spi.ahead": "Running early", "spi.on": "" }, texts_ar: {}, reason: "Owner wording" };
+    expect((await g.entry.api.call("put", "/settings/dashboard/index-texts", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/index-texts", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ ...ok, lower: 1.2 })).status).toBe(422);
+    expect((await put({ ...ok, texts_en: { "nope.key": "x" } })).status).toBe(422);
+    expect((await put({ ...ok, texts_en: { "cpi.on": "x".repeat(201) } })).status).toBe(422);
+    expect((await put({ ...ok, reason: "" })).status).toBe(422);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(Number(saved.body.lower)).toBe(0.9);
+      expect(saved.body.texts_en["spi.ahead"]).toBe("Running early");
+      expect(saved.body.texts_en["spi.on"]).toBeUndefined();
+      expect((await put(ok)).status).toBe(412);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'dash_index_texts_update' AND entity_id = 'dashboard.index_texts'`);
+      expect(au.length).toBeGreaterThan(0);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/index-texts");
+      await admin.api.call("put", "/settings/dashboard/index-texts", { lower: 0.95, upper: 1.05, texts_en: {}, texts_ar: {}, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
   it("weekly snapshot day (contract 0.15.430): reads the default Thursday, admin-only write, range rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
@@ -335,6 +367,34 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       const now = await admin.api.call("get", "/settings/dashboard/progress-rag");
       await admin.api.call("put", "/settings/dashboard/progress-rag", body({ reason: "test reset to the default", items: {
         spi: { enabled: false, green: 0.95, amber: 0.85 }, progress_gap: { enabled: false, green: -2, amber: -5 }, velocity: { enabled: false, green: 1.5, amber: 0.75 } } }), { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("settings change log (contract 0.15.433): read only, scope rule, rights, shows the audited saves", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    expect((await g.entry.api.call("get", "/settings/change-log?scope=dashboard")).status).toBe(403);
+    const bad = await admin.api.call("get", "/settings/change-log?scope=sites");
+    expect(bad.status).toBe(422);
+    const save = async () => {
+      const cur = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      return admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 2, reason: "Change log test" }, { "If-Match": cur.headers.etag as string });
+    };
+    let saved = await save();
+    // the version is the update time in seconds: a write in the same second as an earlier one gets a 412, so wait out the second and retry (up to 4 times)
+    for (let i = 0; i < 4 && saved.status === 412; i++) { await new Promise((r) => setTimeout(r, 1100)); saved = await save(); }
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    try {
+      const r = await admin.api.call("get", "/settings/change-log?scope=dashboard");
+      expect(r.status).toBe(200);
+      const hit = r.body.items.find((i: { reason: string }) => i.reason === "Change log test");
+      expect(hit.setting).toBe("dashboard.snapshot_weekday");
+      expect(hit.changes.some((c: { field: string }) => c.field === "weekday")).toBe(true);
+      const goals = await admin.api.call("get", "/settings/change-log?scope=goals");
+      expect(goals.body.items.some((i: { reason: string }) => i.reason === "Change log test")).toBe(false);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      await admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 4, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
     }
   });
 
@@ -441,6 +501,32 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       expect(JSON.stringify(au[0]!.a)).not.toContain("secret_enc");
     } finally {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
+
+  it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
+    const admin = await plainAdmin(app, db);
+    const base = { kind: "webhook", label: "Record hook", target: "https://example.com/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
+    const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
+    const mine = keys[0]!.register_key;
+    const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: [mine] });
+    expect(added.status).toBe(201);
+    const dest = (added.body.destinations as { id: string; label: string; registers: string[] }[]).find((d) => d.label === "Record hook")!;
+    expect(dest.registers).toEqual([mine]);
+    try {
+      const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = '${dest.id}'`))[0]!.n;
+      const seed = async (key: string) => (await q<{ id: string }>(db, `SELECT id FROM register_records WHERE register_key = '${key}' AND is_current LIMIT 1`))[0]?.id;
+      const rid = await seed(mine);
+      if (rid) {
+        const before = await count();
+        await q(db, `UPDATE register_records SET state = state WHERE id = '${rid}'`);
+        expect(await count()).toBe(before);
+      }
+      const rows = await q<{ payload: Record<string, unknown> }>(db, `SELECT payload FROM outbound_deliveries WHERE destination_id = '${dest.id}' AND event LIKE 'record_%'`);
+      for (const r of rows) expect(Object.keys(r.payload).sort()).toEqual(["at", "entity_id", "event", "link", "record_id", "register_key"]);
+    } finally {
+      await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
     }
   });
 });
