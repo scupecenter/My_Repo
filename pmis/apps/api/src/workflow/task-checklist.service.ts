@@ -69,13 +69,13 @@ export class TaskChecklistService {
     const taskId = await this.task(rawTask);
     const id = await this.owned(taskId, rawItem);
     const b = parse(setSchema, raw);
-    await this.db.tx.$queryRaw`SELECT task_checklist_set(${id}::uuid, ${b.done}::boolean)`;
+    await this.db.tx.$executeRaw`SELECT task_checklist_set(${id}::uuid, ${b.done}::boolean)`;
     return (await this.items(taskId)).find((i) => i.id === id) as ChecklistItemDto;
   }
 
   async remove(rawTask: string, rawItem: string): Promise<void> {
     const taskId = await this.task(rawTask);
     const id = await this.owned(taskId, rawItem);
-    await this.db.tx.$queryRaw`SELECT task_checklist_remove(${id}::uuid)`;
+    await this.db.tx.$executeRaw`SELECT task_checklist_remove(${id}::uuid)`;
   }
 }
