@@ -45,4 +45,11 @@ describe('outbound notifications', () => {
     expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
     expect(ov.register_keys.length).toBeGreaterThan(0);
   }, 30_000);
+  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
+    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
+  });
 });
