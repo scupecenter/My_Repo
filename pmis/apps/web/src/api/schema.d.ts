@@ -10880,6 +10880,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-batches/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The size and row limits a template upload is checked against
+         * @description 0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.
+         */
+        get: operations["getImportLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-batches/{batch_id}": {
         parameters: {
             query?: never;
@@ -46808,6 +46828,30 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getImportLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        max_bytes: number;
+                        max_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getImportBatch: {
