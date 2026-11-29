@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { Link } from "react-router-dom";
 import { Bar, Card, pct } from "./dashboardBits";
+import { sitesLink, useDashLinkFilters } from "./dashboardLinks";
 
 type Ops = DashboardOps | undefined;
 
@@ -10,6 +12,7 @@ type Ops = DashboardOps | undefined;
  */
 export function OpsPhaseCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  const linkF = useDashLinkFilters();
   if (!ops)
     return (
       <p className="text-mute" role="status" data-testid="dash-phase-loading">
@@ -59,7 +62,11 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
               <tbody>
                 {p.phases.map((r, i) => (
                   <tr key={r.phase ?? "none"} className="border-t border-line" data-testid={`dash-phase-row-${i}`}>
-                    <td className="py-1 pe-2 font-semibold">{label(r.phase)}</td>
+                    <td className="py-1 pe-2 font-semibold">
+                      <Link to={sitesLink(linkF, r.phase)} className="hover:underline" title={t("dash.phase.open_sites")} data-testid={`dash-phase-link-${i}`}>
+                        {label(r.phase)}
+                      </Link>
+                    </td>
                     <td className="px-2 text-end tnum">{r.sites}</td>
                     <td className="px-2 text-end tnum">{r.on_air}</td>
                     <td className="w-40 px-2">

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
 
@@ -45,9 +45,9 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
       testid="dash-ops-permits"
       className="print:break-inside-avoid"
       aside={
-        <Link to="/registers/permits_hse" className="text-sm text-accent underline">
+        <RegLink to="/registers/permits_hse" className="text-sm text-accent underline">
           {t("dash.ops.open_register")}
-        </Link>
+        </RegLink>
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.permits_hint")}</p>

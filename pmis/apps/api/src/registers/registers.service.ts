@@ -12,7 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { FilterCatalogService } from '../views/filter-catalog.service';
+import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
@@ -444,6 +444,14 @@ export class RegistersService {
       if (!/^[0-9]{1,2}$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
       conds.push(Prisma.sql`r.region_id = ${Number(region)}::int`);
     }
+    // 0.15.1053: the dashboard cluster and project phase of the record's site (a dashboard card link keeps them); only narrows, the visibility above is unchanged
+    const clusterCode = oneParam(q, 'cluster_code');
+    if (clusterCode !== undefined) {
+      if (!/^[A-Za-z0-9_.-]{1,40}$/.test(clusterCode)) throw problems.validation([{ path: '/cluster_code', code: 'invalid', message: 'cluster_code is a cluster code.' }]);
+      conds.push(Prisma.sql`EXISTS (SELECT 1 FROM clusters cl WHERE cl.id = s.cluster_id AND cl.cluster_code = ${clusterCode})`);
+    }
+    const phases = phaseParam(q);
+    if (phases !== undefined) conds.push(Prisma.sql`btrim(s.project_phase) = ANY(${phases}::text[])`);
     const state = oneParam(q, 'state');
     if (state !== undefined) {
       if (!STATES.includes(state)) throw problems.validation([{ path: '/state', code: 'invalid', message: `state is one of ${STATES.join(', ')}.` }]);

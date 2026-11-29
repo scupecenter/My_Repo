@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -88,12 +88,12 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
         <span className="flex gap-3">
-          <Link to="/registers/gecol" className="text-sm text-accent underline">
+          <RegLink to="/registers/gecol" className="text-sm text-accent underline">
             {t("dash.ops.open_gecol")}
-          </Link>
-          <Link to="/registers/hlc" className="text-sm text-accent underline">
+          </RegLink>
+          <RegLink to="/registers/hlc" className="text-sm text-accent underline">
             {t("dash.ops.open_hlc")}
-          </Link>
+          </RegLink>
         </span>
       }
     >

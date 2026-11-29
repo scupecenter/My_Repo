@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 
@@ -29,9 +29,9 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
       testid="dash-ops-quality"
       className="print:break-inside-avoid"
       aside={
-        <Link to="/registers/quality" className="text-sm text-accent underline">
+        <RegLink to="/registers/quality" className="text-sm text-accent underline">
           {t("dash.ops.open_quality")}
-        </Link>
+        </RegLink>
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.quality_hint")}</p>

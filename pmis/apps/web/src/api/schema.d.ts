@@ -45469,6 +45469,10 @@ export interface operations {
                 filter?: components["parameters"]["FilterTree"];
                 site_id?: string;
                 region_id?: components["schemas"]["RegionId"];
+                /** @description 0.15.1053. Only records whose site is in this cluster (a dashboard card link keeps the dashboard cluster). Only narrows; visibility is unchanged. */
+                cluster_code?: string;
+                /** @description 0.15.1053. Only records whose site is in one of these project phases (comma-separated, as the dashboard phase filter). Only narrows; visibility is unchanged. */
+                project_phase?: string;
                 state?: components["schemas"]["RegisterRecordState"];
                 record_type?: string;
                 /** @description 0.15.240: only records whose intake triage is in this state (triage-enabled registers). */

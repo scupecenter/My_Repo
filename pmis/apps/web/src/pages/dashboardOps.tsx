@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
@@ -107,9 +108,9 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
       testid="dash-ops-procurement"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <Link to="/registers/procurement" className="text-sm text-accent underline">
+        <RegLink to="/registers/procurement" className="text-sm text-accent underline">
           {t("dash.ops.open_register")}
-        </Link>
+        </RegLink>
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.procurement_hint")}</p>

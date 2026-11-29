@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -28,14 +28,14 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
       aside={
         <span className="flex gap-3 text-sm">
           {c.changes.available && (
-            <Link to="/registers/change_control" className="text-accent underline">
+            <RegLink to="/registers/change_control" className="text-accent underline">
               {t("dash.ops.open_changes")}
-            </Link>
+            </RegLink>
           )}
           {c.actions.available && (
-            <Link to="/registers/meetings" className="text-accent underline">
+            <RegLink to="/registers/meetings" className="text-accent underline">
               {t("dash.ops.open_meetings")}
-            </Link>
+            </RegLink>
           )}
         </span>
       }

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { sitesLink, useDashLinkFilters } from "./dashboardLinks";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
 import { useForecastMethod, useForecastWindow, useProgressRag } from "@/api/dashboardSettings";
@@ -20,6 +21,7 @@ const FONT = "Cairo, system-ui, sans-serif";
  */
 export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapshot[] } | undefined }) {
   const { t, i18n } = useTranslation();
+  const linkF = useDashLinkFilters();
   const points = useMemo(
     () =>
       (snaps?.items ?? [])
@@ -112,9 +114,14 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
       title={t("dash.scurve.title")}
       testid="dash-scurve"
       aside={
-        <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
-          {t("dash.scurve.open_project_status")}
-        </Link>
+        <span className="flex gap-3">
+          <Link to={sitesLink(linkF)} className="text-sm text-accent hover:underline" data-testid="dash-scurve-sites">
+            {t("dash.scurve.open_sites")}
+          </Link>
+          <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
+            {t("dash.scurve.open_project_status")}
+          </Link>
+        </span>
       }
       className="print:break-inside-avoid"
     >

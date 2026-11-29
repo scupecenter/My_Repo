@@ -1,0 +1,53 @@
+import { createContext, useContext, type ComponentProps } from "react";
+import { Link } from "react-router-dom";
+import { encodeFilter } from "@/api/views";
+
+/**
+ * Card links keep the dashboard filters (DB item 8). The dashboard puts the filters a register understands (region, cluster, project phase, all fields of the
+ * site) in this context; `RegLink` adds them to the link of a register, so the number on a card equals the list it opens. The scenario, the stream, the view and
+ * the tree filter are fields of the sites, not of the registers, so they are not passed (the card text says what it counts). Outside the dashboard the context is
+ * empty and the link is the plain one.
+ */
+export type DashLinkFilters = { region_id?: string; cluster_code?: string; project_phase?: string };
+const Ctx = createContext<DashLinkFilters>({});
+export const DashLinkProvider = Ctx.Provider;
+
+/** The address of a register (or the sites list) with the dashboard filters it understands. */
+export function withDashFilters(path: string, f: DashLinkFilters): string {
+  const p = new URLSearchParams();
+  for (const k of ["region_id", "cluster_code", "project_phase"] as const) if (f[k]) p.set(k, f[k] as string);
+  const s = p.toString();
+  if (!s) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${s}`;
+}
+
+export function useDashLinkFilters(): DashLinkFilters {
+  return useContext(Ctx);
+}
+
+export function RegLink({ to, ...rest }: Omit<ComponentProps<typeof Link>, "to"> & { to: string }) {
+  const f = useContext(Ctx);
+  return <Link to={withDashFilters(to, f)} {...rest} />;
+}
+
+/**
+ * The Sites list with the dashboard region and cluster and the project phase: the phase of one row (`phase` text, or null = no phase), else the phases of the
+ * dashboard quick filter. The Sites list takes a phase through its filter tree (`adv`), like the dashboard does.
+ */
+export function sitesLink(f: DashLinkFilters, phase?: string | null): string {
+  const p = new URLSearchParams();
+  if (f.region_id) p.set("region_id", f.region_id);
+  if (f.cluster_code) p.set("cluster_code", f.cluster_code);
+  const phases = phase !== undefined ? null : f.project_phase ? f.project_phase.split(",").filter(Boolean) : null;
+  const tree =
+    phase === null
+      ? { op: "and" as const, items: [{ field: "project_phase", operator: "empty" as const }] }
+      : phase !== undefined
+        ? { op: "and" as const, items: [{ field: "project_phase", operator: "is" as const, value: phase }] }
+        : phases && phases.length
+          ? { op: "and" as const, items: [{ field: "project_phase", operator: "in" as const, value: phases }] }
+          : null;
+  if (tree) p.set("adv", encodeFilter(tree));
+  const s = p.toString();
+  return `/sites${s ? `?${s}` : ""}`;
+}
