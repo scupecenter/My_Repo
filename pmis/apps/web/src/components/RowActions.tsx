@@ -82,17 +82,14 @@ export function RowActions() {
     items.push({ key: 'open', label: t('rowActions.open'), run: () => (openEl ?? row).click() });
     if (href) items.push({ key: 'tab', label: t('rowActions.open_tab'), run: () => window.open(href, '_blank', 'noopener') });
     if (pick) items.push({ key: 'select', label: pick.checked ? t('rowActions.unselect') : t('rowActions.select'), run: () => pick.click() });
-<<<<<<< HEAD
-    const dup = row.dataset.rowDuplicate;
-    // a register row names its record: the register page starts the copy (the server still decides who may create)
-    if (dup) items.push({ key: 'duplicate', label: t('rowActions.duplicate'), run: () => window.dispatchEvent(new CustomEvent(DUPLICATE_EVENT, { detail: { id: dup } })) });
-    items.push({ key: 'copy', label: t('rowActions.copy'), run: () => { void navigator.clipboard?.writeText(rowText(row)).then(() => setNote(t('rowActions.copied'))); } });
-=======
     for (const name of CTX_ACTIONS) {
       const el = acts[name];
       if (!el || name === 'delete') continue;
       items.push({ key: name, label: t(`rowActions.act_${name}`), run: () => el.click() });
     }
+    const dup = row.dataset.rowDuplicate;
+    // a register row names its record: the register page starts the copy (the server still decides who may create)
+    if (dup) items.push({ key: 'duplicate', label: t('rowActions.duplicate'), run: () => window.dispatchEvent(new CustomEvent(DUPLICATE_EVENT, { detail: { id: dup } })) });
     if (href) items.push({ key: 'link', label: t('rowActions.copy_link'), run: () => copy(href, t('rowActions.link_copied')) });
     if (cell) items.push({ key: 'value', label: t('rowActions.copy_value'), run: () => copy(valueOf(cell), t('rowActions.value_copied')) });
     items.push({ key: 'copy', label: t('rowActions.copy'), run: () => copy(rowText(row) || valueOf(row), t('rowActions.copied')) });
@@ -100,7 +97,6 @@ export function RowActions() {
     if (del) items.push(confirmDel
       ? { key: 'delete', label: t('rowActions.confirm_delete'), run: () => del.click() }
       : { key: 'delete', label: t('rowActions.act_delete'), keep: true, run: () => setConfirmDel(true) });
->>>>>>> origin/main
   }
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(''), 1800); return () => window.clearTimeout(id); }, [note]);
 
