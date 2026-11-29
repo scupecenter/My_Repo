@@ -25,6 +25,31 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  pr-hygiene:
+    name: Pull request hygiene (migration numbers, fragments)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fragments (contract history, handover rows) and their test
+        working-directory: pmis
+        run: |
+          bash tools/release/test-merge-fragments.sh
+          python3 tools/release/merge-fragments.py --check
+      - name: Migration numbers are free (pull requests only)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --quiet origin main
+          python3 pmis/tools/check-pr-migrations.py --base origin/main
+
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     runs-on: ubuntu-24.04
