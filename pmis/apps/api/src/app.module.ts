@@ -115,6 +115,10 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { CurveSourceController } from './dashboard/curve-source.controller';
+import { CurveSourceService } from './dashboard/curve-source.service';
+import { ProgressCurveController } from './dashboard/progress-curve.controller';
+import { ProgressCurveService } from './dashboard/progress-curve.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
@@ -312,6 +316,8 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
+      CurveSourceController, // 0.15.1190 (own line)
+      ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
@@ -361,6 +367,8 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
+      CurveSourceService, // 0.15.1190 (own line)
+      ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,

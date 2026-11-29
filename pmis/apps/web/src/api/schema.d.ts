@@ -9465,6 +9465,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/curve-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the dashboard progress curve reads its figures (0.15.1190)
+         * @description 0.15.1190. The setting `dashboard.curve_source`: `snapshots` (the frozen weekly Project Status snapshots, the default and the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getCurveSource"];
+        /**
+         * Save where the dashboard progress curve reads its figures (reason, If-Match, audited)
+         * @description 0.15.1190. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid` (`source` is `snapshots`, `tasks` or `tasks_reports`). One audit row with before and after values and the reason. Nothing stored is recomputed.
+         */
+        put: operations["setCurveSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-method": {
         parameters: {
             query?: never;
@@ -13290,6 +13314,26 @@ export interface paths {
          * @description A System Admin or `view` on `admin.system_log` (403 `action_forbidden` otherwise). Separate from the Audit Log. Template rejections appear here (`source = template-check`, message `template upload rejected: <reason>`). Newest first (0.15.2: documented).
          */
         get: operations["listSystemLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/progress-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The progress curve computed from task data (0.15.1190)
+         * @description 0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+         */
+        get: operations["getProgressCurve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23554,6 +23598,32 @@ export interface components {
         ForecastWindowInput: {
             /** @description How many of the last real weeks the forecast averages the weekly gain over. */
             weeks: number;
+        };
+        /** @description 0.15.1190. The setting dashboard.curve_source (default snapshots). */
+        CurveSource: components["schemas"]["CurveSourceInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        CurveSourceInput: {
+            /**
+             * @description Where the progress curve reads its figures.
+             * @enum {string}
+             */
+            source: "snapshots" | "tasks" | "tasks_reports";
+        };
+        /** @description 0.15.1190. Weekly points of the progress curve computed from task data. */
+        ProgressCurve: {
+            /** @enum {string} */
+            source: "snapshots" | "tasks" | "tasks_reports";
+            reports_applied: boolean;
+            points: {
+                /** Format: date */
+                date: string;
+                progress_pct: number;
+                planned_pct: number | null;
+            }[];
         };
         /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
         ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
@@ -44128,6 +44198,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getCurveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCurveSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CurveSourceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getForecastMethod: {
         parameters: {
             query?: never;
@@ -51399,6 +51525,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getProgressCurve: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The points. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressCurve"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getIssuesTrend: {

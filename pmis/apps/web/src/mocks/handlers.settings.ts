@@ -522,6 +522,8 @@ let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated
 const fcView = () => ({ ...fcState });
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
+let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
+const csView = () => ({ ...csState });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
@@ -704,6 +706,21 @@ export const settingsHandlers = [
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // ------------------------------------------------------------------ curve source (contract 0.15.1190)
+  http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),
+  http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, csState.version); if (p) return p;
+    const b = (await request.json()) as { source?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.source !== 'snapshots' && b.source !== 'tasks' && b.source !== 'tasks_reports') errs.push({ path: '/source', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    csState = { ...csState, version: csState.version + 1, source: b.source!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(csView(), tag(csState.version));
+  }),
+  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: csState.source, reports_applied: false, points: csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
   // ------------------------------------------------------------------ forecast method (contract 0.15.474, phase 5)
   http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(fmState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-method`, async ({ request }) => {
