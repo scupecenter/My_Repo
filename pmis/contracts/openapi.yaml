@@ -31,7 +31,9 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
+    - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
@@ -325,6 +327,7 @@ info:
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.647 (2026-11-28): global search covers risks, issues and invoices as their own groups and finds records through their links (no migration). Additive. `SearchType` gains `risks`, `issues`, `invoices` (the register records of that register, same module right and regions as the register; the generic `registers` group leaves them out so they are not crowded out) and `linked` (records that point, through a Register links field, at a record whose text matches; both ends must be readable by the caller). A register hit now opens the record (`/registers/{key}?record={id}`). Read only, a group the caller may not read is left out as before.
     - 0.15.646 (2026-11-28): the task source rules of the registers (which register record is the source of which task, with an optional order status or other field condition) can be read and edited in Settings (GET and PUT /settings/task-source-rules, reason, If-Match, audited, migration 0770). The workflow path is unchanged: only an open task is linked, an approved task is never reopened or re-dated.
     - 0.15.626 (2026-11-28): Companies K4, onboarding checklist, bulk status and the company templates (migration 0746, mirror `db/sql/745_company_onboarding_templates.sql`). Additive. New tables `company_onboarding_items` (Settings: label EN/AR, the company types it applies to, seeded empty, hide not delete) and `company_onboarding` (Not started, In progress or Approved per company and item, who approved and when, a note). `GET/PUT /settings/company-onboarding-items` (reason, If-Match, audited `company_onboarding_items_update`). `GET /companies/{id}/onboarding` and `PUT /companies/{id}/onboarding/{item}` (one step, audited `company_onboarding_set`; no workflow engine). `GET /companies/onboarding` gives the progress of every active company for the list. `POST /companies/onboarding-bulk` sets one item to one status for up to 200 companies, all or nothing (errors at `/parties/<n>`). Three templates join the catalogue and the Data hub: `TPL-COMPANY-CONTACTS`, `TPL-COMPANY-DOCUMENTS` and `TPL-COMPANY-ONBOARDING` (`Template.template_kind` lists `company_contacts`, `company_documents`, `company_onboarding`). `GET /templates/{id}/download` gives them blank, or filled with `prefill=true` or `party_ids` (the companies picked in the list: this is the export of the bulk bar). `POST /companies/import` (`importCompanyTemplate`) applies a filled file at once, all or nothing, through the doors of K3 and of the checklist (rights and audit per row, errors at `/rows/<line>/<field>`, a blank cell changes nothing, a company is found by name; other files are 422 `template_rejected`). Files are never part of a template. The manual entries, notes and custom factors of a company (K5) are not covered yet: their tables do not exist. The tables are KEEP in the data reset plan. No grant, role or permission change.
     - 0.15.625 (2026-11-28): Companies K3, contacts and documents with expiry (migration 0745, mirror `db/sql/744_company_contacts_documents.sql`). Additive. New tables `company_contacts`, `company_documents` and `company_document_types`, hung on the company (external_parties). `GET/PUT /settings/company-document-types` (the one list of document types: label EN/AR, required for company types, alert lead days, hide not delete; reason, If-Match, audited `company_doc_types_update`). `GET/POST /companies/{id}/contacts` and `PATCH /companies/{id}/contacts/{contact_id}` (name, role, phone, email, one primary; hide not delete; audited `company_contact_save`). `GET/POST /companies/{id}/documents`, `PATCH /companies/{id}/documents/{doc_id}` and `GET /companies/{id}/documents/{doc_id}/file` (type, number, issue and expiry date, notes, one file through the same store, scan and encryption as every document; the download is audited and covered by the uploaded files download lock). `GET /companies/compliance` and `GET /companies/{id}/compliance` give expired, expiring and missing required documents per company (information only). The daily job alerts once per document and stage (due, expired) to the contractor alert roles, like the safety certificate. Needs the Contractors or Procurement view to read, an edit right on either to write. The tables are KEEP in the data reset plan. No grant, role or permission change.
@@ -20594,6 +20597,90 @@ paths:
               schema: {$ref: '#/components/schemas/FinalClosureKpi'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/share-links:
+    get:
+      tags: [dashboard]
+      operationId: listDashboardShareLinks
+      summary: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DashboardShareLink' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [dashboard]
+      operationId: createDashboardShareLink
+      summary: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [params, reason]
+              properties:
+                label: { type: string, maxLength: 120 }
+                params: { type: object, description: 'Only the GET /dashboard query parameters.' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
+                reason: { type: string }
+      responses:
+        '200':
+          description: The created link and its path.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  token: { type: string }
+                  label: { type: string }
+                  params: { type: object }
+                  expires_at: { type: string, format: date-time }
+                  path: { type: string, description: 'The web path of the shared view: /dashboard/shared/<token>.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/share-links/{id}/revoke:
+    post:
+      tags: [dashboard]
+      operationId: revokeDashboardShareLink
+      summary: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: Revoked. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Already revoked (conflict).' }
+  /dashboard/shared/{token}:
+    get:
+      tags: [dashboard]
+      operationId: resolveDashboardShare
+      summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardShareResolve' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired or was revoked.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -23517,7 +23604,7 @@ components:
                         expired: { type: integer, minimum: 0 }
     SearchType:
       type: string
-      enum: [sites, registers, documents, meetings, people, contractors, tasks, warehouse_items, snags]
+      enum: [sites, registers, documents, meetings, people, contractors, tasks, warehouse_items, snags, risks, issues, invoices, linked]
     SearchHit:
       type: object
       additionalProperties: false
@@ -23644,6 +23731,8 @@ components:
       type: string
       enum:
         - validation_failed
+        - gone
+        - conflict
         - unauthenticated
         - mfa_required
         - step_up_required
@@ -31146,17 +31235,18 @@ components:
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
-      required: [enabled, locked, version, event_kinds, destinations]
+      required: [enabled, locked, version, event_kinds, register_keys, destinations]
       properties:
         enabled: {type: boolean}
         locked: {type: boolean}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
-        event_kinds: {type: array, items: {type: string}}
+        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events.'}
+        register_keys: {type: array, items: {type: string}, description: '0.15.860. Active register keys a destination may be limited to.'}
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:
       type: object
-      required: [id, kind, label, target, has_secret, events, active, archived_at, updated_at, queued, dead]
+      required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
         kind: {type: string, enum: [webhook, email]}
@@ -31164,6 +31254,7 @@ components:
         target: {type: string, description: 'The https URL or the email address.'}
         has_secret: {type: boolean}
         events: {type: array, items: {type: string}}
+        registers: {type: array, items: {type: string}, description: '0.15.860. Registers a record event applies to; empty means every register.'}
         active: {type: boolean}
         archived_at: {type: [string, 'null'], format: date-time}
         updated_at: {type: string, format: date-time}
@@ -31179,6 +31270,7 @@ components:
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only.'}
         events: {type: array, minItems: 1, items: {type: string}}
+        registers: {type: array, maxItems: 100, items: {type: string}, description: '0.15.860. Existing register keys; empty or absent means every register.'}
         active: {type: boolean, default: true}
     OutboundDelivery:
       type: object
@@ -33930,6 +34022,31 @@ components:
               planned_pct: { type: [number, 'null'] }
               forecast_date: { type: [string, 'null'], format: date, description: '0.15.269 (migration 0545): the forecast completion date of the row; null when it cannot be forecast.' }
               activities: { type: object, additionalProperties: { type: number }, description: 'Activity code to progress %.' }
+    DashboardShareLink:
+      type: object
+      description: '0.15.402 (0561). A durable, revocable link to a read-only dashboard view. The link is only an envelope for the dashboard query: opening it needs a session and the data is the normal GET /dashboard of the opener (their own role and region visibility). Every create, open and revoke is audited.'
+      required: [id, label, params, created_at, open_count]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        params: { type: object, description: 'Only the GET /dashboard query parameters (ref_date, region_id, cluster_code, scenario, stream, view, exclude_overrides).' }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        open_count: { type: integer }
+        last_opened_at: { type: [string, 'null'], format: date-time }
+        created_by_name: { type: string }
+        mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
+    DashboardShareResolve:
+      type: object
+      description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
+      required: [id, label, params]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        params: { type: object }
+        expires_at: { type: [string, 'null'], format: date-time }
+        created_by: { type: string, description: 'Display name of the creator.' }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
