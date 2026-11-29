@@ -55,7 +55,7 @@ export interface SiteMasterColumnRow {
   display_order?: number;
   name_ar?: string | null;
   /** The effective value type (a task input column reads its input) and its dropdown list. */
-  value_type?: 'text' | 'number' | 'date' | 'list' | 'yes_no';
+  value_type?: 'text' | 'number' | 'date' | 'list' | 'yes_no' | 'note';
   list_catalogue?: string | null;
   is_added?: boolean;
 }

@@ -10,6 +10,7 @@ export const SITE_MASTER_COLUMN_TYPES = [
   'date',
   'list',
   'yes_no',
+  'note',
 ] as const;
 export type SiteMasterColumnType = (typeof SITE_MASTER_COLUMN_TYPES)[number];
 

@@ -892,6 +892,7 @@ export class SitesService {
           label_en: r.label_en ?? r.f_label_en ?? r.field_code,
           label_ar: r.label_ar ?? r.f_label_ar,
           type: party ? 'party' : (r.f_type === 'external_team' ? 'text' : (r.f_type ?? 'text')),
+          ...((r.f_options as { format?: string } | null)?.format === 'note' ? { format: 'note' } : {}),
           ...(Array.isArray(r.f_options) ? { options: (r.f_options as string[]).map((v) => ({ value: v, label_en: v })) } : {}),
           master_column: r.master_col,
           value,

@@ -406,7 +406,7 @@ export function evidenceDot(c: { need: number; missing: number; rejected: number
   return { state, need: c.need, approved, pending: c.pending, missing: c.missing, rejected: c.rejected, expired: c.expired };
 }
 
-export type CellInputType = 'date' | 'number' | 'list' | 'text' | 'boolean';
+export type CellInputType = 'date' | 'number' | 'list' | 'text' | 'boolean' | 'note';
 export interface CellOption { value: string; label_en: string; label_ar: string | null; /** 0.15.50: the code of the parent value (dependent lists only) */ parent?: string | null }
 
 /**
@@ -418,6 +418,7 @@ export function cellInput(fieldKey: string, fieldType: string, options: unknown,
   if (['planned_date', 'actual_date', 'actual_start'].includes(fieldKey) || fieldType === 'date') return { input_type: 'date' };
   if (fieldType === 'number') return { input_type: 'number' };
   if (fieldType === 'yes_no') return { input_type: 'boolean' };
+  if (fieldType === 'note') return { input_type: 'note' };
   if (fieldType === 'list') {
     const own = Array.isArray(options) ? options.filter((o): o is string => typeof o === 'string').map((o) => ({ value: o, label_en: o, label_ar: null })) : [];
     const list = catalogue?.length ? catalogue : own;

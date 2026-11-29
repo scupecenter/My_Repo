@@ -17,7 +17,7 @@ export type ColumnTypePreview = S['SiteMasterColumnTypePreview'];
 export type ColumnDeleted = S['SiteMasterColumnDeleted'];
 export type SiteCustomFieldDef = S['CustomFieldDefinition'];
 
-export const COLUMN_TYPES: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
+export const COLUMN_TYPES: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no', 'note'];
 /** The inputs of a task that a column can read (the contract's `field_key` pattern); any other input is `v:<key>`. */
 export const TASK_INPUT_KEYS = ['planned_date', 'planned_start', 'actual_start', 'actual_date', 'submitted_date', 'approved_date', 'external_party'] as const;
 

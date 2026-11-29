@@ -5699,6 +5699,13 @@
     "reason_site_not_in_pmis_hint": "Apply with \"Create the sites that are not in GSDN Workspace from the Master\" to create it first."
   },
   "tmap": {
+    "col_type": "Type",
+    "type_text": "Text",
+    "type_note": "Note with mentions",
+    "type_number": "Number",
+    "type_date": "Date",
+    "type_list": "Dropdown list",
+    "type_yes_no": "Yes / no",
     "title": "Template mapping",
     "subtitle": "Which task field each template column and Master column carries, and the values of other files that mean a role or a region. Every change needs a reason and issues the next template version.",
     "tab_fields": "Task fields",
@@ -7459,6 +7466,7 @@
       "type_date": "Date",
       "type_list": "Dropdown list",
       "type_yes_no": "Yes or no",
+      "type_note": "Note with mentions",
       "row_actions": "Actions for column {{col}}",
       "act_rename": "Rename",
       "act_type": "Change type",

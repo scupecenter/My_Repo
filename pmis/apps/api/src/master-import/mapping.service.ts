@@ -23,7 +23,7 @@ const change = z
     field_key: z.string().min(1).max(110),
     label: z.string().max(80).optional(),
     label_ar: z.string().max(80).nullable().optional(),
-    field_type: z.enum(['text', 'number', 'date', 'list', 'yes_no']).optional(),
+    field_type: z.enum(['text', 'note', 'number', 'date', 'list', 'yes_no']).optional(),
     options: z.array(z.string().min(1).max(80)).max(50).nullable().optional(),
     master_col: z.string().regex(/^[A-Z]{1,3}$/).nullable().optional(),
     read_only: z.boolean().optional(),
