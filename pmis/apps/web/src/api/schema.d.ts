@@ -18962,7 +18962,7 @@ export interface components {
             zebra: boolean;
             /** @description 0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             groupbar?: boolean;
-            /** @description 0.15.850 (0850). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000). */
+            /** @description 0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000). */
             select_all_max?: number;
         };
         TableDisplaySetting: {

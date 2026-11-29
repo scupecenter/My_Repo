@@ -116,4 +116,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
-- 2026-11-29 (N-059, migration 0850, contract 0.15.850): a register table offers "Select all N matching rows" once every loaded row is picked, so bulk set, lock, void and export run on the whole filtered set up to the new Settings > Screens > Tables default select_all_max (100 to 5000, 2000 seeded).
+- 2026-11-29 (N-059, migration 0852, contract 0.15.852): a register table offers "Select all N matching rows" once every loaded row is picked, so bulk set, lock, void and export run on the whole filtered set up to the new Settings > Screens > Tables default select_all_max (100 to 5000, 2000 seeded).

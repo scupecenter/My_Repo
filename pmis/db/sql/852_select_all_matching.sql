@@ -1,9 +1,9 @@
--- N-059 (contract 0.15.850): "Select all N matching rows" on the register tables. The most rows that one select-all may take is one more Display default,
+-- N-059 (contract 0.15.852): "Select all N matching rows" on the register tables. The most rows that one select-all may take is one more Display default,
 -- `select_all_max`, on the same framework as text size, wrap, zebra rows and the group summary: the organization default is Settings > Screens > Tables
 -- (setting `table.display`, audited). Additive: no table, no new function, no permission change. Both functions are changed in place and idempotently
 -- from their stored text; the key is optional in the PUT body (an older client keeps working and a missing key reads as the seed, 2000), a whole number
 -- from 100 to 5000.
--- Mirror: db/sql/849_select_all_matching.sql (kept identical to prisma/migrations/0850_select_all_matching/migration.sql).
+-- Mirror: db/sql/852_select_all_matching.sql (kept identical to prisma/migrations/0852_select_all_matching/migration.sql).
 
 DO $$
 DECLARE def text; a1 text := '"groupbar": true}'; b1 text := '"groupbar": true, "select_all_max": 2000}';
@@ -33,4 +33,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('select_all_matching_applied', 'workflow', NULL,
         jsonb_build_object('table_display_key', 'select_all_max', 'default', 2000),
-        'Select all matching rows on register tables, a Display default (migration 0850, contract 0.15.850).');
+        'Select all matching rows on register tables, a Display default (migration 0852, contract 0.15.852).');
