@@ -72,6 +72,7 @@ import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
+import { DashTabStrip } from "./dashboardTabStrip";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import {
@@ -1082,35 +1083,13 @@ export function Dashboard() {
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
 
-      {/* F6: the three sections, as tabs (the tab sets the view filter) */}
-      <div
-        role="tablist"
-        aria-label={t("dash.tabs.label")}
-        className="flex flex-wrap gap-2 print:hidden"
-        data-testid="dash-tabs"
-      >
-        {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
-          const on = tab === k;
-          const available =
-            k === "pmo" ||
-            !d ||
-            (d.filters.views ?? []).some((v) => v.code === tabView(k));
-          return (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={on}
-              disabled={!available}
-              title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
-              data-testid={`dash-tab-${k}`}
-              onClick={() => selectTab(k)}
-            >
-              {t(`dash.tabs.${k}`)}
-            </button>
-          );
-        })}
-      </div>
+      {/* F6: the three sections as tabs: PMO is the whole project, CW and TE are its parts (the tab sets the view filter) */}
+      <DashTabStrip
+        tabs={DASH_TABS.filter((k) => tabsAllowed.includes(k))}
+        tab={tab}
+        available={(k) => k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k))}
+        onSelect={selectTab}
+      />
 
       {/* filters, reference date, export */}
       <div

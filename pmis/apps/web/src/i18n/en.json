@@ -3640,6 +3640,11 @@
       "pmo": "PMO",
       "cw": "CW",
       "te": "TE",
+      "pmo_whole": "Whole project",
+      "cw_full": "Civil Works",
+      "te_full": "Installation (TE)",
+      "breadcrumb": "You are here",
+      "back_whole": "Back to whole project",
       "unavailable": "This tab is not set up for this workflow."
     },
     "print": "Print A4 sheet",
