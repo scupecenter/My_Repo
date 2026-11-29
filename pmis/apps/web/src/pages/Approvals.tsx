@@ -13,6 +13,7 @@ import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
+import { GroupHead, useFlat, useGroupBy } from '@/components/GroupBy';
 import { displayAttrs, ExportCsvButton, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -73,6 +74,14 @@ export function Approvals() {
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
   const current = items.find((i) => i.task.id === sel) ?? null;
+  // uniformity: Group by (site, who entered it, SLA colour, the level), kept per screen on this device like the table standard
+  const gb = useGroupBy<ApprovalItem>('approvals', [
+    { id: 'site', label: t('sites.code'), of: (i) => i.task.site_code },
+    { id: 'entered_by', label: t('approvals.entered_by'), of: (i) => i.submitted_by?.display_name ?? '' },
+    { id: 'sla', label: t('approvals.sla'), of: (i) => i.task.sla?.colour ?? '' },
+    { id: 'level', label: t('approvals.group_level'), of: (i) => t(`approvals.level_${i.level_kind}`) },
+  ], 'approvals');
+  const flat = useFlat(gb.group(items), items, gb.folded);
 
   const onError = (e: unknown) => { const m = taskErrorMessage(t, e); if (m) toast(m, 'err'); };
   const [report, setReport] = useState<{ ref: string; site: string; code: string; message: string; kind: 'skipped' | 'failed' }[]>([]);
@@ -107,7 +116,7 @@ export function Approvals() {
           onApply={(v) => { const r = v as Record<string, unknown>; setTab((TABS as readonly string[]).includes(String(r.tab)) ? (r.tab as (typeof TABS)[number]) : 'all'); setQ(String(r.q ?? '')); setColours(String(r.colours ?? '').split(',').filter(Boolean)); setStale(r.stale === 'true'); setAdv(encodeFilter(r.advanced as FilterTree | undefined)); }} />}
         search={<SearchBox testid="approvals-filter" value={q} onChange={setQ} placeholder={t('approvals.filter')} />}
         filter={<UnifiedFilter screen="tasks-board" value={advTree} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={clearAll} />}
-        extra={<PastedChip search={list.data?.search} />}
+        extra={<><PastedChip search={list.data?.search} />{gb.picker}</>}
         count={<TableCount testid="approvals-count" noun="tasks" total={list.data?.counts?.total ?? items.length} filtered={list.data?.counts?.filtered ?? items.length} active={active} selected={picked.length} onClear={clearAll} />}
         layout={<LayoutPanel testid="approvals-layout" views={{ value: layout, options: viewOptions, onChange: (id) => setLayout(id === 'calendar' ? 'calendar' : 'list') }} table={layout === 'list' ? tbl : undefined} />}
         exporter={<ExportCsvButton testid="approvals-export" name="approvals" head={['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')]}
@@ -157,7 +166,7 @@ export function Approvals() {
             </div>
           )}
           <ul data-testid="approvals-list" hidden={layout === 'calendar'} {...displayAttrs(tbl.display)}>
-            {items.map((i, k) => (
+            {flat.map((e) => 'head' in e ? <GroupHead key={`g:${e.head}`} as="li" testid="approvals" name={e.head} count={e.count} folded={gb.folded.has(e.head)} onToggle={() => gb.toggle(e.head)} /> : ((i, k = items.indexOf(i)) => (
               <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
@@ -171,7 +180,7 @@ export function Approvals() {
                 </button>
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
               </li>
-            ))}
+            ))(e.row))}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
         </section>

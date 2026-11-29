@@ -1,5 +1,6 @@
 import { CalendarDays, Columns3, Table2, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
+import { GroupHead, useFlat, useGroupBy } from '@/components/GroupBy';
 import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,6 +82,9 @@ export function DailyPlan() {
   const scope = (d: DailyPlanDay | undefined): number[] => filters.region === 'mine' ? mine : filters.region ? [Number(filters.region)] : (d?.plans.map((p) => p.region_id) ?? []);
   const rowsOf = (d: DailyPlanDay | undefined) => (d ? filterRows(d.rows, filters, scope(d)) : []);
   const rows = rowsOf(day.data);
+  // uniformity: Group by any shown column (kept per screen on this device); the headers show the count of the group
+  const gb = useGroupBy<(typeof rows)[number]>(`${SCREEN}-${tab}`, cols.filter((id) => id !== 'no').map((id) => ({ id, label: t(`dailyPlan.col.${id}`), of: (r) => cellValue(r, id, 0) })), 'daily-plan');
+  const flat = useFlat(gb.group(rows), rows, gb.folded);
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
   const planOf = (region: number): DailyPlanRegion | undefined => day.data?.plans.find((p) => p.region_id === region);
   const regionName = (p: DailyPlanRegion) => (i18n.language === 'ar' && p.region_name_ar) || p.region_name_en || p.region_code || String(p.region_id);
@@ -163,6 +167,7 @@ export function DailyPlan() {
             value={filters.q} onChange={(e) => setParams({ q: e.target.value })} />
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
+          {!asBoard && gb.picker}
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
           <LayoutPanel testid="daily-plan-layout" views={{ value: asBoard ? 'board' : 'list', options: viewOptions, onChange: pickView }} table={asBoard ? undefined : table} />
@@ -203,7 +208,7 @@ export function DailyPlan() {
         // DS-3: on a phone each row is a card: the site as title, the reason flag as status, two key lines; edit and remove stay on the card
         <>{cm.toggle}<CardList testid="daily-plan-cards">
           {rows.length === 0 && <p className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</p>}
-          {rows.map((r, i) => {
+          {flat.map((e) => 'head' in e ? <GroupHead key={`g:${e.head}`} testid="daily-plan" name={e.head} count={e.count} folded={gb.folded.has(e.head)} onToggle={() => gb.toggle(e.head)} /> : ((r, i = rows.indexOf(r)) => {
             const p = planOf(r.region_id);
             const ids = cm.lines.filter((id) => table.cols.some((c) => c.id === id));
             const pick = ids.length ? ids : table.cols.map((c) => c.id).filter((id) => id !== 'no' && id !== 'site_code').slice(0, 2);
@@ -217,7 +222,7 @@ export function DailyPlan() {
                     <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
                       onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button></span> }] : [])]} />
             );
-          })}
+          })(e.row))}
         </CardList></>
       ) : (<>
         {cm.toggle}
@@ -231,7 +236,7 @@ export function DailyPlan() {
             </thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
-              {rows.map((r, i) => {
+              {flat.map((e) => 'head' in e ? <tr key={`g:${e.head}`}><td colSpan={table.cols.length + 1} className="p-0"><GroupHead testid="daily-plan" name={e.head} count={e.count} folded={gb.folded.has(e.head)} onToggle={() => gb.toggle(e.head)} /></td></tr> : ((r, i = rows.indexOf(r)) => {
                 const p = planOf(r.region_id);
                 return (
                   <tr key={`${r.region_id}-${r.site_id}`} className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
@@ -257,7 +262,7 @@ export function DailyPlan() {
                     </td>
                   </tr>
                 );
-              })}
+              })(e.row))}
             </tbody>
           </table>
         </div>

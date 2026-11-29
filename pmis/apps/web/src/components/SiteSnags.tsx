@@ -9,6 +9,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
+import { GroupHead, useFlat, useGroupBy } from './GroupBy';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
@@ -213,10 +214,19 @@ export function SiteSnags({ siteId }: { siteId: string }) {
   const all = q.data?.items ?? [];
   const needle = search.trim().toLowerCase();
   const items = needle ? all.filter((s) => [s.title, s.scope, s.state, s.severity ?? '', typeLabel(s)].join(' ').toLowerCase().includes(needle)) : all;
+  // uniformity: Group by state, severity, scope or type (kept per screen on this device)
+  const gb = useGroupBy<Snag>('site-snags', [
+    { id: 'state', label: t('docs.c_status'), of: (s) => t(`snagState.${s.state}`) },
+    { id: 'severity', label: t('snags.severity'), of: (s) => s.severity ?? '' },
+    { id: 'scope', label: t('snags.scope'), of: (s) => s.scope },
+    { id: 'type', label: t('snags.type'), of: typeLabel },
+  ], 'site-snags');
+  const flat = useFlat(gb.group(items), items, gb.folded);
   return (
     <div className="space-y-3" data-testid="site-snags">
       <TableToolbar testid="site-snags-toolbar" kind="list"
         search={<SearchBox value={search} onChange={setSearch} testid="site-snags-search" placeholder={t('tstd.search_table')} />}
+        extra={gb.picker}
         count={<TableCount testid="site-snags-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setSearch('')} />}
         primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
         exporter={<ExportCsvButton testid="site-snags-export" name="site-snags" head={[t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')]}
@@ -227,7 +237,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
-              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} />)}
+              {flat.map((e) => 'head' in e ? <GroupHead key={`g:${e.head}`} as="li" testid="site-snags" name={e.head} count={e.count} folded={gb.folded.has(e.head)} onToggle={() => gb.toggle(e.head)} /> : <SnagCard key={`${e.row.id}-${e.row.version}`} snag={e.row} siteId={siteId} />)}
               {!items.length && <li className="text-mute">{t('snags.none')}</li>}
             </ul>
           )}

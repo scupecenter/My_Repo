@@ -16,6 +16,8 @@ import { ApiError } from '@/api/client';
 import { heatLevel } from '@/lib/heat';
 import { canReassign, fmtDuration } from '@/lib/x';
 import { CoverDialog } from './Absence';
+import { GroupHead, useFlat, useGroupBy } from '@/components/GroupBy';
+
 
 const TEAM_TONE: Record<string, string> = { cw: 'bg-openBg text-openInk', te: 'bg-waitBg text-waitInk', both: 'bg-card2 text-ink', none: 'bg-lockBg text-lockInk' };
 
@@ -35,6 +37,10 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
   const { t } = useTranslation();
   const q = useWorkload({ region_id: region, stage_code: '' });
   const [act, setAct] = useState<UserRef | null>(null);
+  // uniformity: Group by team (kept per screen on this device)
+  type Row = NonNullable<typeof q.data>['items'][number];
+  const gb = useGroupBy<Row>('workload', [{ id: 'team', label: t('workload.team'), of: (r) => t(`workload.team_${r.team}`) }], 'workload');
+  const flat = useFlat(gb.group(q.data?.items ?? []), q.data?.items ?? [], gb.folded);
   if (q.isLoading) return <LoadingSkeleton testid="workload-loading" />;
   if (q.error instanceof ApiError && q.error.status === 403) return <NoPermission testid="workload-forbidden" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="workload-error" />;
@@ -42,11 +48,12 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
   const maxOpen = Math.max(0, ...items.map((r) => r.open));
   return (
     <>
+      <div className="mb-2 flex justify-end">{gb.picker}</div>
       {!items.length && !no_holder.open ? <EmptyState testid="workload-empty" title={t('workload.empty')} /> : (
         <table className="card w-full text-sm" data-testid="workload-table">
           <thead><tr className="text-start text-mute"><th className="p-2 text-start font-semibold">{t('workload.person')}</th><th className="text-start font-semibold">{t('workload.team')}</th><th className="text-start font-semibold">{t('workload.open')}</th><th className="text-start font-semibold">{t('workload.late')}</th><th className="text-start font-semibold">{t('workload.by_level')}</th><th /></tr></thead>
           <tbody>
-            {items.map((r) => (
+            {flat.map((e) => 'head' in e ? <tr key={`g:${e.head}`}><td colSpan={6} className="p-0"><GroupHead testid="workload" name={e.head} count={e.count} folded={gb.folded.has(e.head)} onToggle={() => gb.toggle(e.head)} /></td></tr> : ((r) => (
               <tr key={r.holder.id} data-testid={`workload-row-${r.holder.employee_id ?? r.holder.id}`} className="border-t border-line">
                 <td className="p-2"><PersonTag name={r.holder.display_name} employeeId={r.holder.employee_id} /></td>
                 <td><span className={`chip ${TEAM_TONE[r.team] ?? ''}`}>{t(`workload.team_${r.team}`)}</span></td>
@@ -55,7 +62,7 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
                 <td className="mono text-mute">{[['entry', 'L1'], ['review', 'L2'], ['approve', 'L2']].map(([k, l]) => ((r.by_level as Record<string, number | undefined>)[k as string] ? `${l}: ${(r.by_level as Record<string, number>)[k as string]}` : null)).filter(Boolean).join(' · ') || '—'}</td>
                 <td className="p-2 text-end">{lead && <button className="btn px-2 py-1 text-xs" data-testid={`workload-reassign-${r.holder.employee_id ?? r.holder.id}`} onClick={() => setAct(r.holder)}><UserRoundCog size={14} aria-hidden />{t('workload.reassign')}</button>}</td>
               </tr>
-            ))}
+            ))(e.row))}
             {no_holder.open > 0 && (
               <tr className="border-t border-line bg-lockBg/40" data-testid="workload-no-holder"><td className="p-2" colSpan={2}>{t('workload.no_holder')}</td><td className="mono">{no_holder.open}</td><td className="mono">{no_holder.late}</td><td colSpan={2} /></tr>
             )}
