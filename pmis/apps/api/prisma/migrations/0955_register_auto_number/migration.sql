@@ -1,4 +1,4 @@
--- 0955_register_auto_number: an auto-number column type for registers (decision 5 item 2, owner approval 2026-11-29), set in Settings > Register columns.
+-- 0955_register_auto_number: an auto-number column type for registers (decision 5 item 2), set in Settings > Register columns.
 -- Mirror: db/sql/954_register_auto_number.sql (kept identical to prisma/migrations/0955_register_auto_number/migration.sql).
 --
 --   A column of type `auto_number` is stored as a text column (derived, so it is read-only for people) with options {"format": "auto_number", "prefix", "pad", "yearly", "start"}.
