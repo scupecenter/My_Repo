@@ -25,7 +25,6 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   onMove?: (id: string, date: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const [view, setView] = useState<CalView>('month');
   const [anchor, setAnchor] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); });
   const ym = { y: anchor.getFullYear(), m: anchor.getMonth() + 1 };
