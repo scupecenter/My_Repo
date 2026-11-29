@@ -39,6 +39,10 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { LiveController } from './live/live.controller';
+import { LiveAccessService } from './live/live-access.service';
+import { LiveEventsService } from './live/live-events.service';
+import { LiveEventsInterceptor } from './live/live-events.interceptor';
 import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
@@ -326,7 +330,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ContractorsController,
       CompanyScoreController,
       CompanyRecordsController, CompanyOnboardingController,
-      PresenceController,
+      PresenceController, LiveController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
@@ -341,7 +345,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
     ],
     providers: [
-      CustomRegistersService,
+      CustomRegistersService, LiveEventsService, LiveAccessService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, UserStateService, StepUpService,
       InvitationsService, // 0091
@@ -391,6 +395,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
+      { provide: APP_INTERCEPTOR, useClass: LiveEventsInterceptor }, // UX-7: after TxInterceptor commits, announces which record or task changed (ids only)
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },

@@ -9103,6 +9103,9 @@
     "records_recent_max": "Recent records remembered per screen",
     "charts_tones": "Chart and timeline colours",
     "charts_tone_n": "Colour {{n}}",
+    "live_title": "Live updates",
+    "live_note": "Screens refresh at once when someone else changes a record or task you can see (the screen asks again; the live message carries only ids, never values). The normal refresh stays as the fallback.",
+    "live_enabled": "Live updates on",
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
@@ -9731,6 +9734,9 @@
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
     "editing_task_other": "{{names}} are editing this task",
+    "changed_record": "Someone else changed this record while you are editing it. Your save may be refused as out of date: copy what you typed, reopen the record, and apply it again.",
+    "changed_task": "Someone else changed this task while you are editing it. Your save may be refused as out of date: copy what you typed, reopen the task, and apply it again.",
+    "changed_dismiss": "Dismiss",
     "editing_join": ", "
   },
   "capture": {

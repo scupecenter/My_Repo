@@ -133,6 +133,14 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-live">
+        <div>
+          <h2 className="font-bold">{t('ui.live_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.live_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-live-enabled" checked={v.live?.enabled !== false} onChange={(e) => set('live', { enabled: e.target.checked })} />{t('ui.live_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/live" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>

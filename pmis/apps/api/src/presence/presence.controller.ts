@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
+import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
+import { LiveEventsService } from '../live/live-events.service';
 
 /**
  * Soft "… is editing this record" notice (contract 0.15.246, migration 0345; owner request 2026-11-27, research item 17). Advisory only, never
@@ -10,7 +12,32 @@ import { DbService } from '../db/db.service';
  */
 @Controller('presence')
 export class PresenceController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly live: LiveEventsService) {}
+
+  /** The heartbeat repeats every 30 s: it is announced on the live stream once per editor and row a minute and a half, a stop always. */
+  private readonly announced = new Map<string, number>();
+
+  /** UX-7: tell the other people who have this row open that the list of editors changed (ids only). A record's register key is read in the caller's own transaction. */
+  private async announce(auth: AuthContext | undefined, kind: string, id: string, force: boolean): Promise<void> {
+    try {
+      const k = `${auth?.user.id ?? ''}:${kind}:${id}`;
+      const now = Date.now();
+      if (!force && now - (this.announced.get(k) ?? 0) < 90_000) return;
+      this.announced.set(k, now);
+      if (this.announced.size > 2000) for (const [key, t] of this.announced) if (now - t > 90_000) this.announced.delete(key);
+      let key: string | undefined;
+      if (kind === 'record') {
+        const r = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`SELECT register_key FROM register_records WHERE id = ${id}::uuid LIMIT 1`);
+        key = r[0]?.register_key;
+        if (!key) return;
+      }
+      // a moment later, so the request's transaction has committed before the other screens ask again
+      const ev = { kind: 'presence' as const, entity: kind as 'record' | 'task', ...(key ? { key } : {}), id, by: auth?.user.id ?? null };
+      setTimeout(() => this.live.publish(ev), 400).unref();
+    } catch {
+      // advisory only: the editors list is still refreshed by its normal poll
+    }
+  }
 
   private async run<T>(sql: Prisma.Sql): Promise<T> {
     try {
@@ -35,16 +62,20 @@ export class PresenceController {
 
   @Post('editing')
   @HttpCode(200)
-  ping(@Body() body: unknown) {
+  async ping(@Body() body: unknown, @Req() req: { auth?: AuthContext }) {
     const { kind, id } = PresenceController.args(body);
-    return this.run(Prisma.sql`SELECT edit_presence_ping(${kind}::text, ${id}::uuid) AS r`);
+    const r = await this.run(Prisma.sql`SELECT edit_presence_ping(${kind}::text, ${id}::uuid) AS r`);
+    await this.announce(req.auth, kind, id, false);
+    return r;
   }
 
   @Post('editing/stop')
   @HttpCode(200)
-  stop(@Body() body: unknown) {
+  async stop(@Body() body: unknown, @Req() req: { auth?: AuthContext }) {
     const { kind, id } = PresenceController.args(body);
-    return this.run(Prisma.sql`SELECT edit_presence_stop(${kind}::text, ${id}::uuid) AS r`);
+    const r = await this.run(Prisma.sql`SELECT edit_presence_stop(${kind}::text, ${id}::uuid) AS r`);
+    await this.announce(req.auth, kind, id, true);
+    return r;
   }
 
   @Get('editing')

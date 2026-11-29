@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentFileDto, DocumentSlotDto, DocumentsService } from '../documents/documents.service';
@@ -62,6 +62,17 @@ export class TaskDetailService {
     private readonly view: TaskViewService,
     private readonly documents: DocumentsService,
   ) {}
+
+  /** UX-7: may the caller read this task? The same read as GET /tasks/{id}, answered as a yes or no (used by the live stream). */
+  async canSee(auth: AuthContext, id: string): Promise<boolean> {
+    try {
+      await this.rowFor(auth, id);
+      return true;
+    } catch (e) {
+      if (e instanceof ProblemException && (e.getStatus() === 403 || e.getStatus() === 404)) return false;
+      throw e;
+    }
+  }
 
   /** Visible task row by id: region and module scope of the caller (404 outside it). */
   async rowFor(auth: AuthContext, id: string): Promise<TaskRow> {

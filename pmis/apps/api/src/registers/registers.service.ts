@@ -418,6 +418,17 @@ export class RegistersService {
     return regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
   }
 
+  /** UX-7: may the caller read this record? The same read as GET /registers/{key}/records/{id}, answered as a yes or no (used by the live stream). */
+  async canSee(auth: AuthContext, key: string, id: string): Promise<boolean> {
+    try {
+      await this.rowFor(auth, key, id);
+      return true;
+    } catch (e) {
+      if (e instanceof ProblemException && (e.getStatus() === 403 || e.getStatus() === 404)) return false;
+      throw e;
+    }
+  }
+
   private async rowFor(auth: AuthContext, key: string, id: string): Promise<{ row: RecordRow; def: DefRow }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');

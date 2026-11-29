@@ -22,6 +22,8 @@ export class TxInterceptor implements NestInterceptor {
     const req = context.switchToHttp().getRequest<Request & { auth?: AuthContext }>();
     const auth = req.auth;
     if (!auth) return next.handle();
+    // UX-7: the live stream is long-lived and opens its own short transactions per check (LiveAccessService); it must not sit inside a 30 s request transaction
+    if (req.method === 'GET' && (req.originalUrl ?? req.url).split('?')[0] === '/api/v1/live/stream') return next.handle();
     return from(this.run(req, auth, next));
   }
 

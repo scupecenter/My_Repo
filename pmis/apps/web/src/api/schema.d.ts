@@ -14132,6 +14132,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live updates as server-sent events, ids only (UX-7)
+         * @description UX-7. A long-lived `text/event-stream` (send `X-PMIS-Live: 1`, so the open stream never extends the idle timeout). Events: `ready` (opened), `change`
+         *     (data: `{kind, entity?, key?, id, by, at}`), `full` (this process is at its limit; keep the normal refresh and retry later), `bye` (the stream ends after at most five
+         *     minutes; open a new one) and a comment heartbeat every 25 s. `kind` is `record` (register `key` + `id`), `task` (`id`) or `presence` (`entity` + `key` + `id`: somebody started or stopped editing).
+         *     An event carries no value, title, name or count: the screen asks the normal endpoint again. An event is written to a person only when that person may read the row
+         *     (the same read as `GET /registers/{key}/records/{id}` or `GET /tasks/{id}`), so nobody learns that a row they may not see exists or changed. Streams are per API process: the
+         *     screens keep their normal refresh as the fallback. No data, right or setting changes.
+         */
+        get: operations["openLiveStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/presence/editing": {
         parameters: {
             query?: never;
@@ -52789,6 +52814,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    openLiveStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
             };
             401: components["responses"]["Unauthorized"];
         };
