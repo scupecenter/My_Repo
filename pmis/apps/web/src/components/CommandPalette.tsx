@@ -3,11 +3,14 @@ import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, ty
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMe } from '@/api/hooks';
+import { useMe, useSession } from '@/api/hooks';
+import { useRecordClaim, useRegisterRecord } from '@/api/registers';
 import { useToast } from '@/components/Toast';
-import { quickCreateItems, siteContext } from '@/lib/quickCreate';
+import { NAV } from '@/components/navItems';
+import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
-import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -51,15 +54,27 @@ interface Option {
   testid: string;
   run: () => void;
   content: ReactNode;
+  /** DS-7: the icon of the kind of thing, and a small badge naming its type. */
+  icon?: Concept;
+  badge?: string;
 }
+
+/** DS-7: one icon per kind of search result (the same concepts the menu and the pages use). */
+const TYPE_ICON: Record<SearchType, Concept> = {
+  sites: 'site', registers: 'register', documents: 'document', meetings: 'meeting', people: 'people', contractors: 'contractor', tasks: 'dailyPlan',
+  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link',
+};
+const CREATE_ICON: Record<string, Concept> = { site: 'site', status: 'weekly', message: 'message', absence: 'absence' };
 interface Section {
   key: string;
   heading: ReactNode;
   options: Option[];
 }
 
-function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Option {
+function hitOption(hit: SearchHit, type: SearchType, badge: string, go: (to: string) => void): Option {
   return {
+    icon: TYPE_ICON[type],
+    badge,
     testid: `palette-hit-${type}-${hit.id}`,
     run: () => go(hit.href),
     content: (
@@ -79,6 +94,12 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const toast = useToast();
   const me = useMe(true);
   const memory = useRecordMemory();
+  // UX-1: on a register record page the bar can take or give back the claim of the level, with the exact rule the record drawer uses (server allowed_actions, a group level, not claimed yet).
+  const onRecord = /^\/registers\/([^/]+)\/records\/([^/]+)\/?$/.exec(loc.pathname);
+  const recKey = onRecord?.[1] ?? '';
+  const record = useRegisterRecord(recKey, open && onRecord ? onRecord[2] : null).data;
+  const claim = useRecordClaim(recKey);
+  const meId = useSession().data?.user?.id;
   const listId = useId();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
@@ -108,38 +129,48 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
           content: <span className="font-semibold">{t('palette.site_list_found', { count: found.length })} · {t('palette.site_list_open')}</span>,
         });
       }
-      for (const f of found) options.push({ testid: `palette-site-${f.id}`, run: () => go(f.href), content: <span className="mono">{f.site_code}</span> });
+      for (const f of found) options.push({ testid: `palette-site-${f.id}`, run: () => go(f.href), content: <span className="mono">{f.site_code}</span>, icon: 'site', badge: t('palette.type_site') });
       sections.push({ key: 'site-list', heading: t('palette.site_list'), options });
     }
   } else {
     // UX-1: with nothing typed the bar offers what the person pinned and opened lately (the same memory as the sidebar), then what they may start
     if (term === '') {
       const recent = memory.recent.filter((r) => !memory.pins.some((p) => p.id === r.id));
-      const recOpt = (r: (typeof memory.pins)[number], kind: string): Option => ({ testid: `palette-${kind}-${r.code}`, run: () => go(r.path), content: <span className="block"><span className="mono">{r.code}</span> <span className="text-xs text-mute">{r.name}</span></span> });
+      const recOpt = (r: (typeof memory.pins)[number], kind: string): Option => ({ testid: `palette-${kind}-${r.code}`, run: () => go(r.path), content: <span className="block"><span className="mono">{r.code}</span> <span className="text-xs text-mute">{r.name}</span></span>, icon: 'site', badge: t('palette.type_site') });
       if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
       if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
     }
     const navOptions = items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
-      .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
+      .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
     const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
-    if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label })) });
-    // context command that needs no right: copy the address of the page the person is on
+    if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
+    // context commands: copy the address of the page (no right needed), and take or give back the claim of a record level (only when the record says the person may)
+    const actions: Option[] = [];
+    const finish = () => { onOpenChange(false); setQ(''); setActive(0); };
     const copyLabel = t('palette.copy_link');
-    if (copyLabel.toLowerCase().includes(term.toLowerCase())) {
-      sections.push({ key: 'actions', heading: t('palette.actions'), options: [{
-        testid: 'palette-copy-link',
-        run: () => {
-          const href = `${window.location.origin}${loc.pathname}${loc.search}${loc.hash}`;
-          void navigator.clipboard?.writeText(href).then(() => toast(t('palette.copied')), () => toast(t('palette.copy_failed')));
-          onOpenChange(false);
-          setQ('');
-          setActive(0);
-        },
-        content: copyLabel,
-      }] });
-    }
+    actions.push({
+      testid: 'palette-copy-link',
+      run: () => {
+        const href = `${window.location.origin}${loc.pathname}${loc.search}${loc.hash}`;
+        void navigator.clipboard?.writeText(href).then(() => toast(t('palette.copied')), () => toast(t('palette.copy_failed')));
+        finish();
+      },
+      content: copyLabel,
+      icon: 'link',
+      badge: t('palette.type_action'),
+    });
+    const doClaim = (op: 'claim' | 'release') => {
+      if (!record) return;
+      claim.mutate({ record, op }, { onSuccess: () => toast(t(op === 'claim' ? 'palette.claimed' : 'palette.released')), onError: () => toast(t('palette.claim_failed')) });
+      finish();
+    };
+    const claimOps = recordClaimOps(record, meId);
+    if (claimOps.includes('claim')) actions.push({ testid: 'palette-claim', run: () => doClaim('claim'), content: t('drawer.claim'), icon: 'holder', badge: t('palette.type_action') });
+    if (claimOps.includes('release')) actions.push({ testid: 'palette-release', run: () => doClaim('release'), content: t('drawer.release'), icon: 'holder', badge: t('palette.type_action') });
+    const shown = actions.filter((o) => (typeof o.content === 'string' ? o.content : '').toLowerCase().includes(term.toLowerCase()));
+    if (shown.length > 0) sections.push({ key: 'actions', heading: t('palette.actions'), options: shown });
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
@@ -147,7 +178,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       sections.push({
         key: type,
         heading: <>{t(`palette.group.${type}`)}{group.truncated ? ` (${group.total})` : ''}</>,
-        options: group.items.map((h) => hitOption(h, type, go)),
+        options: group.items.map((h) => hitOption(h, type, t(`palette.group.${type}`), go)),
       });
     }
   }
@@ -204,7 +235,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
                         <li key={o.testid} role="presentation">
                           <button type="button" role="option" id={`${listId}-${i}`} aria-selected={i === cur} data-testid={o.testid}
                             className={`w-full min-w-0 break-words rounded-md p-2 text-start hover:bg-hover ${i === cur ? 'bg-hover' : ''}`}
-                            onMouseEnter={() => setActive(i)} onClick={o.run}>{o.content}</button>
+                            onMouseEnter={() => setActive(i)} onClick={o.run}>
+                            <span className="flex items-center gap-2">
+                              {o.icon && (() => { const Icon = ICONS[o.icon]; return <Icon {...ICON_PROPS} className="shrink-0 text-mute" data-testid={`${o.testid}-icon`} />; })()}
+                              <span className="min-w-0 flex-1">{o.content}</span>
+                              {o.badge && <span className="chip shrink-0 bg-hover text-xs text-mute" data-testid={`${o.testid}-type`}>{o.badge}</span>}
+                              {i === cur && <kbd className="chip hidden shrink-0 bg-hover text-xs sm:inline" aria-hidden>↵</kbd>}
+                            </span>
+                          </button>
                         </li>
                       );
                     })}
@@ -219,6 +257,11 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
               <span className="mono">{lookup.data.not_found.join(', ')}</span>
             </p>
           )}
+          <p className="mt-2 hidden gap-3 border-t border-line pt-2 text-xs text-mute sm:flex" data-testid="palette-keys">
+            <span><kbd className="chip">↑</kbd> <kbd className="chip">↓</kbd> {t('palette.key_move')}</span>
+            <span><kbd className="chip">↵</kbd> {t('palette.key_open')}</span>
+            <span><kbd className="chip">Esc</kbd> {t('palette.key_close')}</span>
+          </p>
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>

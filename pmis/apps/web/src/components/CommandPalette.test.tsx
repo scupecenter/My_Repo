@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/utils';
 import { CommandPalette, siteIdTokens } from './CommandPalette';
+import { recordClaimOps } from '@/lib/quickCreate';
+import type { RegisterRecord } from '@/api/types';
 
 const NAV = [{ key: 'sites', to: '/sites' }, { key: 'messages', to: '/messages' }];
 
@@ -83,5 +85,44 @@ describe('Create with the current site (UX-1)', () => {
     const on = quickCreateItems(undefined, new Set(['messages']), t, siteContext('/sites/abc-1', [rec]));
     expect(on[0]!.to).toBe('/messages?new=1&subject=TR101%20Tripoli%20North');
     expect(quickCreateItems(undefined, new Set(['messages']), t, null)[0]!.to).toBe('/messages');
+  });
+
+  it('DS-7: every option shows an icon and a type badge, and the key hints are listed', async () => {
+    renderPalette();
+    const input = screen.getByTestId('palette-input');
+    await userEvent.type(input, 'tr-101');
+    await waitFor(() => expect(screen.getByTestId('palette-section-sites')).toBeInTheDocument(), { timeout: 3000 });
+    const hit = document.querySelector('[data-testid^="palette-hit-sites-"]') as HTMLElement;
+    expect(hit.querySelector('svg')).not.toBeNull();
+    expect(hit.textContent).toContain('Sites');
+    expect(screen.getByTestId('palette-keys').textContent).toContain('Esc');
+  });
+
+  it('DS-7: a page option carries the menu icon and the Page badge', async () => {
+    renderPalette();
+    await userEvent.type(screen.getByTestId('palette-input'), 'sites');
+    expect(screen.getByTestId('palette-sites-icon')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-sites-type').textContent).toBe('Page');
+  });
+
+  it('UX-1: no claim command off a record page', async () => {
+    renderPalette();
+    expect(screen.queryByTestId('palette-claim')).toBeNull();
+    expect(screen.queryByTestId('palette-release')).toBeNull();
+  });
+});
+
+describe('recordClaimOps (UX-1)', () => {
+  const rec = (over: Record<string, unknown>) => ({ allowed_actions: ['review'], ball_in_court: { level: 2, holders: [{}, {}] }, ...over }) as unknown as RegisterRecord;
+  it('offers Claim only to a person who may review or approve a group level nobody holds', () => {
+    expect(recordClaimOps(rec({}), 'u1')).toEqual(['claim']);
+    expect(recordClaimOps(rec({ allowed_actions: ['view'] }), 'u1')).toEqual([]);
+    expect(recordClaimOps(rec({ ball_in_court: { level: 2, holders: [{}] } }), 'u1')).toEqual([]);
+    expect(recordClaimOps(undefined, 'u1')).toEqual([]);
+  });
+  it('offers Release only to the person who holds the claim', () => {
+    const held = rec({ ball_in_court: { level: 2, holders: [{}, {}], claimed_by: { id: 'u1' } } });
+    expect(recordClaimOps(held, 'u1')).toEqual(['release']);
+    expect(recordClaimOps(held, 'u2')).toEqual([]);
   });
 });

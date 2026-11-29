@@ -377,6 +377,16 @@
     "appearance": "المظهر"
   },
   "palette": {
+    "claimed": "استلمت هذا المستوى",
+    "released": "أعدت هذا المستوى",
+    "claim_failed": "تعذّر تغيير الاستلام. افتح السجل وحاول مجددًا.",
+    "type_page": "صفحة",
+    "type_create": "إنشاء",
+    "type_action": "إجراء",
+    "type_site": "موقع",
+    "key_move": "تنقّل",
+    "key_open": "فتح",
+    "key_close": "إغلاق",
     "pinned": "المثبّتة",
     "recent": "الأخيرة",
     "create": "إنشاء",
