@@ -124,6 +124,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 |---|---|---|
 | Entra app registration: redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, scopes `openid profile email`; deliver tenant ID, client ID, client secret | M365 admin (IT) | Real sign-in. Develop against a mock IdP until then. |
 | Internal server, domain, TLS, backups (RPO 15 min, RTO 4 h) | IT | Deployment |
+| How access works and why not | `docs/specs/access-guide.md` | A closed panel on Assignments with a four-step diagram and a read-only explainer that names the first thing stopping a person from seeing a module |
 | Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA before the pilot |
 | Real staff registry and real Master data | Owner | Pilot (Tripoli) |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
