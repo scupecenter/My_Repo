@@ -35,6 +35,8 @@ export interface WideCell {
   target?: boolean;
 }
 
+/** The wide table is LTR in both locales: the right-to-left marks the Arabic date and number formats carry would scramble 10/03/2026 into 102026/03/ there. */
+const noMarks = (v: string) => v.replace(/[\u200e\u200f\u061c]/g, '');
 const HEAD = 30; // px: height of one header row, so the second and third header rows stick right under the first
 const NUM_W = 80, ID_W = 110;
 // the two frozen identity columns (row number, site code) use TableKit's pin offsets, so they sit exactly as in every other grid
@@ -161,7 +163,7 @@ export function WideTable<R extends WideTableRow>({
                   <div role="cell" className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></div>
                   {cols.map((c) => {
                     const x = cell(r, c);
-                    const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
+                    const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{noMarks(x.text) || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
                       <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${display?.density === 'compact' ? 'py-0.5' : display?.density === 'normal' ? 'py-1' : 'py-1.5'} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>

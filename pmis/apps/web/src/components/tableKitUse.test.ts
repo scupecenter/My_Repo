@@ -17,4 +17,8 @@ describe('TableKit is the one source for pin and row padding', () => {
     expect(s).toContain('tracks(');
     expect(s).not.toMatch(/<(table|thead|tbody|tr|td|th)[\s>]/);
   });
+  it('the wide table strips direction marks from the text it shows', () => {
+    const s = readFileSync('src/components/WideTable.tsx', 'utf8');
+    expect(s).toContain('noMarks(x.text)');
+  });
 });
