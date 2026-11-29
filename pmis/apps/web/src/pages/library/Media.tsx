@@ -52,7 +52,8 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
   const to = mediaLinkTo(it.link as Record<string, unknown>);
   const typeName = (ar && it.type.name_ar) || it.type.name_en;
   const site = it.site as { code?: string } | null;
-  const dl = () => void downloadFile(it.download_url).catch(() => undefined);
+  const toast = useToast();
+  const dl = () => void downloadFile(it.download_url).catch(() => toast(t('media.download_failed'), 'err'));
   return (
     <li className={`card overflow-hidden ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-card-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <div className="relative">
@@ -87,7 +88,8 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
   const to = mediaLinkTo(it.link as Record<string, unknown>);
   const typeName = (ar && it.type.name_ar) || it.type.name_en;
   const site = it.site as { code?: string } | null;
-  const dl = () => void downloadFile(it.download_url).catch(() => undefined);
+  const toast = useToast();
+  const dl = () => void downloadFile(it.download_url).catch(() => toast(t('media.download_failed'), 'err'));
   return (
     <li className={`card flex items-center gap-3 p-2 text-sm ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-row-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <PickBox it={it} pick={pick} />
