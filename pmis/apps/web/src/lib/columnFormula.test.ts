@@ -6,7 +6,7 @@ describe('parseFormula', () => {
   it('parses precedence and parentheses', () => {
     const r = parseFormula('price*qty-discount', codes);
     expect(r).toEqual({ ok: true, expr: { op: 'sub', args: [{ op: 'mul', args: [{ field: 'price' }, { field: 'qty' }] }, { field: 'discount' }] } });
-    expect(formulaText((r as { expr: never }).expr)).toBe('((price*qty)-discount)');
+    expect(formulaText((r.ok ? r.expr : (() => { throw new Error('parse failed'); })()))).toBe('((price*qty)-discount)');
   });
   it('parses functions and constants', () => {
     const r = parseFormula('round(total / 3, 2)', codes);
