@@ -77,4 +77,29 @@ describe('R2-5: the widget library', () => {
     renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
     expect(await screen.findByTestId(`dash-custom-${code}-rows`, {}, { timeout: 8000 })).toHaveTextContent('S-001');
   }, 45_000);
+
+  it('the SLA kind has its own days setting and shows its value on the dashboard', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const view = renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
+    await screen.findByTestId('custom-widgets', {}, { timeout: 8000 });
+    await u.selectOptions(screen.getByTestId('dsettings-add-pmo'), '__custom');
+    const dlg = await screen.findByTestId('custom-widget-dialog');
+    await u.type(within(dlg).getByTestId('custom-widget-name-en'), 'Past the SLA');
+    await u.selectOptions(within(dlg).getByTestId('custom-widget-kind'), 'sla_overdue');
+    expect(within(dlg).getByTestId('custom-widget-sla-days')).toHaveValue(30);
+    const reg = within(dlg).getByTestId('custom-widget-register') as HTMLSelectElement;
+    await waitFor(() => expect(reg.options.length).toBeGreaterThan(1));
+    await u.selectOptions(reg, reg.options[1]!.value);
+    await u.clear(within(dlg).getByTestId('custom-widget-sla-days'));
+    await u.type(within(dlg).getByTestId('custom-widget-sla-days'), '14');
+    await u.type(within(dlg).getByTestId('custom-widget-dialog-reason'), 'SLA of open records');
+    await u.click(within(dlg).getByTestId('custom-widget-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('custom-widget-dialog')).toBeNull());
+    const lis = await screen.findAllByTestId(/^custom-widget-custom_\d+$/);
+    const code = lis[lis.length - 1]!.getAttribute('data-testid')!.replace('custom-widget-', '');
+    view.unmount();
+    renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
+    expect(await screen.findByTestId(`dash-custom-${code}-value`, {}, { timeout: 8000 })).toHaveTextContent('25%');
+  }, 45_000);
 });

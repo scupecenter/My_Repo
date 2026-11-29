@@ -31263,10 +31263,11 @@ components:
         name_ar: { type: string, maxLength: 80 }
         register_key: { type: string }
         filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
-        measure: { type: string, enum: [count, share, avg_days] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        sla_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.963 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records.' }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut, list], default: none }
+        chart: { type: string, enum: [none, bar, donut, list, map], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -31290,8 +31291,8 @@ components:
         name_en: { type: string }
         name_ar: { type: string }
         register_key: { type: string }
-        measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut, list] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -31303,6 +31304,10 @@ components:
           type: array
           description: '0.15.962 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
           items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
+        points:
+          type: array
+          description: '0.15.963 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
+          items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
       allOf:
