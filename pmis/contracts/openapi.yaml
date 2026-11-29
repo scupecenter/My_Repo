@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1067 (2026-11-29): UX-6 step 2, the sub-items of a record's checklist from the record links of FR-2 (migration 1067, mirror `db/sql/1067_checklist_sub_items.sql`). Additive: `GET /checklists/{kind}/{entity_id}` gains `sub_items` (the records linked by the link types listed in the ui.features section `checklists.sub_item_link_types`, each with its state and `done`); they count in `done`, `total` and `pct`. A linked record is done when its state is in `checklists.done_states`. A linked record the caller may not see is neither counted nor listed. No permission of its own, no lock, no new route.
     - 0.15.1066 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1066, mirror `db/sql/1066_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
@@ -24117,6 +24118,14 @@ components:
           type: array
           description: The record kinds whose roll-up counts the item weights; the others count each item once.
           items: { type: string, enum: [task, snag, register_record] }
+        sub_item_link_types:
+          type: array
+          description: '0.15.1067. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none.'
+          items: { type: string }
+        done_states:
+          type: array
+          description: '0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done).'
+          items: { type: string }
     UiMyDay:
       type: object
       description: '0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface).'
@@ -25634,6 +25643,24 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/RecordChecklistItem'}
+        sub_items:
+          type: array
+          description: '0.15.1067 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct.'
+          items: {$ref: '#/components/schemas/RecordChecklistSubItem'}
+    RecordChecklistSubItem:
+      type: object
+      description: 0.15.1067 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist.
+      required: [link_type, link_name_en, link_name_ar, kind, id, label, state, href, done]
+      properties:
+        link_type: {type: string}
+        link_name_en: {type: string}
+        link_name_ar: {type: string}
+        kind: {type: string}
+        id: {type: string}
+        label: {type: string}
+        state: {type: [string, 'null']}
+        href: {type: [string, 'null']}
+        done: {type: boolean, description: The state of the linked record is listed in Settings checklists.done_states.}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]

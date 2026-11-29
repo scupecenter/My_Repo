@@ -15880,6 +15880,10 @@ export interface components {
         UiChecklists: {
             /** @description The record kinds whose roll-up counts the item weights; the others count each item once. */
             weighted_kinds?: ("task" | "snag" | "register_record")[];
+            /** @description 0.15.1067. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none. */
+            sub_item_link_types?: string[];
+            /** @description 0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done). */
+            done_states?: string[];
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -17473,6 +17477,21 @@ export interface components {
             pct: number | null;
             weighted: boolean;
             items: components["schemas"]["RecordChecklistItem"][];
+            /** @description 0.15.1067 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct. */
+            sub_items?: components["schemas"]["RecordChecklistSubItem"][];
+        };
+        /** @description 0.15.1067 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist. */
+        RecordChecklistSubItem: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar: string;
+            kind: string;
+            id: string;
+            label: string;
+            state: string | null;
+            href: string | null;
+            /** @description The state of the linked record is listed in Settings checklists.done_states. */
+            done: boolean;
         };
         TaskChecklist: {
             /** Format: uuid */

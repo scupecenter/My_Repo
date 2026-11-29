@@ -1814,7 +1814,11 @@ export const settingsHandlers = [
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'checklists') {
-        for (const k of Object.keys(o)) if (k !== 'weighted_kinds') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['weighted_kinds', 'sub_item_link_types', 'done_states'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['sub_item_link_types', 'done_states'] as const) {
+          const a = o[k];
+          if (a !== undefined && (!Array.isArray(a) || a.length > 50 || !a.every((x) => typeof x === 'string' && x.length >= 1 && x.length <= 40))) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
         const wk = o.weighted_kinds;
         if (wk !== undefined && (!Array.isArray(wk) || !wk.every((x) => x === 'task' || x === 'snag' || x === 'register_record'))) errs.push({ path: `${path}/weighted_kinds`, code: 'invalid' });
       } else if (name === 'finance_hub') {

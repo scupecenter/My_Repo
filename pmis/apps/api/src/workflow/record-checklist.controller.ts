@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { RecordChecklistService } from './record-checklist.service';
 
 /** UX-6 step 1: the checklist of a task, a snag or a register record, with its roll-up % (contract tag `tasks`, 0.15.1066). */
@@ -7,8 +9,8 @@ export class RecordChecklistController {
   constructor(private readonly svc: RecordChecklistService) {}
 
   @Get()
-  list(@Param('kind') kind: string, @Param('entity_id') id: string) {
-    return this.svc.list(kind, id);
+  list(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('entity_id') id: string) {
+    return this.svc.list(auth, kind, id);
   }
 
   @Post()
