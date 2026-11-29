@@ -169,6 +169,8 @@
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
     "ev_cpi": "CPI",
     "ev_eac": "EAC",
     "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",

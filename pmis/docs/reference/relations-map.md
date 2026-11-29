@@ -242,3 +242,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Budget actual cost with advances (DB-F1).** `finance-budget.service.ts` adds, per site line, the net of approved advances (`financial_advances`: disbursed minus settlement returns) to the invoices; fields `invoiced`, `advances`, `advances_included`. Reader rule: needs the Advances register view. No table, no migration.
 
 **Earned value from the weight tree (DB-F2).** `finance-budget.service.ts` reads the site progress from `dash_project_status` grouped by site (the Project Status weights), replacing the task share. Follows the caller's dashboard rights; no table, no migration.
+
+**Contract value (DB-F3).** Migration 1053: Contractors register fields `contract_value` / `contract_currency` (list `Currency`), columns `external_party_contracts.amount/currency` copied by `p4b_contractors_on_approved`; shown on the budget party lines (`finance-budget.service.ts`). Reference only, not added to the actual cost.
