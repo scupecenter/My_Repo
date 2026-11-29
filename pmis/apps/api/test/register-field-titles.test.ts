@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { superDb } from './helpers';
 
-/** N-029 (migration 0811): the permit type field of the Permits & HSE register is titled "Permit type", so it no longer repeats the title "Type" of the record type column. */
+/** N-029 (migration 0848): the permit type field of the Permits & HSE register is titled "Permit type", so it no longer repeats the title "Type" of the record type column. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
