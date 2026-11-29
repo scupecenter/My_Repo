@@ -3635,6 +3635,16 @@
         "completed": "Completed"
       }
     },
+    "refresh": {
+      "updated": "Updated {{at}}",
+      "updated_hint": "When the figures on this screen were last read from the server",
+      "now": "Refresh now",
+      "now_hint": "Read the live figures again",
+      "auto": "Auto refresh",
+      "auto_hint": "The live cards refresh by themselves while this tab is open and visible. Snapshot cards (weekly curve, sparklines) keep their saved values.",
+      "off": "Off",
+      "every": "Every {{n}} min"
+    },
     "tabs": {
       "label": "Dashboard sections",
       "pmo": "PMO",

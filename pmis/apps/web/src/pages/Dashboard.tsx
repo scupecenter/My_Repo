@@ -72,6 +72,7 @@ import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
+import { DashRefresh } from "./dashboardRefresh";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import {
@@ -1077,7 +1078,10 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
+          <span className="ms-auto flex flex-wrap items-center gap-3 print:hidden">
+            <DashRefresh updatedAt={dash.dataUpdatedAt} fetching={dash.isFetching} />
+            <ScreenSettingsLink screen="dashboard" />
+          </span>
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
