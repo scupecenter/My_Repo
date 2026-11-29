@@ -3,7 +3,7 @@
 -- (setting `table.display`, audited). Additive: no table, no new function, no permission change. Both functions are changed in place and idempotently
 -- from their stored text; the key is optional in the PUT body (an older client keeps working and a missing key reads as the seed, 2000), a whole number
 -- from 100 to 5000.
--- Mirror: db/sql/852_select_all_matching.sql (kept identical to prisma/migrations/0852_select_all_matching/migration.sql).
+-- Mirror: db/sql/851_select_all_matching.sql (kept identical to prisma/migrations/0852_select_all_matching/migration.sql).
 
 DO $$
 DECLARE def text; a1 text := '"groupbar": true}'; b1 text := '"groupbar": true, "select_all_max": 2000}';
