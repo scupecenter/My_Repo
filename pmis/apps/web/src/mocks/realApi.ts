@@ -607,6 +607,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.903 (migration 0903; apps/api: security): opt-in shared presence (Profile; Settings, Security, Presence).
+  ['get', '/me/presence-share'],
+  ['put', '/me/presence-share'],
+  ['get', '/settings/presence-settings'],
+  ['put', '/settings/presence-settings'],
+  ['get', '/presence/online'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],

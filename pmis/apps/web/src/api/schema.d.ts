@@ -8674,6 +8674,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/presence-share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My shared-presence opt-in (0.15.903)
+         * @description The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+         */
+        get: operations["getMyPresenceShare"];
+        /**
+         * Opt in or out of shared presence (audited) (0.15.903)
+         * @description Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+         */
+        put: operations["setMyPresenceShare"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/presence-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared-presence setting (System Admin only) (0.15.903)
+         * @description The `security.presence` setting (migration 0903). Disabled by default; `visible_to_roles` empty by default.
+         */
+        get: operations["getPresenceSettings"];
+        /**
+         * Set the shared-presence door and its viewer roles (System Admin, reason, step-up, If-Match, audited) (0.15.903)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Every `visible_to_roles` entry is the code of a role (422 `invalid` otherwise). Saving the setting already in force is
+         *     409 `invalid_transition`. Audited `presence_settings_update` with before and after.
+         */
+        put: operations["setPresenceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presence/online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The opted-in colleagues online now (listed roles only) (0.15.903)
+         * @description The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+         *     while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+         *     N-103 (migration 0903).
+         */
+        get: operations["getPresenceOnline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-locks": {
         parameters: {
             query?: never;
@@ -25760,6 +25832,25 @@ export interface components {
             entity_types: ("staff" | "site" | "audit")[];
             /** @description The values the setting accepts. */
             allowed_types: string[];
+        /** @description 0.15.903. The own shared-presence choice (migration 0903). */
+        PresenceShare: {
+            /** @description false until the person opts in. */
+            share: boolean;
+            /** @description Whether shared presence is on at all (security.presence). */
+            enabled: boolean;
+        };
+        /** @description 0.15.903. The shared-presence setting (`security.presence`, migration 0903). */
+        PresenceSettings: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** @description Role codes whose holders see shared presence. Empty by default. */
+            visible_to_roles: string[];
+            /** @description The roles the setting accepts. */
+            known_roles: {
+                code: string;
+                name_en?: string;
+                name_ar?: string;
+            }[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -25786,6 +25877,19 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        PresenceSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description Role codes. */
+            visible_to_roles: string[];
+        };
+        /** @description 0.15.903. The opted-in colleagues online now (migration 0903). */
+        PresenceOnline: {
+            enabled: boolean;
+            users: {
+                user: components["schemas"]["UserRef"] | null;
+                /** @enum {string} */
+                status: "online" | "idle";
+            }[];
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -46725,6 +46829,134 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMyPresenceShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceShare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyPresenceShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    share: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceShare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPresenceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPresenceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPresenceOnline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceOnline"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getSecurityLocks: {

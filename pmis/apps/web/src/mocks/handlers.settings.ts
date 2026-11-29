@@ -353,6 +353,13 @@ const secPagesView = () => ({
   ],
   updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
 });
+/** 0.15.903 (migration 0903): shared presence (off by default) and the own opt-in, in memory. */
+const PRESENCE_ROLES = [{ code: 'pm', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'site_agent', name_en: 'Site Agent', name_ar: 'وكيل الموقع' }];
+const presence: { enabled: boolean; visible_to_roles: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, visible_to_roles: [], version: 1, updated_at: null, updated_by: null };
+let myPresenceShare = false;
+const presenceView = () => ({ enabled: presence.enabled, visible_to_roles: presence.visible_to_roles, known_roles: PRESENCE_ROLES,
+  updated_at: presence.updated_at, updated_by: presence.updated_by, version: presence.version, can_edit: isAdmin() });
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
@@ -1513,6 +1520,44 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = locksView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.903 (migration 0903): opt-in shared presence (off by default)
+  http.get(`${B}/me/presence-share`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ share: myPresenceShare, enabled: presence.enabled }); }),
+  http.put(`${B}/me/presence-share`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ share?: unknown }>(request);
+    if (typeof b.share !== 'boolean') return fields({ path: '/share', code: 'required' });
+    myPresenceShare = b.share;
+    return HttpResponse.json({ share: myPresenceShare, enabled: presence.enabled });
+  }),
+  http.get(`${B}/settings/presence-settings`, () => { const g = needAdmin(); if (g) return g; const j = presenceView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/presence-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; visible_to_roles?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'visible_to_roles', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Array.isArray(b.visible_to_roles) || b.visible_to_roles.some((x) => typeof x !== 'string' || !PRESENCE_ROLES.some((r) => r.code === x))) errs.push({ path: '/visible_to_roles', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, presence.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const roles = [...new Set(b.visible_to_roles as string[])].sort();
+    if (presence.enabled === b.enabled && JSON.stringify(presence.visible_to_roles) === JSON.stringify(roles))
+      return problem(409, 'invalid_transition', 'This is already the presence setting in force.');
+    const v = viewer()!;
+    Object.assign(presence, { enabled: b.enabled, visible_to_roles: roles, version: presence.version + 1,
+      updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = presenceView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/presence/online`, () => {
+    const g = guard(); if (g) return g;
+    if (!presence.enabled) return HttpResponse.json({ enabled: false, users: [] });
+    const v = viewer()!;
+    const users = myPresenceShare ? [{ user: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id }, status: 'online' }] : [];
+    return HttpResponse.json({ enabled: true, users });
   }),
 
   // ------------------------------------------------------------------ 0.15.193: download lock categories (all off by default)
