@@ -1,6 +1,6 @@
 -- 1048_inbox_pattern: one inbox pattern (list, preview, quick actions) for the notification inbox and the approvals. Whether the inbox shows the preview pane and whether the first item is selected on opening are set in Settings > Screens > Inbox pattern.
 -- ui.features (the guarded setting) gains one section:
---   inbox_pattern {preview, auto_select} - preview: true or false (default true, the inbox shows the preview pane of the selected notification); auto_select: true or false (default false, the first item is selected when a list opens).
+--   inbox_pattern {preview, auto_select, tasks, requests} - preview: true or false (default true, the notification inbox shows the preview pane); auto_select: true or false (default false, the first item is selected when a list opens); tasks: true or false (default false, My Work shows a preview pane of the selected task); requests: true or false (default true, the email and phone change requests show a preview pane).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base), so every section added by other migrations stays. No table, no permission change.
 -- Mirror: apps/api/prisma/migrations/1048_inbox_pattern/migration.sql (kept byte-identical).
 
@@ -10,7 +10,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"field_pwa": {';
-  seed_add text := '"inbox_pattern": {"preview": true, "auto_select": false}, ';
+  seed_add text := '"inbox_pattern": {"preview": true, "auto_select": false, "tasks": false, "requests": true}, ';
   list_marker text := '''field_pwa'', ';
   list_add text := '''field_pwa'', ''inbox_pattern'', ';
   block_marker text := '  s := p_sections -> ''field_pwa'';';
@@ -20,7 +20,7 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/inbox_pattern', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('preview', 'auto_select') THEN errs := errs || public.reg_err_item('/sections/inbox_pattern/' || kk, 'unknown_key', 'Unknown key.');
+        IF kk NOT IN ('preview', 'auto_select', 'tasks', 'requests') THEN errs := errs || public.reg_err_item('/sections/inbox_pattern/' || kk, 'unknown_key', 'Unknown key.');
         ELSIF jsonb_typeof(s -> kk) <> 'boolean' THEN errs := errs || public.reg_err_item('/sections/inbox_pattern/' || kk, 'invalid', 'true or false.'); END IF;
       END LOOP;
     END IF;

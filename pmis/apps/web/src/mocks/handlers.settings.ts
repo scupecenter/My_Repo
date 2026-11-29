@@ -1748,7 +1748,7 @@ export const settingsHandlers = [
         }
       } else if (name === 'inbox_pattern') {
         for (const k of Object.keys(o)) {
-          if (!['preview', 'auto_select'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          if (!['preview', 'auto_select', 'tasks', 'requests'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {

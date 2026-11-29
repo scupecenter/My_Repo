@@ -3321,7 +3321,7 @@
     "people": "People",
     "reached": "Reached"
   },
-  "ips": {"title": "Inbox pattern", "note": "The notification inbox and the approvals share one pattern: a list, the preview of the selected item and quick actions on the rows. Display only: who may act, and what an action does, are unchanged.", "preview": "Show the preview pane in the notification inbox", "auto_select": "Select the first item when a list opens"},
+  "ips": {"tasks": "Show a preview pane of the selected task in My Work (a click on a row selects it; the title still opens the task)", "requests": "Show a preview pane of the selected change request (email and phone changes)", "title": "Inbox pattern", "note": "The notification inbox and the approvals share one pattern: a list, the preview of the selected item and quick actions on the rows. Display only: who may act, and what an action does, are unchanged.", "preview": "Show the preview pane in the notification inbox", "auto_select": "Select the first item when a list opens"},
   "inbox": {
     "preview": "Preview",
     "preview_select": "Select an item to preview it here.",

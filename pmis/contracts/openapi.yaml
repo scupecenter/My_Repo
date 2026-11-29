@@ -31,7 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.1048 (2026-11-29): Inbox pattern for the notification inbox and the approvals (migration 1048, mirror `db/sql/1048_inbox_pattern.sql`). Additive. `ui.features` gains the section `inbox_pattern` {preview, auto_select} (default true, false). No endpoint change, no permission change.
+    - 0.15.1048 (2026-11-29): Inbox pattern for the notification inbox and the approvals (migration 1048, mirror `db/sql/1048_inbox_pattern.sql`). Additive. `ui.features` gains the section `inbox_pattern` {preview, auto_select, tasks, requests} (default true, false, false, true). No endpoint change, no permission change.
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group, bulk_confirm} (defaults true, tomorrow, none, 20): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -28054,11 +28054,13 @@ components:
         show_tabs: { type: boolean }
     UiInboxPattern:
       type: object
-      description: '0.15.1048: the inbox pattern (Settings > Screens > Inbox pattern). Whether the inbox shows the preview pane and whether the first item is selected when a list opens.'
+      description: '0.15.1048: the inbox pattern (Settings > Screens > Inbox pattern). Whether the notification inbox shows the preview pane, whether the first item is selected when a list opens, and whether My Work (tasks) and the change requests show a preview pane.'
       additionalProperties: false
       properties:
         preview: { type: boolean }
         auto_select: { type: boolean }
+        tasks: { type: boolean }
+        requests: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'

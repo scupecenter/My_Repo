@@ -20196,6 +20196,8 @@ export interface components {
         UiInboxPattern: {
             preview?: boolean;
             auto_select?: boolean;
+            tasks?: boolean;
+            requests?: boolean;
         };
         UiFieldPwa: {
             enabled: boolean;

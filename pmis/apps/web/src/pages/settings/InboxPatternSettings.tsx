@@ -38,6 +38,14 @@ export function InboxPatternSettings() {
           <input type="checkbox" disabled={!can} data-testid="ips-auto" checked={v.auto_select} onChange={(e) => setF({ ...v, auto_select: e.target.checked })} />
           {t('ips.auto_select')}
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ips-tasks" checked={v.tasks} onChange={(e) => setF({ ...v, tasks: e.target.checked })} />
+          {t('ips.tasks')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ips-requests" checked={v.requests} onChange={(e) => setF({ ...v, requests: e.target.checked })} />
+          {t('ips.requests')}
+        </label>
         <FieldErr errs={errs} path="/sections/inbox_pattern/preview" />
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}

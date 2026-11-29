@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { Inbox } from './Inbox';
+import { MyWork } from './MyWork';
 import { SettingsRoutes } from './settings/Settings';
 
 /** The inbox pattern: preview pane in the notification inbox, and its settings (migration 1048, contract 0.15.1048). */
@@ -20,6 +21,18 @@ describe('Inbox pattern', () => {
     expect(screen.getByTestId('inbox-preview-later')).toBeInTheDocument();
   });
 
+  it('My Work shows the preview pane only when Settings turns it on', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const cur = await api.get<{ sections: Record<string, unknown>; version: number }>('/settings/ui-features');
+    renderApp(<MyWork />, { route: '/my-work' });
+    await screen.findByTestId('page-my-work');
+    expect(screen.queryByTestId('my-work-preview')).toBeNull();
+    await api.put('/settings/ui-features', { body: { sections: { ...cur.sections, inbox_pattern: { preview: true, auto_select: false, tasks: true, requests: true } }, reason: 'Same pattern' }, headers: { 'If-Match': `"${cur.version}"` } });
+    renderApp(<MyWork />, { route: '/my-work' });
+    expect((await screen.findAllByTestId('my-work-preview-empty')).length).toBeGreaterThan(0);
+  });
+
   it('Settings turns the preview and the automatic selection on or off, with a reason', async () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
@@ -33,6 +46,6 @@ describe('Inbox pattern', () => {
     await u.type(await screen.findByTestId('ips-dialog-reason'), 'Same pattern');
     await u.click(screen.getByTestId('ips-dialog-submit'));
     const s = await api.get<{ sections: { inbox_pattern: { preview: boolean; auto_select: boolean } } }>('/settings/ui-features');
-    expect(s.sections.inbox_pattern).toEqual({ preview: false, auto_select: true });
+    expect(s.sections.inbox_pattern).toEqual({ preview: false, auto_select: true, tasks: false, requests: true });
   });
 });
