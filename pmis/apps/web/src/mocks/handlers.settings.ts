@@ -1768,6 +1768,10 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'my_day') {
+        for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;
