@@ -10708,7 +10708,7 @@ export interface paths {
         };
         /**
          * The size and row limits a template upload is checked against
-         * @description 0.15.890 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.
+         * @description 0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.
          */
         get: operations["getImportLimits"];
         put?: never;
