@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1043 (2026-11-29): Automation and links health (S4; migration 1043, mirror `db/sql/1043_automation_links_health.sql`). Additive. `GET /settings/automation-health` (`getAutomationHealth`, System Admin, read only, optional `limit` 1 to 50): per declared link the rows, orphan, voided and empty counts with example records, the enforce switch and a `clean` flag; per auto-fill rule a status (`ok`, `disabled`, `link_missing`, `field_missing`, `never_copies`) and the records that could still be filled; a summary. The enforce switch stays the one of `PUT /settings/register-links`; a trigger on `register_links` lets it go ON only for a link with no orphan record (23514 otherwise). No new table, setting, grant, role or permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -13343,6 +13344,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-health:
+    get:
+      tags: [settings]
+      operationId: getAutomationHealth
+      summary: Automation and links health (0.15.1043)
+      description: 0.15.1043 (S4, migration 1043). System Admin only, read only. Counts of orphan, voided and empty links with example records, the enforce switch of each link, and the auto-fill rules that cannot copy anything.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50}}
+      responses:
+        '200':
+          description: The health of the links and the auto-fill rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [links, rules, summary]
+                properties:
+                  links: {type: array, items: {type: object, additionalProperties: true}}
+                  rules: {type: array, items: {type: object, additionalProperties: true}}
+                  summary: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/register-link-derive:
     get:
       tags: [settings]

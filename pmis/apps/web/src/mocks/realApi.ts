@@ -588,6 +588,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/:key/link-derive/:field'],
   ['get', '/settings/register-link-derive'],
+  ['get', '/settings/automation-health'],
   ['put', '/settings/register-link-derive'],
   ['get', '/registers/:key/link-options/:field'],
   ['get', '/registers/invoices/order-options'],

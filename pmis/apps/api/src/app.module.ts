@@ -120,6 +120,8 @@ import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { LinkDeriveController } from './registers/link-derive.controller';
 import { LinkDeriveService } from './registers/link-derive.service';
+import { AutomationHealthController } from './registers/automation-health.controller';
+import { AutomationHealthService } from './registers/automation-health.service';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
@@ -314,6 +316,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       LinkDeriveController, // 0.15.857 (own line)
+      AutomationHealthController, // 0.15.1043 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -363,6 +366,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       LinkDeriveService, // 0.15.857 (own line)
+      AutomationHealthService, // 0.15.1043 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
