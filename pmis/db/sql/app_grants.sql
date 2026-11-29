@@ -125,3 +125,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON rollup_defs, rollup_values, rollup_events FROM pmis_app;  -- 1192: stored roll-ups only through rollup_values_for, rollup_defs_json and admin_save_rollup_def (owner pmis_definer)

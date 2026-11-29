@@ -8858,6 +8858,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/rollups": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        /**
+         * The stored roll-up definitions, the declared links that can feed one and the counts
+         * @description 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise).
+         */
+        get: operations["listRollups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/rollups/{code}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never;
+        /**
+         * Create or change a stored roll-up (reason, If-Match on a change, audited)
+         * @description 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` edit for all regions. The host register follows from the declared link.
+         */
+        put: operations["putRollup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-types/{code}": {
         parameters: {
             query?: never;
@@ -23482,6 +23512,44 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             sort_order?: number;
+        };
+        RollupDef: {
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            host_register: string;
+            source_register: string;
+            link_field: string;
+            /** @enum {string} */
+            agg: "count" | "sum" | "min" | "max" | "latest" | "percent_done";
+            value_field?: string | null;
+            include_states: ("entry" | "in_review" | "in_approval" | "approved")[];
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            value_count?: number;
+            queued?: number;
+        };
+        RollupBody: {
+            reason: string;
+            name_en: string;
+            name_ar?: string | null;
+            source_register: string;
+            link_field: string;
+            /** @enum {string} */
+            agg: "count" | "sum" | "min" | "max" | "latest" | "percent_done";
+            value_field?: string | null;
+            include_states?: ("entry" | "in_review" | "in_approval" | "approved")[];
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        RollupList: {
+            items: components["schemas"]["RollupDef"][];
+            links: {
+                source_register: string;
+                link_field: string;
+                host_register: string;
+            }[];
         };
         RecordLink: {
             link_type: string;
@@ -43041,6 +43109,42 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listRollups: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description The definitions. */
+            200: {
+                headers: { [name: string]: unknown; };
+                content: { "application/json": components["schemas"]["RollupList"]; };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putRollup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: { code: string; };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["RollupBody"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: { ETag: components["headers"]["ETag"]; [name: string]: unknown; };
+                content: { "application/json": components["schemas"]["RollupDef"]; };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     patchLinkType: {

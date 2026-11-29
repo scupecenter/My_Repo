@@ -39,6 +39,7 @@ import { LabelPicker } from './LabelPicker';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { RollupValues } from './RollupValues';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -432,6 +433,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             </section>
           )}
         </form>
+        <RollupValues derived={record?.derived} />
         {rk === 'procurement' && (
           <section aria-labelledby="rs-assignment" data-testid="reg-section-assignment" className="space-y-2">
             <h3 id="rs-assignment" className="font-semibold">{t('procAssign.title')}</h3>
