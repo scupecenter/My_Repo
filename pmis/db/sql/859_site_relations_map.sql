@@ -1,5 +1,5 @@
 -- 0859_site_relations_map: the relations map of a site (L8). Read only, additive: one function, no table, no grant of a role changes.
--- Mirror: db/sql/858_site_relations_map.sql (kept identical to prisma/migrations/0859_site_relations_map/migration.sql).
+-- Mirror: db/sql/859_site_relations_map.sql (kept identical to prisma/migrations/0859_site_relations_map/migration.sql).
 --
 -- site_relations_map(site): the same picture as site_linked_records (0651) drawn as a graph. `nodes` are the enabled site-scoped registers that have current
 -- records at the site which the caller may see (the register view and the region rule): the count and whether the register takes part in a declared link.
