@@ -27,6 +27,12 @@ export function RowActions() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
+      if (getExtra('table_options') && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement === rowFrom(document.activeElement)) {
+        const here = document.activeElement as HTMLElement;
+        const nx = stepRow(rowsOf(here), here, e.key === 'ArrowDown' ? 1 : -1);
+        if (nx) { e.preventDefault(); if (!nx.hasAttribute('tabindex')) nx.tabIndex = -1; nx.focus(); nx.scrollIntoView?.({ block: 'nearest' }); }
+        return;
+      }
       if (k !== 'j' && k !== 'k') {
         if (!getExtra('peek_keys')) return;
         const rk = rowKeyOf(e);
@@ -107,6 +113,8 @@ export function RowActions() {
     items.push({ key: 'open', label: t('rowActions.open'), run: () => (openEl ?? row).click() });
     if (href) items.push({ key: 'tab', label: t('rowActions.open_tab'), run: () => window.open(href, '_blank', 'noopener') });
     if (pick) items.push({ key: 'select', label: pick.checked ? t('rowActions.unselect') : t('rowActions.select'), run: () => pick.click() });
+    const pinCode = row.getAttribute('data-pin-code');
+    if (row.hasAttribute('data-pinnable') && pinCode) items.push({ key: 'pin', label: row.getAttribute('data-pinned') ? t('rowActions.unpin') : t('rowActions.pin'), run: () => window.dispatchEvent(new CustomEvent('row-pin', { detail: pinCode })) });
     for (const name of CTX_ACTIONS) {
       const el = acts[name];
       if (!el || name === 'delete') continue;
