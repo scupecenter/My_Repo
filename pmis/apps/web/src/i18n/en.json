@@ -4312,6 +4312,7 @@
     "theme": "Theme",
     "theme_light": "Light",
     "theme_dark": "Dark",
+    "theme_system": "Same as this device",
     "saved": "Profile saved.",
     "err_name": "Enter a name of 1 to 200 characters.",
     "err_phone": "Use the international form, for example +218911234567.",
