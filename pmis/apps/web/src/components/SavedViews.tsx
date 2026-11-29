@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
-import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { targetOf } from '@/pages/dashboardPins';
+import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useViewSubscriptionOps, useViewSubscriptions, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
@@ -52,6 +53,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
   const pinOps = useHomePinOps();
+  const subsQ = useViewSubscriptions();
+  const subOps = useViewSubscriptionOps();
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
   const defApplied = useRef(false);
@@ -159,6 +162,17 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home')), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {view && targetOf(view).endpoint !== null && (() => {
+        const cur = (subsQ.data ?? []).find((s) => s.view_id === view.id)?.frequency ?? '';
+        return (
+          <select className="input w-auto py-0.5 text-sm" data-testid="views-subscribe" aria-label={t('savedViews.digest')} title={t('savedViews.digest_hint')} value={cur} disabled={subOps.subscribe.isPending || subOps.unsubscribe.isPending}
+            onChange={(e) => { const f = e.target.value; if (f === '') subOps.unsubscribe.mutate(view.id, { onSuccess: () => toast(t('savedViews.digest_off')), onError: fail }); else subOps.subscribe.mutate({ id: view.id, frequency: f as 'daily' | 'weekly' }, { onSuccess: () => toast(t('savedViews.digest_on')), onError: fail }); }}>
+            <option value="">{t('savedViews.digest_none')}</option>
+            <option value="daily">{t('savedViews.digest_daily')}</option>
+            <option value="weekly">{t('savedViews.digest_weekly')}</option>
+          </select>
+        );
+      })()}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
