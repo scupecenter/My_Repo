@@ -14433,6 +14433,7 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
+        };
         Label: {
             /** Format: uuid */
             id: string;
