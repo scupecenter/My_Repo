@@ -22073,6 +22073,24 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.1769: the HSE and quality hub on the company page (Settings > Screens > HSE and quality hub). Cards shown, the register keys each count card reads and the quality failure level that flags the quality card. */
+        UiHseHub: {
+            widgets?: {
+                quality?: boolean;
+                snags?: boolean;
+                ncr?: boolean;
+                incidents?: boolean;
+                permits?: boolean;
+                inspections?: boolean;
+            };
+            keys?: {
+                ncr?: string[];
+                incidents?: string[];
+                permits?: string[];
+                inspections?: string[];
+            };
+            fail_warn_pct?: number;
+        };
         /** @description 0.15.1768: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads. */
         UiContractorHub: {
             widgets?: {
@@ -22144,6 +22162,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             contractor_hub: components["schemas"]["UiContractorHub"];
+            hse_hub: components["schemas"]["UiHseHub"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22166,6 +22185,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             contractor_hub?: components["schemas"]["UiContractorHub"];
+            hse_hub?: components["schemas"]["UiHseHub"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

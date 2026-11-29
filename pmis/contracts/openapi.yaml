@@ -64,6 +64,7 @@ info:
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
+    - 0.15.1769 (2026-11-29): HSE and quality hub on the company page (migration 1769, mirror `db/sql/1769_hse_hub.sql`). Additive. `ui.features` gains the section `hse_hub` {widgets, keys, fail_warn_pct} (default all cards, keys ncr/incidents/permits/inspections, warning level 10). No endpoint change, no permission change.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -30747,6 +30748,30 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    UiHseHub:
+      type: object
+      description: '0.15.1769: the HSE and quality hub on the company page (Settings > Screens > HSE and quality hub). Cards shown, the register keys each count card reads and the quality failure level that flags the quality card.'
+      additionalProperties: false
+      properties:
+        widgets:
+          type: object
+          additionalProperties: false
+          properties:
+            quality: { type: boolean }
+            snags: { type: boolean }
+            ncr: { type: boolean }
+            incidents: { type: boolean }
+            permits: { type: boolean }
+            inspections: { type: boolean }
+        keys:
+          type: object
+          additionalProperties: false
+          properties:
+            ncr: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            incidents: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            permits: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            inspections: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+        fail_warn_pct: { type: integer, minimum: 0, maximum: 100 }
     UiContractorHub:
       type: object
       description: '0.15.1768: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads.'
@@ -30816,7 +30841,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, contractor_hub, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, contractor_hub, hse_hub, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -30830,6 +30855,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
+        hse_hub: { $ref: '#/components/schemas/UiHseHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -30854,6 +30880,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
+        hse_hub: { $ref: '#/components/schemas/UiHseHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }

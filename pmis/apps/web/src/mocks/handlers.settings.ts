@@ -2110,6 +2110,21 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'hse_hub') {
+        for (const k of Object.keys(o)) if (!['widgets', 'keys', 'fail_warn_pct'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const w = o.widgets as Record<string, unknown> | undefined;
+        if (w !== undefined) for (const k of Object.keys(w)) {
+          if (!['quality', 'snags', 'ncr', 'incidents', 'permits', 'inspections'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
+        }
+        const ks = o.keys as Record<string, unknown> | undefined;
+        if (ks !== undefined) for (const k of Object.keys(ks)) {
+          const a = ks[k];
+          if (!['ncr', 'incidents', 'permits', 'inspections'].includes(k)) errs.push({ path: `${path}/keys/${k}`, code: 'unknown_key' });
+          else if (!Array.isArray(a) || a.length > 10 || a.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x))) errs.push({ path: `${path}/keys/${k}`, code: 'invalid' });
+        }
+        const fw = o.fail_warn_pct;
+        if (fw !== undefined && (typeof fw !== 'number' || !Number.isInteger(fw) || fw < 0 || fw > 100)) errs.push({ path: `${path}/fail_warn_pct`, code: 'invalid' });
       } else if (name === 'contractor_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'keys'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;

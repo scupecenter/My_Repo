@@ -35,6 +35,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Contractor hub**: the company page shows orders, teams, score, documents, snags, issues, NCR and delay damages as cards from one hub definition; the cards and the registers they read are set in Settings > Screens > Contractor hub.
+- **HSE and quality hub**: the company page also shows quality failures, snags, NCR, incidents, permits and inspections from the same hub shell; cards, register keys and the quality warning level are set in Settings > Screens > HSE and quality hub.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.

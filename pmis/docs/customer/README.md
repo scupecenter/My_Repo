@@ -49,3 +49,4 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [contractor-hub.md](contractor-hub.md) | See a contractor's orders, teams, score, documents, snags and issues on its company page |
+| [hse-quality-hub.md](hse-quality-hub.md) | See a contractor's quality failures, snags, NCR, incidents, permits and inspections on its company page |
