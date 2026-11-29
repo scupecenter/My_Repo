@@ -1,3 +1,4 @@
+import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
@@ -1492,6 +1493,7 @@ export function Dashboard() {
                 </>
               ),
 
+              activity_calendar: <ActivityCalendarCard />,
               ops_compare: (
                 <>
                   {/* 0.15.207 (owner approval 2026-11-26, item 10): regions and contractors side by side */}
