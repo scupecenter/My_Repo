@@ -4311,6 +4311,8 @@
       "photo_rules": "Photo rules",
       "photo_min": "Minimum photos",
       "camera_only": "Camera only",
+      "blocks_send": "Block sending until the photos are complete",
+      "blocks_send_note": "Off by default. When on, a task cannot be sent while a photo slot of this type has fewer photos than the minimum. Tasks and slots that already exist keep the rules they were built with.",
       "edit": "Edit {{code}}",
       "new": "New document",
       "draft_note": "Changes are saved as a draft. Nothing reaches the tasks until you publish.",
@@ -5857,6 +5859,11 @@
     "reason": "Reason"
   },
   "outbound": {
+    "channels_title": "WhatsApp, SMS and Telegram",
+    "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
+    "channel_whatsapp": "WhatsApp: through a webhook to your gateway",
+    "channel_sms": "SMS: through a webhook to your gateway",
+    "channel_telegram": "Telegram: through a webhook to your gateway",
     "title": "Outbound notifications",
     "note": "Send chosen notifications to a webhook or an email address. Off until you turn it on. Each message carries the kind, the title, the ids and the link only, never the recipient or the body. A webhook is signed (HMAC SHA-256) and tried 3 times. The export lock stops all sending.",
     "on": "Sending is ON.",
