@@ -57,7 +57,9 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Comment threads | `docs/plans/2026-11-29-comment-threads.md` | Replies under a comment and comments about one field of a record, a Settings switch, default on (migration 0833, contract 0.15.833) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
+| Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
+| Dashboard share links | `docs/reference/dashboard-share.md`, migration `0561` | Revocable read-only envelopes of the dashboard query in the Telecom Site Delivery Workspace; the opener sees their own role and region data; create, open, refuse and revoke are audited. |
 | Register gallery view (V9) | `apps/web`, `docs/plans/2026-11-27-layout-panel.md` | A flat card grid on every register, one card per filtered record (site code, title, up to three fields, state, region, record type, locked badge); read only, the card opens its record per V5. No migration; view-only, no data links. |
 | Board card size (V6) | `apps/web` Layout panel, `docs/plans/2026-11-27-layout-panel.md` | Personal card size (compact/comfortable/large) for the board views, stored in the table display prefs; saved views carry it. No migration; view-only, no data links. |
 | Daily digest (item 12) | `apps/api/src/jobs`, `db/sql/713_daily_digest_notify.sql`, `docs/plans/2026-11-28-daily-digest.md` | One in-app notification per person per day at the policy digest hour: what landed for them in the last 24 hours (mentions, assignments, approval notices, the rest) plus the items with the ball in their court. Idempotent per person per day; mailed only when an admin lists the kind `daily_digest`, then the existing quiet-hours mail decision applies. Migration 0714. |
@@ -149,6 +151,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
+| Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
