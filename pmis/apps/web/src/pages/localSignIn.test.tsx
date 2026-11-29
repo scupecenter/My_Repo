@@ -294,7 +294,7 @@ describe('hybrid mode list', () => {
       // contract 0.9.1: the team / scope match of Procurement (Q97)
       'GET /settings/team-scope-match', 'PUT /settings/team-scope-match',
       // contract 0.12.9: P4b contractor rules and the two reports
-      'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance', 'GET /settings/contractor-performance', 'PUT /settings/contractor-performance',
+      'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /settings/company-score', 'PUT /settings/company-score', 'GET /reports/company-score', 'GET /companies/:id/score', 'POST /companies/:id/score/adjustment', 'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance', 'GET /settings/contractor-performance', 'PUT /settings/contractor-performance',
       // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
       'GET /settings/partial-credit', 'PUT /settings/partial-credit',
       'GET /settings/alert-rules', 'GET /settings/alert-rules/link-orphans', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
@@ -360,7 +360,7 @@ describe('hybrid mode list', () => {
       // contract 0.14.0: site creation (Q460): the draft and its life
       'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
-      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       // contract 0.14.5: the site map of the dashboard (OV-12)
