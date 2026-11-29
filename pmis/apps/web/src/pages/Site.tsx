@@ -15,10 +15,9 @@ import { useRegions, useSite, useSiteTasks } from '@/api/sites';
 import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
-import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteDocuments } from '@/components/SiteDocuments';
-import { SiteFields } from '@/components/SiteFields';
-import { SiteIdentity } from '@/components/SiteIdentity';
+import { SiteHeaderCard } from '@/components/SiteHeaderCard';
+import { SiteShareButton } from '@/components/SiteShareButton';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteSnags } from '@/components/SiteSnags';
@@ -132,16 +131,15 @@ export function Site() {
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
+            <SiteShareButton site={s} region={(i18n.language === 'ar' && region?.name_ar) || region?.name_en} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
           <SiteGantt site={s} />
-          <SiteIdentity site={s} />
+          <SiteHeaderCard site={s} />
           <SitePendingChanges siteId={s.id} />
-          <SiteAdminEdit site={s} />
-          <SiteFields site={s} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1" data-testid="site-section-tabs">
             {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (

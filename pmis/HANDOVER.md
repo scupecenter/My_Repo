@@ -142,6 +142,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Site page: identity, admin edit and details in one tabbed card (N-006) | `apps/web/src/components/SiteHeaderCard.tsx` | The three stacked cards under the site summary are one card with tabs (Identity, Edit (admin), Details). A tab shows only when it has something for this person; every panel stays mounted, so a half-filled form keeps its text. No setting, no migration. |
+| Copy and share a site summary (N-073) | `apps/web/src/components/SiteShareButton.tsx` | Settings > Notifications > Outbound > Share a site summary (section `share`, off by default) adds Copy summary and, optionally, a WhatsApp link to the site header. The text (code, names, region, scenario, status, progress, link) is built in the browser and the person sends it from their own WhatsApp; the server sends nothing. Migration 0843 (mirror `db/sql/843_share_summary.sql`). |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
