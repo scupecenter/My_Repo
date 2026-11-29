@@ -1,12 +1,12 @@
-import { AlertTriangle, CalendarClock, ClipboardList, Inbox } from 'lucide-react';
+import { AlertTriangle, AtSign, CalendarClock, ClipboardList, Eye, Inbox } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useApprovals, useMyTasks } from '@/api/hooks';
+import { useApprovals, useMyTasks, useNotifications } from '@/api/hooks';
 import { useDailyPlan } from '@/api/dailyPlan';
 import { useMyDay } from '@/api/myDay';
 import { useUiFeatures } from '@/api/uiFeatures';
-import type { TaskSummary } from '@/api/types';
+import type { Notification, TaskSummary } from '@/api/types';
 import { MyDayStrip } from '@/components/MyDayStrip';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { localToday } from '@/lib/dailyPlan';
@@ -43,6 +43,10 @@ export function MyDay() {
   const doNow = useMyTasks('do_now');
   const approvals = useApprovals('all', '');
   const plan = useDailyPlan(today);
+  const inbox = useNotifications(on);
+  const unread = (inbox.data?.items ?? []).filter((n) => !n.read_at);
+  const mentions = unread.filter((n) => n.kind === 'mention');
+  const follows = unread.filter((n) => n.kind === 'followed_change');
   const [open, setOpen] = useState<string | null>(null);
   if (!on) return <p className="card p-4 text-mute" data-testid="my-day-off">{t('myDay.page_off')}</p>;
   const name = (x: TaskSummary) => (i18n.language === 'ar' && x.name_ar ? x.name_ar : x.name_en);
@@ -58,6 +62,18 @@ export function MyDay() {
             <button type="button" className="flex w-full items-center gap-2 rounded-md p-1 text-start text-sm hover:bg-hover" data-testid={`my-day-task-${x.id}`} onClick={() => setOpen(x.id)}>
               <b className="mono">{x.site_code}</b><span className="mono text-mute">{x.task_code}</span><span className="min-w-0 flex-1 truncate">{name(x)}</span>
             </button>
+          </li>
+        ))}
+        {items.length > SHOWN && <li className="text-xs text-mute">{t('myDay.more', { count: items.length - SHOWN })}</li>}
+      </ul>
+    );
+  const noteList = (id: string, items: Notification[]) => items.length === 0
+    ? <p className="text-sm text-mute" data-testid={`my-day-empty-${id}`}>{t('myDay.nothing')}</p>
+    : (
+      <ul className="space-y-1">
+        {items.slice(0, SHOWN).map((n) => (
+          <li key={n.id}>
+            <Link className="flex items-center gap-2 rounded-md p-1 text-sm hover:bg-hover" to={n.link ?? '/inbox'} data-testid={`my-day-note-${n.id}`}><span className="min-w-0 flex-1 truncate">{n.title}</span></Link>
           </li>
         ))}
         {items.length > SHOWN && <li className="text-xs text-mute">{t('myDay.more', { count: items.length - SHOWN })}</li>}
@@ -89,6 +105,8 @@ export function MyDay() {
               </ul>
             )}
         </Block>
+        <Block id="mentions" icon={AtSign} title={t('myDay.mentions')} count={mentions.length} to="/inbox">{noteList('mentions', mentions)}</Block>
+        <Block id="followups" icon={Eye} title={t('myDay.followups')} count={follows.length} to="/inbox">{noteList('followups', follows)}</Block>
         <Block id="plan" icon={ClipboardList} title={t('myDay.plan')} count={planRows.length} to="/my-work/daily-plan">
           {planRows.length === 0
             ? <p className="text-sm text-mute" data-testid="my-day-empty-plan">{t('myDay.nothing')}</p>
