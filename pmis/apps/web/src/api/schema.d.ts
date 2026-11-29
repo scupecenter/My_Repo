@@ -21217,7 +21217,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task";
+            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk";
             required?: boolean;
             list?: components["schemas"]["ListRef"];
             options?: {
@@ -21256,6 +21256,14 @@ export interface components {
             };
             /** @description id -> task code. */
             tasks?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.883. id -> issue title (the action items of a meeting can name an issue). */
+            issues?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.883. id -> risk code (the action items of a meeting can name a risk). */
+            risks?: {
                 [key: string]: string;
             };
         };

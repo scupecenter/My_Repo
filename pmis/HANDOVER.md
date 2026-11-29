@@ -60,6 +60,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Suggested links | `docs/specs/l2-link-suggest.md` | The record form proposes the closest records for an empty link field (migration 0856, contract 0.15.856) |
 | Save warnings | `docs/specs/l7-save-warnings.md` | The order form warns early about team/scope, contract and expired permit conflicts (migration 0858, contract 0.15.858) |
 | Link auto-fill | `docs/specs/l1-link-derive.md` | Rules copy a field of the linked record into an empty field when the link is picked (migration 0857, contract 0.15.857) |
+| Meeting actions linked to issue or risk (F3) | `docs/specs/f3-meeting-action-links.md` | Migration 0883: action items get issue and risk links like the task link; read-only follow-up function. |
 | Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 | Dashboard share links | `docs/reference/dashboard-share.md`, migration `0561` | Revocable read-only envelopes of the dashboard query in the Telecom Site Delivery Workspace; the opener sees their own role and region data; create, open, refuse and revoke are audited. |
