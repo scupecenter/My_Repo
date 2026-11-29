@@ -18,6 +18,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { Switch } from '@/components/ui';
 
 const split = (s: string) =>
@@ -522,18 +523,10 @@ function BindColumn({ list }: { list: ListCatalogue }) {
     <div className="card space-y-2 p-4" data-testid="lists-bind">
       <h4 className="font-semibold">{t("lists.bind_title")}</h4>
       <div className="flex flex-wrap items-center gap-2">
-        <Select className="input max-w-64" data-testid="lists-bind-register" aria-label={t("lists.bind_pick_register")} value={reg} onChange={(e) => { setReg(e.target.value); setField(""); }}>
-          <option value="">{t("lists.bind_pick_register")}</option>
-          {(defs.data ?? []).map((d) => (
-            <option key={d.register_key} value={d.register_key}>{d.name_en}</option>
-          ))}
-        </Select>
-        <Select className="input max-w-64" data-testid="lists-bind-field" aria-label={t("lists.bind_pick_field")} value={field} disabled={!reg} onChange={(e) => setField(e.target.value)}>
-          <option value="">{t("lists.bind_pick_field")}</option>
-          {listCols.map((c) => (
-            <option key={c.code} value={c.code}>{c.label_en}</option>
-          ))}
-        </Select>
+        <ChooserSelect testid="lists-bind-register" label={t("lists.bind_pick_register")} value={reg} onChange={(v) => { setReg(v); setField(""); }} placeholder={t("lists.bind_pick_register")} noneLabel={t("lists.bind_pick_register")} width="w-64"
+          options={(defs.data ?? []).map((d) => ({ id: d.register_key, label: d.name_en }))} />
+        {reg ? <ChooserSelect testid="lists-bind-field" label={t("lists.bind_pick_field")} value={field} onChange={setField} placeholder={t("lists.bind_pick_field")} noneLabel={t("lists.bind_pick_field")} width="w-64"
+          options={listCols.map((c) => ({ id: c.code, label: c.label_en }))} /> : <span className="input w-64 text-mute" data-testid="lists-bind-field" aria-disabled="true">{t("lists.bind_pick_field")}</span>}
         <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
@@ -787,19 +780,8 @@ function ListDialog({
             {err("/multi_select")}
             <label className="block text-sm font-semibold">
               {t("lists.parent_list")}
-              <Select
-                className="input mt-1 font-normal"
-                data-testid="lists-in-parent_catalogue"
-                value={f.parent_catalogue}
-                onChange={(e) => set("parent_catalogue")(e.target.value)}
-              >
-                <option value="">{t("lists.parent_none")}</option>
-                {parentChoices.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code}
-                  </option>
-                ))}
-              </Select>
+              <ChooserSelect testid="lists-in-parent_catalogue" label={t("lists.parent_list")} value={f.parent_catalogue} onChange={(v) => set("parent_catalogue")(v)} placeholder={t("lists.parent_none")} noneLabel={t("lists.parent_none")}
+                options={parentChoices.map((c) => ({ id: c.code, label: c.code }))} />
             </label>
             {err("/parent_catalogue")}
             {dlg.kind === "edit-list" && (
