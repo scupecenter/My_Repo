@@ -23,6 +23,9 @@ const REASON = 'Owner request 2026-11-26';
 const DEFAULT = { announcement_en: '', announcement_ar: '', announcement_kind: 'info', animation: true, default_locale: null, support_links: [] };
 /** 0658: the render-only card fields and their defaults (a body without them keeps the current values). */
 const CARD = { show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '' };
+// 0828: the screen fields of the sign-in page. The stored value carries them with their defaults; the public door adds the image list (empty by default).
+const SCREEN_DEF = { layout: 'split', panel_side: 'start', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [], panel_bullets_ar: [], bg_mode: 'graphic', bg_transition: 'fade', bg_interval_s: 8, overlay_color: 'default', overlay_opacity: 40, frozen: false, frozen_until: null, frozen_contact_url: '' };
+const PUB = { ...SCREEN_DEF, bg_images: [] };
 const SAMPLE = {
   announcement_en: 'Planned maintenance on Sunday 02:00-04:00.', announcement_ar: 'صيانة مجدولة يوم الأحد من 02:00 إلى 04:00.',
   announcement_kind: 'maintenance', animation: false, default_locale: 'ar',
@@ -59,9 +62,9 @@ describe('the public door: GET /settings/login-page/public', () => {
     const r = await pub();
     expect(r.status).toBe(200);
     expect(r.headers['cache-control']).toContain('max-age=30');
-    expect(r.body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD });
+    expect(r.body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD, ...PUB });
     // nothing else leaks: no version, no audit data, nothing about users
-    expect(Object.keys(r.body).sort()).toEqual(['animation', 'announcement', 'default_locale', 'support_links', ...Object.keys(CARD)].sort());
+    expect(Object.keys(r.body).sort()).toEqual(['animation', 'announcement', 'default_locale', 'support_links', ...Object.keys(CARD), ...Object.keys(PUB)].sort());
     expect(JSON.stringify(r.body)).not.toMatch(/version|updated_|can_edit|0\.15/);
   });
 });
@@ -113,7 +116,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ ...SAMPLE, updated_by: { id: admin.user.id }, can_edit: true });
     expect(etag(ok)).not.toBe(etag(cur));
-    expect(await value()).toEqual({ ...SAMPLE, ...CARD }); // the stored value now carries the card fields (0658)
+    expect(await value()).toEqual({ ...SAMPLE, ...CARD, ...SCREEN_DEF }); // the stored value now carries the card fields (0658)
     const a = await audits();
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: DEFAULT, after: SAMPLE });
@@ -122,7 +125,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     expect(p.status).toBe(200);
     expect(p.body).toEqual({
       announcement: { en: SAMPLE.announcement_en, ar: SAMPLE.announcement_ar, kind: 'maintenance' },
-      animation: false, default_locale: 'ar', support_links: SAMPLE.support_links, ...CARD,
+      animation: false, default_locale: 'ar', support_links: SAMPLE.support_links, ...CARD, ...PUB,
     });
     const same = await put(admin, { ...SAMPLE, reason: REASON }, etag(ok));
     expect(same.status).toBe(409);
@@ -131,7 +134,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     // back to the default; the banner hides again
     const back = await put(admin, { ...DEFAULT, reason: REASON }, etag(ok));
     expect(back.status).toBe(200);
-    expect((await pub()).body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD });
+    expect((await pub()).body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD, ...PUB });
   });
 });
 
