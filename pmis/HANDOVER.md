@@ -53,6 +53,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Role dialog in tabs | `docs/specs/role-dialog-tabs.md` | The role dialog split into Basics, Defaults and (System Admin, existing role) Dashboard and audit; layout only, same fields and save body |
 | Personal record templates | `docs/specs/personal-record-templates.md` | Save a record as a personal template and start a new record from a template or a previous one (migration 0741, contract 0.15.621) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
+| Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 | Register gallery view (V9) | `apps/web`, `docs/plans/2026-11-27-layout-panel.md` | A flat card grid on every register, one card per filtered record (site code, title, up to three fields, state, region, record type, locked badge); read only, the card opens its record per V5. No migration; view-only, no data links. |
 | Board card size (V6) | `apps/web` Layout panel, `docs/plans/2026-11-27-layout-panel.md` | Personal card size (compact/comfortable/large) for the board views, stored in the table display prefs; saved views carry it. No migration; view-only, no data links. |
@@ -141,17 +142,22 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Quick-create (+) opens directly when one entry is allowed (N-119) | `apps/web/src/components/Shell.tsx` | The + of the top bar shows no menu when this person may start only one thing: it opens that page. Two or more entries keep the menu. No setting, no migration. |
 
+| What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
+- Notification channels (N-063, first part, no migration): Settings > Alerts > Outbound lists WhatsApp, SMS and Telegram as routes through a webhook destination to the owner's own gateway; no provider key in the app. Direct delivery waits for the owner's provider choice and a migration. Quiet hours and snooze already exist (migration 0583).
 - 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
 - 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
+- 2026-11-29 (N-080, no migration, no contract change; appends to the Ctrl+Z undo): the register page keeps the last 10 saved edits in a change-history panel (button in the toolbar count); each row reverts its change through the same If-Match save. Browser only. Source: `Register.tsx` `savedToast` + `register-history`.
 - 2026-11-28 (A6, no migration, contract 0.15.782): `GET /tasks/{id}/delay-periods` carries `suggestion`, a delay period computed on read (dates prefilled, party guessed from the task group C1/C2 gecol, C3/C4 hlc); the task drawer panel offers it as a fill-the-form button. Source: `delay-periods.service.ts` `suggestDelay`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
 - 2026-11-29 (N-090 trigram half, no migration, contract 0.15.865): global search answers a group with the typo-tolerant trigram match (fuzzy: true) when the exact substring finds nothing; sites, registers, documents, meetings, people and contractors (the GIN indexes of 0099/0255 serve it). The palette marks such a group "similar". Source: `search.service.ts` `fuzzyRowsFor`.
+- 2026-11-29 (N-035, no migration): the dashboard treemap hides the label of a tile under 4 percent of all sites (tooltip keeps the name) and cuts long labels with an ellipsis. Source: `dashboardCharts.tsx` `treemapLabelText`, spec `docs/spec/dashboard-treemap-funnel.md`.
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
