@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
         with:
           fetch-depth: 0   # the whole history, for the history scan below
       - name: Install gitleaks
@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 15
     container: semgrep/semgrep:1.95.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
       - name: Scan (fails on ERROR severity)
         run: |
           semgrep scan --config p/default --disable-version-check --metrics off \
@@ -55,16 +55,39 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: anchore/scan-action@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: anchore/scan-action@1638637db639e0ade3258b51db49a9a137574c3e # v6, pinned by commit (S-5)
         with:
           path: pmis
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
           node-version: '22'
+      # S-5: audit the production dependency trees (high and above fails, same bar as grype).
+      - name: npm audit (production dependencies)
+        working-directory: pmis
+        run: |
+          (cd apps/api && npm audit --omit=dev --audit-level=high)
+          (cd apps/web && npm audit --omit=dev --audit-level=high)
+      # S-5: an SBOM (SPDX, production dependencies) plus checksums, kept as a build artifact: the deploy unit is the git
+      # checkout installed by npm ci on the server, so the lockfile tree is what a deployment runs.
+      - name: SBOM + checksums
+        working-directory: pmis
+        run: |
+          mkdir -p sbom
+          (cd apps/api && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
+          (cd apps/web && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
+          (cd sbom && sha256sum api.spdx.json web.spdx.json > SHA256SUMS)
+      - name: Upload the SBOM
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned by commit (S-5)
+        with:
+          name: sbom
+          path: pmis/sbom/
+          if-no-files-found: error
+          retention-days: 90
       - name: License allowlist (production dependencies)
         working-directory: pmis
         run: |
@@ -77,8 +100,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, pinned by commit (S-5)
         with:
           python-version: '3.12'
       - name: Install checkov
