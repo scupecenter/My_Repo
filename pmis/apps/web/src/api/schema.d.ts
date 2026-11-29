@@ -14527,7 +14527,7 @@ export interface components {
             total: number;
             /** @description True when more matches exist than the items returned. */
             truncated: boolean;
-            /** @description 0.15.828 (N-090): true when nothing matched exactly and the items are the typo-tolerant trigram match. */
+            /** @description 0.15.865 (N-090): true when nothing matched exactly and the items are the typo-tolerant trigram match. */
             fuzzy: boolean;
             items: components["schemas"]["SearchHit"][];
         };

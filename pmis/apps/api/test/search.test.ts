@@ -180,7 +180,7 @@ describe('GET /sites?site_codes=', () => {
   });
 });
 
-describe('typo-tolerant search (N-090, 0.15.828)', () => {
+describe('typo-tolerant search (N-090, 0.15.865)', () => {
   it('a misspelled site name answers the trigram match with fuzzy true; an exact match keeps fuzzy false', async () => {
     const site = await makeSite(db, R, { prefix: 'SFZ' });
     await db.query("UPDATE sites SET name = 'Greenfield Antenna Park' WHERE id = $1", [site.id]);

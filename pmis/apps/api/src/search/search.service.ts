@@ -27,7 +27,7 @@ export interface SearchGroup {
   total: number;
   truncated: boolean;
   items: SearchHit[];
-  /** 0.15.828 (N-090): true when nothing matched exactly and the group answered with the typo-tolerant trigram match instead. */
+  /** 0.15.865 (N-090): true when nothing matched exactly and the group answered with the typo-tolerant trigram match instead. */
   fuzzy: boolean;
 }
 
@@ -72,7 +72,7 @@ export class SearchService {
     for (const type of types) {
       let rows = await this.rowsFor(auth, type, pattern, limit);
       if (rows === null) continue; // the caller cannot read this group
-      // 0.15.828 (N-090): no exact hit -> the typo-tolerant trigram match (the GIN indexes of 0099/0255), marked fuzzy
+      // 0.15.865 (N-090): no exact hit -> the typo-tolerant trigram match (the GIN indexes of 0099/0255), marked fuzzy
       let fuzzy = false;
       if (rows.length === 0) {
         rows = await this.fuzzyRowsFor(auth, type, norm.n, limit);
@@ -139,7 +139,7 @@ export class SearchService {
   }
 
   /**
-   * 0.15.828 (N-090): the typo-tolerant fallback of a group, run only when the exact substring search found nothing. Same visibility
+   * 0.15.865 (N-090): the typo-tolerant fallback of a group, run only when the exact substring search found nothing. Same visibility
    * rules as rowsFor; the trigram GIN indexes of 0099 (names) and 0255 (document contents) serve the match, so only the indexed
    * groups take part (tasks, warehouse items and snags keep the exact search only).
    */
