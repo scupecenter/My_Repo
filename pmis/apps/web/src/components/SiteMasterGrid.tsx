@@ -383,7 +383,7 @@ export function SiteMasterGrid({
       <div
         role="menu"
         data-testid={`${testid}-menu-panel-${letter}`}
-        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
+        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal pop"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-1 border-b border-line pb-2">
