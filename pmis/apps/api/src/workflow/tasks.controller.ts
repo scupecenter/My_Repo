@@ -6,6 +6,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
+import { MyDayService } from './my-day.service';
 import { MyWorkService } from './my-work.service';
 import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
@@ -27,6 +28,7 @@ export class TasksController {
     private readonly approvals: ApprovalsService,
     private readonly overrides: OverridesService,
     private readonly myWork: MyWorkService,
+    private readonly myDay: MyDayService,
   ) {}
 
   @Get('tasks/:id')
@@ -179,6 +181,12 @@ export class TasksController {
   }
 
   /** My Work (contract 0.2; built with F2, 0.15.30): the caller's open tasks in the buckets late, do_now and waiting. */
+  /** 0.15.850 (N-076): the four counts of the "My day" strip on Home, with the caller's rights and region scope. */
+  @Get('me/day')
+  meDay(@Auth() auth: AuthContext) {
+    return this.myDay.day(auth);
+  }
+
   @Get('me/tasks')
   myTasks(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.myWork.list(auth, q);
