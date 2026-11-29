@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +34,7 @@ export function Assignments() {
   return (
     <div data-testid="page-assignments">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="me-auto"><h2 className="text-lg font-bold">{t('assign.title_page')}</h2><p className="text-mute">{t('assign.subtitle')}</p></div>
+        <div className="me-auto"><PageHeader title={t('assign.title_page')} subtitle={t('assign.subtitle')} /></div>
         <button className="btn btn-accent" data-testid="assignments-assign" disabled={!roleId} onClick={() => setDlg('assign')}><UserPlus size={16} />{t('assign.assign_to_role')}</button>
         <button className="btn" data-testid="assignments-end" disabled={!chosen.length} onClick={() => { end.reset(); setDlg('end'); }}><UserMinus size={16} />{t('assign.end_submit')} ({chosen.length})</button>
       </div>

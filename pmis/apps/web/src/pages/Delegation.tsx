@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -81,7 +82,7 @@ export function Delegation() {
   return (
     <div data-testid="page-delegation">
       <div className="mb-4 flex items-center gap-3">
-        <div className="me-auto"><h2 className="text-lg font-bold">{t('deleg.title')}</h2><p className="text-mute">{t('deleg.subtitle')}</p></div>
+        <div className="me-auto"><PageHeader title={t('deleg.title')} subtitle={t('deleg.subtitle')} /></div>
         <button className="btn btn-accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</button>
       </div>
       <div role="tablist" className="mb-3 flex flex-wrap gap-1">
