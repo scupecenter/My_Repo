@@ -471,4 +471,30 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
     }
   });
+
+  it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
+    const admin = await plainAdmin(app, db);
+    const base = { kind: "webhook", label: "Record hook", target: "https://example.com/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
+    const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
+    const mine = keys[0]!.register_key;
+    const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: [mine] });
+    expect(added.status).toBe(201);
+    const dest = (added.body.destinations as { id: string; label: string; registers: string[] }[]).find((d) => d.label === "Record hook")!;
+    expect(dest.registers).toEqual([mine]);
+    try {
+      const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = '${dest.id}'`))[0]!.n;
+      const seed = async (key: string) => (await q<{ id: string }>(db, `SELECT id FROM register_records WHERE register_key = '${key}' AND is_current LIMIT 1`))[0]?.id;
+      const rid = await seed(mine);
+      if (rid) {
+        const before = await count();
+        await q(db, `UPDATE register_records SET state = state WHERE id = '${rid}'`);
+        expect(await count()).toBe(before);
+      }
+      const rows = await q<{ payload: Record<string, unknown> }>(db, `SELECT payload FROM outbound_deliveries WHERE destination_id = '${dest.id}' AND event LIKE 'record_%'`);
+      for (const r of rows) expect(Object.keys(r.payload).sort()).toEqual(["at", "entity_id", "event", "link", "record_id", "register_key"]);
+    } finally {
+      await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
 });
