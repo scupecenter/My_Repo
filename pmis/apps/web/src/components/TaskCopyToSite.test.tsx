@@ -44,4 +44,26 @@ describe('Copy to another site', () => {
     expect(sent).toHaveLength(1);
     expect((sent[0] as { body: unknown }).body).toEqual({ planned_date: '2026-10-01', actual_date: '2026-10-09', values: { note: 'copied' } });
   });
+
+  it('works per task type and instance number: instance 2 is matched only with instance 2 of the target site', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const real = await api.get<TaskDetail>(`/tasks/${taskIdOf(0, 0)}`);
+    const task = { ...real, instance_no: 2, planned_date: '2026-10-01', values: {} } as TaskDetail;
+    const target = { ...real, id: 'tgt2', version: 1, planned_date: null, actual_date: null, values: {}, allowed_actions: [{ action: 'edit' }] };
+    const sent: unknown[] = [];
+    server.use(
+      // the target site has instance 1 only: no instance 2 to copy into
+      http.get(`${API_BASE}/sites/:id/tasks`, () => HttpResponse.json({ workflow_version: 1, stages: [{ code: 'S', name_en: 'S', tasks: [{ id: 'tgt1', task_code: real.task_code, instance_no: 1, version: 1 }] }] })),
+      http.patch(`${API_BASE}/tasks/:id`, async ({ request }) => { sent.push(await request.json()); return HttpResponse.json(target); }),
+    );
+    renderApp(<TaskCopyToSite task={task} open onClose={() => {}} />);
+    await u.click(await screen.findByTestId('task-copy-site'));
+    await u.click((await screen.findAllByRole('option')).find((o) => !o.textContent?.startsWith(real.site_code))!);
+    const row = (await screen.findAllByTestId(/^task-copy-row-/))[0]!;
+    await waitFor(() => expect(row).toHaveAttribute('data-status', 'missing'));
+    expect(within(row).getByTestId(/^task-copy-line-/)).toHaveTextContent('no task #2 of this type');
+    expect(screen.getByTestId('task-copy-submit')).toBeDisabled();
+    expect(sent).toHaveLength(0);
+  });
 });
