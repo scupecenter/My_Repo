@@ -328,6 +328,8 @@ export class WarehouseService {
       conds.push(
         Prisma.sql`(i.item_code ILIKE ${likePattern(text)} OR i.name ILIKE ${likePattern(text)} OR i.name_ar ILIKE ${likePattern(text)})`,
       );
+    const adv = await this.filters.fromQuery("warehouse-items", q); // the + Filter tree; it narrows beside the checks below
+    if (adv) conds.push(Prisma.sql`(${adv})`);
     const category = oneParam(q, "category");
     if (category) conds.push(Prisma.sql`i.item_group = ${category}`);
     if (!boolParam(q, "include_inactive")) conds.push(Prisma.sql`i.is_active`);

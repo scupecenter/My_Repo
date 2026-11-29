@@ -146,6 +146,12 @@ const AUDIT_FILTER_FIELDS: FF[] = [
   { key: 'entity_type', label_en: 'Entity type', label_ar: 'نوع الكيان', type: 'text' },
   { key: 'is_admin_override', label_en: 'Admin override', label_ar: 'تجاوز إداري', type: 'bool' },
 ];
+const WH_ITEM_FIELDS: FF[] = [
+  { key: 'code', label_en: 'Item code', label_ar: 'رمز الصنف', type: 'text' },
+  { key: 'name_en', label_en: 'Name', label_ar: 'الاسم', type: 'text' },
+  { key: 'category', label_en: 'Category', label_ar: 'الفئة', type: 'text' },
+  { key: 'is_active', label_en: 'Active', label_ar: 'نشط', type: 'bool' },
+];
 const SECURITY_FILTER_FIELDS: FF[] = [
   { key: 'at', label_en: 'Date', label_ar: 'التاريخ', type: 'date' },
   { key: 'event', label_en: 'Event', label_ar: 'الحدث', type: 'text' },
@@ -159,7 +165,7 @@ const WH_MOVEMENT_FIELDS: FF[] = [
   { key: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع', type: 'text' },
 ];
 
-const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGroup(WH_MOVEMENT_FIELDS, 'fields') : screen === 'audit-log' ? withGroup(AUDIT_FILTER_FIELDS, 'fields') : screen === 'security-log' ? withGroup(SECURITY_FILTER_FIELDS, 'fields') : screen === 'users' ? withGroup(USER_FIELDS, 'fields') : screen === 'assignments' ? withGroup(ASSIGNMENT_FIELDS, 'fields') : screen === 'library-archive' ? withGroup(ARCHIVE_FIELDS, 'fields') : screen === 'sites' || screen === 'sites-stream' ? withGroup(SITE_FIELDS, 'columns')
+const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGroup(WH_MOVEMENT_FIELDS, 'fields') : screen === 'warehouse-items' ? withGroup(WH_ITEM_FIELDS, 'fields') : screen === 'audit-log' ? withGroup(AUDIT_FILTER_FIELDS, 'fields') : screen === 'security-log' ? withGroup(SECURITY_FILTER_FIELDS, 'fields') : screen === 'users' ? withGroup(USER_FIELDS, 'fields') : screen === 'assignments' ? withGroup(ASSIGNMENT_FIELDS, 'fields') : screen === 'library-archive' ? withGroup(ARCHIVE_FIELDS, 'fields') : screen === 'sites' || screen === 'sites-stream' ? withGroup(SITE_FIELDS, 'columns')
   : screen === 'dashboard' ? withGroup(SITE_FIELDS.filter((f) => f.key !== 'workflow_locks'), 'columns')
   : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
   : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
