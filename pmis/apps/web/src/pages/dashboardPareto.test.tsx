@@ -17,7 +17,7 @@ vi.mock('@/components/EChart', () => ({
 const P = { ink: '#111', mute: '#777', line: '#ddd', card: '#fff', done: '#0a0', open: '#00f', wait: '#fa0', late: '#f00', lock: '#999', accent: '#0aa', pipe: '#eee' };
 const row = (label: string, count: number, sites = 1) => ({ label_en: label, label_ar: null, count, sites });
 
-describe('Pareto helper (0.15.592)', () => {
+describe('Pareto helper (0.15.869)', () => {
   it('sorts biggest first and accumulates over all rows, not only the shown ones', () => {
     const p = pareto([row('b', 3), row('a', 7), row('d', 1), row('c', 5), row('e', 4)], 3);
     expect(p.total).toBe(20);
@@ -47,7 +47,7 @@ describe('Pareto helper (0.15.592)', () => {
   });
 });
 
-describe('Dashboard Issues card: Pareto and weekly trend (0.15.592)', () => {
+describe('Dashboard Issues card: Pareto and weekly trend (0.15.869)', () => {
   it('shows the vital few under the category bars and the weekly trend on its own tab', async () => {
     await signIn('pm');
     const u = userEvent.setup();

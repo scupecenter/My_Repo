@@ -155,7 +155,7 @@ export const dashboardHandlers = [
       },
     });
   }),
-  // 0.15.592: weekly issues opened against closed, a fixed demo series ending in the current ISO week
+  // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
   http.get(`${B}/dashboard/issues-trend`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

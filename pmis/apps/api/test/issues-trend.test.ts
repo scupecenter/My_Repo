@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { G } from "./reg-helpers";
 import { actor, plainAdmin } from "./wf-helpers";
 
-/** Weekly issues trend (contract 0.15.592, migration 0715): opened and closed per ISO week from the issue register, dashboard.view only, caller's issues regions. */
+/** Weekly issues trend (contract 0.15.869, migration 0869): opened and closed per ISO week from the issue register, dashboard.view only, caller's issues regions. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -18,7 +18,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("issues weekly trend (contract 0.15.592)", () => {
+describe("issues weekly trend (contract 0.15.869)", () => {
   it("returns one row per ISO week, oldest first, validates the range and needs dashboard.view", async () => {
     const admin = await plainAdmin(app, db);
     const r = await admin.api.call("get", "/dashboard/issues-trend");

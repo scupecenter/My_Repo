@@ -1,8 +1,8 @@
-# feat(dashboard): issues Pareto with 80% marker and weekly opened vs closed trend (migration 0715, contract 0.15.592)
+# feat(dashboard): issues Pareto with 80% marker and weekly opened vs closed trend (migration 0869, contract 0.15.869)
 
 Status: BUILT in PR #597. Product: Telecom Site Delivery Workspace.
 
-Draft. Issues card: Pareto view and weekly trend. Migration 0715 (mirror db/sql/714), contract 0.15.592. Numbers re-checked free against live main and all open PRs and branches at 13:35.
+Draft. Issues card: Pareto view and weekly trend. Migration 0869 (mirror db/sql/868), contract 0.15.869. Numbers re-checked free against live main and all open PRs and branches at 13:35.
 
 What it does
 - Category and reason bars become Pareto: biggest first, a cumulative-share line on a 0 to 100 axis, dashed 80% marker, and a line under the chart ("The first K of N account for at least 80% of the open issues") with a hover hint. The cumulative share is over ALL rows, not only the 8 shown.

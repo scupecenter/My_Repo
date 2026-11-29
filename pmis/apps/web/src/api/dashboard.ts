@@ -186,7 +186,7 @@ export function useDecideDelayPeriod(taskId: string) {
   });
 }
 
-// ---------------------------------------------------------------- 0.15.592: weekly trend of issues opened against closed
+// ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
 export type IssuesTrend = S['IssuesTrend'];
 /** Read only; the caller's issues regions apply on the server. */
 export const useIssuesTrend = (weeks = 12, enabled = true) =>

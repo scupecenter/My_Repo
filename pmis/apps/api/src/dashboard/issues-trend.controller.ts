@@ -9,7 +9,7 @@ import { DbService } from "../db/db.service";
 
 const querySchema = z.object({ weeks: z.coerce.number().int().min(4).max(52).default(12) }).strict();
 
-/** Weekly trend of issues opened against closed (contract tag `dashboard`, 0.15.592). Needs dashboard.view; the issues are those of the caller's issues regions. */
+/** Weekly trend of issues opened against closed (contract tag `dashboard`, 0.15.869). Needs dashboard.view; the issues are those of the caller's issues regions. */
 @Controller("dashboard")
 export class IssuesTrendController {
   constructor(

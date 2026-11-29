@@ -824,7 +824,7 @@ export function Dashboard() {
     [d, t, ar],
   );
 
-  // 0.15.592: Pareto view of the category and reason bars: biggest first, cumulative share line with the 80 % marker (computed over all rows, not only the 8 shown)
+  // 0.15.869: Pareto view of the category and reason bars: biggest first, cumulative share line with the 80 % marker (computed over all rows, not only the 8 shown)
   const catPareto = useMemo(() => pareto(d?.issues?.by_category ?? []), [d]);
   const reasonPareto = useMemo(() => pareto(d?.issues?.by_reason ?? []), [d]);
   const paretoTexts = useMemo(
