@@ -22647,6 +22647,7 @@ export interface components {
         /** @description 0.15.908. The setting `security.mfa_admins` (migration 0908). */
         MfaAdmins: components["schemas"]["MfaAdminsInput"] & {
             version: number;
+            can_edit: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
