@@ -305,7 +305,7 @@ export const warehouseHandlers = [
     if (!mv || mv.status !== 'posted') errs.push({ path: '/movement_id', code: 'not_found' });
     if (b.direction !== 'in' && b.direction !== 'out') errs.push({ path: '/direction', code: 'not_in_list' });
     if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
-    const row = { id: uid('gate'), movement_id: mv!.id, direction: b.direction as 'in' | 'out', site_id: mv!.site_id ?? siteMeta(1).id, region_id: 1, vehicle: b.vehicle ?? null, driver: b.driver ?? null, note: b.note ?? null, passed_at: new Date().toISOString(), record_type: mv!.record_type!, doc_no: mv!.doc_no ?? null, site_code: mv!.site_code };
+    const row = { id: uid('gate'), movement_id: mv!.id, direction: b.direction as 'in' | 'out', site_id: mv!.site_id ?? siteMeta(1).id, region_id: 1, vehicle: b.vehicle ?? null, driver: b.driver ?? null, note: b.note ?? null, passed_at: new Date().toISOString(), record_type: mv!.record_type!, doc_no: mv!.doc_no ?? null, site_code: mv!.site_code ?? null };
     GATE_LOG.unshift(row);
     return HttpResponse.json(row, { status: 201 });
   }),
