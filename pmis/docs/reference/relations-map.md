@@ -217,5 +217,6 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
 
+**Dashboard card registry (N-025/N-055).** No new relations; `Dashboard.tsx` now only lays out tabs and card order, each card is a function in `dashboardCards1..3.tsx` registered in `dashboardCards.tsx` and fed by `useDashCtx()` (`dashboardCtx.tsx`). Behaviour unchanged.
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
