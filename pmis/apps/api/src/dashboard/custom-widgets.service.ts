@@ -8,7 +8,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
-import { parseFilterTree, treeFields } from "../views/filter-compiler";
+import { parseFilterTree } from "../views/filter-compiler";
 import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.schema";
 
 /**
