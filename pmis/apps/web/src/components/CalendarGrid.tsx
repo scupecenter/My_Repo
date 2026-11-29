@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
+const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
+
 /**
  * The shared month calendar (decision V2): any screen hands it dated items and it draws the month grid, EN/AR with localized month and
  * weekday names (the grid itself stays LTR). Items with no valid date are counted apart, never dropped silently.
@@ -36,7 +38,7 @@ export function CalendarGrid({ testid, items, onOpen, head }: {
           <div key={c.date} role="gridcell" data-date={c.date} className={`min-h-16 bg-card2 p-1 ${c.inMonth ? '' : 'opacity-40'}`}>
             <div className="tnum text-mute">{Number(c.date.slice(8))}</div>
             {c.items.slice(0, 3).map((i) => (
-              <button key={i.id} type="button" onClick={() => onOpen(i.id)} title={i.label} className={`mt-0.5 block w-full truncate rounded px-1 text-start ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</button>
+              <button key={i.id} type="button" onClick={() => onOpen(i.id)} title={i.label} className={`mt-0.5 block w-full truncate rounded px-1 text-start ${i.late ? 'bg-lateBg text-lateInk' : (TONES[(i.tone ?? 0) % TONES.length] as string)}`} data-testid={`${testid}-item`}>{i.label}</button>
             ))}
             {c.items.length > 3 && <div className="text-mute">+{c.items.length - 3}</div>}
           </div>
