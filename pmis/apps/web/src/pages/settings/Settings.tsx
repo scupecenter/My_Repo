@@ -20,6 +20,7 @@ import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { OutboundSettings } from './OutboundSettings';
 import { useMe } from '@/api/hooks';
+import { SettingsSectionHelp } from '@/components/SettingsSectionHelp';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
@@ -170,6 +171,7 @@ function Layout() {
 /** A tab with sections: a small sub-navigation, then the section. System-admin-only sections are hidden from others. */
 function TabFrame({ tab }: { tab: string }) {
   const { t } = useTranslation();
+  const section = useLocation().pathname.split('/')[4] ?? '';
   const me = useMe(true);
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
@@ -178,6 +180,7 @@ function TabFrame({ tab }: { tab: string }) {
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
+      <SettingsSectionHelp tab={tab} section={section} />
       <Outlet />
     </div>
   );

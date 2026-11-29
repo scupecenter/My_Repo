@@ -22,6 +22,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
   my_day: { enabled: true, change_days: 3 },
+  settings_help: { descriptions: true, where_used: true },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

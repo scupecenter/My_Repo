@@ -15650,6 +15650,13 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1041 (SL-12): descriptions and where-used links on the Settings pages (Settings > Screens > Interface). */
+        UiSettingsHelp: {
+            /** @description A one-line description under the section buttons. */
+            descriptions?: boolean;
+            /** @description The screens that use the section, as links. */
+            where_used?: boolean;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20230,6 +20237,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            settings_help: components["schemas"]["UiSettingsHelp"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20242,6 +20250,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            settings_help?: components["schemas"]["UiSettingsHelp"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
