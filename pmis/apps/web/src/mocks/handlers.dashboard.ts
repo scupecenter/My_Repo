@@ -50,12 +50,14 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type State = { values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant };
+type MineTab = { order: string[]; hidden: string[]; version: number };
+type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
+type State = { values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { values: [], plans: [], periods: {}, variant: 'A' }; states.set(d, s); }
+  if (!s) { s = { values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
@@ -104,6 +106,64 @@ const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
+
+// ---------------------------------------------------------------- 0.15.585: per-user dashboard widgets (personal: keyed by the signed-in account)
+const who = (): string => viewer()?.key ?? 'anon';
+const mineOf = (): Record<string, MineTab> => (S().mine[who()] ??= {});
+const tplsOf = (): Tpl[] => (S().tpls[who()] ??= []);
+const dupCards = (o: string[], h: string[]) => new Set([...o, ...h]).size !== o.length + h.length;
+const widgetHandlers = [
+  http.get(`${B}/me/dashboard-layout`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ tabs: mineOf() }); }),
+  http.put(`${B}/me/dashboard-layout/:tab`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    const tab = String(params.tab);
+    if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
+    const b = (await request.json()) as { order: string[]; hidden: string[]; version: number };
+    if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
+    const cur = mineOf()[tab];
+    if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
+    const next = { order: b.order, hidden: b.hidden, version: (cur?.version ?? 0) + 1 };
+    mineOf()[tab] = next;
+    return HttpResponse.json({ tab, ...next });
+  }),
+  http.delete(`${B}/me/dashboard-layout/:tab`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    delete mineOf()[String(params.tab)];
+    return HttpResponse.json({ tab: String(params.tab), reset: true });
+  }),
+  http.get(`${B}/me/dashboard-templates`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ items: tplsOf() }); }),
+  http.post(`${B}/me/dashboard-templates`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    const b = (await request.json()) as { name: string; layouts: Tpl['layouts'] };
+    const name = (b.name ?? '').trim();
+    if (!name || name.length > 80) return fields('/name', 'invalid');
+    const list = tplsOf();
+    const same = list.find((x) => x.name === name);
+    if (!same && list.length >= 20) return fields('/name', 'too_many');
+    const row = same ?? { id: crypto.randomUUID(), name, layouts: b.layouts, created_at: new Date().toISOString() };
+    row.layouts = b.layouts;
+    if (!same) list.push(row);
+    return HttpResponse.json({ id: row.id, name, layouts: row.layouts }, { status: 201 });
+  }),
+  http.post(`${B}/me/dashboard-templates/:id/apply`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    const t = tplsOf().find((x) => x.id === params.id);
+    if (!t) return problem(404, 'not_found', 'Not found');
+    for (const [tab, l] of Object.entries(t.layouts)) mineOf()[tab] = { order: l.order, hidden: l.hidden, version: (mineOf()[tab]?.version ?? 0) + 1 };
+    return HttpResponse.json({ tabs: mineOf() });
+  }),
+  http.delete(`${B}/me/dashboard-templates/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    S().tpls[who()] = tplsOf().filter((x) => x.id !== params.id);
+    return HttpResponse.json({ id: String(params.id), deleted: true });
+  }),
+];
+
 export const dashboardHandlers = [
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -256,6 +316,20 @@ export const dashboardHandlers = [
         ],
         total: { phase: null, sites: 105, completed: 16, in_progress: 51, not_started: 34, on_hold: 4, on_air: 27, progress_pct: 25.7, target_sites: 105 },
         monthly_on_air_auto: { value: 20, source: 'derived', derived: 20, remaining: 78, planned_end: '2027-03-15', months_left: 4 },
+      },
+      // 0.15.563: invoices, pending warehouse movements, stale open risks and issues, synthetic figures
+      invoices_due: {
+        available: true, open: 31, overdue: 9, due_soon: 6, no_due_date: 2,
+        overdue_aging: { buckets: [{ key: 'd0_7', count: 4 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 9, oldest_days: 52 },
+        age_aging: { buckets: [{ key: 'd0_7', count: 8 }, { key: 'd8_14', count: 9 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 6 }], total: 31, oldest_days: 77 },
+      },
+      warehouse_pending: {
+        available: true, pending: 12, by_state: [{ state: 'entry', count: 5 }, { state: 'in_review', count: 4 }, { state: 'in_approval', count: 3 }],
+        aging: { buckets: [{ key: 'd0_7', count: 6 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 12, oldest_days: 33 },
+      },
+      stale_open: {
+        available: true, stale_days: 30, risks: { open: 14, stale: 5 }, issues: { open: 22, stale: 7 },
+        idle_aging: { buckets: [{ key: 'd0_7', count: 0 }, { key: 'd8_14', count: 0 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 4 }], total: 12, oldest_days: 91 },
       },
       // 0.15.205: change requests and overdue meeting actions, synthetic figures
       changes_meetings: {
@@ -420,6 +494,8 @@ export const dashboardHandlers = [
     const id = params.id as string;
     return HttpResponse.json({ task_id: id, due_date: '2026-09-20', can_edit: canEdit(), can_decide: canEdit(), can_propose: canPropose(), me: me().id, parties: PARTIES,
       external_parties: [{ id: '00000000-0000-4000-8000-0000000000c1', name: 'A&T Global', type: 'te_vendor' }, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Sahara Civil Works', type: 'cw_contractor' }],
+      // A6: the task ending b3 is late on its planned date (a GECOL task, C1), so the list carries a suggestion
+      suggestion: canPropose() && id.endsWith('b3') && !(S().periods[id] ?? []).length ? { from_date: '2026-09-21', to_date: '2026-10-02', party: 'gecol', basis: 'planned_date' } : null,
       items: S().periods[id] ?? [] });
   }),
   http.post(`${B}/tasks/:id/delay-periods`, async ({ params, request }) => {
@@ -470,4 +546,5 @@ export const dashboardHandlers = [
     Object.assign(p, { voided: true, voided_at: new Date().toISOString(), void_reason: b.reason.trim(), voided_by: me() });
     return HttpResponse.json(p);
   }),
+  ...widgetHandlers,
 ];
