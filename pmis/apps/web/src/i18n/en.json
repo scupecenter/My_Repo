@@ -1579,6 +1579,12 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "calview": {
+    "views": "View",
+    "view_month": "Month",
+    "view_week": "Week",
+    "view_day": "Day",
+    "view_agenda": "Agenda",
+    "agenda_empty": "Nothing dated in this month.",
     "title": "Calendar",
     "prev": "Previous month",
     "next": "Next month",
