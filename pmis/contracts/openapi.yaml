@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.994 (2026-11-29): the menu hidden for everyone (migration 0994, mirror `db/sql/994_menu_defaults.sql`). Additive. `ui.features` gains the section `menu` `{hidden: [menu keys, at most 200]}` (default `{}`, Settings > Screens > Interface and the menu editor). Visibility only: a hidden screen is left out of the menu and the palette for everyone, and its route and rights are unchanged; `dashboard` cannot be hidden. No table, no permission change.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -28117,6 +28118,15 @@ components:
         menu_seconds: { type: integer, minimum: 5, maximum: 600 }
         presence_seconds: { type: integer, minimum: 5, maximum: 600 }
         data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+    UiMenu:
+      type: object
+      description: '0.15.994 (migration 0994). The screens an admin hid from the menu for everyone: `hidden` is a list of menu keys (at most 200; `dashboard` is refused). Visibility only: it never grants or removes access.'
+      additionalProperties: false
+      properties:
+        hidden:
+          type: array
+          maxItems: 200
+          items: { type: string, pattern: '^[a-z][a-z0-9_.-]{0,60}$' }
     UiRecords:
       type: object
       description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
@@ -28300,6 +28310,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        menu: { $ref: '#/components/schemas/UiMenu' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesPatch:
       type: object
@@ -28317,6 +28328,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        menu: { $ref: '#/components/schemas/UiMenu' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesSetting:
       type: object

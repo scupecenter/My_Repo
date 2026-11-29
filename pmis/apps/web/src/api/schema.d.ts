@@ -20227,6 +20227,10 @@ export interface components {
             data_hub_seconds?: number;
         };
         /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
+        /** @description 0.15.994 (migration 0994). The screens an admin hid from the menu for everyone (Settings > Screens > Interface and the menu editor). Visibility only. */
+        UiMenu: {
+            hidden?: string[];
+        };
         UiRecords: {
             recent_max?: number;
         };
@@ -20404,6 +20408,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            menu?: components["schemas"]["UiMenu"];
             my_day?: components["schemas"]["UiMyDay"];
         };
         UiFeaturesSetting: {
