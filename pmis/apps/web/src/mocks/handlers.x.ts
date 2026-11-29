@@ -8,6 +8,7 @@ import { tripoliToday } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
+import { threadFields } from './commentThreads';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -173,9 +174,11 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const r = db().reg.records.find((x) => x.id === params.id && x.register_key === params.key);
     if (!r) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json()) as { body?: string; mention_user_ids?: string[] };
+    const b = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
     if (!b.body?.trim() || b.body.length > 4000) return invalid('/body');
-    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), created_at: new Date().toISOString() };
+    const tf = threadFields(b, db().x.regComments[r.entity_id] ?? []);
+    if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
+    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     db().x.regComments[r.entity_id] = [...(db().x.regComments[r.entity_id] ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
