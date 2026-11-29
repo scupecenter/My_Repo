@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { GuestAccessService, GuestAccessSettingDto, GuestDto } from './guest-access.service';
 
-/** Contract `settings` (0.15.730, migration 0731): the guest access setting and the guest accounts (System Admin only). */
+/** Contract `settings` (0.15.730, migration 0872): the guest access setting and the guest accounts (System Admin only). */
 @Controller()
 export class GuestAccessController {
   constructor(private readonly svc: GuestAccessService) {}

@@ -1,6 +1,6 @@
 # Guest access (Settings > Security > Guest access)
 
-Status: built, migration 0731 (mirror `db/sql/730_guest_access.sql`), contract 0.15.730. Off by default.
+Status: built, migration 0872 (mirror `db/sql/872_guest_access.sql`), contract 0.15.730. Off by default.
 
 ## What it is
 A System Admin makes a **view-only account with an end date** for a person outside the staff, for example a client on a visit. The guest sees only the regions and modules chosen, can change nothing, and is signed out at the end date.

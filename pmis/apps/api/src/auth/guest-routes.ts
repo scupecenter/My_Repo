@@ -1,5 +1,5 @@
 /**
- * What a guest account (migration 0731) may call. Deny by default: a guest reads, never writes. The database already limits what a guest can see
+ * What a guest account (migration 0872) may call. Deny by default: a guest reads, never writes. The database already limits what a guest can see
  * (role GUEST, profile guest_view, chosen regions and modules); this list is a second lock in front of it, so a route that forgets its own permission check
  * still stays closed to a guest.
  *

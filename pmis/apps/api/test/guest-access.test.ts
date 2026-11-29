@@ -8,7 +8,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Guest access (migration 0731, contract 0.15.730): off by default; a System Admin creates a view-only local account with an end date. The account is an
+ * Guest access (migration 0872, contract 0.15.730): off by default; a System Admin creates a view-only local account with an end date. The account is an
  * ordinary user with the role GUEST and the profile guest_view; database guards keep it a guest and the session guard keeps it read-only.
  */
 let app: NestExpressApplication;

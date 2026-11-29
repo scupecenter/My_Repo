@@ -54,7 +54,7 @@ export class SessionGuard implements CanActivate {
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
 
-    // Guest account (migration 0731): it stops at its end date or when an admin ends it, and it only reads (see guest-routes.ts).
+    // Guest account (migration 0872): it stops at its end date or when an admin ends it, and it only reads (see guest-routes.ts).
     if (state.guest) {
       if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
       if (!guestMayCall(req.method, apiPath(req.originalUrl))) {

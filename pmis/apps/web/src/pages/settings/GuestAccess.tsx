@@ -12,7 +12,7 @@ import { fmtDateTime } from '@/lib/time';
 type Pending = { kind: 'set' } | { kind: 'create' } | { kind: 'extend'; id: string } | { kind: 'end'; id: string };
 
 /**
- * Settings, Security, Guest access (migration 0731, contract 0.15.730). A System Admin makes a view-only account for a person outside the staff: chosen regions and
+ * Settings, Security, Guest access (migration 0872, contract 0.15.730). A System Admin makes a view-only account for a person outside the staff: chosen regions and
  * modules, an end date, no employee rights. Off by default. The account is an ordinary local user; the database and the session guard keep it read-only. Every action
  * asks for a reason and a step-up and is audited. The temporary password is shown once. Only a System Admin sees the data (the API answers 403 to anyone else).
  */

@@ -39,7 +39,7 @@ export interface GuestDto {
 }
 
 /**
- * Guest access (migration 0731, setting security.guest_access): a System Admin creates a view-only account with an end date. The account is an ordinary local
+ * Guest access (migration 0872, setting security.guest_access): a System Admin creates a view-only account with an end date. The account is an ordinary local
  * user with one ordinary assignment (role GUEST, profile guest_view); the database guards keep it that way, and the session guard (auth/guest-routes.ts)
  * keeps it read-only. Off by default; every door needs a System Admin, a reason and a fresh step-up.
  */

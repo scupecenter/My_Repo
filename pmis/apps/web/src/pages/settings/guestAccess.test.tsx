@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Security, Guest access (migration 0731, contract 0.15.730): off by default; an admin turns it on, creates a view-only guest, sees the password once, extends and ends it. */
+/** Settings, Security, Guest access (migration 0872, contract 0.15.730): off by default; an admin turns it on, creates a view-only guest, sees the password once, extends and ends it. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/guests' });
 const submit = async (u: ReturnType<typeof userEvent.setup>, reason: string) => {
   await u.type(await screen.findByTestId('guest-dialog-reason'), reason);
