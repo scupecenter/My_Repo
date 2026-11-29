@@ -60,6 +60,6 @@ export class AccessTransparencyService {
 
   /** Record a sensitive read; the database writes the row only when the entity type is configured on. Never throws the read away. */
   async logView(entityType: string, entityId: string, siteId: string | null = null, regionId: number | null = null): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_record_view(${entityType}::text, ${entityId}::text, ${siteId}::uuid, ${regionId}::int)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view(${entityType}::text, ${entityId}::text, ${siteId}::uuid, ${regionId}::int)`);
   }
 }

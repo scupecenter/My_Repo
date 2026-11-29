@@ -86,7 +86,7 @@ export class StaffRegistryService {
   async card(employeeId: string): Promise<Json> {
     if (!EMPLOYEE_ID.test(employeeId)) throw StaffRegistryService.notFound();
     const r = await this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_record_view('staff'::text, ${employeeId}::text, NULL::uuid, NULL::int)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('staff'::text, ${employeeId}::text, NULL::uuid, NULL::int)`);
     return r;
   }
 
