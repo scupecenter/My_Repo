@@ -71,6 +71,8 @@ import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
+import { BulkLinkDialog } from "@/components/BulkLinkDialog";
+import { useRegisterLinks } from "@/api/p4c";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
@@ -441,6 +443,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [bulkLink, setBulkLink] = useState(false);
+  const regLinks = useRegisterLinks(key).data;
   const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
@@ -554,6 +558,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulkSet(false);
+    setBulkLink(false);
   };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
@@ -1478,6 +1483,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_set")}
             </button>
+            {regLinks && regLinks.length > 0 ? (
+              <button
+                type="button"
+                className="btn"
+                data-testid="register-bulk-link"
+                onClick={() => setBulkLink(true)}
+              >
+                {t("registers.bulk_link")}
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn"
@@ -1537,6 +1552,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             count={picked.size}
             fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
             onClose={() => setBulkSet(false)}
+            onApply={(c, v) => void runBulkSet(c, v)}
+          />
+          <BulkLinkDialog
+            key={bulkLink ? "open" : "closed"}
+            open={bulkLink}
+            registerKey={key}
+            count={picked.size}
+            links={regLinks ?? []}
+            fields={def.fields}
+            canChange={(code) => {
+              const fc = def.fields.find((x) => x.code === code);
+              return real.filter((r) => picked.has(r.id) && !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked))).length;
+            }}
+            onClose={() => setBulkLink(false)}
             onApply={(c, v) => void runBulkSet(c, v)}
           />
           <FindReplaceDialog
