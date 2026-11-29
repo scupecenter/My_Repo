@@ -36,16 +36,16 @@ $$;
 -- The caller asks for access to an area. One open request per person and area (a second call returns the open one). Returns the request id.
 CREATE OR REPLACE FUNCTION me_request_access(p_area text, p_module text, p_note text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE uid uuid := public.app_ctx_user(); u public.users%ROWTYPE; area text; note text; rid uuid; adm uuid; who text; n int := 0;
+DECLARE uid uuid := public.app_ctx_user(); u public.users%ROWTYPE; v_area text; note text; rid uuid; adm uuid; who text; n int := 0;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'no signed-in user' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO u FROM public.users WHERE id = uid;
   IF NOT FOUND OR u.deleted_at IS NOT NULL OR u.is_break_glass OR u.status <> 'active' THEN
     RAISE EXCEPTION 'no signed-in user' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  area := nullif(btrim(regexp_replace(coalesce(p_area, ''), '[\x01-\x1F\x7F]', ' ', 'g')), '');
+  v_area := nullif(btrim(regexp_replace(coalesce(p_area, ''), '[\x01-\x1F\x7F]', ' ', 'g')), '');
   note := nullif(btrim(regexp_replace(coalesce(p_note, ''), '[\x01-\x1F\x7F]', ' ', 'g')), '');
-  IF area IS NULL OR char_length(area) > 200 OR area !~ '^/' THEN
+  IF v_area IS NULL OR char_length(v_area) > 200 OR v_area !~ '^/' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/area', 'code', 'invalid', 'message', 'Give the page path, starting with /.'))));
   END IF;
   IF note IS NOT NULL AND (char_length(note) > 300 OR note ~ '[<>]') THEN
@@ -55,19 +55,19 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/module_key', 'code', 'invalid', 'message', 'Not a module key.'))));
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('pmis.access_request:' || uid::text, 0));
-  SELECT r.id INTO rid FROM public.access_requests r WHERE r.user_id = uid AND r.area = area AND r.status = 'open';
+  SELECT r.id INTO rid FROM public.access_requests r WHERE r.user_id = uid AND r.area = v_area AND r.status = 'open';
   IF FOUND THEN RETURN rid; END IF;
-  INSERT INTO public.access_requests (user_id, area, module_key, note) VALUES (uid, area, p_module, note) RETURNING id INTO rid;
+  INSERT INTO public.access_requests (user_id, area, module_key, note) VALUES (uid, v_area, p_module, note) RETURNING id INTO rid;
   who := u.display_name || coalesce(' (' || btrim(u.employee_id) || ')', '');
   FOR adm IN SELECT DISTINCT x.id FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
              JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL WHERE x.id <> uid ORDER BY x.id LOOP
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
     VALUES (adm, 'in_app', 'assignment_request', left(public.access_request_text('title', 'Access requested'), 200),
-      left(who || ' ' || public.access_request_text('body', 'asks for access to') || ' ' || area || coalesce(E'\n' || note, ''), 2000), '/admin/profiles');
+      left(who || ' ' || public.access_request_text('body', 'asks for access to') || ' ' || v_area || coalesce(E'\n' || note, ''), 2000), '/admin/profiles');
     n := n + 1;
   END LOOP;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
-  VALUES ('access_requested', 'user', uid::text, jsonb_build_object('request_id', rid, 'area', area, 'module_key', p_module, 'recipients', n), uid);
+  VALUES ('access_requested', 'user', uid::text, jsonb_build_object('request_id', rid, 'area', v_area, 'module_key', p_module, 'recipients', n), uid);
   RETURN rid;
 END $$;
 
