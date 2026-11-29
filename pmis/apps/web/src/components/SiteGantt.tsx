@@ -4,12 +4,14 @@ import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
 import { useProposeMilestoneDate } from '@/api/sites';
 import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
+import { SiteNetwork } from './SiteNetwork';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. A date moves only through a Change Control proposal that is approved. */
 export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
   const { t, i18n } = useTranslation();
+  const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
@@ -53,7 +55,14 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         {t('gantt.title')}
         {conflicts > 0 && <span className="ms-2 rounded bg-late/10 px-1.5 py-0.5 text-xs font-normal text-late" data-testid="gantt-conflicts">{t('gantt.conflicts', { count: conflicts })}</span>}
       </summary>
-      <p className="mb-2 mt-1 text-xs text-mute">{t('gantt.legend')}</p>
+      <div className="my-2 flex gap-2" role="group" aria-label={t('gantt.view')}>
+        {(['timeline', 'network'] as const).map((v) => (
+          <button key={v} type="button" className="btn" aria-pressed={view === v} data-testid={`gantt-view-${v}`} onClick={() => setView(v)}>{t(`gantt.view_${v}`)}</button>
+        ))}
+      </div>
+      {view === 'network' && <SiteNetwork model={m} />}
+      <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>
+      {view === 'timeline' && (<>
       {crit.finish !== null && crit.codes.length > 0 && (
         <p className="mb-2 rounded border border-line bg-card2 px-2 py-1 text-xs" data-testid="gantt-critical-summary" title={t('gantt.critical_tip')}>
           <span className="font-semibold">{t('gantt.critical')}</span>{' '}
@@ -152,6 +161,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           </div>
         )}
       </div></div>
+      </>)}
     </details>
   );
 }

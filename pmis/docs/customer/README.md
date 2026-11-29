@@ -36,4 +36,5 @@
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [gantt-zoom-export.md](gantt-zoom-export.md) | Zoom levels and image export of the site timeline |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
+| [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
