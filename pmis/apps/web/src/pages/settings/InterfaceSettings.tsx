@@ -120,6 +120,14 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-grid-keyboard">
+        <div>
+          <h2 className="font-bold">{t('ui.gk_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.gk_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-gk-enabled" checked={v.grid_keyboard.enabled} onChange={(e) => set('grid_keyboard', { enabled: e.target.checked })} />{t('ui.gk_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/grid_keyboard/enabled" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>

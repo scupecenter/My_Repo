@@ -20093,6 +20093,10 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.1101 (migration 1101). Keyboard entry and paste in the Site Master grid: one switch. */
+        UiGridKeyboard: {
+            enabled: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20114,6 +20118,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            grid_keyboard: components["schemas"]["UiGridKeyboard"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20125,6 +20130,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            grid_keyboard?: components["schemas"]["UiGridKeyboard"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
