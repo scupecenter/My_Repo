@@ -146,6 +146,10 @@ BEGIN
     GRANT EXECUTE ON FUNCTION mfa_admins_state(), admin_set_mfa_admins(boolean, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION mfa_admins_value() FROM pmis_app;
   END IF;
+  -- auth_mfa_required (owner pmis_identity_owner since 0143) reads the switch; the app role still cannot.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    GRANT EXECUTE ON FUNCTION mfa_admins_value() TO pmis_identity_owner;
+  END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
