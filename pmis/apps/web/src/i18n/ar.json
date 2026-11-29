@@ -907,6 +907,15 @@
     "new_version_note": "الحفظ ينشئ إصداراً جديداً"
   },
   "comment": {
+    "reply": "رد",
+    "reply_tip": "الرد على هذا التعليق (مستوى واحد من الردود)",
+    "reply_label": "ردك",
+    "about": "بخصوص: {{field}}",
+    "about_tip": "هذا التعليق يخص هذا الحقل من السجل",
+    "about_field": "بخصوص حقل",
+    "about_none": "السجل كله",
+    "cell_actual_date": "التاريخ الفعلي",
+    "cell_due_date": "تاريخ الاستحقاق",
     "react": "استلام",
     "react_ack": "استلمت",
     "resolve": "تعليم كمحلول",
@@ -1457,6 +1466,7 @@
     "section_sla_weights": "الأوزان",
     "section_registers_lists": "القوائم",
     "section_alerts_policy": "سياسة الإشعارات",
+    "section_alerts_threads": "سلاسل التعليقات",
     "section_alerts_push": "الإشعار الفوري",
     "section_alerts_mail": "أنواع البريد",
     "section_alerts_outbound": "الصادر",
@@ -3442,6 +3452,7 @@
     "t_no_holder_for_a_snag_level": "لا يوجد مسؤول عن مستوى ملاحظة",
     "t_no_holder_for_a_permit_draft": "لا يوجد مسؤول عن مسودة تصريح",
     "t_you_were_mentioned": "تمت الإشارة إليك",
+    "t_reply_to_your_comment": "ردّ على تعليقك",
     "t_a_task_is_ready_to_start": "مهمة جاهزة للبدء",
     "t_a_followed_site_changed": "تغيّر موقع تتابعه",
     "t_new_photo_on_a_followed_site": "صورة جديدة في موقع تتابعه",
@@ -7906,6 +7917,18 @@
     "sla_none": "بلا مهلة",
     "filtered": "المعروض فقط: {{label}}",
     "clear": "عرض الكل"
+  },
+  "threads": {
+    "title": "سلاسل التعليقات",
+    "note": "الردود تحت التعليق، والتعليقات على حقل واحد من السجل. لا يغيّر من يرى التعليقات أو يكتبها.",
+    "enabled": "السماح بالردود وبالتعليق على حقل",
+    "enabled_note": "عند الإيقاف تُرفض الردود الجديدة والتعليقات على الحقول. تبقى التعليقات الموجودة كما هي.",
+    "notify": "إبلاغ كاتب التعليق عند الرد عليه",
+    "notify_note": "فقط إذا كان يستطيع قراءة السجل.",
+    "updated": "آخر تعديل بواسطة {{name}} في {{when}}.",
+    "never": "لم يُعدَّل قط. الردود مفعّلة.",
+    "readonly": "يستطيع مدير النظام فقط تغيير هذا.",
+    "confirm": "حفظ إعدادات سلاسل التعليقات؟"
   },
   "tstd": {
     "empty": "لا يوجد ما يُعرض.",
