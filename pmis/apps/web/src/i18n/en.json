@@ -1138,6 +1138,9 @@
     "holds_levels": "Can hold levels",
     "no_levels": "No levels",
     "people": "People",
+    "meaning": "Meaning",
+    "meaning_label": "Show the meaning of each role on the Roles list",
+    "meaning_note": "A short description column beside the role code. Saved in this browser.",
     "active": "Active",
     "inactive": "Inactive",
     "saved": "Role saved.",
@@ -1441,7 +1444,8 @@
     "access_delegation": "Temporary hand-over of rights.",
     "access_matrix": "Who is responsible for which task and where.",
     "access_open": "Open",
-    "access_no": "You do not have access to this."
+    "access_no": "You do not have access to this.",
+    "section_data_health": "System health"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -3338,6 +3342,7 @@
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
     "p_weekly_summary": "Weekly summary, week of {{x}}",
+    "p_daily_digest": "Daily digest for {{x}}",
     "p_waits_approval": "{{x}} waits for your approval",
     "p_returned_note": "{{x}} was returned with a note",
     "p_nobody_level": "{{x}}: nobody can act on the {{y}} level.",
@@ -3476,6 +3481,16 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "activity": {
+      "title": "Activity per day",
+      "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
+      "deliveries": "Deliveries",
+      "approvals": "Approvals",
+      "issues": "Issues",
+      "empty": "No activity data you can see.",
+      "label": "Heat calendar of the activity per day"
+    },
+    "empty_no_sites": "No sites yet.",
     "charts": {
       "treemap_title": "Sites by region and status",
       "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
@@ -3741,6 +3756,18 @@
       "no_owner": "No owner",
       "chart": "Open issues per owner: {{list}}",
       "by_category": "Per category",
+      "by_trend": "Weekly trend",
+      "trend_hint": "Issues opened against issues closed in each week (Monday to Sunday), last 12 weeks. The line is how many were still open at the end of the week.",
+      "trend_opened": "Opened",
+      "trend_closed": "Closed",
+      "trend_open": "Open at week end",
+      "trend_empty": "No issues in this period.",
+      "trend_chart": "Weekly issues opened / closed: {{list}}",
+      "pareto_cum": "Cumulative share",
+      "pareto_count": "Issues",
+      "pareto_marker": "{{n}}%",
+      "pareto_vital": "The first {{k}} of {{total}} account for at least {{n}}% of the open issues.",
+      "pareto_hint": "Pareto: biggest first, the line is the running share of all open issues, the dashed marker is {{n}}%. The items left of it are the few that cause most of the issues.",
       "by_reason": "Per reason",
       "no_category": "No category",
       "no_reason": "No reason",
@@ -5641,6 +5668,7 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
+  "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
@@ -5735,6 +5763,12 @@
     "suggest": "Suggested: {{green}} / {{amber}}",
     "range": "Numbers from {{min}} to {{max}}.",
     "order": "Green must not be below amber."
+  },
+  "changeLog": {
+    "title": "Change log",
+    "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
+    "empty": "No change has been saved yet.",
+    "reason": "Reason"
   },
   "outbound": {
     "title": "Outbound notifications",
@@ -7491,6 +7525,31 @@
     "min": "Smallest",
     "max": "Largest"
   },
+  "labels": {
+    "button": "Labels",
+    "personal": "Your own coloured labels. Only you see them; they change nobody's access.",
+    "hide": "Hide",
+    "none": "No labels yet. Make one below.",
+    "new_name": "New label",
+    "colour": "Colour",
+    "add": "Add",
+    "exists": "You already have a label with this name.",
+    "page_title": "My labels",
+    "filter": "Show",
+    "all": "All labels, grouped",
+    "record_in": "Record in {{register}}",
+    "empty_label": "No records yet.",
+    "more": "Showing the first {{count}} of each kind.",
+    "c_red": "Red",
+    "c_orange": "Orange",
+    "c_amber": "Amber",
+    "c_green": "Green",
+    "c_teal": "Teal",
+    "c_blue": "Blue",
+    "c_purple": "Purple",
+    "c_pink": "Pink",
+    "c_grey": "Grey"
+  },
   "availability": {
     "title": "Away today",
     "away": "Away: {{kind}}",
@@ -7901,6 +7960,7 @@
     "defaults": "Columns of the owner sheet"
   },
   "lib": {
+    "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
     "forms_title": "Forms",
     "forms_sub": "Every approved document form. Pick a form and a site to see it filled, then download or print it.",
     "archive_title": "Archive",
@@ -8581,7 +8641,9 @@
     "replay": "Replay",
     "link_display": "Tables (Display) settings",
     "celebrate_label": "Celebrate when a site reaches On-Air",
-    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser."
+    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
+    "swipe_label": "Swipe on cards (phones and tablets)",
+    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
   },
   "celebrate": {
     "message": "Site {{code}} is On-Air"
@@ -8665,7 +8727,17 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
-    "copied": "Row copied"
+    "copied": "Row copied",
+    "copy_link": "Copy link",
+    "link_copied": "Link copied",
+    "copy_value": "Copy value",
+    "value_copied": "Value copied",
+    "act_edit": "Edit",
+    "act_assign": "Assign",
+    "act_status": "Change status",
+    "act_duplicate": "Duplicate",
+    "act_delete": "Delete",
+    "confirm_delete": "Confirm delete"
   },
   "records": {
     "pin": "Pin",
@@ -9348,5 +9420,45 @@
     "missing_docs": "Missing documents",
     "none": "\u2014",
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+  },
+  "health": {
+    "title": "System health",
+    "note": "A read-only overview for System Admins: the health answer, the mail queue, the last run of each job and the last deployment. Nothing is changed or sent here.",
+    "refresh": "Refresh",
+    "status": "Overall",
+    "s_ok": "OK",
+    "s_degraded": "Degraded",
+    "s_down": "Down",
+    "c_database": "Database",
+    "c_mail": "Mail",
+    "c_integrity": "Log integrity",
+    "c_jobs": "Jobs (24 hours)",
+    "v_ok": "OK",
+    "v_down": "Down",
+    "v_disabled": "Off",
+    "v_unverified": "Not verified",
+    "v_failing": "Failing",
+    "v_verified": "Verified",
+    "v_unknown": "Unknown",
+    "v_broken": "Broken",
+    "mail": "Mail queue",
+    "mail_counts": "Queued {{queued}}, retrying {{retrying}}, given up in 24 hours {{dead}}",
+    "mail_last": "Last mail sent {{when}}",
+    "mail_never": "No mail sent yet",
+    "deploy": "Last deployment",
+    "deploy_line": "Version {{version}}, {{when}}",
+    "alerts": "Open security alerts",
+    "alerts_open_one": "{{count}} open alert",
+    "alerts_open_other": "{{count}} open alerts",
+    "unavailable": "Not available",
+    "jobs": "Last run of each job",
+    "jobs_empty": "No job has run yet.",
+    "job": "Job",
+    "outcome": "Result",
+    "started": "Started",
+    "o_ok": "OK",
+    "o_failed": "Failed",
+    "o_running": "Running",
+    "o_skipped": "Skipped"
   }
 }
