@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { EntityRelated } from './EntityRelated';
-import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
+import { Check, Clock, Copy, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from './TaskTiming';
 import { FieldHistory } from './logs/FieldHistory';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
+import { TaskCopyToSite } from './TaskCopyToSite';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
@@ -63,6 +64,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const toast = useToast();
   const op = useTaskOp(task.site_id), date = useDatePatch(task.site_id);
   const [tab, setTab] = useState('data');
+  const [copying, setCopying] = useState(false);
   const act = (a: string) => task.allowed_actions.find((x) => x.action === a);
   // F5: a drop on Rejected opens the existing reject dialog (its note is mandatory); a drop on another column focuses its button
   const [rejecting, setRejecting] = useState(intent === 'reject' && !!act('reject'));
@@ -112,6 +114,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <Dialog.Title className="font-bold"><span className="mono">{task.site_code}</span> · {task.task_code} {name}</Dialog.Title>
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute"><span className="chip bg-card2" data-testid="drawer-state">{t(`taskState.${task.state}`)}</span>{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : task.admin_override ? <OverrideBadge taskId={task.id} admin /> : null}{t('drawer.level', { level: task.current_level ?? 1, total: task.levels_required ?? 3 })}</Dialog.Description>
         </div>
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid="drawer-copy-to-site" onClick={() => setCopying(true)}><Copy size={12} />{t('taskCopy.action')}</button>
         <Link className="btn px-2 py-1 text-xs" data-testid="drawer-open-site" to={`/sites/${task.site_id}`}><ExternalLink size={12} />{t('drawer.open_site')}</Link>
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="drawer-close"><X size={16} /></button></Dialog.Close>
       </header>
@@ -200,6 +203,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           {approve && <button className="btn btn-primary ms-auto" ref={intended === 'approve' ? intentBtn : undefined} data-testid="drawer-approve" disabled={op.isPending} onClick={() => run('approve')}><Check size={16} />{t('approvals.approve')}</button>}
         </div>
       </footer>
+      {copying && <TaskCopyToSite task={task} open onClose={() => setCopying(false)} />}
       <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: task.site_code })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </div>
   );
