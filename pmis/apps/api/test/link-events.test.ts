@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** LH-17 (migration 1191): the link sync is a diff, and each link added or removed writes one audit row per end (record_link_added / record_link_removed). */
+/** LH-17 (migration 1084): the link sync is a diff, and each link added or removed writes one audit row per end (record_link_added / record_link_removed). */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
@@ -48,6 +48,16 @@ describe('link events', () => {
       const n0 = await count();
       await db.query(`DELETE FROM record_links WHERE link_type = $1 AND from_id = $2 AND to_id = $3 AND source_ref = $4`, [x.link_type, x.from_id, x.to_id, x.source_ref]);
       expect((await count()) - n0).toBe(2);
+      // security: every register-record end carries the module key of ITS register (so scoped readers filter on the right module), and the routing keys
+      // `register` and `entity_id` are not shown as field changes
+      const mk = await db.query(
+        `SELECT count(*)::int AS bad FROM audit_log a
+          WHERE a.action = 'record_link_removed' AND a.entity_type = 'register_record' AND a.at >= now() - interval '1 minute'
+            AND a.module_key IS DISTINCT FROM (SELECT d.module_key FROM register_definitions d WHERE d.register_key = a.before ->> 'register')`,
+      );
+      expect(mk.rows[0].bad).toBe(0);
+      const noise = await db.query(`SELECT count(*)::int AS n FROM audit_field_changes WHERE action = 'record_link_removed' AND field IN ('register', 'entity_id') AND at >= now() - interval '1 minute'`);
+      expect(noise.rows[0].n).toBe(0);
     } finally {
       await db.query('ROLLBACK');
     }

@@ -1,4 +1,4 @@
--- 1191 (LH-17, R3-32): link events in History. Each link added or removed is one audit row for EACH end of the link, in the audit mechanism that already feeds
+-- 1084 (LH-17, R3-32): link events in History. Each link added or removed is one audit row for EACH end of the link, in the audit mechanism that already feeds
 -- the History tab (audit_log -> audit_field_changes). Additive. Stacked on 0922 (record_links, record_links_sync). No permission, RLS or grant change on an existing table.
 --   * record_links_wanted(register, entity): the links the register fields say should exist (the select the sync already used, now a function).
 --   * record_links_sync() becomes a diff: it deletes only the rows no longer wanted and inserts only the new ones, so an unchanged link is never touched.
@@ -37,6 +37,7 @@ CREATE OR REPLACE FUNCTION record_link_audit() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   r public.record_links%ROWTYPE; act text; tname text; side int; k text; i uuid; ok text; oth_id uuid; lbl text; s uuid; txt text;
+  rid uuid; rk text; eid text; extra jsonb;
 BEGIN
   IF public.app_is_seeding() OR public.app_actor() IS NULL THEN RETURN NULL; END IF;
   IF TG_OP = 'INSERT' THEN r := NEW; act := 'record_link_added'; ELSE r := OLD; act := 'record_link_removed'; END IF;
@@ -47,13 +48,26 @@ BEGIN
     SELECT e.label INTO lbl FROM public.entity_ref(ok, oth_id) e;
     SELECT e.site_id INTO s FROM public.entity_ref(k, i) e;
     txt := coalesce(lbl, ok) || ' (' || coalesce(tname, r.link_type) || ', ' || CASE side WHEN 1 THEN 'outgoing' ELSE 'incoming' END || ')';
-    PERFORM public.log_audit_write(act, k, i::text,
-      CASE WHEN TG_OP = 'DELETE' THEN jsonb_build_object('link', txt) END,
-      CASE WHEN TG_OP = 'INSERT' THEN jsonb_build_object('link', txt) END,
+    -- The module key of the row (what the scoped History and Audit Log readers filter on) is derived by audit_log_fill from the entity of THIS end, never from the
+    -- other end: a reader needs the right on the module of the record whose History shows the event. A register record is written under its current version row
+    -- (the key the register audit rows use) with `register` and `entity_id` in the payload so the module and the History key resolve; any other kind uses
+    -- the entity-to-module map of the setting logs.audit.entity_modules, and a kind with no module stays visible to full readers only.
+    eid := i::text; extra := '{}'::jsonb;
+    IF k = 'register_record' THEN
+      SELECT x.id, x.register_key INTO rid, rk FROM public.register_records x WHERE x.entity_id = i ORDER BY x.is_current DESC, x.version_no DESC LIMIT 1;
+      IF rid IS NOT NULL THEN eid := rid::text; extra := jsonb_build_object('register', rk, 'entity_id', i); END IF;
+    END IF;
+    PERFORM public.log_audit_write(act, k, eid,
+      CASE WHEN TG_OP = 'DELETE' THEN jsonb_build_object('link', txt) || extra END,
+      CASE WHEN TG_OP = 'INSERT' THEN jsonb_build_object('link', txt) || extra END,
       NULL, s, NULL);
   END LOOP;
   RETURN NULL;
 END $$;
+-- `register` and `entity_id` only route the row (module, History key): they are never shown as field changes. Additive: appended to the ignore list once.
+UPDATE settings SET value = value || (SELECT coalesce(jsonb_agg(k), '[]'::jsonb) FROM unnest(ARRAY['register', 'entity_id']) k WHERE NOT value ? k), updated_at = now()
+ WHERE key = 'logs.field_changes.ignore_keys' AND jsonb_typeof(value) = 'array';
+
 DROP TRIGGER IF EXISTS z_record_link_audit ON record_links;
 CREATE TRIGGER z_record_link_audit AFTER INSERT OR DELETE ON record_links
   FOR EACH ROW EXECUTE FUNCTION record_link_audit();
