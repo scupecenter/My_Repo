@@ -43,7 +43,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   const showForecast = forecast !== null && last !== undefined && last.actual < 100 && forecast > last.date;
   const dates = useMemo(() => (showForecast ? [...series.map((x) => x.date), forecast] : series.map((x) => x.date)), [series, showForecast, forecast]);
   const lastSnap = (snaps?.items ?? []).filter((s) => s.scope !== "region").sort((a, b) => (a.taken_on < b.taken_on ? 1 : -1))[0];
-  const fmtDate = (iso: string | null) =>
+  const fmtD = (iso: string | null) =>
     iso === null ? "–" : fmtDate(iso, i18n.language);
 
   const build = useMemo(
@@ -143,7 +143,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
               </b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-forecast">
-              {t("dash.scurve.forecast")} <b className="tnum">{fmtDate(forecast)}</b>
+              {t("dash.scurve.forecast")} <b className="tnum">{fmtD(forecast)}</b>
             </span>
           </div>
           <EChart

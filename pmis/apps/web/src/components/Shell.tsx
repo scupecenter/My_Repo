@@ -39,7 +39,6 @@ import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
-import { useUiFeatures } from '@/api/uiFeatures';
 import { setFormatPolicy } from '@/lib/format';
 import { useToast } from './Toast';
 
