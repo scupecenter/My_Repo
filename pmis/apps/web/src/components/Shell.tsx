@@ -10,6 +10,8 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -37,6 +39,7 @@ import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useToast } from './Toast';
 
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
@@ -61,6 +64,7 @@ function RouteAnnouncer() {
 function ShellFrame() {
   const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
+  const toast = useToast();
   const me = useMe(true);
   const notes = useNotifications(true);
   const session = useSession();
@@ -97,6 +101,9 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
+  // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
+  const recentMax = useUiFeatures().records?.recent_max;
+  useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
   // 0241: the appearance profile follows the signed-in user (own choices, else the organization defaults)
   const userAppearance = me.data?.user.appearance;
   // 0243: the workspace logo of the identity replaces the built-in badge; nothing changes without an enabled logo.
@@ -159,7 +166,7 @@ function ShellFrame() {
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
   const savePref = (p: { locale?: 'en' | 'ar'; theme?: 'light' | 'dark' }) => {
     qc.setQueryData<typeof me.data>(['me'], (d) => (d ? { ...d, user: { ...d.user, ...p } } : d));
-    void api.patch('/me/preferences', { body: p }).catch(() => {});
+    void api.patch('/me/preferences', { body: p }).catch(() => toast(t('common.pref_save_failed'), 'err'));
   };
 
   const resize = (w: number) => { setWidth(w); storePref(WIDTH_KEY, w); };
