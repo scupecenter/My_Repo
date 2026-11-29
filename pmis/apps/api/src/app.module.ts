@@ -37,6 +37,8 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { LabelsController } from './labels/labels.controller';
+import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
 import { SavedViewsController } from './views/saved-views.controller';
@@ -105,6 +107,8 @@ import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controll
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { ChangeLogController } from './dashboard/change-log.controller';
+import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
@@ -113,6 +117,7 @@ import { ForecastWindowController } from './dashboard/forecast-window.controller
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
+import { DashboardActivityService } from './dashboard/dashboard-activity.service';
 import { SiteMapService } from './dashboard/site-map.service';
 import { DashboardExtrasService } from './dashboard/dashboard-extras.service';
 import { DashboardOpsController } from './dashboard/dashboard-ops.controller';
@@ -289,6 +294,7 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       SnapshotWeekdayController, // 0.15.430 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
@@ -304,6 +310,7 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       CompanyRecordsController,
       PresenceController,
       SavedViewsController,
+      LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
@@ -324,8 +331,8 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
-DashboardService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService,
-DashboardService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, OpsLimitsService,
+DashboardService, DashboardActivityService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService,
+DashboardService, DashboardActivityService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, OpsLimitsService,
       PartialCreditService, // 0.15.269 progress standards
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
@@ -334,6 +341,7 @@ DashboardService, DashboardSettingsService, DashboardUserWidgetsService, GoalsSe
       SnapshotWeekdayService, // 0.15.430 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
@@ -349,6 +357,7 @@ DashboardService, DashboardSettingsService, DashboardUserWidgetsService, GoalsSe
       CompanyRecordsService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
+      LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34

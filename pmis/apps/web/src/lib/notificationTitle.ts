@@ -81,6 +81,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
+  [/^Daily digest for (.+)$/, 'p_daily_digest'],
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
