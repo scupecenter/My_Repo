@@ -16,3 +16,6 @@ No separate data set, no change to mail or notifications, no change to any permi
 
 ## Tests
 Web (TrainingMode.test.tsx), API (training-mode.test.ts), Playwright training-mode.spec.ts (EN, AR, 390px phone).
+
+## Follow-up (no migration)
+The owner confirmed banner only, no separate database. The banner is now a bold full-width strip that says this is the live system and what is saved is real. A Training pill stays in the sticky top bar. A System Admin sees a link to the existing switch (Settings > Data > Training mode), which is the show/hide toggle. Default text is replaced; custom EN/AR text still wins. Tests: TrainingMode.test.tsx, training-mode.spec.ts.

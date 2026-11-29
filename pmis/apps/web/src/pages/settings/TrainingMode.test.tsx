@@ -37,6 +37,21 @@ describe('Training mode', () => {
     await api.put('/settings/training-mode', { version: now.version, body: { on: false, text_en: '', text_ar: '', reason: 'Owner request 2026-11-29' } });
   });
 
+  it('with no custom text the banner says it is the live system; the pill stays in the top bar and an admin gets the link that switches it off', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const before = await api.get<TrainingMode>('/settings/training-mode');
+    await api.put('/settings/training-mode', { version: before.version, body: { on: true, text_en: '', text_ar: '', reason: 'Owner request 2026-11-29' } });
+    renderApp(<App />, { route: '/dashboard' });
+    const banner = await screen.findByTestId('training-banner');
+    expect(banner).toHaveTextContent('live system');
+    expect(banner).toHaveTextContent('real data');
+    expect(screen.getByTestId('training-pill')).toBeInTheDocument();
+    expect(screen.getByTestId('training-banner-off')).toHaveAttribute('href', '/admin/settings/data/training');
+    const now = await api.get<TrainingMode>('/settings/training-mode');
+    await api.put('/settings/training-mode', { version: now.version, body: { on: false, text_en: '', text_ar: '', reason: 'Owner request 2026-11-29' } });
+  });
+
   it('is listed under the Data tab for a System Admin', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data' });
