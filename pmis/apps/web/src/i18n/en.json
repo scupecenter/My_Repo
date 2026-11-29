@@ -9032,6 +9032,10 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "my_day_title": "\"My day\" strip",
+    "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
+    "my_day_enabled": "Show the strip",
+    "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
@@ -10011,5 +10015,12 @@
     "on_hold": "On hold",
     "not_started": "Not started",
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
-  }
+  },
+  "myDay": {
+    "title": "My day",
+    "late": "Late",
+    "due_today": "Due today",
+    "awaiting": "Awaiting my approval",
+    "followed": "Followed sites changed ({{count}}d)"
+}
 }
