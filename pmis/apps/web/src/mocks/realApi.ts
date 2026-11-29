@@ -399,6 +399,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/presence/editing'],
   ['post', '/presence/editing/stop'],
   ['get', '/presence/editing'],
+  // Contract 0.15.585 (0717): per-user dashboard widgets (own card order, hidden cards, layout templates).
+  ['get', '/me/dashboard-layout'],
+  ['put', '/me/dashboard-layout/:tab'],
+  ['delete', '/me/dashboard-layout/:tab'],
+  ['get', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates/:id/apply'],
+  ['delete', '/me/dashboard-templates/:id'],
   // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
@@ -464,6 +472,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/login-page/public'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
+  // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
+  ['get', '/photo-slots/daily-plan'],
+  ['post', '/photo-slots/daily-plan/files'],
+  ['delete', '/photo-slots/daily-plan/:id/files/:fid'],
+  ['get', '/photo-slots/status-update'],
+  ['post', '/photo-slots/status-update/files'],
+  ['delete', '/photo-slots/status-update/:id/files/:fid'],
   // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
