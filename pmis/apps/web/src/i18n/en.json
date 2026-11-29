@@ -131,6 +131,8 @@
     "aging_days": "Invoice aging bounds (days)"
   },
   "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
     "title": "Data hub settings",
     "widgets_title": "Landing page widgets",
     "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
@@ -1605,6 +1607,11 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "reminder_title": "Tentative holiday reminder",
+    "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
+    "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
+    "reminder_edit": "Change the reminder",
+    "reminder_days": "Days before the holiday",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a date, name or kind to edit it. Each change is saved and audited with this reason.",
     "inline_need_reason": "Write the reason first (3+ characters).",
@@ -9082,6 +9089,14 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "behaviour_title": "Refresh and display",
+    "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
+    "poll_menu_seconds": "Menu counts and threads (seconds)",
+    "poll_presence_seconds": "Who is online (seconds)",
+    "poll_data_hub_seconds": "Data hub badge (seconds)",
+    "records_recent_max": "Recent records remembered per screen",
+    "charts_tones": "Chart and timeline colours",
+    "charts_tone_n": "Colour {{n}}",
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",

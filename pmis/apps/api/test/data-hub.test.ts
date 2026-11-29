@@ -38,7 +38,7 @@ describe('Data hub', () => {
     expect(codes(bad).length).toBeGreaterThan(0);
     const ok = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'Hide template changes' }, tag);
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.data_hub).toEqual(HUB);
+    expect(ok.body.sections.data_hub).toEqual({ ...HUB, change_days: 45 });
     expect((await plain.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
   });
 
