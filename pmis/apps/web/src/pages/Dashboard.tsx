@@ -276,13 +276,13 @@ function F13Panel({
   const dec = ex.decisions;
   return (
     <div
-      className="grid gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
       <Card
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
         aside={
           rm.available && (
             <Link
@@ -299,8 +299,9 @@ function F13Panel({
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
+            <div className="overflow-x-auto">
             <table
-              className="w-full table-fixed text-center text-sm"
+              className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
               <thead>
@@ -339,6 +340,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
                 <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
