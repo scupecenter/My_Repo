@@ -448,6 +448,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
   // the paths above.
   ['get', '/dashboard/site-map'],
+  // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
+  ['get', '/dashboard/activity-calendar'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -697,6 +699,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
+  ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
