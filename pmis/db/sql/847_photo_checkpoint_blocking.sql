@@ -5,7 +5,7 @@
 --   "documents missing" refusal, its message and the historical-load waiver apply unchanged. Off for every existing type, so nothing changes until an admin turns it on.
 --   No table, no permission change. The stored text of wf_missing_slots(uuid) and hw_missing_codes(uuid) is patched IN PLACE and idempotently (never rebuilt from
 --   an old base). One new internal read-only function, doc_photo_block_unmet(uuid).
--- Mirror: db/sql/846_photo_checkpoint_blocking.sql (kept byte-identical).
+-- Mirror: db/sql/847_photo_checkpoint_blocking.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
