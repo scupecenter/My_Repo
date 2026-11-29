@@ -1,8 +1,10 @@
 # Relations map (data links between registers and tables)
 
-Status: reference, generated from the database on 2026-11-26 (all migrations up to 0172 applied locally, read together with 0173 and 0180 and the code). It changes nothing.
+Status: reference. The tables and the foreign-key appendix were generated from the database on 2026-11-26 (all migrations up to 0172 applied locally; main now holds 300 migration folders, the highest 0713, so links added since then are in `CHANGELOG.md` and in the register link catalogue in Settings, and the appendix count below is the 2026-11-26 count), read together with 0173 and 0180 and the code). It changes nothing.
 Where a link is missing or typed by hand, section 4 lists it as a proposal (the owner principle: registers feed each other, settings are editable, a value is typed once).
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
+
+2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
 
 ## 1. Two kinds of link
 
@@ -46,6 +48,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | From | To | Kind | Field | Typed or derived |
 |---|---|---|---|---|
 | HLC record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
+| Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
@@ -61,6 +64,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Data quality report (Settings > Data > Quality) | Sites, tasks, document slots, the orphan report of 4.5 | read-only report, setting `data_quality.report` (0476) | five closed checks | writes nothing; the regions of the person; names what is wrong, never a value |
 | Invoices | Procurement record | register link | `procurement_record_id` | checked in entry (0407); picker `invoices/order-options`; listed in `record_related` |
 | Invoices | Contractor company | register link | `supplier_party_id` | optional, checked against active `external_parties` (0407); fills `supplier` when empty; picker `invoices/supplier-options` |
+| Dashboard comparison card (regions and contractors, item 10) | Dashboard regions, contractor scorecard | read only, computed from the sections already loaded | `ops_compare` card code in the dashboard catalogue (0810) | follows the dashboard view and the contractors view; no setting of its own |
+| Invoice ages in the financial summary | Invoices register (`invoice_date`, `due_date`, state) | read only, derived | none (no migration) | same readers as the financial summary |
 | Invoices | Procurement record | register link | `procurement_record_id` | checked in entry (0407); PR No. and PO / WO No. read from the order (`order_pr_no`, `order_po_wo_no`, 0430); required when Settings > Register rules says so (`order_required`); picker `invoices/order-options`; listed in `record_related` |
 | Invoices | Contractor company | register link | `supplier_party_id` | optional, checked against active `external_parties` (0407); fills `supplier` when empty; required when Settings > Register rules says so (`supplier_required`, 0430); picker `invoices/supplier-options` |
 | HLC record | Procurement record | register link, listed in `record_related` (0407) | `procurement_record_id` (id of the Procurement version row) | derived |

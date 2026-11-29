@@ -3030,6 +3030,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/photo-slots/daily-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photos of the Daily Plan (0.15.535)
+         * @description Photo slots of the Daily Plan, one per site. `enabled` is false when the document type PHOTO_DAILY_PLAN is switched off in Settings > Documents (the field is then hidden). `can_upload` follows the write rules of the screen. Reads follow the region visibility of the screen.
+         */
+        get: operations["listDailyPlanPhotos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-slots/daily-plan/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a photo to a site of the Daily Plan (0.15.535)
+         * @description Multipart. `region_id`, `date` and `site_id` (a site of the plan; an auto row is stored on first use, the plan version is not changed). Allowed to the L1 holders of the region (or a System Admin) on an unlocked day.
+         *     Same upload checks as every document (size, magic bytes, formats, number of files, virus scan, EXIF date). The photo appears in the Media gallery by itself. The audit row is `daily_plan.document_uploaded`.
+         */
+        post: operations["uploadDailyPlanPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-slots/daily-plan/{slot_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a photo of the Daily Plan (0.15.535)
+         * @description The photo is hidden, never deleted (`is_current` false); it stays on record and in the audit log. Same right as adding one.
+         */
+        delete: operations["withdrawDailyPlanPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-slots/status-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photos of the Status Update (0.15.535)
+         * @description Photo slots of the Status Update, one per site. `enabled` is false when the document type PHOTO_STATUS_UPDATE is switched off in Settings > Documents (the field is then hidden). `can_upload` follows the write rules of the screen. Reads follow the region visibility of the screen.
+         */
+        get: operations["listStatusUpdatePhotos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-slots/status-update/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a photo to a site of the Status Update (0.15.535)
+         * @description Multipart. `update_id` and `site_id` (a site of the region of the update, 404 otherwise). Allowed to the author of the update inside its week.
+         *     Same upload checks as every document (size, magic bytes, formats, number of files, virus scan, EXIF date). The photo appears in the Media gallery by itself. The audit row is `status_update.document_uploaded`.
+         */
+        post: operations["uploadStatusUpdatePhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-slots/status-update/{slot_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a photo of the Status Update (0.15.535)
+         * @description The photo is hidden, never deleted (`is_current` false); it stays on record and in the audit log. Same right as adding one.
+         */
+        delete: operations["withdrawStatusUpdatePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/slots/suggest": {
         parameters: {
             query?: never;
@@ -4740,6 +4862,46 @@ export interface paths {
         get: operations["listSettings"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate site into the site that stays (read only)
+         * @description 0.15.823 (migration 0823, extra item 6). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, and the conflicts (`same_site`, `different_region`, `different_workflow`, `keep_hidden`, `duplicate_already_hidden`, `both_have_row`, `candidate_no_collision`, `choice_needed`, `unknown_site`).
+         */
+        get: operations["getSiteMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate site into the site that stays (reason, audited)
+         * @description 0.15.823. System Admin. Moves the records of the duplicate to the site that stays in one transaction, hides the duplicate (`merged_into_site_id`), and writes the counts to the audit log (`site_merge`). Tasks, document slots and baseline entries move too; where both sites hold the same task or milestone the default winner is the row with progress and, when both have progress, the admin picks per row (`resolutions`). The losing row is never deleted (it stays on, or is swapped to, the hidden duplicate). The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+         */
+        post: operations["mergeSites"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13425,6 +13587,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/dashboard-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own dashboard card layouts (0.15.585)
+         * @description 0.15.585 (migration 0717). The tabs the caller customised, each with the card order, the hidden cards and the version to send back on save. A tab that is absent follows the global layout of `GET /settings/dashboard`.
+         */
+        get: operations["getMyDashboardLayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-layout/{tab}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Arrange and hide the cards of one dashboard tab for the caller (0.15.585)
+         * @description 0.15.585 (migration 0717). Stores the caller's own order and hidden cards of the tab. `version` is the version read with the layout (0 when the tab was not customised yet); a stale version answers 412 `precondition_failed`. Unknown card code or a card listed twice answers 422 `validation_failed`. Personal: no audit row, no change for any other user.
+         */
+        put: operations["saveMyDashboardLayout"];
+        post?: never;
+        /**
+         * Back to the global layout of one tab (0.15.585)
+         * @description 0.15.585 (migration 0717). Removes the caller's own layout of the tab; the tab follows the global layout of Settings > Dashboard again. No error when there was none.
+         */
+        delete: operations["resetMyDashboardLayout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's dashboard layout templates (0.15.585)
+         * @description 0.15.585 (migration 0717). Named sets of the three tab layouts, oldest first.
+         */
+        get: operations["getMyDashboardTemplates"];
+        put?: never;
+        /**
+         * Save the caller's layouts as a named template (0.15.585)
+         * @description 0.15.585 (migration 0717). A name the caller already uses is replaced. At most 20 templates (422 `validation_failed`, `/name` `too_many`). A tab the template omits keeps the global layout when the template is applied.
+         */
+        post: operations["saveMyDashboardTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a template to the caller's dashboard (0.15.585)
+         * @description 0.15.585 (migration 0717). Each tab the template holds replaces the caller's layout of that tab; a card the catalogue no longer has is dropped. A template of another user answers 404.
+         */
+        post: operations["applyMyDashboardTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a dashboard template of the caller (0.15.585)
+         * @description 0.15.585 (migration 0717). Idempotent; a template of another user is never touched.
+         */
+        delete: operations["deleteMyDashboardTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/saved-views/{view_id}/pin": {
         parameters: {
             query?: never;
@@ -13469,6 +13741,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SiteMergeSite: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+            region_id: number;
+        };
+        SiteMergeCount: {
+            table: string;
+            rows: number;
+        };
+        SiteMergeChoice: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            /** @enum {string} */
+            choice: "keep" | "duplicate" | "progress" | "newest";
+        };
+        SiteMergeClash: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            label: string;
+            /** Format: uuid */
+            keep_row?: string;
+            /** Format: uuid */
+            duplicate_row?: string;
+            keep_state: string;
+            duplicate_state: string;
+            keep_progress: boolean;
+            duplicate_progress: boolean;
+            /** @enum {string} */
+            method: "keep" | "duplicate" | "progress" | "newest";
+            /** @enum {string|null} */
+            winner?: "keep" | "duplicate" | null;
+            needs_choice: boolean;
+        };
+        SiteMergePreview: {
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            ok: boolean;
+            keep?: components["schemas"]["SiteMergeSite"];
+            duplicate?: components["schemas"]["SiteMergeSite"];
+            moves?: components["schemas"]["SiteMergeCount"][];
+            stays?: components["schemas"]["SiteMergeCount"][];
+            conflicts: {
+                code: string;
+                table?: string;
+                rows?: number;
+            }[];
+        };
+        SiteMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["SiteMergeSite"];
+            duplicate: components["schemas"]["SiteMergeSite"];
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            moved: components["schemas"]["SiteMergeCount"][];
+            stays: components["schemas"]["SiteMergeCount"][];
+        };
         RecordTemplateValue: string | number | boolean | string[] | null;
         RecordTemplate: {
             /** Format: uuid */
@@ -15924,6 +16254,15 @@ export interface components {
                 };
             };
             version: number;
+        };
+        /** @description The photo field of the Daily Plan or of Status Updates (0.15.535). One slot per site; the slot carries the files. */
+        ScreenPhotos: {
+            enabled: boolean;
+            can_upload: boolean;
+            items: (components["schemas"]["DocumentSlot"] & {
+                /** Format: uuid */
+                site_id: string;
+            })[];
         };
         DocumentSlot: {
             /** Format: uuid */
@@ -20784,6 +21123,16 @@ export interface components {
             page_size: number;
             /** @description Size cap of an export of a selection (0.15.532). */
             export_max_mb: number;
+            /** @description On: followers of a site are told of a new photo (0.15.534). */
+            notify_new_photo: boolean;
+            /** @description On: the record owner and the Team Leads are told of photo slots below their minimum (0.15.534). */
+            notify_min_photos: boolean;
+            /** @description On: the person who asked is told when a media export is ready (0.15.534). */
+            notify_export_ready: boolean;
+            /** @description Hours after which a photo slot below its minimum counts as late (0.15.534). */
+            min_photos_after_hours: number;
+            /** @description Days before the same site is told again (0.15.534). */
+            min_photos_repeat_days: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
             /** Format: date-time */
             updated_at?: string | null;
@@ -20804,6 +21153,11 @@ export interface components {
             show_withdrawn: boolean;
             page_size: number;
             export_max_mb?: number;
+            notify_new_photo?: boolean;
+            notify_min_photos?: boolean;
+            notify_export_ready?: boolean;
+            min_photos_after_hours?: number;
+            min_photos_repeat_days?: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
         };
         MediaExportInput: {
@@ -21458,6 +21812,14 @@ export interface components {
                 open_disbursed: number;
             } | null;
             open_aging: components["schemas"]["DashboardOpsAging"] | null;
+            /** @description 0.15.540: ages of the open invoices (state not Paid or Cancelled) from the invoices register; null when it has no approved records. */
+            invoices: {
+                /** @description Invoices not yet Paid or Cancelled. */
+                open: number;
+                /** @description Open invoices whose due date is before today. */
+                overdue: number;
+                aging: components["schemas"]["DashboardOpsAging"];
+            } | null;
             achievement: {
                 /** @description Assignments (procurement records) that have an advance. */
                 assignments: number;
@@ -24013,6 +24375,59 @@ export interface components {
             };
             position: number;
         };
+        /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
+        UserDashboardTab: {
+            /** @description The shown cards, in display order. */
+            order: string[];
+            /** @description The hidden cards. */
+            hidden: string[];
+            version: number;
+        };
+        /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
+        UserDashboardLayouts: {
+            tabs: {
+                pmo?: components["schemas"]["UserDashboardTab"];
+                cw?: components["schemas"]["UserDashboardTab"];
+                te?: components["schemas"]["UserDashboardTab"];
+            };
+        };
+        /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
+        UserDashboardLayoutSave: {
+            order: string[];
+            hidden: string[];
+            /** @description The version read with the layout; 0 for a tab not customised yet. */
+            version: number;
+        };
+        UserDashboardLayoutSaved: {
+            /** @enum {string} */
+            tab: "pmo" | "cw" | "te";
+            order: string[];
+            hidden: string[];
+            version: number;
+        };
+        UserDashboardTemplateTab: {
+            order: string[];
+            hidden: string[];
+        };
+        /** @description 0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied. */
+        UserDashboardTemplateLayouts: {
+            pmo?: components["schemas"]["UserDashboardTemplateTab"];
+            cw?: components["schemas"]["UserDashboardTemplateTab"];
+            te?: components["schemas"]["UserDashboardTemplateTab"];
+        };
+        /** @description 0.15.585: POST /me/dashboard-templates body. */
+        UserDashboardTemplateSave: {
+            name: string;
+            layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+        };
+        UserDashboardTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+            /** Format: date-time */
+            created_at: string;
+        };
         SavedView: {
             /** Format: uuid */
             id: string;
@@ -24765,6 +25180,17 @@ export interface components {
             can_decide?: boolean;
             /** @description 0.12.7: may propose (L1 too). */
             can_propose?: boolean;
+            /** @description 0.15.782 (A6): a suggested delay period, computed on read, never stored or written by itself. Present for a caller who may propose, while the task is running and its planned date has passed or its SLA colour is red, and no proposed or approved period covers today. `from_date` is the day after the planned date (or after the last counting period), `to_date` is today, `party` is guessed from the task group (C1, C2: gecol; C3, C4: hlc; otherwise null). */
+            suggestion?: {
+                /** Format: date */
+                from_date: string;
+                /** Format: date */
+                to_date: string;
+                /** @enum {string|null} */
+                party: "gecol" | "hlc" | null;
+                /** @enum {string} */
+                basis: "planned_date" | "sla" | "planned_date_and_sla";
+            } | null;
             /**
              * Format: uuid
              * @description 0.12.7: the caller, so a screen can hide the decision of their own proposal.
@@ -24943,6 +25369,8 @@ export interface components {
             manual_items_planned?: number;
             /** @description 0.12.7 (Q175): null for the project-wide figure. */
             central_line?: components["schemas"]["CentralLine"] | null;
+            /** @description 0.15.824 (B9): whether the per-site complexity coefficients (setting `dashboard.site_complexity_weighting`) are applied to the cross-site figures. */
+            site_complexity_weighting?: boolean;
             activities: components["schemas"]["DashboardProjectStatusActivity"][];
         };
         /** @description The Final Closure KPI, apart from Project Status. Ages are in working days from the end of the DLP; a site whose DLP has not ended counts in `not_due`. */
@@ -30648,6 +31076,188 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    listDailyPlanPhotos: {
+        parameters: {
+            query: {
+                region_id: number;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPhotos"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadDailyPlanPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                    /** Format: uuid */
+                    site_id: string;
+                    region_id: number;
+                    /** Format: date */
+                    date: string;
+                    /** Format: uuid */
+                    replaces_file_group_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawDailyPlanPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The slot after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSlot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listStatusUpdatePhotos: {
+        parameters: {
+            query: {
+                update_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPhotos"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadStatusUpdatePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                    /** Format: uuid */
+                    site_id: string;
+                    /** Format: uuid */
+                    update_id: string;
+                    /** Format: uuid */
+                    replaces_file_group_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawStatusUpdatePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The slot after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSlot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     suggestSlotTypes: {
         parameters: {
             query?: never;
@@ -33751,6 +34361,68 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSiteMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+                /** @description JSON array of {table, key, choice} for the rows both sites have (choice keep, duplicate, progress, newest). */
+                resolutions?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    keep: string;
+                    /** Format: uuid */
+                    duplicate: string;
+                    reason: string;
+                    resolutions?: components["schemas"]["SiteMergeChoice"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
@@ -49498,6 +50170,198 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyDashboardLayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's layouts per tab. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayouts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMyDashboardLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDashboardLayoutSave"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayoutSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetMyDashboardLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        tab: "pmo" | "cw" | "te";
+                        /** @enum {boolean} */
+                        reset: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserDashboardTemplate"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDashboardTemplateSave"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's layouts after the template was applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayouts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     pinSavedViewHome: {
