@@ -7,7 +7,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, cred, db, identity, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -22,7 +22,7 @@ const B = API_BASE;
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
-const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true }, version: 0 } as TableDisplaySetting);
+const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
@@ -44,6 +44,19 @@ const ALERT_RULES: AlertRuleRow[] = [
   },
 ];
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
+let scoreAdj: { points: number; reason: string } | null = null;
+const scoreOf = () => {
+  const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
+  const used = Object.entries(values).filter(([, x]) => x !== null);
+  const sum = used.reduce((a, [k]) => a + (scoreCfg.weights[k] ?? 0), 0);
+  const base = Math.round(used.reduce((a, [k, x]) => a + (x as number) * (scoreCfg.weights[k] ?? 0), 0) / sum);
+  return {
+    party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', total: Math.max(0, Math.min(100, base + (scoreAdj?.points ?? 0))), base, manual: !!scoreAdj, adjustment: scoreAdj,
+    factors: Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 })),
+    flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
+  };
+};
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
     snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
@@ -109,6 +122,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
+let reminderDays = 14;
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -328,8 +342,8 @@ const finReaders: { enabled: boolean; role_codes: string[]; version: number; upd
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
-const CARD_FIELDS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar'] as const;
-const loginPageView = () => ({ ...loginPage(), server_version: '0.15.97', can_edit: isAdmin() });
+const CARD_FIELDS = CARD_KEYS;
+const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.97', can_edit: isAdmin() });
 const NL = () => (C().navLayout ??= initCfg().navLayout);
 const navView = () => {
   const c = NL();
@@ -513,9 +527,9 @@ const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
-type ObDest = { id: string; kind: 'webhook' | 'email'; label: string; target: string; has_secret: boolean; events: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type ObDest = { id: string; kind: 'webhook' | 'email'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
-const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch'], destinations: obState.destinations });
+const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
@@ -665,21 +679,21 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/integrations/outbound/destinations`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; events?: string[]; active?: boolean; reason?: string };
+    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.kind === 'webhook' && !(b.target ?? '').startsWith('https://')) errs.push({ path: '/target', code: 'invalid' });
     if (b.kind === 'webhook' && (b.secret ?? '').length < 16) errs.push({ path: '/secret', code: 'required' });
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as 'webhook' | 'email', label: b.label ?? '', target: b.target ?? '', has_secret: b.kind === 'webhook', events: b.events ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
+    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as 'webhook' | 'email', label: b.label ?? '', target: b.target ?? '', has_secret: b.kind === 'webhook', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { label?: string; target?: string; events?: string[]; active?: boolean; reason?: string };
+    const b = (await request.json()) as { label?: string; target?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) };
+    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, registers: b.registers ?? d.registers, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) };
     return HttpResponse.json(obView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/archive`, async ({ request, params }) => {
@@ -841,6 +855,18 @@ export const settingsHandlers = [
     return changed(h);
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
+  // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['reminder_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    reminderDays = b.reminder_days as number;
+    return HttpResponse.json({ reminder_days: reminderDays });
+  }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1014,6 +1040,10 @@ export const settingsHandlers = [
     if (!links || links.length > 5 || !links.every(linkOk)) errs.push({ path: '/support_links', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     for (const k of ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help']) if (k in b && typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'invalid' });
+    for (const k of ['panel_bullets_en', 'panel_bullets_ar']) if (k in b && (!Array.isArray(b[k]) || (b[k] as unknown[]).length > 4 || !(b[k] as unknown[]).every((x) => typeof x === 'string' && x.trim().length >= 1 && x.trim().length <= 100))) errs.push({ path: `/${k}`, code: 'invalid' });
+    if ('bg_interval_s' in b && (!Number.isInteger(b.bg_interval_s) || (b.bg_interval_s as number) < 3 || (b.bg_interval_s as number) > 60)) errs.push({ path: '/bg_interval_s', code: 'invalid' });
+    if ('overlay_opacity' in b && (!Number.isInteger(b.overlay_opacity) || (b.overlay_opacity as number) < 0 || (b.overlay_opacity as number) > 80)) errs.push({ path: '/overlay_opacity', code: 'invalid' });
+    if ('frozen_contact_url' in b && (typeof b.frozen_contact_url !== 'string' || (b.frozen_contact_url.trim() !== '' && !/^(https?:\/\/|mailto:)/i.test(b.frozen_contact_url.trim())))) errs.push({ path: '/frozen_contact_url', code: 'invalid' });
     for (const [k, max] of [['welcome_title_en', 80], ['welcome_title_ar', 80], ['welcome_subtitle_en', 160], ['welcome_subtitle_ar', 160]] as const) if (k in b && (typeof b[k] !== 'string' || (b[k] as string).trim().length > max)) errs.push({ path: `/${k}`, code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
@@ -1032,6 +1062,39 @@ export const settingsHandlers = [
     const v = viewer()!;
     Object.assign(cur, { ...nxt, version: cur.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    const j = loginPageView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // 0828: background images (slots 1 to 6) of the sign-in page
+  http.put(`${B}/settings/login-page/background/:slot`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const slot = Number(params.slot); if (!Number.isInteger(slot) || slot < 1 || slot > 6) return problem(404, 'not_found', 'Not found');
+    const form = await request.formData();
+    const file = form.get('file') as { arrayBuffer?: () => Promise<ArrayBuffer>; type?: string; size?: number } | null;
+    const reason = String(form.get('reason') ?? '');
+    const errs: { path: string; code: string }[] = [];
+    if (!file || typeof file.arrayBuffer !== 'function' || !file.size) errs.push({ path: '/file', code: 'required' });
+    else if (!['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'].includes(String(file.type)) || file.size > 262144) errs.push({ path: '/file', code: 'invalid' });
+    if (reason.trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!stepUpValid()) return stepUp();
+    putUiAssetBytes(`login_bg_${slot}`, String(file!.type), new Uint8Array(await file!.arrayBuffer!()));
+    const slots = loginBgSlots(); const old = slots.find((s) => s.slot === slot);
+    const item = { slot, version: (old?.version ?? 0) + 1, mime: String(file!.type), enabled: true };
+    slots.splice(0, slots.length, ...[...slots.filter((s) => s.slot !== slot), item].sort((a, b) => a.slot - b.slot));
+    const c = loginPage(); c.version += 1; save();
+    const j = loginPageView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.patch(`${B}/settings/login-page/background/:slot`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const old = loginBgSlots().find((s) => s.slot === Number(params.slot));
+    if (!old) return problem(404, 'not_found', 'Not found');
+    if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    old.enabled = b.enabled; loginPage().version += 1; save();
     const j = loginPageView();
     return HttpResponse.json(j, tag(j.version));
   }),
@@ -1647,13 +1710,14 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
+    if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
@@ -1695,8 +1759,12 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: o[k] === undefined ? 'required' : 'invalid' });
       } else if (name === 'data_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.badge !== 'boolean') errs.push({ path: `${path}/badge`, code: 'invalid' });
+        if (o.change_days !== undefined) {
+          if (typeof o.change_days !== 'number' || !Number.isInteger(o.change_days)) errs.push({ path: `${path}/change_days`, code: 'invalid' });
+          else if ((o.change_days as number) < 7 || (o.change_days as number) > 365) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
+        }
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
@@ -1719,14 +1787,19 @@ export const settingsHandlers = [
           if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'map') {
-        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'route_link_url'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (typeof o.tile_url !== 'string' || !isSafeTileTemplate(o.tile_url)) errs.push({ path: `${path}/tile_url`, code: 'invalid' });
+        if (o.route_link_url !== undefined && (typeof o.route_link_url !== 'string' || (o.route_link_url !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(o.route_link_url) || !o.route_link_url.includes('{points}'))))) errs.push({ path: `${path}/route_link_url`, code: 'invalid' });
         for (const k of ['min_zoom', 'max_zoom', 'default_zoom'] as const) { const n = o[k]; if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 19) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
         if (typeof o.min_zoom === 'number' && typeof o.max_zoom === 'number' && o.max_zoom < o.min_zoom) errs.push({ path: `${path}/max_zoom`, code: 'out_of_range' });
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'my_day') {
+        for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;
@@ -1739,6 +1812,27 @@ export const settingsHandlers = [
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
         if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+      } else if (name === 'polling') {
+        for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
+          const n = o[k];
+          if (n === undefined) continue;
+          if (typeof n !== 'number' || !Number.isInteger(n)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if (n < 5 || n > 600) errs.push({ path: `${path}/${k}`, code: 'out_of_range' });
+        }
+      } else if (name === 'records') {
+        for (const k of Object.keys(o)) if (k !== 'recent_max') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.recent_max !== undefined) {
+          if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
+          else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
+        }
+      } else if (name === 'charts') {
+        for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const tn = o.tones;
+        if (tn !== undefined) {
+          if (!Array.isArray(tn) || tn.some((x) => typeof x !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(x))) errs.push({ path: `${path}/tones`, code: 'invalid' });
+          else if (tn.length < 4 || tn.length > 12) errs.push({ path: `${path}/tones`, code: 'out_of_range' });
+        }
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -1821,6 +1915,29 @@ export const settingsHandlers = [
     perf = { thresholds: b.thresholds, version: perf.version + 1 };
     return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
   }),
+  // ------------------------------------------------------------------ company score (K5, migration 0878)
+  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
+  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: scoreCfg.adjust_bound }); }),
+  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version)); }),
+  http.put(`${B}/settings/company-score`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, scoreCfg.version); if (p) return p;
+    const b = await body<{ reason?: string; weights: Record<string, number>; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (Object.values(b.weights).reduce((a, x) => a + x, 0) !== 100) return fields({ path: '/weights', code: 'sum_not_100' });
+    scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
+    return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
+  }),
+  http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ points: number; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (Math.abs(b.points) > scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
+    scoreAdj = b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() };
+    return HttpResponse.json({ ok: true });
+  }),
+
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
 
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
@@ -1843,7 +1960,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: [] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [

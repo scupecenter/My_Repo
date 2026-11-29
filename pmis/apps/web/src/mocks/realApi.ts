@@ -128,6 +128,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
   ['get', '/import-batches'],
+  ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   // Migration 0592: custom registers (apps/api: custom-registers)
@@ -183,6 +184,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
+  // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
+  ['get', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links/:id/revoke'],
+  ['get', '/dashboard/shared/:token'],
   // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
   ['get', '/dashboard/export'],
@@ -225,6 +231,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
+  ['get', '/settings/company-score'],
+  ['put', '/settings/company-score'],
+  ['get', '/reports/company-score'],
+  ['get', '/companies/:id/score'],
+  ['post', '/companies/:id/score/adjustment'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
   // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
@@ -449,6 +460,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.2 (settings screens, migration 0072; apps/api: calendar, settings): the official calendar confirmation (Q440) and the mail notification kinds (Q441).
   ['get', '/settings/calendar-confirmation'],
   ['put', '/settings/calendar-confirmation'],
+  ['get', '/settings/calendar/reminder-days'],
+  ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   ['get', '/settings/mail-notification-kinds'],
@@ -489,6 +502,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
+  ['get', '/settings/login-page/background/:slot'],
+  ['put', '/settings/login-page/background/:slot'],
+  ['patch', '/settings/login-page/background/:slot'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],
@@ -576,6 +592,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
@@ -772,6 +789,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/overrides'],
   ['post', '/overrides/:override_id/revert'],
   ['get', '/me/tasks'],
+  ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],

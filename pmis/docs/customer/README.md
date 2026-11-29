@@ -28,12 +28,15 @@
 | دليل التشغيل (Runbook) | P3 | Operations runbook | P3 |
 
 المصادر: `CLAUDE.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+| [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [my-alert-rules.md](my-alert-rules.md) | Build your own idle-record alert rules |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
+| [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |

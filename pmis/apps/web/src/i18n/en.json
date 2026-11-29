@@ -19,7 +19,6 @@
       "settlement": "Settlement"
     }
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
   "taskSrc": {
     "title": "Task source rules",
     "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
@@ -71,6 +70,9 @@
     "show_hidden_other": "{{count}} hidden columns: show all",
     "resize": "Drag to resize; double-click to fit the text",
     "selection": "{{count}} cells selected, {{numbers}} numeric, sum {{sum}}",
+    "fill_down": "Fill down",
+    "fill_down_tip": "Copy the top cell of each selected column into the cells below it (Ctrl+D). Cells you cannot edit are skipped.",
+    "range_done": "{{done}} cells saved, {{skipped}} skipped (not editable)",
     "template_upload": "Template upload",
     "not_tracked": "Not tracked",
     "not_tracked_hint": "No source in the system for this column yet",
@@ -113,10 +115,11 @@
       }
     }
   },
-  "field": {"nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
+  "field": {"photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.","nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
   "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "tileMap": {"cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
-  "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data."},
+  "route": {"title": "Route for a visit day", "hint": "Pick sites for a visit day: use the + button in the list or on a site card.", "summary": "{{n}} stops, about {{km}} km in a straight line", "nearest": "Nearest next", "nearest_hint": "Keeps the first stop and always goes to the nearest stop next. A simple order, not an optimiser.", "open": "Open map link", "open_hint": "Opens the route in your own map app or website (Settings, Screens, Map).", "copy": "Copy link", "copied": "Link copied", "clear": "Clear route", "need_two": "Two stops with coordinates are needed", "up": "Move up", "down": "Move down", "remove": "Remove from route", "add": "Add to route", "add_site": "Add {{code}} to the route", "in_route": "In the route", "no_coords": "Stops without coordinates are left out of the link: {{count}}", "max": "The link takes the first {{n}} stops.", "no_coords_site": "This site has no coordinates"},
+  "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data.", "route_link": "Route planner map link", "route_link_note": "Empty uses the built-in default. Otherwise an https address with {points}, replaced by the stops as lat,lon/lat,lon.", "route_link_bad": "Empty, or an https address that contains {points}."},
   "fhs": {
     "title": "Finance hub settings",
     "widgets_title": "Cards of the page",
@@ -131,6 +134,8 @@
     "aging_days": "Invoice aging bounds (days)"
   },
   "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
     "title": "Data hub settings",
     "widgets_title": "Landing page widgets",
     "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
@@ -178,7 +183,8 @@
     "link_adv_all": "All advance records",
     "link_adv_open": "Advances",
     "link_adv_expenses": "Expenses",
-    "link_adv_settlements": "Settlements", "link_adv_triage": "Advances waiting for triage",
+    "link_adv_settlements": "Settlements",
+    "link_adv_triage": "Advances waiting for triage",
     "link_inv_all": "All invoices",
     "link_inv_triage": "Invoices waiting for triage",
     "templates_title": "Templates",
@@ -318,6 +324,10 @@
     "views": "Site Master views",
     "expand": "Expand",
     "collapse": "Collapse",
+    "collapse_all": "Collapse all menu headings",
+    "expand_all": "Expand all menu headings",
+    "collapse_all_hint": "Close every heading of the menu. Kept in this browser, like a single heading.",
+    "expand_all_hint": "Open every heading of the menu.",
     "no_match": "No menu item matches",
     "inbox": "Inbox",
     "workload": "Workload",
@@ -347,6 +357,9 @@
     "close": "Close the message"
   },
   "top": {
+    "whats_new": "What's new",
+    "whats_new_unseen": "New notes",
+    "guide": "Short guide",
     "search": "Search or jump to…",
     "language": "Switch language",
     "theme": "Switch theme",
@@ -382,7 +395,11 @@
       "contractors": "Contractors",
       "tasks": "Tasks",
       "warehouse_items": "Warehouse items",
-      "snags": "QC snags"
+      "snags": "QC snags",
+      "risks": "Risks",
+      "issues": "Issues",
+      "invoices": "Invoices",
+      "linked": "Linked records"
     },
     "site_list": "Site ID in list",
     "site_list_found": "{{count}} found",
@@ -457,6 +474,9 @@
     "ics": "Calendar file (.ics)"
   },
   "approvals": {
+    "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
+    "standin_open": "Name a stand-in",
+    "standin_dismiss": "Not today",
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",
     "tab_all": "All",
@@ -618,6 +638,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
     "date_hint": "Date as YYYY-MM-DD",
@@ -825,6 +846,13 @@
     "dismantle_count": "{{count}} Dismantle records",
     "dismantle_open": "Open in the Dismantle register",
     "dismantle_denied": "You do not have access to the Dismantle register.",
+    "linked_tab": "Linked records",
+    "linked_hint": "Every register with records at this site, and the records they point to. Read only.",
+    "linked_empty": "No register has records at this site yet.",
+    "linked_denied": "You do not have access to the registers of this site.",
+    "linked_failed": "The linked records could not be loaded.",
+    "linked_no_links": "No link declared",
+    "linked_open": "Open register",
     "dismantle_failed": "The Dismantle records could not be loaded.",
     "dismantle_empty": "No Dismantle records for this site yet.",
     "dismantle_col_state": "State",
@@ -1162,6 +1190,10 @@
     "saved": "MFA exemption saved."
   },
   "roles": {
+    "copy_of": "Copy of",
+    "duplicate": "Duplicate",
+    "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
+    "duplicate_title": "Duplicate: {{name}}",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
@@ -1375,6 +1407,9 @@
     "6": "Saturday"
   },
   "settings": {
+    "mode_show_advanced": "Show advanced tabs",
+    "mode_hide_advanced": "Hide advanced tabs",
+    "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
@@ -1563,6 +1598,12 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "calview": {
+    "views": "View",
+    "view_month": "Month",
+    "view_week": "Week",
+    "view_day": "Day",
+    "view_agenda": "Agenda",
+    "agenda_empty": "Nothing dated in this month.",
     "title": "Calendar",
     "prev": "Previous month",
     "next": "Next month",
@@ -1571,6 +1612,11 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "reminder_title": "Tentative holiday reminder",
+    "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
+    "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
+    "reminder_edit": "Change the reminder",
+    "reminder_days": "Days before the holiday",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a date, name or kind to edit it. Each change is saved and audited with this reason.",
     "inline_need_reason": "Write the reason first (3+ characters).",
@@ -3221,6 +3267,7 @@
     "rule_same": "Use the file you downloaded for this register, with its header row unchanged.",
     "rule_version": "A file from an older version is refused: download the template again when it changes.",
     "rule_xlsx": "Only .xlsx files up to 5 MB, with values (no formulas, no macros).",
+    "rule_xlsx_limits": "Only .xlsx files up to {{mb}} MB and {{rows}} data rows, with values (no formulas, no macros).",
     "rule_flow": "Nothing is saved to the register until the rows go through the approval levels.",
     "up_step_1": "File",
     "up_step_2": "Check",
@@ -4310,6 +4357,8 @@
       "photo_rules": "Photo rules",
       "photo_min": "Minimum photos",
       "camera_only": "Camera only",
+      "blocks_send": "Block sending until the photos are complete",
+      "blocks_send_note": "Off by default. When on, a task cannot be sent while a photo slot of this type has fewer photos than the minimum. Tasks and slots that already exist keep the rules they were built with.",
       "edit": "Edit {{code}}",
       "new": "New document",
       "draft_note": "Changes are saved as a draft. Nothing reaches the tasks until you publish.",
@@ -4495,7 +4544,8 @@
       "contrast": "Contrast",
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
-      "more_menu": "More menu"
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode"
     },
     "opt": {
       "density": {
@@ -4555,6 +4605,10 @@
       "more_menu": {
         "list": "List (default)",
         "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
       }
     }
   },
@@ -5503,6 +5557,8 @@
     "file_missing": "A file that is not uploaded to this record",
     "person": "Person",
     "task_hint": "Task id",
+    "issue_hint": "Issue id",
+    "risk_hint": "Risk id",
     "remove_row": "Remove the row",
     "no_rows": "No row yet.",
     "add_row": "Add a row",
@@ -5709,6 +5765,44 @@
     "status_unmapped": "Not mapped",
     "no_aliases": "No value yet."
   },
+  "companyScore": {
+    "title": "Company score",
+    "ranking_title": "Company score ranking",
+    "note": "Worked out automatically from the SLA of the tasks, the access permits, the issues, snags, quality results, orders and contracts. Nothing is typed. A factor with no data is left out and the others count more.",
+    "none": "No company to show.",
+    "no_data": "No data",
+    "company": "Company",
+    "total": "Score",
+    "details": "Details",
+    "manual": "Manual",
+    "manual_badge": "Manual adjustment {{points}}",
+    "adjust": "Adjust the score",
+    "points": "Points (from -{{max}} to {{max}}, 0 clears it)",
+    "factor": "Factor",
+    "value": "Value",
+    "weight": "Weight",
+    "f_schedule": "Schedule (SLA)",
+    "f_quality": "Quality",
+    "f_snags": "Snags",
+    "f_delays": "Delays",
+    "f_cost_of_delay": "Cost of delay",
+    "f_completed_work": "Completed work",
+    "f_compliance": "Compliance",
+    "f_responsiveness": "Responsiveness",
+    "flow_tasks": "SLA tasks late: {{late}} of {{total}} ({{days}} late days)",
+    "flow_sites": "Sites started within the grace after access: {{good}} of {{total}}",
+    "flow_assigned": "Average days from assignment to access: {{n}}",
+    "flow_start": "Average days from access to first work start: {{n}}",
+    "flow_cost": "Delay cost: {{cost}} {{cur}}",
+    "settings_title": "Company score settings",
+    "settings_note": "The weights add up to 100. A manual adjustment is limited to the bound and needs a reason.",
+    "sum": "Weights add up to {{n}} of 100",
+    "cap_none": "No limit",
+    "s_adjust_bound": "Manual adjustment cap (points)",
+    "s_delay_ceiling": "Delay ceiling (days, scores 0)",
+    "s_grace_days": "Start grace after access (days)",
+    "s_cost_ceiling_pct": "Delay cost ceiling (percent of PO value, scores 0)"
+  },
   "contractorPerf": {
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
@@ -5855,6 +5949,11 @@
     "reason": "Reason"
   },
   "outbound": {
+    "channels_title": "WhatsApp, SMS and Telegram",
+    "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
+    "channel_whatsapp": "WhatsApp: through a webhook to your gateway",
+    "channel_sms": "SMS: through a webhook to your gateway",
+    "channel_telegram": "Telegram: through a webhook to your gateway",
     "title": "Outbound notifications",
     "note": "Send chosen notifications to a webhook or an email address. Off until you turn it on. Each message carries the kind, the title, the ids and the link only, never the recipient or the body. A webhook is signed (HMAC SHA-256) and tried 3 times. The export lock stops all sending.",
     "on": "Sending is ON.",
@@ -5904,7 +6003,13 @@
     "event_site_draft_approved": "Draft site approved",
     "event_site_draft_returned": "Draft site returned",
     "event_absence_alert": "Absence alert",
-    "event_import_batch": "Import batch"
+    "event_import_batch": "Import batch",
+    "event_record_created": "Record created",
+    "event_record_status_changed": "Record status changed",
+    "event_record_approved": "Record approved",
+    "event_record_deleted": "Record deleted (voided)",
+    "registers": "Registers (empty means all)",
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
   "forecastMethod": {
     "title": "Forecast method",
@@ -5948,6 +6053,17 @@
     "amber": "Amber from",
     "red": "Red below {{amber}}",
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
+  },
+  "settingsSearch": {
+    "label": "Search settings",
+    "placeholder": "Search settings...",
+    "hint": "Type a setting name or what it does, then pick a result.",
+    "none": "Nothing found."
+  },
+  "settingsUse": {
+    "title": "Where this is used",
+    "hint": "The screens, reports and rules that read this setting.",
+    "open": "Open the screen"
   },
   "dashSettings": {
     "fr_title": "Restricted financial summary",
@@ -7714,6 +7830,7 @@
     "display_wrap": "Wrap long text",
     "display_zebra": "Zebra rows",
     "display_groupbar": "Group summary: count and status bar on each group header",
+    "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells",
     "display_colors": "Value colours",
     "display_card": "Card size",
     "display_reset": "Back to the defaults",
@@ -8437,7 +8554,12 @@
     "support": "Support",
     "status_available": "System available",
     "status_checking": "Checking the system…",
-    "status_unavailable": "The system cannot be reached right now"
+    "status_unavailable": "The system cannot be reached right now",
+    "frozen_title": "The system is temporarily frozen",
+    "frozen_default": "The system is being maintained. Some actions may not be available for now.",
+    "frozen_until": "Expected until {{when}}",
+    "frozen_contact": "Contact",
+    "frozen_continue": "Continue to sign in"
   },
   "forgot": {
     "title": "Reset your password",
@@ -8478,6 +8600,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "search_focus": "Focus the search box of the screen's list",
     "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
@@ -8926,9 +9049,84 @@
     "updated": "Last changed by {{name}} on {{when}}",
     "never": "Not changed since installation.",
     "readonly": "Only a System Admin, or a person they delegated settings to for all regions, can change this.",
-    "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once."
+    "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once.",
+    "layout": "Layout",
+    "layout_note": "One column shows only the sign-in card. Two columns add an information panel beside it. On a phone the panel is hidden.",
+    "layout_split": "Two columns",
+    "layout_single": "One column",
+    "side_start": "Panel at the start",
+    "side_end": "Panel at the end",
+    "panel": "Information panel",
+    "panel_note": "Leave a field empty to keep the built-in text. At most 4 points.",
+    "panel_title_en": "Panel title (English)",
+    "panel_title_ar": "Panel title (Arabic)",
+    "panel_text_en": "Panel text (English)",
+    "panel_text_ar": "Panel text (Arabic)",
+    "bullets_en": "Points (English)",
+    "bullets_ar": "Points (Arabic)",
+    "panel_bullets_en": "English point {{n}}",
+    "panel_bullets_ar": "Arabic point {{n}}",
+    "bullet_add": "Add a point",
+    "bg": "Background",
+    "bg_note": "The animated graphic, or up to 6 of your own images shown one after another behind the page.",
+    "bgmode_graphic": "Animated graphic",
+    "bgmode_images": "Images",
+    "bg_slots_note": "PNG, JPEG, WebP or SVG. Hiding an image keeps it; it can be shown again.",
+    "slot": "Image {{n}}",
+    "slot_add": "Add",
+    "slot_replace": "Replace",
+    "slot_hide": "Hide",
+    "slot_show": "Show",
+    "slot_shown": "Shown",
+    "slot_hidden": "Hidden",
+    "slot_upload": "Upload image {{n}}",
+    "slot_confirm_upload": "Save {{name}} as image {{n}}? The change is audited with your reason.",
+    "slot_confirm_toggle": "Change whether image {{n}} is shown? The image is kept.",
+    "bg_transition": "Change effect",
+    "transition_fade": "Fade",
+    "transition_slide": "Slide",
+    "transition_zoom": "Zoom",
+    "bg_interval": "Seconds per image (3 to 60)",
+    "overlay_opacity": "Overlay strength (0 to 80)",
+    "overlay_color": "Overlay colour",
+    "bg_motion": "If the device asks for less motion, the first image stays still.",
+    "color_default": "Default",
+    "color_teal": "Teal",
+    "color_blue": "Blue",
+    "color_violet": "Violet",
+    "color_green": "Green",
+    "color_orange": "Orange",
+    "color_red": "Red",
+    "color_amber": "Amber",
+    "frozen": "System frozen notice",
+    "frozen_note": "Shows a notice before the sign-in card, for example during a freeze or a migration. Nobody is blocked: the person can continue to sign in.",
+    "frozen_on": "Show the notice",
+    "frozen_until": "Until",
+    "frozen_contact": "Contact link",
+    "frozen_msg": "The notice text is the announcement above. If it is empty, a default text is shown.",
+    "preview": "Preview",
+    "preview_note": "Shows the unsaved draft. Nothing is saved.",
+    "prev_desktop": "Desktop",
+    "prev_mobile": "Phone",
+    "prev_light": "Light",
+    "prev_dark": "Dark",
+    "prev_card": "Sign in",
+    "reset": "Reset screen to defaults",
+    "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "behaviour_title": "Refresh and display",
+    "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
+    "poll_menu_seconds": "Menu counts and threads (seconds)",
+    "poll_presence_seconds": "Who is online (seconds)",
+    "poll_data_hub_seconds": "Data hub badge (seconds)",
+    "records_recent_max": "Recent records remembered per screen",
+    "charts_tones": "Chart and timeline colours",
+    "charts_tone_n": "Colour {{n}}",
+    "my_day_title": "\"My day\" strip",
+    "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
+    "my_day_enabled": "Show the strip",
+    "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
@@ -8936,7 +9134,7 @@
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
-    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
@@ -9215,13 +9413,20 @@
     "kind_invoice_due_soon_help": "Fires once per invoice and due date for every approved invoice that is not paid or cancelled and is due within the days (7 when empty) or already late. Placeholders: {{record}}, {{due}}, {{days}}.",
     "kind_stock_below_reorder": "Item at or under its reorder level",
     "kind_stock_below_reorder_help": "Fires weekly for every active warehouse item whose available stock is at or under its reorder level (set on the Warehouse Reorder tab). Takes no params. Placeholders: {{item}}, {{available}}, {{level}}, {{qty}}.",
+    "draft_pr": "Open a prefilled purchase request",
+    "draft_pr_help": "The notification opens the new Procurement form with the item, the available stock, the level and the suggested quantity in the remark. Nothing is created until a person who may create requests submits it.",
     "kind_date_approaching": "Date approaching",
     "kind_date_approaching_help": "Fires once per record and date for every approved record of the register whose chosen date falls from today up to the days ahead (permit end, contract end, safety certificate expiry, invoice due and any other date field). Dates already past do not fire. Placeholders: {{record}}, {{due}}, {{days}}, {{field}}, {{register}}.",
     "date_field": "Date field",
     "days_before": "Days ahead",
     "days_hub": "Hub value",
     "kind_record_idle_help": "Fires for every current record of the register in the state for at least the days. Placeholders: {{record}}, {{state}}, {{days}}.",
-    "col_locked": "Locked", "kpi": "KPI", "op": "Comparison", "op_above": "above", "op_below": "below", "value": "Threshold",
+    "col_locked": "Locked",
+    "kpi": "KPI",
+    "op": "Comparison",
+    "op_above": "above",
+    "op_below": "below",
+    "value": "Threshold",
     "locked": "Locked (no edits until unlocked)",
     "kind_kpi_threshold": "KPI crosses a threshold",
     "kind_kpi_threshold_help": "Fires when the live KPI of the dashboard crosses the rule's own threshold. Placeholders: {{kpi}}, {{value}}, {{threshold}}.",
@@ -9260,6 +9465,7 @@
     "progress": "Progress"
   },
   "media": {
+    "download_failed": "The download failed. Try again.",
     "compare": "Compare",
     "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
     "compare_title": "Before and after",
@@ -9613,7 +9819,41 @@
     "title": "Review of the plan, {{region}}, {{date}}",
     "done": "Saved."
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "dashshare": {
+    "share": "Share link",
+    "title": "Share this dashboard view",
+    "hint": "The link opens this view, read-only. It only works after sign-in, and the reader sees the data their own role and regions allow.",
+    "label": "Label",
+    "label_ph": "For example: weekly PMO view",
+    "days": "Expires after",
+    "days_n": "{{n}} days",
+    "reason": "Reason",
+    "create": "Create link",
+    "create_failed": "The link could not be created.",
+    "copy": "Copy the link",
+    "made_hint": "Anyone with the link still signs in and only sees what their role allows. Manage links in Settings, Dashboard.",
+    "untitled": "Shared view",
+    "banner": "Shared view \"{{label}}\" from {{name}} - read-only, shown with your own rights.",
+    "gone_title": "This link is no longer active",
+    "gone_body": "It expired or was revoked. Ask the sender for a new one.",
+    "missing_title": "Link not found",
+    "missing_body": "Check the address or ask the sender to share it again.",
+    "settings_title": "Share links",
+    "settings_hint": "Links you created; a System Admin sees every link. Revoking stops the link immediately.",
+    "empty": "No share links yet.",
+    "col_label": "Label",
+    "col_by": "Created by",
+    "col_created": "Created",
+    "col_expires": "Expires",
+    "col_opens": "Opens",
+    "col_state": "State",
+    "st_active": "Active",
+    "st_expired": "Expired",
+    "st_revoked": "Revoked",
+    "revoke": "Revoke",
+    "revoke_title": "Revoke \"{{label}}\"?",
+    "revoke_failed": "The link could not be revoked."
+  },
   "siteMerge": {
     "clashes": "Rows both sites have",
     "clashes_note": "The default winner is the row with progress. When both have progress, pick the winner yourself or another method. Nothing is deleted: the losing row stays on the hidden duplicate.",
@@ -9734,7 +9974,50 @@
     "items_note": "The checklist items of a company: label and the company types each applies to (empty until you set it). An item is hidden, never deleted.",
     "applies_to": "Applies to"
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."}
+  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "whatsNewPage": {
+    "title": "What's new",
+    "note": "What changed in the Telecom Site Delivery Workspace, newest first.",
+    "open": "Open the screen"
+  },
+  "whatsNewItems": {
+    "register_board_preview": {
+      "title": "Registers: board, preview and a faster New",
+      "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
+    }
+  },
+  "guide": {
+    "title": "Short guide",
+    "note": "What each part of the Telecom Site Delivery Workspace is for and where to find it.",
+    "start": {
+      "title": "Signing in",
+      "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
+    },
+    "work": {
+      "title": "My work",
+      "text": "The inbox and the dashboard show what waits for you: tasks to enter, review or approve, with the site and the date. Open an item, fill the fields, attach the required documents and send it on."
+    },
+    "registers": {
+      "title": "Registers",
+      "text": "A register is a list of records of one kind, such as orders, permits or issues. Add a record, open it for its details and history, change a status on the board, and filter or save a view. A record that was approved is locked: ask the person with the right to open it again."
+    },
+    "templates": {
+      "title": "Templates and import",
+      "text": "Download the blank template of a screen, fill it in Excel and upload it. One refused row refuses the whole file and tells you which row and why. A blank cell changes nothing."
+    },
+    "alerts": {
+      "title": "Notifications and alerts",
+      "text": "The bell lists what needs your attention. Alert rules in Settings decide who is told, and when, about dates that are close and records that stand still."
+    },
+    "settings": {
+      "title": "Settings",
+      "text": "Administrators set the lists, the rules, the people and the permissions in Settings. Every change needs a reason and is recorded in the audit log. Nothing is deleted: an item that is no longer needed is hidden."
+    },
+    "help": {
+      "title": "Help",
+      "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
+    }
+  }
 ,
   "siteSheet": {
     "action": "Print sheet",
@@ -9807,7 +10090,9 @@
   },
   "training": {
     "label": "Training mode",
-    "default": "This is a training session. Nothing here is a real decision.",
+    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
+    "turn_off": "Turn off in Settings",
+    "pill": "Training",
     "title": "Training mode",
     "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
     "on": "Show the training mode banner",
@@ -9859,5 +10144,12 @@
     "on_hold": "On hold",
     "not_started": "Not started",
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
-  }
+  },
+  "myDay": {
+    "title": "My day",
+    "late": "Late",
+    "due_today": "Due today",
+    "awaiting": "Awaiting my approval",
+    "followed": "Followed sites changed ({{count}}d)"
+}
 }

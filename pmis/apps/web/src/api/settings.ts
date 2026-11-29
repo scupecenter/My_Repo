@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AlertRuleRun, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, SupportLink, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy,
+import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
@@ -107,8 +107,26 @@ export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: 
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
-  return useMutation<LoginPage, ApiError, { version: number; announcement_en: string; announcement_ar: string; announcement_kind: 'info' | 'maintenance'; animation: boolean; default_locale: 'en' | 'ar' | null; support_links: SupportLink[]; show_remember?: boolean; show_language_switch?: boolean; show_theme_switch?: boolean; show_help?: boolean; welcome_title_en?: string; welcome_title_ar?: string; welcome_subtitle_en?: string; welcome_subtitle_ar?: string; reason: string }>({
+  return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({
     mutationFn: ({ version, ...body }) => api.put('/settings/login-page', { version, body }), onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
+  });
+};
+/** 0.15.828 (migration 0828): the background images of the sign-in page (slots 1 to 6). Upload enables; hide never deletes. */
+export const usePutLoginBackground = () => {
+  const qc = useQueryClient();
+  return useMutation<LoginPage, ApiError, { slot: number; version?: number; file: File; reason: string }>({
+    mutationFn: ({ slot, version, file, reason }) => {
+      const fd = new FormData(); fd.append('file', file); fd.append('reason', reason);
+      return api.put<LoginPage>(`/settings/login-page/background/${slot}`, { version, body: fd });
+    },
+    onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
+  });
+};
+export const useSetLoginBackgroundEnabled = () => {
+  const qc = useQueryClient();
+  return useMutation<LoginPage, ApiError, { slot: number; version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ slot, version, enabled, reason }) => api.patch<LoginPage>(`/settings/login-page/background/${slot}`, { version, body: { enabled, reason } }),
+    onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
   });
 };
 /** 0.15.190 (migration 0290): the admin lock keys (setting security.locks). Read by everyone, changed by a System Admin only, with a reason and a step-up. */
@@ -632,3 +650,13 @@ export const useSetDuplicateRowsSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
   });
 };
+
+/** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
+export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
+export const useSetReminderDays = () => {
+  const qc = useQueryClient();
+  return useMutation<{ reminder_days: number }, ApiError, { reminder_days: number; reason: string }>({
+    mutationFn: (body) => api.put('/settings/calendar/reminder-days', { body }),
+    onSettled: () => refresh(qc, 'calendar-reminder-days'),
+  });
+}; 
