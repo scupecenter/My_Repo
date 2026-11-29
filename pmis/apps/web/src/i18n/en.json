@@ -4445,9 +4445,7 @@
         "list": "List (default)",
         "grid": "Icon grid with search"
       }
-    },
-    "swipe_label": "Swipe on cards (phones and tablets)",
-    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
+    }
   },
   "nav_side": {
     "mode": "Menu mode",
@@ -8584,7 +8582,9 @@
     "replay": "Replay",
     "link_display": "Tables (Display) settings",
     "celebrate_label": "Celebrate when a site reaches On-Air",
-    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser."
+    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
+    "swipe_label": "Swipe on cards (phones and tablets)",
+    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
   },
   "celebrate": {
     "message": "Site {{code}} is On-Air"
