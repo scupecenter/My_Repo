@@ -305,3 +305,4 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type ComfortDefaults = S['ComfortDefaults'];

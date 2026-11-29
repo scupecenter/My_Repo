@@ -12,7 +12,8 @@ import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
-import { useTrainingMode, useUiIdentity } from '@/api/settings';
+import { useComfortDefaults, useTrainingMode, useUiIdentity } from '@/api/settings';
+import { setAdminDefaults } from '@/lib/uiExtras';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
@@ -349,6 +350,14 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/** Reads the admin default of the comfort switches (migration 0876) once the person is signed in and hands it to lib/uiExtras. Draws nothing. */
+function ComfortDefaultsSync() {
+  const q = useComfortDefaults();
+  const v = q.data?.values;
+  useEffect(() => { if (v) setAdminDefaults(v); }, [v]);
+  return null;
 }
 
 /**
