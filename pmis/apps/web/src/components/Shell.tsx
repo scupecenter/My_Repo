@@ -34,6 +34,7 @@ import { RowActions } from './RowActions';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
+import { useCreatableRegisters, visitRegister } from '@/lib/quickCreate';
 import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
@@ -212,6 +213,9 @@ function ShellFrame() {
     </div>
   );
 
+  // the register pages visited, for the order of the "+" menu and the palette Create entries (lib/quickCreate)
+  useEffect(() => { const m = /^\/registers\/([a-z][a-z0-9_]*)(?:\/|$)/.exec(loc.pathname); if (m?.[1]) visitRegister(m[1]); }, [loc.pathname]);
+  const createRegs = useCreatableRegisters(allowed);
   const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; applyLocale(l); savePref({ locale: l }); };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
@@ -282,7 +286,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
-          <QuickCreate me={me.data} allowed={allowed} />
+          <QuickCreate me={me.data} allowed={allowed} registers={createRegs} />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
@@ -315,13 +319,13 @@ function ShellFrame() {
       <RowActions />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
+      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} create={createRegs} />
     </div>
   );
 }
 
 /** The "+" of the top bar: shortcuts to the things this person may start. Each one only opens its page; the page and the server still check the permission. */
-function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; allowed: Set<string> }) {
+function QuickCreate({ me, allowed, registers }: { me: ReturnType<typeof useMe>['data']; allowed: Set<string>; registers: { key: string; to: string; label: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const canSite = isAdmin(me) || !!me?.effective.grants.some((g) => g.module_key === 'sites' && (g.action as string) === 'create');
@@ -331,6 +335,8 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
     allowed.has('messages') ? { key: 'message', to: '/messages', label: t('top.qc_message') } : null,
     allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
   ].filter((x): x is { key: string; to: string; label: string } => x !== null);
+  const fixedTo = new Set(items.map((i) => i.to));
+  for (const r of registers) if (!fixedTo.has(r.to)) items.push({ key: `reg-${r.key}`, to: r.to, label: r.label });
   if (items.length === 0) return null;
   // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
   if (items.length === 1) {
@@ -343,7 +349,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 w-56 p-2">
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 max-h-[70vh] w-64 overflow-y-auto p-2">
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>
