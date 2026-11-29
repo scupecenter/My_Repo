@@ -20063,6 +20063,13 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.841. How numbers and dates are written. `digits`: latn (Latin digits, default) or native (the digits of the language); `date_style`: medium (default) or short. */
+        UiFormat: {
+            /** @enum {string} */
+            digits: "latn" | "native";
+            /** @enum {string} */
+            date_style: "medium" | "short";
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20074,13 +20081,6 @@ export interface components {
             navigation: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
-        /** @description 0.15.841. How numbers and dates are written. `digits`: latn (Latin digits, default) or native (the digits of the language); `date_style`: medium (default) or short. */
-        UiFormat: {
-            /** @enum {string} */
-            digits: "latn" | "native";
-            /** @enum {string} */
-            date_style: "medium" | "short";
-        };
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
             new_badge: components["schemas"]["UiNewBadge"];
