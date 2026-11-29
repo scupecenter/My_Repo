@@ -1,4 +1,4 @@
--- 0881: Favourite UI profile (owner decision 2026-11-29, option 1: save, name, switch and delete, kept per person, with an admin default). Contract 0.15.881.
+-- 0881: Favourite UI profile (save, name, switch and delete, kept per person, with an admin default). Contract 0.15.881.
 -- Mirror: db/sql/881_ui_profiles.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. A profile is a small named bundle of the person's own display choices (the six comfort switches, the motion choice, the On-Air celebration, card swipes,
