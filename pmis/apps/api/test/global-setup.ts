@@ -5,11 +5,11 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. creates a fresh database (default pmis_api_test) as the superuser,
- *   2. applies prisma/migrations/0*\/migration.sql in order,
- *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
- *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
+ *   1. builds one template database (<TEST_DB_NAME>_tpl) as the superuser: prisma/migrations/0*\/migration.sql in order, then
+ *      db/sql/app_grants.sql (the deployment step that narrows pmis_app) and the region seed,
+ *   2. copies it for every suite database (default pmis_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
+ *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
+ *   4. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
@@ -30,57 +30,108 @@ export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a1
 const API_ROOT = resolve(__dirname, '..');
 const REPO_PMIS = resolve(API_ROOT, '..', '..');
 
-async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+type Built = { appUrl: string; superUrl: string };
+
+function urlFor(adminUrl: string, dbName: string, user?: { name: string; password: string }): string {
+  const u = new URL(adminUrl);
+  if (user) {
+    u.username = user.name;
+    u.password = user.password;
+  }
+  u.pathname = `/${dbName}`;
+  return u.toString();
+}
+
+function assertName(dbName: string): void {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
+}
+
+/**
+ * The template database: every migration, app_grants.sql and the region seed, built once per run. Each suite database is a copy of it
+ * (CREATE DATABASE ... TEMPLATE), so the migrations are replayed once, not once per database. The per-database steps (document library
+ * switch, context key, bootstrap admin) stay in cloneDatabase, in their original order, so a clone equals what the old per-database build made.
+ */
+async function buildTemplate(adminUrl: string, tplName: string, appPassword: string): Promise<void> {
+  assertName(tplName);
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${dbName}`);
+  await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
+  await admin.query(`CREATE DATABASE ${tplName}`);
   const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
   if (role.rowCount === 0) {
     await admin.query(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
   }
   await admin.end();
 
-  const u = new URL(adminUrl);
-  u.pathname = `/${dbName}`;
-  const superUrl = u.toString();
+  const db = new Client({ connectionString: urlFor(adminUrl, tplName) });
+  await db.connect();
+  try {
+    const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
+    const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^0/.test(d.name))
+      .map((d) => d.name)
+      .sort();
+    for (const d of dirs) {
+      try {
+        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+      } catch (e) {
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+      }
+    }
+    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
+      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+  } finally {
+    // CREATE DATABASE ... TEMPLATE refuses a source that still has a connection.
+    await db.end();
+  }
+}
+
+let templatePromise: Promise<void> | undefined;
+// CREATE DATABASE from one template takes a lock on it: clones run one after the other (each takes a moment; the migrations are not replayed).
+let cloneQueue: Promise<unknown> = Promise.resolve();
+let bootstrapHash: Promise<string> | undefined;
+let templateName = '';
+
+async function cloneDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
+  assertName(dbName);
+  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword);
+  await templatePromise;
+  const step = cloneQueue.then(async () => {
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${dbName} TEMPLATE ${templateName}`);
+    } finally {
+      await admin.end();
+    }
+  });
+  cloneQueue = step.catch(() => undefined);
+  await step;
+
+  const superUrl = urlFor(adminUrl, dbName);
   const db = new Client({ connectionString: superUrl });
   await db.connect();
-
-  const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-  const dirs = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^0/.test(d.name))
-    .map((d) => d.name)
-    .sort();
-  for (const d of dirs) {
-    try {
-      await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
-    } catch (e) {
-      throw new Error(`migration ${d} failed: ${(e as Error).message}`);
-    }
+  try {
+    // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
+    bootstrapHash ??= argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
+    const hash = await bootstrapHash;
+    // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
+    // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
+    // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
+    if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
+    await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
+    await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
+  } finally {
+    await db.end();
   }
-  await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-  // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-    (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
-
-  // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
-  const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
-  // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
-  // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
-  // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
-  if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
-  await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
-  await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
-  await db.end();
-
-  const app = new URL(adminUrl);
-  app.username = 'pmis_app';
-  app.password = appPassword;
-  app.pathname = `/${dbName}`;
-  return { appUrl: app.toString(), superUrl };
+  return { appUrl: urlFor(adminUrl, dbName, { name: 'pmis_app', password: appPassword }), superUrl };
 }
+
+/** Kept under its old name: every suite database below is still requested with buildDatabase(...), now as a copy of the template. */
+const buildDatabase = cloneDatabase;
 
 export default async function setup(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
@@ -91,6 +142,10 @@ export default async function setup(): Promise<() => Promise<void>> {
     );
   }
   const dbName = process.env.TEST_DB_NAME ?? 'pmis_api_test';
+  templatePromise = undefined;
+  bootstrapHash = undefined;
+  cloneQueue = Promise.resolve();
+  templateName = `${dbName}_tpl`;
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
@@ -366,6 +421,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
     await a.end();
   };
 }
