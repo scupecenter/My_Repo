@@ -348,6 +348,7 @@ info:
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.926 (DI-14 undo plan, no migration): `GET /import-batches/{batch_id}/undo-plan` says row by row what undoing a batch would do (nothing, discard staged, withdraw, reviewed restore, reviewed retire, skip changed) without changing anything. Same right and visibility as reading the batch. The undo itself follows through the existing flows.
+    - 0.15.928 (DI-14 undo action, no migration): `POST /import-batches/{batch_id}/undo` (was documented as not built) runs the undo plan through the existing flows with the caller's own rights and the step-up, in one transaction: discard for a batch never sent, void for records in review or created by the import, a submitted new version with the values from before for updated records. Other row kinds and changed rows come back in `left`.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -16850,12 +16851,10 @@ paths:
     post:
       tags: [templates]
       operationId: undoImportBatch
-      summary: Undo an applied batch (admin override, reversible)
-      description: Not built yet (0.7.0). With records entering through the register flow, an undo is a new version of each record that restores its before values, reviewed like any other.
+      summary: Undo a batch through the existing flows (0.15.928, DI-14 step 2)
+      description: |
+        0.15.928. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here.
       x-step-up: true
-      x-db-path: imp_undo_batch
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
         required: true
         content:
@@ -16863,19 +16862,29 @@ paths:
             schema: {$ref: '#/components/schemas/WithReason'}
       responses:
         '200':
-          description: Undone from the stored before values.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
+          description: What was done.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ImportBatch'}
+              schema:
+                type: object
+                required: [batch_id, discarded, voided, restore_submitted, left]
+                properties:
+                  batch_id: {type: string, format: uuid}
+                  discarded: {type: boolean}
+                  voided: {type: integer}
+                  restore_submitted: {type: integer}
+                  left:
+                    type: array
+                    items:
+                      type: object
+                      required: [row_no, sheet, reason]
+                      properties: {row_no: {type: integer}, sheet: {type: string}, reason: {type: string}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /master-import/runs:
     get:
       tags: [templates]

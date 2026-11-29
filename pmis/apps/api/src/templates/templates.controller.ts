@@ -107,6 +107,13 @@ export class ImportBatchesController {
     return this.undo.plan(auth, id);
   }
 
+  /** DI-14 step 2 (0.15.928): runs the plan through the existing flows, one transaction, step-up, the caller's own rights. */
+  @Post(':id/undo')
+  @HttpCode(200)
+  undoBatch(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined) {
+    return this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.undo.undo(auth, id, body));
+  }
+
   @Get(':id/rows')
   rows(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.imports.listRows(auth, id, q);

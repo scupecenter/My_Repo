@@ -330,3 +330,13 @@ export function useHandoverOpenCounts(siteId: string | null | undefined, enabled
   const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
   return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };
 }
+
+export type ImportUndoResult = { batch_id: string; discarded: boolean; voided: number; restore_submitted: number; left: { row_no: number; sheet: string; reason: string }[] };
+/** DI-14 step 2 (contract 0.15.928): `POST /import-batches/{id}/undo` runs the plan through the existing flows (step-up, caller's own rights, one transaction). */
+export const useUndoImportBatch = (batchId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: string) => api.post<ImportUndoResult>(`/import-batches/${batchId}/undo`, { body: { reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-undo-plan', batchId] }); void qc.invalidateQueries({ queryKey: ['import-batches'] }); },
+  });
+};

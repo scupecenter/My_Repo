@@ -10952,8 +10952,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undo an applied batch (admin override, reversible)
-         * @description Not built yet (0.7.0). With records entering through the register flow, an undo is a new version of each record that restores its before values, reviewed like any other.
+         * Undo a batch through the existing flows (0.15.928, DI-14 step 2)
+         * @description 0.15.928. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here.
          */
         post: operations["undoImportBatch"];
         delete?: never;
@@ -46765,10 +46765,7 @@ export interface operations {
     undoImportBatch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
+            header?: never;
             path: {
                 /** @description Import batch. */
                 batch_id: components["parameters"]["BatchId"];
@@ -46781,14 +46778,24 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Undone from the stored before values. */
+            /** @description What was done. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"];
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        discarded: boolean;
+                        voided: number;
+                        restore_submitted: number;
+                        left: {
+                            row_no: number;
+                            sheet: string;
+                            reason: string;
+                        }[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -46797,7 +46804,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     listMasterImportRuns: {
