@@ -13,10 +13,28 @@ export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
 export const OCR_PDF_MAX_PAGES = 20;
 
+export const OCR_LANGS = ['eng', 'ara'];
+
+/**
+ * Where the worker finds its language data. Without a setting, createWorker downloads eng/ara traineddata once from the
+ * public jsdelivr CDN and caches it on disk; a host without outbound access points PMIS_OCR_LANG_PATH at a local
+ * directory holding eng.traineddata and ara.traineddata (each ~1.7-3 MB gzipped). PMIS_OCR_CACHE_PATH moves the download
+ * cache. When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of
+ * crashing.
+ */
+export function ocrWorkerOptions(): { langPath?: string; cachePath?: string } {
+  const opts: { langPath?: string; cachePath?: string } = {};
+  const langPath = process.env.PMIS_OCR_LANG_PATH?.trim();
+  const cachePath = process.env.PMIS_OCR_CACHE_PATH?.trim();
+  if (langPath) opts.langPath = langPath;
+  if (cachePath) opts.cachePath = cachePath;
+  return opts;
+}
+
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
 export async function ocrWorkerCreate(): Promise<OcrWorker> {
-  const worker = await createWorker(['eng', 'ara']);
+  const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
       const { data } = await worker.recognize(bytes);

@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
@@ -34,6 +35,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
+    private readonly syslog: SyslogService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -88,7 +90,16 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`);
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
-    const worker = await ocrWorkerFactory();
+    let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
+    try {
+      worker = await ocrWorkerFactory();
+    } catch (e) {
+      // the language data cannot be loaded (no outbound access and no local PMIS_OCR_LANG_PATH): not a crash, an
+      // admin-visible System Log error, and the pending rows stay pending for the next pass
+      await this.runs.finish(id, 'skipped', 0, 'ocr language data unavailable', null);
+      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. Allow one outbound download from cdn.jsdelivr.net or set PMIS_OCR_LANG_PATH to a local directory with eng.traineddata and ara.traineddata.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
+      return { done: 0, failed: 0 };
+    }
     let done = 0, failed = 0;
     try {
       for (const r of rows) {

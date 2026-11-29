@@ -121,4 +121,22 @@ describe('the OCR switch and the background pass (0.15.892)', () => {
     const untouched = await db.query(`SELECT status, ocr_at FROM document_texts WHERE file_id = $1`, [late]);
     expect(untouched.rows[0]).toMatchObject({ status: 'unsupported', ocr_at: null });
   });
+
+  it('a worker that cannot load its language data logs a System Log error and leaves the rows pending (no crash)', async () => {
+    const s = await seedFiles();
+    const img = await s.addImage();
+    const st = await admin.api.call('get', '/admin/document-search-index');
+    const on = await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: true, reason: 'on for the failure path' }, { 'If-Match': `"${st.body.ocr_version}"` });
+    expect(on.status).toBe(200);
+    ocrWorkerFactorySet(async () => { throw new Error('traineddata missing'); });
+    const svc = app.get(DocumentTextService);
+    await expect(svc.ocrBatch(50)).resolves.toEqual({ done: 0, failed: 0 });
+    const row = await db.query(`SELECT status, ocr_at FROM document_texts WHERE file_id = $1`, [img]);
+    expect(row.rows[0]).toMatchObject({ status: 'unsupported', ocr_at: null });
+    const logged = await db.query(`SELECT level, message FROM system_log WHERE message ILIKE 'OCR pass skipped%' ORDER BY id DESC LIMIT 1`);
+    expect(logged.rows[0]?.level).toBe('error');
+    // restore the default for the next suite
+    const st2 = await admin.api.call('get', '/admin/document-search-index');
+    await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: false, reason: 'restore default' }, { 'If-Match': `"${st2.body.ocr_version}"` });
+  });
 });
