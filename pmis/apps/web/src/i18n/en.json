@@ -9286,6 +9286,8 @@
     "kind_invoice_due_soon_help": "Fires once per invoice and due date for every approved invoice that is not paid or cancelled and is due within the days (7 when empty) or already late. Placeholders: {{record}}, {{due}}, {{days}}.",
     "kind_stock_below_reorder": "Item at or under its reorder level",
     "kind_stock_below_reorder_help": "Fires weekly for every active warehouse item whose available stock is at or under its reorder level (set on the Warehouse Reorder tab). Takes no params. Placeholders: {{item}}, {{available}}, {{level}}, {{qty}}.",
+    "draft_pr": "Open a prefilled purchase request",
+    "draft_pr_help": "The notification opens the new Procurement form with the item, the available stock, the level and the suggested quantity in the remark. Nothing is created until a person who may create requests submits it.",
     "kind_date_approaching": "Date approaching",
     "kind_date_approaching_help": "Fires once per record and date for every approved record of the register whose chosen date falls from today up to the days ahead (permit end, contract end, safety certificate expiry, invoice due and any other date field). Dates already past do not fire. Placeholders: {{record}}, {{due}}, {{days}}, {{field}}, {{register}}.",
     "date_field": "Date field",
