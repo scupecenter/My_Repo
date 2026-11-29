@@ -9924,6 +9924,9 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "draft_found": "A draft of what you typed here was kept.",
+    "draft_restore": "Restore",
+    "draft_discard": "Discard",
     "behaviour_title": "Refresh and display",
     "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
     "poll_menu_seconds": "Menu counts and threads (seconds)",

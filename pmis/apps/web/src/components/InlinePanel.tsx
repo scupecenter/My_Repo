@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
+import { restoreDraft, useFormDraft } from '@/lib/formDraft';
+import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 
 /**
  * Settings, edit in place: the same contract as FormDialog (same testids `<testid>-reason`, `-reason-error`, `-error`, `-submit`, same mandatory reason of
@@ -19,14 +20,29 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input is guarded for Cancel, Esc and for leaving the page
   const [typed, setTyped] = useState(false);
-  const src: GuardSource = { scope: 'inline', dirty: typed, label: title, onSave: () => { if (short || disabled || busy) { setTouched(true); return false; } onSubmit(reason.trim()); return 'stay'; } };
+  const src: GuardSource = { scope: 'inline', dirty: typed, label: title, onSave: () => { if (short || disabled || busy) { setTouched(true); return false; } sentRef.current = true; onSubmit(reason.trim()); return 'stay'; } };
   useUnsavedGuard(src);
   const ask = useAskLeave(src);
-  const close = () => ask(onClose);
+  // E6 (R3-6): same server draft as FormDialog, offered back when this panel is opened again
+  const drafts = useGuardApi().enabledFor('inline');
+  const dr = useFormDraft(testid, ref, drafts);
+  const draft = dr.offer;
+  const sentRef = useRef(false); const errRef = useRef<string | null | undefined>(error); useEffect(() => { errRef.current = error; });
+  useEffect(() => () => { if (sentRef.current && !errRef.current) dr.clear(); }, [testid]); // eslint-disable-line react-hooks/exhaustive-deps -- saved and closed by its parent: the draft is done
+  // eslint-disable-next-line react-hooks/immutability -- a ref written from an event handler
+  const submit = () => { if (short) setTouched(true); else { sentRef.current = true; onSubmit(reason.trim()); } };
+  const close = () => ask(() => { dr.clear(); onClose(); });
   return (
     <Tag ref={ref as never} data-testid={testid} role="group" aria-label={title} className="space-y-3 rounded-md border border-line bg-card2 p-4"
-      onInput={() => setTyped(true)} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+      onInput={() => { setTyped(true); dr.touch(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
       <h3 className="font-bold">{title}</h3>
+      {draft && !typed && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-line bg-card p-2 text-sm" data-testid={`${testid}-draft`}>
+          <span className="me-auto">{t('ui.draft_found')}</span>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-restore`} onClick={() => { if (ref.current) restoreDraft(ref.current, draft); dr.dismiss(); }}>{t('ui.draft_restore')}</button>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-discard`} onClick={dr.clear}>{t('ui.draft_discard')}</button>
+        </div>
+      )}
       {children}
       {withReason && (
         <div>
@@ -38,7 +54,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => (short ? setTouched(true) : onSubmit(reason.trim()))}>{submitLabel ?? t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={submit}>{submitLabel ?? t('common.save')}</button>
       </div>
     </Tag>
   );
