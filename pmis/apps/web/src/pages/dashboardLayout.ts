@@ -96,3 +96,39 @@ export function templateLayouts(
   }
   return out;
 }
+
+/**
+ * DB-1..DB-4: the cards of a tab flow in a two column grid. The follow-up cards (procurement, permits, GECOL, contractors, quality, approvals,
+ * finance, changes) are half width; every other card is full width. A half width card without a partner (an odd run) takes the full width, and a
+ * hidden card leaves no gap because the plan is made from the cards that are shown. Pure, unit tested.
+ */
+export const HALF_CARDS: readonly string[] = [
+  "ops_procurement",
+  "ops_permits_hse",
+  "ops_gecol_hlc",
+  "ops_contractors",
+  "ops_quality",
+  "ops_approvals",
+  "ops_finance",
+  "ops_changes",
+];
+
+export function spanPlan(codes: string[]): Record<string, "half" | "full"> {
+  const out: Record<string, "half" | "full"> = {};
+  let run: string[] = [];
+  const flush = () => {
+    run.forEach((c, i) => {
+      out[c] = i === run.length - 1 && run.length % 2 === 1 ? "full" : "half";
+    });
+    run = [];
+  };
+  for (const c of codes) {
+    if (HALF_CARDS.includes(c)) run.push(c);
+    else {
+      flush();
+      out[c] = "full";
+    }
+  }
+  flush();
+  return out;
+}

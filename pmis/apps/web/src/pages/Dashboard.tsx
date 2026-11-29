@@ -39,7 +39,8 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { effectiveLayout, orderedVisible, spanPlan, type TabLayout } from "./dashboardLayout";
+import { useExtra } from "@/lib/uiExtras";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -566,6 +567,7 @@ export function Dashboard() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
+  const gridOn = useExtra("dash_grid");
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -2788,6 +2790,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard />,
             },
+            gridOn,
           )}
         </>
       )}
@@ -2848,10 +2851,25 @@ function RegionHealthCard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  grid = true,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  if (!grid) return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+  const plan = spanPlan(codes);
+  // one grid: half width cards sit two by two with equal heights, a hidden card leaves no gap (DB-4)
+  return [
+    <div key="dash-grid" className="grid items-stretch gap-4 lg:grid-cols-2 print:block print:space-y-4" data-testid="dash-card-grid">
+      {codes.map((code) => (
+        <div
+          key={code}
+          data-card={code}
+          className={`min-w-0 empty:hidden [&>.card]:h-full [&>section]:h-full ${plan[code] === "full" ? "lg:col-span-2" : ""}`}
+        >
+          {blocks[code]}
+        </div>
+      ))}
+    </div>,
+  ];
 }
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
