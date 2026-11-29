@@ -36,6 +36,8 @@ import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { useCreatableRegisters, useRecentRegisters, visitRegister } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
+import { useHomePins } from '@/api/views';
+import { targetOf } from '@/pages/dashboardPins';
 import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
@@ -226,6 +228,8 @@ function ShellFrame() {
     ...memory.recent.map((r) => ({ key: `site-${r.id}`, to: r.path, label: `${r.code} ${r.name}`.trim() })),
     ...recentRegKeys.map((k) => ({ key: `reg-${k}`, to: `/registers/${k}`, label: createRegs.find((c) => c.key === k)?.name ?? '' })).filter((x) => x.label),
   ];
+  const pins = useHomePins();
+  const paletteViews = (pins.data ?? []).filter((p) => targetOf(p).path).map((p) => ({ key: p.view_id, to: `${targetOf(p).path}?view_id=${p.view_id}`, label: p.name }));
   const paletteActions = [
     { key: 'theme', label: theme === 'light' ? t('palette.action_dark') : t('palette.action_light'), run: switchTheme },
     { key: 'lang', label: lang === 'en' ? 'العربية' : 'English', run: switchLang },
@@ -331,7 +335,7 @@ function ShellFrame() {
       <RowActions />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} create={createRegs} actions={paletteActions} recents={paletteRecents} />
+      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} create={createRegs} actions={paletteActions} recents={paletteRecents} views={paletteViews} />
     </div>
   );
 }

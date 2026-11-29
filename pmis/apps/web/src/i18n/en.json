@@ -250,6 +250,7 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+    "saved_views": "Saved views",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -381,6 +382,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "saved_views": "Saved views",
     "recent": "Recent",
     "actions": "Actions",
     "action_dark": "Switch to the dark theme",
