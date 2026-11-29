@@ -46,3 +46,15 @@ describe('CommandPalette (global search)', () => {
     expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
   });
 });
+
+describe('CommandPalette v2 (UX-1)', () => {
+  it('with nothing typed it offers Copy link, and a typed word finds what the person may create', async () => {
+    const { signIn } = await import('@/test/utils');
+    await signIn('pm');
+    renderPalette();
+    expect(await screen.findByTestId('palette-copy-link')).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId('palette-input'), 'new site');
+    expect(await screen.findByTestId('palette-create-site')).toBeInTheDocument();
+    expect(screen.queryByTestId('palette-copy-link')).toBeNull();
+  });
+});

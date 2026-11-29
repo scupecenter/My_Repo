@@ -1,7 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useMe } from '@/api/hooks';
+import { useToast } from '@/components/Toast';
+import { quickCreateItems } from '@/lib/quickCreate';
+import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 
 const MAX_IDS = 500;
@@ -70,6 +74,10 @@ function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Opti
 export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const loc = useLocation();
+  const toast = useToast();
+  const me = useMe(true);
+  const memory = useRecordMemory();
   const listId = useId();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
@@ -103,10 +111,34 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       sections.push({ key: 'site-list', heading: t('palette.site_list'), options });
     }
   } else {
+    // UX-1: with nothing typed the bar offers what the person pinned and opened lately (the same memory as the sidebar), then what they may start
+    if (term === '') {
+      const recent = memory.recent.filter((r) => !memory.pins.some((p) => p.id === r.id));
+      const recOpt = (r: (typeof memory.pins)[number], kind: string): Option => ({ testid: `palette-${kind}-${r.code}`, run: () => go(r.path), content: <span className="block"><span className="mono">{r.code}</span> <span className="text-xs text-mute">{r.name}</span></span> });
+      if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
+      if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
+    }
     const navOptions = items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
+    if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label })) });
+    // context command that needs no right: copy the address of the page the person is on
+    const copyLabel = t('palette.copy_link');
+    if (copyLabel.toLowerCase().includes(term.toLowerCase())) {
+      sections.push({ key: 'actions', heading: t('palette.actions'), options: [{
+        testid: 'palette-copy-link',
+        run: () => {
+          const href = `${window.location.origin}${loc.pathname}${loc.search}${loc.hash}`;
+          void navigator.clipboard?.writeText(href).then(() => toast(t('palette.copied')), () => toast(t('palette.copy_failed')));
+          onOpenChange(false);
+          setQ('');
+          setActive(0);
+        },
+        content: copyLabel,
+      }] });
+    }
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
