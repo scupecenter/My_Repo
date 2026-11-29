@@ -4414,6 +4414,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/job-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job safety (the 02:00 daily job and the hourly notification tick)
+         * @description 1146. System Admin or `admin.settings` view or edit. Per job the last run, the latest time the next run is due (last start plus interval plus the grace of the setting `jobs.health`) and the state `on_time`, `missed` or `never`. A missed run writes the notice `job_missed` to the System Admins once a day.
+         */
+        get: operations["getJobHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/job-runs": {
         parameters: {
             query?: never;
@@ -9604,6 +9624,46 @@ export interface paths {
         get: operations["listOutboundDeliveries"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/deliveries/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put every failed delivery back in the queue
+         * @description 1146. `admin.settings` edit, all regions. Failed means status `dead`. Answers how many went back.
+         */
+        post: operations["retryFailedOutboundDeliveries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/deliveries/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put one failed delivery back in the queue
+         * @description 1146. `admin.settings` edit, all regions. 404 when the id is not a failed delivery.
+         */
+        post: operations["retryOutboundDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24930,7 +24990,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "job_missed";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -25572,7 +25632,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "job_missed";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -35185,6 +35245,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getJobHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: {
+                            name: string;
+                            every_minutes: number;
+                            grace_minutes: number;
+                            /** Format: date-time */
+                            last_started_at?: string | null;
+                            last_outcome?: string | null;
+                            /** Format: date-time */
+                            last_ok_at?: string | null;
+                            /** Format: date-time */
+                            due_by?: string | null;
+                            /** @enum {string} */
+                            state: "on_time" | "missed" | "never";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listJobRuns: {
         parameters: {
             query?: {
@@ -44354,6 +44452,57 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    retryFailedOutboundDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        retried: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    retryOutboundDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        retried: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getProgressRag: {

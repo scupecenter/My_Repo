@@ -4,6 +4,7 @@ import {
   useArchiveOutboundDestination,
   useOutbound,
   useOutboundDeliveries,
+  useRetryOutboundDeliveries,
   useSaveOutboundDestination,
   useSetOutboundEnabled,
   type OutboundDestination,
@@ -26,6 +27,7 @@ export function OutboundSettings() {
   const toast = useToast();
   const q = useOutbound();
   const dq = useOutboundDeliveries();
+  const retry = useRetryOutboundDeliveries();
   const setEnabled = useSetOutboundEnabled();
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
@@ -127,6 +129,9 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
+        {(dq.data?.items ?? []).some((r) => r.status === "dead") && (
+          <button type="button" className="btn" data-testid="outbound-retry-all" disabled={retry.isPending} onClick={() => retry.mutate({}, { onSuccess: (r) => toast(t("outbound.retried", { count: r.retried })) })}>{t("outbound.retry_all")}</button>
+        )}
         <table className="w-full text-xs" data-testid="outbound-log">
           <thead>
             <tr className="text-start">
@@ -134,6 +139,7 @@ export function OutboundSettings() {
               <th className="text-start">{t("outbound.log_dest")}</th>
               <th className="text-start">{t("outbound.log_event")}</th>
               <th className="text-start">{t("outbound.log_status")}</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -145,6 +151,11 @@ export function OutboundSettings() {
                 <td>
                   {t(`outbound.status_${r.status}`)}
                   {r.last_error ? ` (${r.last_error})` : ""}
+                </td>
+                <td>
+                  {r.status === "dead" && (
+                    <button type="button" className="btn" data-testid={`outbound-retry-${r.id}`} disabled={retry.isPending} onClick={() => retry.mutate({ id: r.id }, { onSuccess: () => toast(t("outbound.retried", { count: 1 })) })}>{t("outbound.retry")}</button>
+                  )}
                 </td>
               </tr>
             ))}

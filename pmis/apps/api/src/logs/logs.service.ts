@@ -503,6 +503,12 @@ export class LogsService {
     return this.page(items, limit, (l) => [l.started_at, l.id]);
   }
 
+  /** 1146: GET /admin/job-health. The 02:00 daily job and the hourly tick: last run, latest due time, missed or on time. */
+  async jobHealth() {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT job_health_json() AS j`;
+    return r[0]!.j;
+  }
+
   async deployments(q: Query) {
     const limit = parseLimit(q.limit);
     const c = decodeCursor(oneParam(q, 'cursor'), 1);

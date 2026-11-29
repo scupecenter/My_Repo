@@ -156,6 +156,13 @@ export const logsHandlers = [
     sessions = sessions.filter((x) => x !== s);
     return HttpResponse.json({ user: s.user, revoked_count: 1 });
   }),
+  http.get(`${B}/admin/job-health`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ enabled: true, items: [
+      { name: 'daily', every_minutes: 1440, grace_minutes: 180, last_started_at: '2026-11-02T00:00:00.000Z', last_outcome: 'ok', last_ok_at: '2026-11-02T00:00:00.000Z', due_by: '2026-11-03T03:00:00.000Z', state: 'on_time' },
+      { name: 'notification_policy', every_minutes: 60, grace_minutes: 30, last_started_at: null, last_outcome: null, last_ok_at: null, due_by: null, state: 'never' },
+    ] });
+  }),
   http.get(`${B}/admin/job-runs`, () => {
     const g = needAdmin(); if (g) return g;
     return pageOf([

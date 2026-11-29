@@ -157,6 +157,22 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return { items: r[0]!.j };
   }
 
+  /** POST /settings/integrations/outbound/deliveries/:id/retry (1146). One dead delivery goes back to the queue. */
+  async retry(_auth: AuthContext, id: string) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    const r = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT outbound_retry(${did}::uuid) AS n`);
+    if (Number(r[0]?.n ?? 0) === 0) throw problems.notFound("No failed delivery with that id.");
+    return { retried: 1 };
+  }
+
+  /** POST /settings/integrations/outbound/deliveries/retry-failed (1146). Every dead delivery goes back to the queue. */
+  async retryFailed(_auth: AuthContext) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const r = await this.db.tx.$queryRaw<{ n: number }[]>`SELECT outbound_retry(NULL::uuid) AS n`;
+    return { retried: Number(r[0]?.n ?? 0) };
+  }
+
   // ------------------------------------------------------------------ the worker
   /** Posts what is due. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {

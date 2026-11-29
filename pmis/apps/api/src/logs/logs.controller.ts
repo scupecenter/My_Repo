@@ -127,6 +127,11 @@ export class LogsAdminController {
     return this.logs.jobRuns(q);
   }
 
+  @Get('admin/job-health')
+  jobHealth() {
+    return this.logs.jobHealth();
+  }
+
   @Get('admin/deployments')
   deployments(@Query() q: Q) {
     return this.logs.deployments(q);
