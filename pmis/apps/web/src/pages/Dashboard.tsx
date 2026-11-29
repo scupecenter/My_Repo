@@ -51,6 +51,8 @@ import {
   num,
   pct,
   signed,
+  StatusGlyph,
+  type GlyphKind,
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
@@ -103,6 +105,9 @@ const STATUS_TONE: Record<string, string> = {
   not_started: "bg-lockBg text-lockInk",
   cancelled: "bg-lateBg text-lateInk",
 };
+const STATUS_GLYPH: Record<string, GlyphKind> = { completed: "good", in_progress: "open", on_hold: "hold", not_started: "open", cancelled: "bad" };
+const BAND_GLYPH: Record<string, GlyphKind> = { green: "good", amber: "risk", red: "bad" };
+const REGION_GLYPH: Record<string, GlyphKind> = { on_track: "good", at_risk: "risk", off_track: "bad" };
 const BAND_TONE: Record<string, string> = {
   green: "bg-doneBg text-doneInk",
   amber: "bg-waitBg text-waitInk",
@@ -1705,6 +1710,7 @@ export function Dashboard() {
                                 className={`chip ${STATUS_TONE[s]}`}
                                 data-testid={`dash-status-${s}`}
                               >
+                                <StatusGlyph kind={STATUS_GLYPH[s] ?? "open"} />
                                 {t(`status.${s}`)}{" "}
                                 <b className="ms-1 tnum">
                                   {d.headline.by_overall_status[s]}
@@ -1965,6 +1971,7 @@ export function Dashboard() {
                               data-testid="dash-health-band"
                               data-band={d.health.band}
                             >
+                              <StatusGlyph kind={BAND_GLYPH[d.health.band] ?? "open"} />
                               {t(`dash.health.band.${d.health.band}`)}
                             </span>
                           )}
@@ -2822,10 +2829,12 @@ function RegionHealthCard() {
                 <span className="font-semibold">{name(r.region_id)}</span>
                 {r.health ? (
                   <span className={`chip ${REGION_HEALTH_TONE[r.health]}`} data-testid={`dash-region-health-chip-${r.region_id}`}>
+                    <StatusGlyph kind={REGION_GLYPH[r.health] ?? "open"} />
                     {t(`weekly.health_${r.health}`)}
                   </span>
                 ) : (
                   <span className="chip bg-waitBg text-waitInk" data-testid={`dash-region-health-chip-${r.region_id}`}>
+                    <StatusGlyph kind="risk" />
                     {t("weekly.missing_update")}
                   </span>
                 )}
