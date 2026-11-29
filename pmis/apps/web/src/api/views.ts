@@ -35,6 +35,22 @@ export function useSavedViewOps(screen: string) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- default view per screen (0.15.582)
+export type DefaultView = { screen_key: string; view_id: string; name: string };
+const DEF_KEY = ['default-views'] as const;
+/** The caller's default saved view of each screen (one per screen). */
+export const useDefaultViews = () =>
+  useQuery({ queryKey: DEF_KEY, staleTime: 60_000, queryFn: async () => (await api.get<{ items: DefaultView[] }>('/me/default-views')).items });
+
+export function useDefaultViewOps() {
+  const qc = useQueryClient();
+  const settle = () => void qc.invalidateQueries({ queryKey: DEF_KEY });
+  return {
+    set: useMutation<{ view_id: string; screen_key: string; is_default: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/set-default`, { body: {} }), onSuccess: settle }),
+    clear: useMutation<{ view_id: string; screen_key: string | null; is_default: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/clear-default`, { body: {} }), onSuccess: settle }),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------- home pins (0.15.245, item 16)
 export type HomeViewPin = S['HomeViewPin'];
 
@@ -61,7 +77,8 @@ export const importLocalViews = (screen: string, items: LocalView[]) =>
 
 // ---------------------------------------------------------------------------------------------------------------- drafts (Q115)
 const dpath = (key: string) => `/me/drafts/${key}`;
-export const getDraft = (key: string) => api.get<Draft>(dpath(key)).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+// N-031: `optional=true` answers 204 for a draft that is not there, so no 404 shows in the browser console; a 404 (target no longer readable) still maps to null.
+export const getDraft = (key: string) => api.get<Draft | undefined>(dpath(key), { query: { optional: 'true' } }).then((d) => d ?? null).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
 export const saveDraft = (key: string, payload: Record<string, unknown>, base: number | null) => api.put<Draft>(dpath(key), { body: { payload, base_version: base } });
 export const discardDraft = (key: string) => api.del<void>(dpath(key));
 
