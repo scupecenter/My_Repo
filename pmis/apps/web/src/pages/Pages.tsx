@@ -9,6 +9,7 @@ import { SitePicker } from '@/components/RegisterFields';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fmtDateTime } from '@/lib/time';
 
 type SiteChip = { id: string; code: string };
@@ -121,12 +122,14 @@ function Editor({ page, all, onDone, onCancel }: { page: WikiPage | null; all: W
   const err = create.error ?? update.error;
   const ok = title.trim().length >= 1 && title.length <= 120 && body.length <= max;
   const input = { parent_id: parent || null, title: title.trim(), body, site_ids: sites.map((s) => s.id) };
+  const dirty = title !== (page?.title ?? '') || body !== (page?.body ?? '') || parent !== (page?.parent_id ?? '') || sites.map((x) => x.id).join() !== (page?.sites ?? []).map((x) => x.id).join();
   const submit = () => {
     if (page) update.mutate({ ...input, id: page.id, version: page.version }, { onSuccess: () => onDone(page.id) });
     else create.mutate(input, { onSuccess: (r) => onDone((r as WikiPage).id) });
   };
   return (
     <form className="space-y-3" data-testid="wiki-editor" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) submit(); }}>
+      <UnsavedGuard scope="inline" dirty={dirty && !busy} label={t('wiki.f_title')} />
       <label className="block text-sm"><span className="font-semibold">{t('wiki.f_title')}</span>
         <input className="input mt-1" data-testid="wiki-title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" /></label>
       <label className="block text-sm"><span className="font-semibold">{t('wiki.f_parent')}</span>
