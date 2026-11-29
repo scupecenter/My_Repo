@@ -7,6 +7,7 @@ import {
   Columns3,
   Download,
   Grid3x3,
+  Images,
   Rss,
   Lock,
   Map as MapIcon,
@@ -19,7 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -88,6 +89,7 @@ import {
   RegisterBoard,
   RegisterFeed,
   RegisterCalendar,
+  RegisterGallery,
   RegisterMap,
   RegisterTimeline,
   RegisterWide,
@@ -182,6 +184,9 @@ export function RegisterSoon({ name }: { name: string }) {
     </div>
   );
 }
+
+/** The time (ms) the undo of an edit ends: now plus the toast's 8 seconds (0 = now). */
+const undoDeadline = (ms = 8000) => Date.now() + ms;
 
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
@@ -302,7 +307,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "timeline" || layout === "feed");
+  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
@@ -362,6 +367,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
     { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
     { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
+    { id: "gallery", label: t("view.gallery"), hint: t("view.gallery_hint"), icon: <Images size={14} />, testid: "register-layout-gallery" },
     { id: "feed", label: t("view.feed"), hint: t("view.feed_hint"), icon: <Rss size={14} />, testid: "register-layout-feed" },
     ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
     { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
@@ -471,6 +477,41 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
   };
+  // The 8-second undo of the last saved edit (inline, bulk-free cell edit or board drag): the toast button and Ctrl+Z (outside text fields) run the same function once.
+  const lastUndo = useRef<{ run: () => void; until: number; used: boolean } | null>(null);
+  const savedToast = (text: string, saved: RegisterRecord, code: string, before: unknown) => {
+    const entry = {
+      used: false,
+      until: undoDeadline(),
+      run: () => {
+        if (entry.used) return;
+        entry.used = true;
+        save.mutate(
+          { record: saved, patch: { data: { [code]: before ?? null } } },
+          {
+            onSuccess: () => toast(t("registers.inline_undone")),
+            onError: (e) => toast(registerErrorMessage(t, e), "err"),
+          },
+        );
+      },
+    };
+    lastUndo.current = entry;
+    toast(text, "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      // a text field keeps its own Ctrl+Z
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      const u = lastUndo.current;
+      if (!u || u.used || undoDeadline(0) > u.until) return;
+      e.preventDefault();
+      u.run();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
@@ -515,21 +556,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       { record: r, patch: { data: { [code]: value } } },
       {
         onError: (e) => toast(registerErrorMessage(t, e), "err"),
-        onSuccess: (saved) =>
-          toast(t("regviews.moved"), "ok", {
-            ms: 8000,
-            action: {
-              label: t("common.undo"),
-              onClick: () =>
-                save.mutate(
-                  { record: saved, patch: { data: { [code]: before ?? null } } },
-                  {
-                    onSuccess: () => toast(t("registers.inline_undone")),
-                    onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                  },
-                ),
-            },
-          }),
+        onSuccess: (saved) => savedToast(t("regviews.moved"), saved, code, before),
       },
     );
   };
@@ -901,6 +928,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 </label>
               </>
             ) : undefined}
+            cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
             formatCols={layout === "list" ? formatCols : undefined}
           />
@@ -1106,22 +1134,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     { record: r, patch: { data: { [fc.code]: v } } },
                     {
                       onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                      // undo for 8 seconds: the same edit path puts the old value back (same permissions and rules; the server may refuse it)
-                      onSuccess: (saved) =>
-                        toast(t("registers.inline_saved"), "ok", {
-                          ms: 8000,
-                          action: {
-                            label: t("common.undo"),
-                            onClick: () =>
-                              save.mutate(
-                                { record: saved, patch: { data: { [fc.code]: before ?? null } } },
-                                {
-                                  onSuccess: () => toast(t("registers.inline_undone")),
-                                  onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                                },
-                              ),
-                          },
-                        }),
+                      onSuccess: (saved) => savedToast(t("registers.inline_saved"), saved, fc.code, before),
                     },
                   );
                 }}
@@ -1166,21 +1179,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   return null;
                 }
                 const saved = await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
-                // undo for 8 seconds: the same edit path puts the old value back (the server may refuse it)
-                toast(t("registers.inline_saved"), "ok", {
-                  ms: 8000,
-                  action: {
-                    label: t("common.undo"),
-                    onClick: () =>
-                      save.mutate(
-                        { record: saved, patch: { data: { [code]: before ?? null } } },
-                        {
-                          onSuccess: () => toast(t("registers.inline_undone")),
-                          onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                        },
-                      ),
-                  },
-                });
+                savedToast(t("registers.inline_saved"), saved, code, before);
                 return saved;
               }}
               errorText={(e) => registerErrorMessage(t, e)}
@@ -1213,6 +1212,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onMove={moveCard}
               onRefused={(why) => toast(why, "err")}
               onPreview={setPreviewId}
+              size={tbl.display.card}
+            />
+          )}
+          {layout === "gallery" && (
+            <RegisterGallery
+              def={def}
+              records={real}
+              regionName={(id) => rname(id as number | null)}
+              onOpen={setRecord}
+              partial={partial}
             />
           )}
           {layout === "feed" && (
