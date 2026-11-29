@@ -7079,6 +7079,15 @@
     "always_note": "A type change or a hide always needs a second person, whatever is chosen here. The notices are in the app; mailing them is chosen in Settings, Alerts, Mail.",
     "readonly": "Only a System Admin, or a holder of the Settings edit right for all regions, changes these rules."
   },
+  "fieldUndo": {
+    "button": "Undo last change",
+    "hint": "Put back the value this field had before its last change.",
+    "done": "The last change of the field was undone.",
+    "settings_title": "Undo last change of one field",
+    "settings_note": "How long after a change one field of a register record can be undone from the record screen. The undo is a normal edit: the usual rights, locks and history apply, and nothing is overwritten if the field changed again.",
+    "settings_max": "Minutes after a change (1 to 1440)",
+    "settings_confirm": "Set the undo window to {{minutes}} minutes."
+  },
   "dupRows": {
     "title": "Duplicate rows in one file",
     "note": "When the same record is in an upload file twice, the first row wins by default and the later rows are refused. Choose \"last row wins\" to let the later row replace the earlier one. The replaced rows are never lost: the review before approval lists them, and so does the error report.",

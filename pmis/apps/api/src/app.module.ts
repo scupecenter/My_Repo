@@ -316,6 +316,8 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { FieldUndoSettingsController } from './settings/field-undo-settings.controller';
+import { FieldUndoSettingsService } from './settings/field-undo-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -356,6 +358,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
+      FieldUndoSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
       ListCataloguesController,
@@ -410,6 +413,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      FieldUndoSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,

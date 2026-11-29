@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useFieldChanges, useUndoField, useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -223,6 +223,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const act = (a: string) => !!record?.allowed_actions?.includes(a as never);
   const editable = !record || act('edit');
+  // R3-7: "Undo last change" of one field, from the audit log, inside the window set in Settings; the old value goes back through the normal edit.
+  const fieldChanges = useFieldChanges(key, record?.id ?? null), undoField = useUndoField(key);
+  const undoable = (code: string) => record && editable ? (fieldChanges.data?.items ?? []).find((c) => c.field === code && JSON.stringify(c.new_value ?? null) === JSON.stringify(record.data[code] ?? null)) : undefined;
   // Q115: unsaved input is a server-side draft of this user only (never a save, a submission or an input of a calculation)
   const dr = useDraft(`record.${rawDef.register_key}.${record?.id ?? (copyOf ? `copy.${copyOf.id}` : 'new')}`, { data, record_type: rtype }, dirty, editable);
   // 0042: the form offers only the scopes the caller may enter (the HLC Fiber Team: scope HLC); a read-only view shows the record as it is
@@ -442,6 +445,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
+                      {undoable(f.code) && <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid={`reg-undo-${f.code}`} disabled={undoField.isPending || dirty} title={t('fieldUndo.hint')} onClick={() => record && undoField.mutate({ record, code: f.code }, { onSuccess: (r) => { setData((d) => ({ ...d, [f.code]: r.data[f.code] })); toast(t('fieldUndo.done')); }, onError: (e) => toast(registerErrorMessage(t, e), 'err') })}>{t('fieldUndo.button')}</button>}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>

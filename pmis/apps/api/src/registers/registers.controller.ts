@@ -41,6 +41,20 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** R3-7: the fields changed inside the undo window, with the value before. */
+  @Get(':key/records/:id/field-changes')
+  fieldChanges(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
+    return this.registers.fieldChanges(auth, key, id);
+  }
+
+  /** R3-7: undo the last change of one field (If-Match). */
+  @Post(':key/records/:id/fields/:code/undo')
+  async undoField(
+    @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.tag(res, await this.registers.undoField(auth, key, id, code, ifMatch));
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));
