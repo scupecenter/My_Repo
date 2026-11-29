@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type { components } from "./schema";
 
-/** Custom metric widgets of the dashboard (contract 0.15.594, migration 0718): a register, a filter, a measure and an optional chart. */
+/** Custom metric widgets of the dashboard (contract 0.15.594, migration 0886): a register, a filter, a measure and an optional chart. */
 type S = components["schemas"];
 export type CustomWidget = S["CustomWidget"];
 export type CustomWidgets = S["CustomWidgets"];

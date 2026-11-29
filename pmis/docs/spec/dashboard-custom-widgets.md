@@ -19,7 +19,7 @@ Non-AI, additive, reuse only.
 ## Limits and choices
 - At most 30 custom widgets; names EN and AR 1 to 80 characters; the filter tree is validated against the register's whitelist on save (a field the register no longer has is refused).
 - Percentages are rounded to one decimal; `avg_days` to one decimal; empty data shows a dash, never zero.
-- Migration 0718 and db/sql 717 (additive: one setting row, one reader, one writer, one catalogue patch).
+- Migration 0886 and db/sql 886 (additive: one setting row, one reader, one writer, one catalogue patch).
 
 ## Endpoints
 - `GET /dashboard/custom-widgets/{code}`: the value (and the state breakdown for bar and donut) for the caller.

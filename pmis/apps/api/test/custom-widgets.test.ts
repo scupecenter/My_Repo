@@ -6,7 +6,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Custom metric widgets of the dashboard (contract 0.15.594, migration 0718): the list is an admin.settings setting with a reason, If-Match and an audit
+ * Custom metric widgets of the dashboard (contract 0.15.594, migration 0886): the list is an admin.settings setting with a reason, If-Match and an audit
  * row; a widget is a card of the dashboard catalogue; its value is read with the register list engine.
  */
 let app: NestExpressApplication;

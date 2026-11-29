@@ -12,7 +12,7 @@ import { parseFilterTree, treeFields } from "../views/filter-compiler";
 import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.schema";
 
 /**
- * Custom metric widgets of the dashboard (contract 0.15.594, migration 0718). A widget is a register, a filter (the saved-views AND/OR tree), a measure
+ * Custom metric widgets of the dashboard (contract 0.15.594, migration 0886). A widget is a register, a filter (the saved-views AND/OR tree), a measure
  * (count, share, average days) and an optional chart. The value is read with the engine of the register list: the filter compiler of the register screen,
  * the caller's region scope on the register's module, latest version of each record, hidden fields stripped. The definitions are the setting
  * dashboard.custom_widgets (Settings > Dashboard, admin.settings, reason, If-Match); each one is a card of the dashboard catalogue.
