@@ -5222,7 +5222,12 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
-    "toggle_title": "Change a link"
+    "toggle_title": "Change a link",
+    "required_in": "Required before: {{state}}",
+    "gate_title": "Require this link",
+    "state_in_review": "In review",
+    "state_in_approval": "In approval",
+    "state_approved": "Approved"
   },
   "regstate": {
     "title": "Register state",

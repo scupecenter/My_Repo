@@ -6,7 +6,9 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
-type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
+/** The states a link can be required for (migration 1109); every gate is off until switched on. */
+const GATE_STATES = ['in_review', 'in_approval', 'approved'] as const;
+type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'gate'; i: number; state: string } | { k: 'add' } | null;
 
 /**
  * Settings > Register links: the one catalogue of the links between registers (migration 0713, on the D60 table register_links). A link is switched on or off and given its checks here; a new
@@ -41,7 +43,7 @@ export function RegisterLinksPanel() {
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
+          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}{GATE_STATES.map((s) => <th key={s} className="p-2 text-start text-mute">{t('links.required_in', { state: t(`links.state_${s}`) })}</th>)}</tr></thead>
           <tbody>
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
@@ -55,6 +57,12 @@ export function RegisterLinksPanel() {
                       checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
                   </td>
                 ))}
+                {GATE_STATES.map((s) => (
+                  <td key={s} className="p-2">
+                    <input type="checkbox" role="switch" data-testid={`link-gate-${s}-${l.from_register}-${l.field}`} aria-label={`${t('links.required_in', { state: t(`links.state_${s}`) })} ${l.field}`} disabled={!q.data?.can_edit}
+                      checked={(l.required_states ?? []).includes(s)} onChange={() => setDlg({ k: 'gate', i, state: s })} />
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -65,6 +73,16 @@ export function RegisterLinksPanel() {
           if (dlg?.k !== 'flag') return;
           const d = dlg;
           void run(links.map((l, i) => (i === d.i ? { ...l, [d.flag]: !(l[d.flag] === true) } : l)), reason);
+        }} />
+      <FormDialog inline open={dlg?.k === 'gate'} onClose={close} testid="link-gate-dialog" title={t('links.gate_title')} error={err} busy={save.isPending}
+        onSubmit={(reason) => {
+          if (dlg?.k !== 'gate') return;
+          const d = dlg;
+          void run(links.map((l, i) => {
+            if (i !== d.i) return l;
+            const cur = l.required_states ?? [];
+            return { ...l, required_states: cur.includes(d.state) ? cur.filter((x) => x !== d.state) : [...cur, d.state] };
+          }), reason);
         }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>
