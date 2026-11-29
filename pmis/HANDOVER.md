@@ -60,6 +60,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Progress engine | `docs/spec/rules.md` §6, `db/sql/592_site_complexity_weighting.sql` | Project Status figures with the derived site-complexity weighting (owner decision 2026-11-28; contract 0.15.824, migration 0593; kill switch `dashboard.site_complexity_weighting`) |
 | Register timeline view (V3) | `apps/web`, `lib/timeline`, `docs/plans/2026-11-27-layout-panel.md` | The Site Master timeline generalized to every date-bearing register: one row per filtered record, one marker per chosen date field, today line; read only, the row opens its record. No migration; view-only, no data links. |
 | Printable site sheet (item 13) | `apps/web`, `docs/plans/2026-11-28-site-sheet.md` | A "Print sheet" action on the site page prints a one-page site sheet EN/AR: identity, status, key dates, the people responsible and the open-work counts, read from the page's own loaded data. No migration, no contract change; a print-only stylesheet hides the app chrome. |
+| Per-user home screen (N-082) | `apps/web/src/lib/homePref.ts`, `apps/web/src/components/Home.tsx`, `apps/web/src/pages/settings/HomeScreenCard.tsx` | Settings > Screens > Interface: each person picks the page opened after sign-in from the screens in their own menu. Kept in the person's own draft store (`form.viewpref.home-screen`, like where a record opens); no migration, no endpoint. A screen the person cannot open falls back to the role default. |
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 
@@ -140,6 +141,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
+- 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
