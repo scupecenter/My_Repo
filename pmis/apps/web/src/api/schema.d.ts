@@ -22184,6 +22184,12 @@ export interface components {
              * @enum {string}
              */
             mode?: "pinned" | "autohide";
+            /** @description 0.15.995 (0995): a screen shown under another heading for this person (menu key to heading id; at most 200). */
+            moves?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.995 (0995): this person's order of the main headings (at most 100). */
+            heading_order?: string[];
         };
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
