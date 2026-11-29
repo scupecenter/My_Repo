@@ -20,6 +20,7 @@ export const APPEARANCE_OPTIONS = {
   motion_level: ['off', 'reduced', 'standard', 'expressive'], // 0990 (MO-6)
   motion_speed: ['fast', 'normal'], // 0990
   depth: ['flat', 'standard', 'raised'], // 0990
+  colour_vision: ['standard', 'safe'], // 0991 (R2-4): colour-blind safe status colours
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;
@@ -29,7 +30,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', motion_level: 'standard', motion_speed: 'normal', depth: 'standard',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', motion_level: 'standard', motion_speed: 'normal', depth: 'standard', colour_vision: 'standard',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */

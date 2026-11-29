@@ -94,3 +94,14 @@ html[data-ui-depth=raised] {
   --shadow-lg: 0px 10px 24px -6px #00000047, 0px 22px 34px -8px #00000030;
   --shadow-xl: 0px 16px 32px -8px #0000004d, 0px 30px 44px -10px #00000033;
 }
+
+/* Colour vision (0991, R2-4): `safe` moves the status colours off the red-green pair. Done turns blue and Open turns violet; Late stays red and
+   Wait stays amber, which differ from both by lightness. Text colours keep the contrast of the base tokens (contrast.test.ts). No attribute at `standard`. */
+html[data-ui-colour-vision=safe] {
+  --done:var(--surface-blue-7); --doneBg:var(--surface-blue-2); --doneInk:var(--ink-blue-8);
+  --open:var(--surface-violet-7); --openBg:var(--surface-violet-2); --openInk:var(--ink-violet-8);
+}
+html[data-theme=dark][data-ui-colour-vision=safe] {
+  --done:var(--surface-blue-6); --doneInk:var(--ink-blue-7);
+  --open:var(--surface-violet-6); --openInk:var(--ink-violet-7);
+}

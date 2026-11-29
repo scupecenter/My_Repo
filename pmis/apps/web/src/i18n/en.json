@@ -4541,7 +4541,8 @@
       "settings_mode": "Settings mode",
       "motion_level": "Motion level",
       "motion_speed": "Motion speed",
-      "depth": "Depth"
+      "depth": "Depth",
+      "colour_vision": "Colour vision"
     },
     "opt": {
       "density": {
@@ -4620,6 +4621,10 @@
         "flat": "Flat (no shadows)",
         "standard": "Standard",
         "raised": "Raised (stronger shadows)"
+      },
+      "colour_vision": {
+        "standard": "Standard",
+        "safe": "Colour-blind safe (blue and violet instead of green and blue)"
       }
     }
   },

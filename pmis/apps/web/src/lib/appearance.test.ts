@@ -34,7 +34,7 @@ describe('appearance profiles (0241)', () => {
   it('every preset fills all seven dimensions', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
       // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
-      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'motion_level' && x !== 'motion_speed' && x !== 'depth')) expect(p.prefs).toHaveProperty(k);
+      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'motion_level' && x !== 'motion_speed' && x !== 'depth' && x !== 'colour_vision')) expect(p.prefs).toHaveProperty(k);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
   });
@@ -50,5 +50,13 @@ describe('appearance profiles (0241)', () => {
     expect(el.getAttribute('data-motion')).toBe('reduced');
     applyAppearance({ motion_level: 'standard', motion_speed: 'normal', depth: 'standard' });
     for (const a of ['data-ui-motion-level', 'data-ui-motion-speed', 'data-ui-depth', 'data-motion']) expect(el.hasAttribute(a)).toBe(false);
+  });
+
+  it('R2-4: colour_vision safe paints its attribute and standard removes it', () => {
+    const el = document.documentElement;
+    applyAppearance({ colour_vision: 'safe' });
+    expect(el.getAttribute('data-ui-colour-vision')).toBe('safe');
+    applyAppearance({ colour_vision: 'standard' });
+    expect(el.hasAttribute('data-ui-colour-vision')).toBe(false);
   });
 });

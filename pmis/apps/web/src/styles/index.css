@@ -209,3 +209,16 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* R2-4 print polish: every printed screen drops shadows and tinted backgrounds, keeps status chips visible in grey (a border), repeats table headers on each
+   page, never splits a row, and prints the address of an outside link. The sheets above (site sheet, report sheet, QR sheet) keep their own rules. */
+@media print {
+  * { box-shadow: none !important; text-shadow: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .chip { border: .5pt solid currentColor; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  table { border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr, img, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  a[href^='http']:not(.btn)::after { content: ' (' attr(href) ')'; font-size: 8pt; color: #444; word-break: break-all; }
+}
