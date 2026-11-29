@@ -1,3 +1,4 @@
+import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
 import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
+import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -49,7 +51,16 @@ export function Shell() {
   return <UnsavedGuardProvider><ShellFrame /></UnsavedGuardProvider>;
 }
 
+function RouteAnnouncer() {
+  const { t } = useTranslation();
+  const loc = useLocation();
+  const on = useExtra("skip_link");
+  if (!on) return null;
+  return <span className="sr-only" role="status" aria-live="polite" data-testid="route-announcer"><span key={loc.pathname}>{`${t('a11y.page_loaded')}: ${loc.pathname}`}</span></span>;
+}
+
 function ShellFrame() {
+  const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
   const me = useMe(true);
   const notes = useNotifications(true);
@@ -220,6 +231,7 @@ function ShellFrame() {
   return (
     <div className="flex min-h-screen">
       {auto && !focus && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
+      {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
       {!focus && <>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
@@ -263,7 +275,7 @@ function ShellFrame() {
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono rounded border border-line px-1 text-xs">Ctrl K</kbd>
           </button>
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
-          <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'ع' : 'EN'}`} onClick={switchLang}>{lang === 'en' ? 'ع' : 'EN'}</button>
+          <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <QuickCreate me={me.data} allowed={allowed} />
           <NotificationBell count={pending} />
@@ -287,13 +299,15 @@ function ShellFrame() {
           </Popover.Root>
         </header>}
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
+        <RouteAnnouncer />
         <AutoHints />
-        <main className="p-6"><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
+      <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
     </div>
