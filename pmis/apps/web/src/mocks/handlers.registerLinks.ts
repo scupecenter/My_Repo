@@ -16,6 +16,19 @@ export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); v
 const isAdmin = () => viewer()?.key === 'pm';
 
 export const registerLinksHandlers = [
+  // S4 (0.15.1762): automation and links health, read only. Synthetic counts: the issues link has one broken record, the others are clean.
+  http.get(`${B}/settings/automation-health`, () => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const rows = links.filter((l) => l.enabled).map((l) => {
+      const bad = l.from_register === 'issues' ? 1 : 0;
+      return { register_key: l.from_register, field_code: l.field, target_register: l.to_register, rows: 5, with_value: 4, orphan_rows: bad, empty_rows: 1, voided_rows: 0, enforce: l.enforce === true, clean: bad === 0,
+        orphans: bad ? [{ record_id: 'r-bad', entity_id: 'abcdef12-0000', site_id: null, value: 'x' }] : [], empties: [] };
+    });
+    const rules = [];
+    return HttpResponse.json({ links: rows, rules, summary: { links: rows.length, orphan_rows: rows.reduce((a, r) => a + r.orphan_rows, 0), empty_rows: rows.length, rules: rules.length, rules_attention: 0, enforced: rows.filter((r) => r.enforce).length } });
+  }),
   http.get(`${B}/settings/register-links`, () => {
     const g = guard();
     if (g) return g;

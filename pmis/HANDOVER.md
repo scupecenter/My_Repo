@@ -85,6 +85,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (confirmed by the owner, 2026-11-29): clear full-width strip, top-bar pill, live-system wording, admin link to the switch; no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
+| Automation and links health | `docs/plans/2026-11-29-automation-links-health.md` | Settings > Data > Automation; reads link health and auto-fill rules; Enforce = link catalogue switch, clean links only (migration 1762) |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 - **Personal API tokens** (migration 0890, contract 0.15.731, off by default): a signed-in person makes a read-only token on chosen scopes with an end date, for a script (Settings > Security > API tokens). The secret is shown once and only its hash is stored; the token runs as its owner. Spec: `docs/spec/personal-api-tokens.md`.

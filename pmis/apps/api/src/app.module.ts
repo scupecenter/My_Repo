@@ -132,6 +132,8 @@ import { ProgressCurveService } from './dashboard/progress-curve.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
+import { AutomationHealthController } from './registers/automation-health.controller';
+import { AutomationHealthService } from './registers/automation-health.service';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
@@ -365,6 +367,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      AutomationHealthController, // 0.15.1762 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
@@ -427,6 +430,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      AutomationHealthService, // 0.15.1762 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

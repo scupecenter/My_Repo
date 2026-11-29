@@ -667,6 +667,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
+  ['get', '/settings/automation-health'],
   ['get', '/registers/:key/link-options/:field'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
