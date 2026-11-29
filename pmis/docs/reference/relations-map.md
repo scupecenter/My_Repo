@@ -167,7 +167,7 @@ Generated from `pg_constraint`; the part in brackets is the referencing column(s
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
 - **master_reconciliation_runs**: `hrf_stage_marks` (run_id), `import_uploads` (run_id), `master_reconciliation_diffs` (run_id), `master_reconciliation_rows` (run_id), `mi_apply_jobs` (run_id)
 - **matrix_cells**: `matrix_cell_assignees` (cell_id)
-- **meetings**: `meeting_actions` (meeting_id)
+- **meetings**: `meeting_actions` (meeting_id); 0883 (F3): the action items inside the meeting record (`action_items_list`) name an issue (`issue_id`) and a risk (`risk_id`) by id, no constraint, checked at save by `reg_clean_cell`
 - **message_threads**: `message_participants` (thread_id), `messages` (thread_id)
 - **permission_profiles**: `field_permissions` (profile_id), `permission_grants` (profile_id), `roles` (default_profile_id), `user_role_assignment_profiles` (profile_id)
 - **regions**: `daily_plan_rows` (region_id), `daily_plans` (region_id), `delegation_regions` (region_id), `doc_sequences` (region_id), `notifications` (region_id), `progress_snapshots` (region_id), `region_aliases` (region_id), `role_default_regions` (region_id), `saved_view_region_targets` (region_id), `site_drafts` (region_id), `site_snapshots` (region_id), `sites` (region_id), `sla_rules` (region_id), `status_updates` (region_id), `task_cover_decisions` (region_id), `task_delay_periods` (region_id), `user_role_assignment_regions` (region_id), `warehouse_region_vendors` (region_id), `watches` (region_id)
