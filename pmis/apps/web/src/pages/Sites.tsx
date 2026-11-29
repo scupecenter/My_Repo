@@ -24,11 +24,14 @@ import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter, type ExtraField } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
-import { bareHeader, displayAttrs, GroupBands, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, WRAP_EXTRA } from '@/components/TableStandard';
+import { bareHeader, copyRowsAsTable, displayAttrs, ExportCsvButton, GroupBands, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, WRAP_EXTRA } from '@/components/TableStandard';
 import { BulkBar, ColumnMenu, Empty, gxRow, HeaderRow, pin, SEL_W, SelectBox, StatusChip, tracks, totalWidth, Trunc, useAutoFit, useTablePrefs } from '@/components/TableKit';
 import { Tip } from '@/components/Tip';
 import type { FitSample } from '@/lib/tablePrefs';
 import { useToast } from '@/components/Toast';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { cellRule, rowRule, TONE_STYLE } from '@/lib/condFormat';
+import type { FormatCol } from '@/components/FormatRulesEditor';
 import type { ColDef } from '@/lib/tablePrefs';
 import { EmptyState, NoResults } from '@/components/States';
 import { MiniRail } from '@/components/Pipeline';
@@ -164,6 +167,7 @@ export function Sites() {
   const pickView = (id: string) => { applyView(id); remember(id); };
   const clearAll = () => setParams({ ...Object.fromEntries(F_KEYS.map((k) => [k, ''])), bucket: '', coordinates: '', workflow_locks: '', data_gaps: '', site_codes: '', site_code: '', adv: '', dashboard_status: '', milestone_reached: '', ref_date: '', cluster_code: '', sel: '' });
   const toast = useToast();
+  const tfeat = useUiFeatures().table_features;
   const nav = useNavigate();
   // Site creation (contract 0.14.0, Q460): the New sites template is listed only for those who may create sites
   const me = useMe(true).data;
@@ -307,6 +311,13 @@ export function Sites() {
     if (raw.startsWith('[') && raw.endsWith(']')) { try { const a: unknown = JSON.parse(raw); if (Array.isArray(a)) return a.map((x) => fmtDate(String(x), i18n.language)).join(', '); } catch { /* plain text */ } }
     return fmtDate(raw, i18n.language);
   };
+  // Conditional formatting (Site Master columns): the same rules as the registers, kept in the table preferences of this view
+  const formatCols: FormatCol[] = tfeat.cond_format && menuList ? mCols.map((c) => ({ id: `c${c.ord}`, label: bareHeader(c), kind: 'text' as const })) : [];
+  const liveRules = formatCols.length ? tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col)) : undefined;
+  const fmtNow = new Date();
+  const fmtVal = (r: (typeof mRows)[number], id: string) => { const c = mCol(id); const x = c ? mText(c.ord, r) : ''; return { v: x, shown: x }; };
+  const bulkHead = fromRows ? mCols.map((c) => bareHeader(c)) : [t(LABEL.code!), t(LABEL.name!), t(LABEL.region!)];
+  const bulkRows = () => (fromRows ? mRows.filter((r) => picked.has(r.site_code)).map((r) => mCols.map((c) => mText(c.ord, r))) : items.filter((x) => picked.has(x.site_code)).map((x) => [x.site_code, x.name, rname(x.region_id)]));
   useAutoFit(tbl, label, menuList ? mRows : [], (id, r) => { const c = mCol(id); return c ? mText(c.ord, r) : null; }, i18n.language);
 
   const cell = (id: string, s: SiteListItem) => {
@@ -371,7 +382,7 @@ export function Sites() {
           <TableCount testid="sites-count" noun="sites" total={counts.total} filtered={counts.filtered} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
         </span>}
         layout={/* V1: one Layout panel — the view switcher, the current view's options (the board's swimlanes) and the Display options of the table views */
-          <LayoutPanel testid="sites-view"
+          <LayoutPanel testid="sites-view" formatCols={formatCols}
           views={{ value: asMap ? 'map' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
           options={asCalendar ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('calview.field')}</span>
@@ -449,11 +460,11 @@ export function Sites() {
                 const on = picked.has(r.site_code), cur = sel === r.site_code;
                 const g = gxRow(v.start + k, { picked: on, current: cur });
                 return (
-                  <div key={r.site_id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW }}>
+                  <div key={r.site_id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW, ...(liveRules?.length ? (() => { const rr = rowRule(liveRules, (col) => fmtVal(r, col), fmtNow); return rr ? TONE_STYLE[rr.tone] : {}; })() : {}) }}>
                     <div className="sticky start-0 z-20 h-0 w-9"><span className="absolute start-0 top-0 flex w-9 items-center justify-center bg-inherit" style={{ height: ROW }}><SelectBox checked={on} onChange={() => flip(r.site_code)} label={t('table.select_row', { code: r.site_code })} testid={`site-select-${r.site_code}`} /></span></div>
                     <Link to={`/sites/${r.site_id}`} data-testid={`site-row-${r.site_code}`} onClick={() => setParams({ sel: r.site_code })} className="grid h-full items-center bg-inherit" style={{ gridTemplateColumns: tracks(cols, true) }}>
                       <span aria-hidden />
-                      {cols.map((c) => { const p = pin(c, true, cols); const col = mCol(c.id); const txt = col ? mText(col.ord, r) : ''; return <span key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={r.row_no ?? v.start + k + 1} /> : col?.ord === 2 ? <b className="mono">{txt}</b> : col?.ord === 182 && txt ? <StatusChip tone={TONE[r.values['182'] ?? '']} text={txt}>{txt}</StatusChip> : txt ? <Trunc text={txt} /> : <Empty />}</span>; })}
+                      {cols.map((c) => { const p = pin(c, true, cols); const col = mCol(c.id); const txt = col ? mText(col.ord, r) : ''; return <span key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...(liveRules?.length ? (() => { const x = fmtVal(r, c.id); const cr = cellRule(liveRules, c.id, x.v, fmtNow, x.shown); return cr && cr.scope === 'cell' ? TONE_STYLE[cr.tone] : {}; })() : {}) }}>{c.id === 'rowno' ? <RowNo n={r.row_no ?? v.start + k + 1} /> : col?.ord === 2 ? <b className="mono">{txt}</b> : col?.ord === 182 && txt ? <StatusChip tone={TONE[r.values['182'] ?? '']} text={txt}>{txt}</StatusChip> : txt ? <Trunc text={txt} /> : <Empty />}</span>; })}
                     </Link>
                   </div>
                 );
@@ -496,6 +507,8 @@ export function Sites() {
         {asWide && <button type="button" className="btn" data-testid="sites-bulk-edit" onClick={() => setBulkEdit(true)}><Pencil size={14} />{t('sites.wide_bulk_edit')}</button>}
         {canUnlock && <><button type="button" className="btn" data-testid="sites-bulk-locks-open" onClick={() => setLocksDlg(false)}>{t('locks.bulk_open')}</button>
           <button type="button" className="btn" data-testid="sites-bulk-locks-lock" onClick={() => setLocksDlg(true)}>{t('locks.bulk_lock')}</button></>}
+        {tfeat.export_selected && <ExportCsvButton testid="sites-bulk-export" name="sites-selected" label={t('tstd.export_selected')} head={bulkHead} rows={bulkRows} />}
+        {tfeat.copy_table && <button type="button" className="btn" data-testid="sites-bulk-copy-table" onClick={() => { copyRowsAsTable(bulkHead, bulkRows()).then(() => toast(t('tstd.table_copied', { count: picked.size })), () => toast(t('tstd.table_copy_failed'), 'err')); }}>{t('tstd.copy_table')}</button>}
         <button type="button" className="btn" data-testid="sites-bulk-copy" onClick={() => { void navigator.clipboard?.writeText([...picked].join('\n')); toast(t('table.copied', { count: picked.size })); }}>{t('table.copy_codes')}</button>
       </BulkBar>
       {bulkEdit && menu && <SitesBulkEdit menu={menu} rows={mRows.filter((r) => picked.has(r.site_code))} onRefresh={refreshRows}

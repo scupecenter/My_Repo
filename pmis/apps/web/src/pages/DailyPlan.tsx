@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
@@ -16,6 +16,9 @@ import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { cellRule, rowRule, TONE_STYLE } from '@/lib/condFormat';
+import type { FormatCol } from '@/components/FormatRulesEditor';
 import { displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { WeekCycle } from '@/components/WeekCycle';
@@ -57,6 +60,11 @@ export function DailyPlan() {
   const colKey = cols.join(',');
   const defs = useMemo(() => colDefs(colKey.split(',') as DpColumn[]), [colKey]);
   const table = useTablePrefs(`${SCREEN}-${tab}`, defs);
+  const tfeat = useUiFeatures().table_features;
+  // Table features (Settings > Interface > Table features): conditional formatting, a summary row, and the rows grouped under their region
+  const formatCols: FormatCol[] = tfeat.cond_format ? table.cols.map((c) => ({ id: c.id, label: t(`dailyPlan.col.${c.id}`), kind: 'text' as const })) : [];
+  const liveRules = formatCols.length ? table.rules?.filter((r) => formatCols.some((c) => c.id === r.col)) : undefined;
+  const fmtNow = new Date();
 
   // the region scope: absent = the default of the settings (mine = the regions where the caller holds the Daily Plan), "all", "mine" or one region id
   const defaultScope = settings.data?.default_region_scope === 'all' ? '' : 'mine';
@@ -152,7 +160,7 @@ export function DailyPlan() {
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
-          <LayoutPanel testid="daily-plan-layout" table={table} />
+          <LayoutPanel testid="daily-plan-layout" table={table} formatCols={formatCols} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
@@ -197,14 +205,20 @@ export function DailyPlan() {
               {rows.length === 0 && <tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
               {rows.map((r, i) => {
                 const p = planOf(r.region_id);
+                const valOf = (col: string) => { const x = String(cellValue(r, col as DpColumn, i + 1) ?? ''); return { v: x, shown: x }; };
+                const rr = liveRules?.length ? rowRule(liveRules, valOf, fmtNow) : undefined;
+                const regionHead = tfeat.group_by && plans.length > 1 && (i === 0 || rows[i - 1]!.region_id !== r.region_id);
                 return (
-                  <tr key={`${r.region_id}-${r.site_id}`} className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
+                  <Fragment key={`${r.region_id}-${r.site_id}`}>
+                  {regionHead && <tr className="bg-hover font-semibold" data-testid={`daily-plan-group-${r.region_id}`}><td colSpan={table.cols.length + 1} className="p-2">{String(cellValue(r, 'region' as DpColumn, 0) ?? '')} <span className="chip ms-2 font-normal">{rows.filter((x) => x.region_id === r.region_id).length}</span></td></tr>}
+                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} style={rr ? TONE_STYLE[rr.tone] : undefined} data-testid={`daily-plan-row-${r.site_code}`}>
                     {table.cols.map((c) => {
                       const id = c.id as DpColumn;
                       const manual = (r.overridden as string[]).includes(id);
                       const v = cellValue(r, id, i + 1);
+                      const cr = liveRules?.length ? cellRule(liveRules, id, String(v ?? ''), fmtNow, String(v ?? '')) : undefined;
                       return (
-                        <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
+                        <td key={id} style={cr && cr.scope === 'cell' ? TONE_STYLE[cr.tone] : undefined} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
                           {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
@@ -220,8 +234,14 @@ export function DailyPlan() {
                       </>}
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
+              {tfeat.summary_row && rows.length > 0 && (
+                <tr className="border-t border-line bg-hover font-semibold" data-testid="daily-plan-summary">
+                  <td colSpan={table.cols.length + 1} className="p-2">{t('dailyPlan.summary', { sites: rows.length, planned: rows.reduce((a, r) => a + (r.planned_count ?? 0), 0), actual: rows.reduce((a, r) => a + (r.actual_count ?? 0), 0) })}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

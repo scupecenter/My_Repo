@@ -106,6 +106,8 @@ describe('Sites list: prefs, chips, selection', () => {
     expect(screen.getByTestId('sites-bulk-count')).toHaveTextContent('1 selected');
     expect(screen.getByTestId('sites-bulk-scope')).toHaveTextContent(/rows loaded \(150 match/);
     expect(screen.getByTestId('sites-bulk-open')).toBeInTheDocument();
+    expect(screen.getByTestId('sites-bulk-export')).toBeInTheDocument();
+    expect(screen.getByTestId('sites-bulk-copy-table')).toBeInTheDocument();
     await u.click(screen.getByTestId('sites-select-all'));
     expect(Number(screen.getByTestId('sites-bulk-count').textContent?.match(/\d+/)?.[0])).toBeGreaterThan(1);
     expect(screen.queryByTestId('sites-bulk-open')).toBeNull(); // opening is for a single row

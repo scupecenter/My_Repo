@@ -252,7 +252,7 @@ export const toCsv = (head: string[], rows: unknown[][]) => [head, ...rows].map(
  * Export current view of a list that the server export service does not cover (My Work, Approvals): the rows of the view as they stand (the
  * server's filtered set, every page loaded), as a UTF-8 CSV with a BOM so Excel reads Arabic. The download stays in the browser.
  */
-export function ExportCsvButton({ testid, name, head, rows }: { testid: string; name: string; head: string[]; rows: () => unknown[][] }) {
+export function ExportCsvButton({ testid, name, head, rows, label, disabled }: { testid: string; name: string; head: string[]; rows: () => unknown[][]; label?: string; disabled?: boolean }) {
   const gate = useDownloadGate();
   const { t } = useTranslation();
   const go = () => {
@@ -265,8 +265,17 @@ export function ExportCsvButton({ testid, name, head, rows }: { testid: string; 
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
   return (
-    <Tip text={t('tstd.export_view')}>
-      <button type="button" className="btn" data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} /></button>
+    <Tip text={label ?? t('tstd.export_view')}>
+      <button type="button" className="btn" data-testid={testid} aria-label={label ?? t('tstd.export_view')} disabled={gate.exportLocked || disabled} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} /></button>
     </Tip>
   );
+}
+
+const escHtml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Copy rows as a table: an HTML table with a plain tab-separated fallback, so it pastes as a table into mail and documents. */
+export async function copyRowsAsTable(head: string[], body: string[][]): Promise<void> {
+  const html = `<table><thead><tr>${head.map((h) => `<th>${escHtml(h)}</th>`).join('')}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((v) => `<td>${escHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const text = [head, ...body].map((row) => row.join('\t')).join('\n');
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+  else await navigator.clipboard.writeText(text);
 }

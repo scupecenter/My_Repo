@@ -20093,6 +20093,14 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.1108 (migration 1108). Table features. */
+        UiTableFeatures: {
+            cond_format: boolean;
+            summary_row: boolean;
+            group_by: boolean;
+            export_selected: boolean;
+            copy_table: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20114,6 +20122,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            table_features?: components["schemas"]["UiTableFeatures"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];

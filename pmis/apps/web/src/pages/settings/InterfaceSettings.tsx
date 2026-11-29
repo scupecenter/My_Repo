@@ -120,6 +120,22 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-table_features">
+        <div>
+          <h2 className="font-bold">{t('ui.table_features_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.table_features_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-table_features-cond_format" checked={v.table_features.cond_format} onChange={(e) => set('table_features', { cond_format: e.target.checked })} />{t('ui.table_features_cond_format')}</label>
+        <FieldErr errs={errs} path="/sections/table_features/cond_format" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-table_features-summary_row" checked={v.table_features.summary_row} onChange={(e) => set('table_features', { summary_row: e.target.checked })} />{t('ui.table_features_summary_row')}</label>
+        <FieldErr errs={errs} path="/sections/table_features/summary_row" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-table_features-group_by" checked={v.table_features.group_by} onChange={(e) => set('table_features', { group_by: e.target.checked })} />{t('ui.table_features_group_by')}</label>
+        <FieldErr errs={errs} path="/sections/table_features/group_by" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-table_features-export_selected" checked={v.table_features.export_selected} onChange={(e) => set('table_features', { export_selected: e.target.checked })} />{t('ui.table_features_export_selected')}</label>
+        <FieldErr errs={errs} path="/sections/table_features/export_selected" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-table_features-copy_table" checked={v.table_features.copy_table} onChange={(e) => set('table_features', { copy_table: e.target.checked })} />{t('ui.table_features_copy_table')}</label>
+        <FieldErr errs={errs} path="/sections/table_features/copy_table" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
