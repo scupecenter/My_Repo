@@ -737,7 +737,7 @@ export class SitesService {
         (SELECT count(DISTINCT x.id) FROM sites x
            JOIN stage_definitions st ON st.workflow_id = x.workflow_version_id AND st.code = ${TE_PAC_STAGE_CODE}
            JOIN task_definitions td ON td.stage_id = st.id AND td.is_milestone_task
-           JOIN task_instances t ON t.site_id = x.id AND t.task_def_id = td.id AND t.state = 'approved'
+           JOIN task_instances t ON t.site_id = x.id AND t.task_def_id = td.id AND t.instance_no = 1 AND t.state = 'approved'
          WHERE x.cluster_id = ${clusterId}::uuid AND x.is_active) AS at_pac,
         (SELECT kpi_acceptance_date::text FROM clusters WHERE id = ${clusterId}::uuid) AS kpi`);
     return { cluster_code: code, sites_total: Number(r[0]?.total ?? 0), sites_at_te_pac: Number(r[0]?.at_pac ?? 0), kpi_acceptance_date: r[0]?.kpi ?? null };

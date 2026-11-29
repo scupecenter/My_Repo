@@ -170,7 +170,7 @@ export class DocsGridService {
     const scope = await this.docs.registerScopeSql();
     const tasks = await this.db.tx.$queryRaw<{ site_id: string; code: string; state: string }[]>(Prisma.sql`
       SELECT ti.site_id::text AS site_id, td.code, ti.state::text AS state FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id
-      WHERE ti.site_id = ANY(${ids}::uuid[])`);
+      WHERE ti.instance_no = 1 AND ti.site_id = ANY(${ids}::uuid[])`);
     const slots = await this.db.tx.$queryRaw<(SlotAgg & { site_id: string; code: string })[]>(Prisma.sql`
       SELECT s.site_id::text AS site_id, dt.code, count(*)::int AS slots,
         count(*) FILTER (WHERE s.status = 'approved' AND (s.valid_to IS NULL OR s.valid_to >= current_date))::int AS approved,

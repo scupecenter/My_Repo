@@ -4110,6 +4110,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow/versions/{version}/tasks/{task_code}/repeatable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow or stop several tasks of this task type inside one site
+         * @description Migration 1148. Draft versions only (a published version answers 409 `invalid_transition`). Default OFF: with the flag OFF a site has one task of the type and nothing changes.
+         *     Needs `task_definitions.edit` (all regions), a reason, a step-up and `If-Match`. Answers 409 `freeze_active` during the structural freeze, 409 `invalid_transition` when nothing changes.
+         */
+        put: operations["setTaskRepeatable"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow/task-instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the next task of a repeatable task type on a site
+         * @description Migration 1148. Adds instance n+1 (the existing tasks keep their number). Refused with 422 when the task type is not repeatable. The new task starts locked and is released at once when its
+         *     predecessors are done and no gate holds it. Needs `task_definitions.edit` within the site's region (the existing check), a reason and a step-up. No permission is widened.
+         */
+        post: operations["addTaskInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow/versions/{version}/tasks/{task_code}/successors": {
         parameters: {
             query?: never;
@@ -17077,6 +17119,8 @@ export interface components {
             site_id: string;
             site_code: string;
             region_id?: components["schemas"]["RegionId"];
+            /** @description Migration 1148: 1 for the task of a task type at a site; 2, 3, ... for the extra tasks of a repeatable task type. */
+            instance_no?: number;
             task_code: string;
             name_en: string;
             name_ar?: string | null;
@@ -17777,6 +17821,8 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             is_milestone_task?: boolean;
+            /** @description Migration 1148: the task type may have several tasks inside one site. Default false. */
+            repeatable?: boolean;
             has_documents?: boolean;
             task_version?: number;
         };
@@ -18401,6 +18447,7 @@ export interface components {
             predecessors?: string[];
             has_documents?: boolean;
             is_milestone_task?: boolean;
+            repeatable?: boolean;
             counts_toward_milestone?: boolean;
             approval_levels?: number | null;
             condition_rule?: components["schemas"]["ConditionRule"];
@@ -34682,6 +34729,84 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setTaskRepeatable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                version: components["parameters"]["WorkflowVersionNo"];
+                task_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    repeatable: boolean;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    addTaskInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    /** Format: uuid */
+                    task_def_id: string;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        task_id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     replaceTaskSuccessors: {

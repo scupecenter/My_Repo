@@ -871,6 +871,7 @@ model TaskDefinition {
   condition_rule          Json? // scope-flag / scenario applicability rule
   default_external_party  ExternalPartyType?
   is_active               Boolean            @default(true)
+  repeatable              Boolean            @default(false) // several tasks of this type inside one site (migration 1148)
   // versioning (bumped by trigger on every change; before/after values go to audit_log)
   version                 Int                @default(1)
   effective_from          DateTime           @default(now()) @db.Date
@@ -910,6 +911,7 @@ model TaskInstance {
   region_id                Int // denormalised from site for RLS and filters
   site                     Site             @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
   task_def_id              String           @db.Uuid
+  instance_no              Int              @default(1) // 1 = the task of the type at the site; 2, 3, ... only for a repeatable type
   state                    TaskState        @default(locked)
   current_level            Int              @default(0) // 1 entry, 2 review, 3 approve
   levels_required          Int              @default(3) // frozen at creation
@@ -957,7 +959,7 @@ model TaskInstance {
   custom                   Json             @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@unique([id, region_id])
-  @@unique([site_id, task_def_id])
+  @@unique([site_id, task_def_id, instance_no])
   @@index([region_id, state])
   @@index([state, ball_in_court_user_id])
   @@index([ball_in_court_group_id, state])

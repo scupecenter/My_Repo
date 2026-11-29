@@ -465,7 +465,7 @@ export class InsightsService {
     >(Prisma.sql`
       SELECT pi.id::text AS id, pd.code, pd.name_en, pi.state::text AS state
       FROM task_predecessors tp JOIN task_definitions pd ON pd.id = tp.predecessor_id
-      JOIN task_instances pi ON pi.site_id = ${row.site_id}::uuid AND pi.task_def_id = tp.predecessor_id
+      JOIN task_instances pi ON pi.site_id = ${row.site_id}::uuid AND pi.task_def_id = tp.predecessor_id AND pi.instance_no = 1
       WHERE tp.task_def_id = ${row.task_def_id}::uuid AND pi.state NOT IN ('approved', 'na', 'skipped')`);
     const items = (task?.lock_reasons ?? []).map((r) => {
       const p =
