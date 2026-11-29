@@ -1371,6 +1371,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counts of the "My day" strip on Home
+         * @description 0.15.850 (N-076). Session required. `late` and `due_today` are the caller's open tasks at a level they may act on now (the same rule as `GET /me/tasks`, Sites region scope), late = past the SLA maximum, due_today = due today; `awaiting_my_approval` is the Approvals inbox total (its rights and region scope); `followed_changed` counts the `followed_change` notifications of the last `change_days` days. A module the caller cannot use counts as 0. `enabled` and `change_days` are the `ui.features` section `my_day`.
+         */
+        get: operations["myDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks.ics": {
         parameters: {
             query?: never;
@@ -8659,6 +8679,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/site-linked/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records of a site per register, with the records they point to (0.15.511)
+         * @description 0.15.511 (D60, phase 3). For every enabled register: the count of the current records of the site the caller can see (register view and region rule), the latest ten with the records they point to through the declared links, and `linked` (false = no link is declared for the register yet). Read only.
+         */
+        get: operations["getSiteLinkedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -15693,6 +15733,27 @@ export interface components {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
         };
+        /** @description 0.15.850 (N-076): the counts of the "My day" strip on Home (GET /me/day). */
+        MyDay: {
+            /** @description The strip is on (ui.features section my_day). */
+            enabled: boolean;
+            /** @description My open tasks past their SLA maximum. */
+            late: number;
+            /** @description My open tasks due today. */
+            due_today: number;
+            /** @description The items waiting for my review or approval. */
+            awaiting_my_approval: number;
+            /** @description followed_change notifications of the last change_days days. */
+            followed_changed: number;
+            /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
+            change_days: number;
+        };
+        /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
+        UiMyDay: {
+            enabled?: boolean;
+            /** @description How far back "followed sites changed" reaches (1 to 30 days). */
+            change_days?: number;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20248,6 +20309,8 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
+            route_link_url?: string;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
@@ -20270,6 +20333,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            my_day: components["schemas"]["UiMyDay"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20281,6 +20345,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            my_day?: components["schemas"]["UiMyDay"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -29606,6 +29671,27 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    myDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     myTasksIcs: {
@@ -42714,6 +42800,42 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteLinkedRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registers with records at the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            name_en: string;
+                            name_ar?: string | null;
+                            count: number;
+                            linked: boolean;
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
