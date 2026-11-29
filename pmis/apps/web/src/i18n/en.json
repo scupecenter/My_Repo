@@ -1169,6 +1169,10 @@
     "saved": "MFA exemption saved."
   },
   "roles": {
+    "copy_of": "Copy of",
+    "duplicate": "Duplicate",
+    "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
+    "duplicate_title": "Duplicate: {{name}}",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
