@@ -33,3 +33,6 @@
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
+| [system-health.md](system-health.md) | See the health of the system at a glance |
+| [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
+| [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |

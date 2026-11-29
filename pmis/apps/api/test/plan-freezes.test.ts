@@ -16,6 +16,8 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // the suites share one database by region; this suite's region 8 is its own (the seed covers 1 to 7)
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
 });
 afterAll(async () => {
   await db.end();
