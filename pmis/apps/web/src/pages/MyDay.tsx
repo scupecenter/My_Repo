@@ -36,13 +36,15 @@ function Block({ id, icon: Icon, title, count, to, children }: { id: string; ico
  */
 export function MyDay() {
   const { t, i18n } = useTranslation();
-  const on = useUiFeatures().my_day?.enabled !== false;
+  const feat = useUiFeatures();
+  const on = feat.my_day?.enabled !== false;
   const day = useMyDay(on);
   const today = localToday();
   const late = useMyTasks('late');
   const doNow = useMyTasks('do_now');
   const approvals = useApprovals('all', '');
   const plan = useDailyPlan(today);
+  const shows = (b: string) => (feat.my_day?.blocks as Record<string, boolean> | undefined)?.[b] !== false;
   const inbox = useNotifications(on);
   const unread = (inbox.data?.items ?? []).filter((n) => !n.read_at);
   const mentions = unread.filter((n) => n.kind === 'mention');
@@ -87,9 +89,9 @@ export function MyDay() {
       </header>
       <MyDayStrip pageLink={false} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Block id="late" icon={AlertTriangle} title={t('myDay.late')} count={day.data?.late ?? late.data?.items.length ?? 0} to="/my-work">{taskList('late', late.data?.items ?? [])}</Block>
-        <Block id="due_today" icon={CalendarClock} title={t('myDay.due_today')} count={day.data?.due_today ?? dueToday.length} to="/my-work">{taskList('due_today', dueToday)}</Block>
-        <Block id="awaiting" icon={Inbox} title={t('myDay.awaiting')} count={day.data?.awaiting_my_approval ?? approvals.data?.items.length ?? 0} to="/approvals">
+        {shows('late') && <Block id="late" icon={AlertTriangle} title={t('myDay.late')} count={day.data?.late ?? late.data?.items.length ?? 0} to="/my-work">{taskList('late', late.data?.items ?? [])}</Block>}
+        {shows('due_today') && <Block id="due_today" icon={CalendarClock} title={t('myDay.due_today')} count={day.data?.due_today ?? dueToday.length} to="/my-work">{taskList('due_today', dueToday)}</Block>}
+        {shows('awaiting') && <Block id="awaiting" icon={Inbox} title={t('myDay.awaiting')} count={day.data?.awaiting_my_approval ?? approvals.data?.items.length ?? 0} to="/approvals">
           {(approvals.data?.items ?? []).length === 0
             ? <p className="text-sm text-mute" data-testid="my-day-empty-awaiting">{t('myDay.nothing')}</p>
             : (
@@ -104,10 +106,10 @@ export function MyDay() {
                 ))}
               </ul>
             )}
-        </Block>
-        <Block id="mentions" icon={AtSign} title={t('myDay.mentions')} count={mentions.length} to="/inbox">{noteList('mentions', mentions)}</Block>
-        <Block id="followups" icon={Eye} title={t('myDay.followups')} count={follows.length} to="/inbox">{noteList('followups', follows)}</Block>
-        <Block id="plan" icon={ClipboardList} title={t('myDay.plan')} count={planRows.length} to="/my-work/daily-plan">
+        </Block>}
+        {shows('mentions') && <Block id="mentions" icon={AtSign} title={t('myDay.mentions')} count={mentions.length} to="/inbox">{noteList('mentions', mentions)}</Block>}
+        {shows('followups') && <Block id="followups" icon={Eye} title={t('myDay.followups')} count={follows.length} to="/inbox">{noteList('followups', follows)}</Block>}
+        {shows('plan') && <Block id="plan" icon={ClipboardList} title={t('myDay.plan')} count={planRows.length} to="/my-work/daily-plan">
           {planRows.length === 0
             ? <p className="text-sm text-mute" data-testid="my-day-empty-plan">{t('myDay.nothing')}</p>
             : (
@@ -115,7 +117,7 @@ export function MyDay() {
                 {planRows.slice(0, 24).map((r) => <li key={`${r.region_id}-${r.site_id}`}><Link className="chip mono" to={`/sites/${r.site_id}`}>{r.site_code}</Link></li>)}
               </ul>
             )}
-        </Block>
+        </Block>}
       </div>
       <TaskDrawer taskId={open} onClose={() => setOpen(null)} />
     </div>

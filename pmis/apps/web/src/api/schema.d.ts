@@ -15649,6 +15649,15 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description 0.15.961 (R2-10): which blocks of the My day page show (Settings > Screens > Interface > My day). A missing block is on. Display only: each block still reads with the caller's own rights. */
+            blocks?: {
+                late?: boolean;
+                due_today?: boolean;
+                awaiting?: boolean;
+                mentions?: boolean;
+                followups?: boolean;
+                plan?: boolean;
+            };
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {

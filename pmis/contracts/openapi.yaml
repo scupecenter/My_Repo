@@ -23779,6 +23779,16 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+        blocks:
+          type: object
+          description: '0.15.961 (R2-10): which blocks of the My day page show (Settings > Screens > Interface > My day). A missing block is on. Display only: each block still reads with the caller''s own rights.'
+          properties:
+            late: { type: boolean }
+            due_today: { type: boolean }
+            awaiting: { type: boolean }
+            mentions: { type: boolean }
+            followups: { type: boolean }
+            plan: { type: boolean }
     ListCounts:
       type: object
       additionalProperties: false

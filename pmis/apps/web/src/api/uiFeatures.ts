@@ -21,7 +21,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
-  my_day: { enabled: true, change_days: 3 },
+  my_day: { enabled: true, change_days: 3, blocks: { late: true, due_today: true, awaiting: true, mentions: true, followups: true, plan: true } },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

@@ -22,6 +22,8 @@ const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', '
  * and the "New" badge (on or off, how many days). Later features add their own section here. Saved by a System Admin or an all-regions delegate of
  * admin.settings, with a reason, If-Match and an audit row (before and after). The preview draws the choice before it is saved.
  */
+const MY_DAY_BLOCKS = ['late', 'due_today', 'awaiting', 'mentions', 'followups', 'plan'] as const;
+
 export function InterfaceSettings() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -143,6 +145,14 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+        <fieldset className="space-y-1" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-blocks">
+          <legend className="text-sm font-semibold">{t('ui.my_day_blocks')}</legend>
+          <p className="text-xs text-mute">{t('ui.my_day_blocks_note')}</p>
+          {MY_DAY_BLOCKS.map((b) => (
+            <label key={b} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`ui-my-day-block-${b}`} checked={v.my_day?.blocks?.[b] !== false}
+              onChange={(e) => set('my_day', { ...v.my_day, blocks: { ...v.my_day?.blocks, [b]: e.target.checked } })} />{t(`myDay.block.${b}`)}</label>
+          ))}
+        </fieldset>
       </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
