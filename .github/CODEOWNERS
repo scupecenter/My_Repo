@@ -1,7 +1,7 @@
 # Every change needs a review from the repository owner.
 # Narrower rules below name the areas the project treats as contract or database changes.
 # The last matching pattern wins.
-*                              @scupecenter
+*                              @scupecenter @mscit-admin
 /pmis/contracts/               @scupecenter
 /pmis/apps/api/                @scupecenter
 /pmis/apps/api/prisma/         @scupecenter
