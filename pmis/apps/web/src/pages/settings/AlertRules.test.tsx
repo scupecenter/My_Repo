@@ -106,6 +106,19 @@ describe('Settings, alert rules', () => {
     await u.selectOptions(screen.getByTestId('ar-kind'), 'invoice_due_soon');
     expect(screen.getByTestId('ar-days')).toBeInTheDocument();
   });
+  it('date_approaching picks a register, one of its date fields and the days ahead, in English and Arabic', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'date_approaching');
+    expect(screen.getByTestId('ar-date-field')).toBeInTheDocument();
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByRole('option', { name: 'Target Date' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Review Date' })).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-date-field'), 'target_date');
+    expect(screen.getByTestId('ar-days')).toBeInTheDocument();
+  });
 
   it('offers the orphans alert kind with a register, a field and the minimum rows', async () => {
     const u = userEvent.setup();
@@ -117,5 +130,32 @@ describe('Settings, alert rules', () => {
     expect(screen.queryByTestId('ar-field-code')).toBeNull();
     await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the three anomaly kinds with their own params and sends them', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'region_progress_drop');
+    expect(screen.getByTestId('ar-points')).toHaveValue(2);
+    expect(screen.getByTestId('ar-days')).toHaveValue(7);
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'stuck_site');
+    expect(screen.getByTestId('ar-days')).toHaveValue(14);
+    expect(screen.queryByTestId('ar-points')).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'contractor_rejection_spike');
+    expect(screen.getByTestId('ar-min-rej')).toHaveValue(3);
+    expect(screen.getByTestId('ar-factor')).toHaveValue(2);
+    await u.clear(screen.getByTestId('ar-factor'));
+    await u.type(screen.getByTestId('ar-factor'), '0');
+    await u.type(screen.getByTestId('ar-code'), 'rej-spike');
+    await u.type(screen.getByTestId('ar-title_en'), 'T');
+    await u.type(screen.getByTestId('ar-title_ar'), 'ع');
+    await u.type(screen.getByTestId('ar-body_en'), 'B');
+    await u.type(screen.getByTestId('ar-body_ar'), 'ن');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ar-factor'));
+    await u.type(screen.getByTestId('ar-factor'), '2');
+    expect(screen.getByTestId('ar-save')).toBeEnabled();
   });
 });

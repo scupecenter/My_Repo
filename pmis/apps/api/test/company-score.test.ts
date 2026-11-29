@@ -5,7 +5,7 @@ import { emptyFlow, scoreOf, type Flow, type PerfRow, type ScoreConfig } from '.
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** K5 (migration 0820): the score is computed on read; its settings and manual input are audited and bounded. */
+/** K5 (migration 0878): the score is computed on read; its settings and manual input are audited and bounded. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
@@ -68,9 +68,9 @@ describe('company score API', () => {
     const h = { 'If-Match': `"${g.body.version}"` };
     const bad = await api.call('put', '/settings/company-score', { reason: 'test bad', weights: { ...g.body.weights, quality: 40 }, adjust_bound: 10, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10 }, h);
     expect(bad.status).toBe(422);
-    const ok = await api.call('put', '/settings/company-score', { reason: 'test ok', weights: g.body.weights, adjust_bound: 8, delay_ceiling: 45, grace_days: 5, cost_ceiling_pct: 20 }, h);
+    const ok = await api.call('put', '/settings/company-score', { reason: 'test ok', weights: g.body.weights, adjust_bound: 20, delay_ceiling: 45, grace_days: 5, cost_ceiling_pct: 20 }, h);
     expect(ok.status).toBe(200);
-    expect(ok.body.adjust_bound).toBe(8);
+    expect(ok.body.adjust_bound).toBe(20);
     const stale = await api.call('put', '/settings/company-score', { reason: 'test stale', weights: g.body.weights, adjust_bound: 10, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10 }, h);
     expect(stale.status).toBe(412);
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'company_score_config'`);
