@@ -243,6 +243,7 @@ export const dashboardHandlers = [
         advances: { total: 14, open: 9, hidden_amounts: 1 },
         amounts: { approved: 182000, disbursed: 151500, returned: 12300, open_disbursed: 96400 },
         open_aging: { buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 2 }], total: 9, oldest_days: 52 },
+        invoices: { open: 6, overdue: 2, aging: { buckets: [{ key: 'd0_7', count: 1 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 6, oldest_days: 41 } },
         achievement: { assignments: 8, completed: 3, completion_pct: 37.5, disbursed_on_completed: 48200, disbursed_on_open_work: 103300 },
       },
       // 0.15.367: phase scope, synthetic figures
@@ -433,6 +434,8 @@ export const dashboardHandlers = [
     const id = params.id as string;
     return HttpResponse.json({ task_id: id, due_date: '2026-09-20', can_edit: canEdit(), can_decide: canEdit(), can_propose: canPropose(), me: me().id, parties: PARTIES,
       external_parties: [{ id: '00000000-0000-4000-8000-0000000000c1', name: 'A&T Global', type: 'te_vendor' }, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Sahara Civil Works', type: 'cw_contractor' }],
+      // A6: the task ending b3 is late on its planned date (a GECOL task, C1), so the list carries a suggestion
+      suggestion: canPropose() && id.endsWith('b3') && !(S().periods[id] ?? []).length ? { from_date: '2026-09-21', to_date: '2026-10-02', party: 'gecol', basis: 'planned_date' } : null,
       items: S().periods[id] ?? [] });
   }),
   http.post(`${B}/tasks/:id/delay-periods`, async ({ params, request }) => {
