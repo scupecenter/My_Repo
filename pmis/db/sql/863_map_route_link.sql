@@ -1,7 +1,7 @@
--- 0834_map_route_link (contract 0.15.834, N-081): the route planner on the site map builds a map link from the picked sites. One additive change: the section "map" of the
+-- 0863_map_route_link (contract 0.15.863, N-081): the route planner on the site map builds a map link from the picked sites. One additive change: the section "map" of the
 --   guarded ui.features setting (Settings > Screens > Map) gains the key route_link_url, a link template with {points} (empty = the built-in default). A stored section without the
 --   key stays valid. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). No table, no grant.
--- Mirror: db/sql/834_map_route_link.sql (kept byte-identical).
+-- Mirror: db/sql/863_map_route_link.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
