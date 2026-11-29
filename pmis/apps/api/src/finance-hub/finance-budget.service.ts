@@ -13,6 +13,8 @@ const line = z.object({
   note: z.string().trim().max(200).optional(),
   category: z.string().trim().min(1).max(80).optional(),
 }).strict();
+const rateRow = z.object({ role: z.string().trim().min(1).max(80), hourly: z.number().min(0).max(1_000_000), active: z.boolean().optional() }).strict();
+const ratesSchema = z.object({ reason: z.string().trim().min(3).max(1000), rates: z.object({ rates: z.array(rateRow).max(200) }).strict() }).strict();
 const budgetsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   budgets: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), lines: z.array(line).max(500) }).strict(),
@@ -52,6 +54,22 @@ export class FinanceBudgetService {
     return this.dto(await this.json());
   }
 
+  /** 1057: the hourly rate per role (System Admin or a delegate of settings view; the database refuses anyone else). */
+  async getRates() {
+    await this.access.requireAdmin('settings', 'view');
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(Prisma.sql`SELECT finance_rates_json() AS j`);
+    return r[0]!.j;
+  }
+
+  async putRates(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(ratesSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(Prisma.sql`
+      SELECT admin_set_finance_rates(${JSON.stringify(b.rates)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
   async putSetting(ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
@@ -66,7 +84,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, equipment: [], by_category: [], lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, labor_included: false, equipment: [], by_category: [], lines: [], totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -205,6 +223,19 @@ export class FinanceBudgetService {
           invoiced: Math.round(Number(x.inv) * 100) / 100, invoices: Number(x.cnt), total: Math.round(((pc ?? 0) + Number(x.inv)) * 100) / 100 });
       }
     }
+    // Labor cost (1057): hours x the hourly rate of the person's role, per site, TOTALS only (time_cost_by_site returns no person, task, date or note).
+    // Shown beside the actual cost, not added to it. Needs the Invoices view (this report) and the time tracking table; before 0830 there is none.
+    const labor = new Map<string, { hours: number; cost: number; unpriced: number }>();
+    let laborIncluded = false;
+    if (sites.length) {
+      const has = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'time_cost_by_site'`);
+      if ((has[0]?.n ?? 0) > 0) {
+        const lr = await this.db.tx.$queryRaw<{ j: { site_id: string; hours: number; cost: number; unpriced_hours: number }[] }[]>(Prisma.sql`
+          SELECT time_cost_by_site(${sites}::uuid[], '2000-01-01'::date, (now() AT TIME ZONE 'UTC')::date) AS j`);
+        laborIncluded = true;
+        for (const x of lr[0]?.j ?? []) labor.set(x.site_id.toLowerCase(), { hours: Number(x.hours), cost: Number(x.cost), unpriced: Number(x.unpriced_hours) });
+      }
+    }
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
@@ -231,6 +262,9 @@ export class FinanceBudgetService {
         contract_other_currency: l.scope === 'party' ? (contractBy.get(l.ref.toLowerCase())?.other ?? 0) : 0,
         committed: committedIncluded && (l.scope === 'site' ? commBySite : commByParty).has(l.ref.toLowerCase()) ? round2((l.scope === 'site' ? commBySite : commByParty).get(l.ref.toLowerCase())!.value) : null,
         committed_other_currency: (l.scope === 'site' ? commBySite : commByParty).get(l.ref.toLowerCase())?.other ?? 0,
+        labor_hours: l.scope === 'site' ? (labor.get(l.ref.toLowerCase())?.hours ?? null) : null,
+        labor_cost: l.scope === 'site' ? (labor.get(l.ref.toLowerCase())?.cost ?? null) : null,
+        labor_unpriced_hours: l.scope === 'site' ? (labor.get(l.ref.toLowerCase())?.unpriced ?? null) : null,
         invoices: a.count, invoiced, advances,
         over: actual > l.planned,
       };
@@ -245,7 +279,7 @@ export class FinanceBudgetService {
     const byCategory = [...catMap.values()].sort((a, b) => (a.category === '' ? 1 : b.category === '' ? -1 : a.category.localeCompare(b.category)));
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
     return {
-      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, equipment, by_category: byCategory, lines,
+      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, labor_included: laborIncluded, equipment, by_category: byCategory, lines,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },

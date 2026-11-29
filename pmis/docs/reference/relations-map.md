@@ -252,3 +252,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Equipment cost (DB-F5).** Migration 1055: `tools_equipment.purchase_cost/purchase_currency/purchase_date`; `invoices.equipment_id` declared in `register_links` (picker, Related records both sides, orphans). `GET /finance-hub/budget` `equipment[]` = purchase cost + linked invoices. Reader: Tools and equipment view regions + Invoices regions.
 
 **Budget category (DB-F6).** Migration 1056: list `BudgetCategory` (Settings > Lists); `finance.budgets` lines take an optional `category` (validated against the list in `admin_set_finance_budgets`). Budget report: `category` per line and `by_category`. Same rules as the budgets setting.
+
+**Labor cost (DB-F7).** Migration 1057: setting `finance.rates` (role code -> hourly, active; Settings > Finance hub) and `time_cost_by_site()` = hours of `time_entries` (0830) x rate of the primary role, per site, totals only, bounded by the Invoices view regions. Budget report `labor_*`. Not added to actual cost. One extra SELECT policy on `time_entries` for the definer role only.
