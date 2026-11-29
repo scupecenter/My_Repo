@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.993 (2026-11-29): default card fields of a register board (migration 0993, mirror `db/sql/993_board_card_fields.sql`). Additive. `ui.features` gains the section `board_cards` `{fields: {<register key>: [field codes, at most 4]}}` (default `{}`, Settings > Screens > Interface). A person's own card fields win. No table, no permission change.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -28117,6 +28118,17 @@ components:
         menu_seconds: { type: integer, minimum: 5, maximum: 600 }
         presence_seconds: { type: integer, minimum: 5, maximum: 600 }
         data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+    UiBoardCards:
+      type: object
+      description: '0.15.993 (migration 0993). The default fields shown on the cards of a register board (Settings > Screens > Interface): `fields` maps a register key to up to 4 field codes. A register with no entry shows none (as before); a person''s own choice (`cf` in the link and in saved views) wins. The cards show only what the field rules let the reader see.'
+      additionalProperties: false
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            maxItems: 4
+            items: { type: string, minLength: 1, maxLength: 60 }
     UiRecords:
       type: object
       description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
@@ -28300,6 +28312,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        board_cards: { $ref: '#/components/schemas/UiBoardCards' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesPatch:
       type: object
@@ -28317,6 +28330,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        board_cards: { $ref: '#/components/schemas/UiBoardCards' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesSetting:
       type: object

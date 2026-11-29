@@ -70,6 +70,7 @@ import {
 import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
+import { useUiFeatures } from "@/api/uiFeatures";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
@@ -253,7 +254,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : "none";
   // the fields shown on each board card (kept in the URL and the saved views): only fields the register lists, at most MAX_CARD_FIELDS
   const cardChoices = cardFieldChoices(def);
-  const cardFields = (sp.get("cf") ?? "").split(",").filter((c, i, a) => c && a.indexOf(c) === i && cardChoices.some((f) => f.code === c)).slice(0, MAX_CARD_FIELDS);
+  // no `cf` in the link: the register's default from Settings (ui.features board_cards); "-" is the person's own "none"
+  const cfParam = sp.get("cf");
+  const settingsCards = useUiFeatures().board_cards?.fields?.[def.register_key] ?? [];
+  const cardFields = (cfParam === null ? settingsCards.join(",") : cfParam === "-" ? "" : cfParam).split(",").filter((c, i, a) => c && a.indexOf(c) === i && cardChoices.some((f) => f.code === c)).slice(0, MAX_CARD_FIELDS);
   // V4: the chart's axis (`chx`: empty = the approval state, else a list or yes/no field), measure (`chm`: empty = a count, else a number
   // field to sum) and kind (`chk`: bar by default, or pie), in the URL and the saved views
   const pvAxes = pivotAxes(def);
@@ -998,7 +1002,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         return (
                           <label key={f.code} className="flex items-center gap-2 py-0.5">
                             <input type="checkbox" data-testid={`register-card-field-${f.code}`} checked={on} disabled={!on && cardFields.length >= MAX_CARD_FIELDS}
-                              onChange={() => setParams({ cf: (on ? cardFields.filter((c) => c !== f.code) : [...cardFields, f.code]).join(",") })} />
+                              onChange={() => setParams({ cf: (on ? cardFields.filter((c) => c !== f.code) : [...cardFields, f.code]).join(",") || "-" })} />
                             {fieldLabel(f, i18n.language)}
                           </label>
                         );

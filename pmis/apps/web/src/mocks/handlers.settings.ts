@@ -1826,6 +1826,16 @@ export const settingsHandlers = [
           if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
         }
+      } else if (name === 'board_cards') {
+        for (const k of Object.keys(o)) if (k !== 'fields') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const fl = o.fields;
+        if (fl !== undefined) {
+          if (typeof fl !== 'object' || fl === null || Array.isArray(fl)) errs.push({ path: `${path}/fields`, code: 'invalid' });
+          else for (const [rk, codes] of Object.entries(fl as Record<string, unknown>)) {
+            if (!/^[a-z][a-z0-9_-]{0,60}$/.test(rk) || !Array.isArray(codes) || codes.some((c) => typeof c !== 'string' || !/^[A-Za-z0-9_.-]{1,60}$/.test(c))) errs.push({ path: `${path}/fields/${rk}`, code: 'invalid' });
+            else if (codes.length > 4) errs.push({ path: `${path}/fields/${rk}`, code: 'out_of_range' });
+          }
+        }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const tn = o.tones;

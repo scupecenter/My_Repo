@@ -9104,6 +9104,8 @@
     "poll_presence_seconds": "Who is online (seconds)",
     "poll_data_hub_seconds": "Data hub badge (seconds)",
     "records_recent_max": "Recent records remembered per screen",
+    "board_cards": "Fields on the cards of a register board",
+    "board_cards_hint": "Per register, up to {{max}} of the fields it lists. A person's own Card fields choice wins; with none ticked, the cards show no extra field.",
     "charts_tones": "Chart and timeline colours",
     "charts_tone_n": "Colour {{n}}",
     "my_day_title": "\"My day\" strip",
