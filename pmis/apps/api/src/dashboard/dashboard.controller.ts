@@ -7,6 +7,7 @@ import { DashboardService } from './dashboard.service';
 import { DashboardExtrasService } from './dashboard-extras.service';
 import { ProjectStatusService } from './project-status.service';
 import { DashboardActivityService } from './dashboard-activity.service';
+import { DashboardSparklinesService } from './dashboard-sparklines.service';
 import { SiteMapService } from './site-map.service';
 
 /** The main dashboard and Project Status (contract tags `dashboard` and `project-status`, 0.7.2; 0.11.0 for the owner answers Q118 to Q127; 0.12.7 for P2 of the answers of 2026-11-04). */
@@ -18,6 +19,7 @@ export class DashboardController {
     private readonly map: SiteMapService,
     private readonly extras: DashboardExtrasService,
     private readonly activity: DashboardActivityService,
+    private readonly sparks: DashboardSparklinesService,
   ) {}
 
   @Get('dashboard')
@@ -44,6 +46,13 @@ export class DashboardController {
   @Header('Cache-Control', 'no-store')
   activityCalendar() {
     return this.activity.get();
+  }
+
+  /** Item 10 (contract 0.15.804): the last 12 weekly points of progress, whole project and per region. */
+  @Get('dashboard/sparklines')
+  @Header('Cache-Control', 'no-store')
+  sparklines() {
+    return this.sparks.get();
   }
 
   @ExportAction()

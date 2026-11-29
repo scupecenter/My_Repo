@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DUPLICATE_EVENT } from '@/lib/registerDuplicate';
 import { isTyping } from '@/lib/shortcuts';
-import { cellOf, ctxControls, linkOf, rowFrom, rowsOf, rowText, stepRow, valueOf, CTX_ACTIONS } from '@/lib/rowNav';
+import { getExtra } from '@/lib/uiExtras';
+import { cellOf, ctxControls, linkOf, newControl, rowControl, rowFrom, rowKeyOf, rowPeek, rowsOf, rowText, stepRow, valueOf, CTX_ACTIONS } from '@/lib/rowNav';
 
 type Menu = { x: number; y: number; row: HTMLElement; from: EventTarget | null } | null;
 type Item = { key: string; label: string; run: () => void; keep?: boolean };
@@ -19,13 +20,26 @@ export function RowActions() {
   const [menu, setMenu] = useState<Menu>(null);
   const [note, setNote] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [peek, setPeek] = useState<{ x: number; y: number; items: { label: string; value: string }[] } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
-      if (k !== 'j' && k !== 'k') return;
+      if (k !== 'j' && k !== 'k') {
+        if (!getExtra('peek_keys')) return;
+        const rk = rowKeyOf(e);
+        const cur = rowFrom(document.activeElement);
+        if (rk === 'n') { const c = newControl(); if (c) { e.preventDefault(); c.click(); } return; }
+        if (!rk || !cur || document.activeElement !== cur) return;
+        if (rk === 'space') { e.preventDefault(); const r = cur.getBoundingClientRect(); setPeek((p) => (p ? null : { x: r.left, y: r.bottom, items: rowPeek(cur) })); return; }
+        if (rk === 'enter') { e.preventDefault(); cur.click(); return; }
+        const c = rowControl(cur, rk);
+        if (c) { e.preventDefault(); c.click(); }
+        return;
+      }
+      setPeek(null);
       const here = rowFrom(document.activeElement);
       const any = document.querySelector<HTMLElement>('.gx-row');
       const next = here ? stepRow(rowsOf(here), here, k === 'j' ? 1 : -1) : any ? stepRow(rowsOf(any), null, k === 'j' ? 1 : -1) : null;
@@ -56,7 +70,18 @@ export function RowActions() {
     window.addEventListener('keydown', onKey);
     window.addEventListener('keydown', onMenuKeyOpen);
     window.addEventListener('contextmenu', onCtx);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onMenuKeyOpen); window.removeEventListener('contextmenu', onCtx); };
+    let timer = 0;
+    const onOver = (e: MouseEvent) => {
+      window.clearTimeout(timer);
+      if (!getExtra('peek_keys')) { setPeek(null); return; }
+      const row = rowFrom(e.target);
+      if (!row) { setPeek(null); return; }
+      timer = window.setTimeout(() => { const r = row.getBoundingClientRect(); setPeek({ x: r.left, y: r.bottom, items: rowPeek(row) }); }, 700);
+    };
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPeek(null); };
+    window.addEventListener('mouseover', onOver);
+    window.addEventListener('keydown', onEsc);
+    return () => { window.clearTimeout(timer); window.removeEventListener('mouseover', onOver); window.removeEventListener('keydown', onEsc); window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onMenuKeyOpen); window.removeEventListener('contextmenu', onCtx); };
   }, []);
 
   useEffect(() => {
@@ -128,6 +153,12 @@ export function RowActions() {
               {it.label}
             </button>
           ))}
+        </div>
+      )}
+      {peek && peek.items.length > 0 && (
+        <div role="tooltip" data-testid="row-peek" className="card pointer-events-none fixed z-40 w-72 space-y-1 p-3 text-xs shadow-lg"
+          style={{ insetInlineStart: Math.max(8, Math.min(peek.x, window.innerWidth - 296)), top: Math.min(peek.y + 4, window.innerHeight - 200) }}>
+          {peek.items.map((i) => <p key={i.label + i.value}><span className="text-mute">{i.label}</span> {i.value}</p>)}
         </div>
       )}
       <div role="status" aria-live="polite" className="sr-only" data-testid="row-menu-note">{note}</div>
