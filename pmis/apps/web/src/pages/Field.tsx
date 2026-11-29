@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { fetchForecast, type WeatherDay } from '@/lib/weather';
+import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -104,6 +105,30 @@ export function Field() {
     (tasks.data?.data ?? []).forEach((x) => m.set(x.site_id, x.site_code));
     return [...m.entries()].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code));
   }, [tasks.data]);
+  // N-099: the distance to each site, nearest first. The device position is read only when the button is pressed and is not kept.
+  const showDistance = cfg.show_distance !== false && sites.length > 1;
+  const [here, setHere] = useState<LatLon | null>(null);
+  const [locating, setLocating] = useState(false);
+  const coordsKey = sites.map((x) => x.id).join(',');
+  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && showDistance, async () => {
+    const out: Record<string, LatLon | null> = {};
+    await Promise.all(sites.map(async (x) => {
+      const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${x.id}`);
+      out[x.id] = typeof d.latitude === 'number' && typeof d.longitude === 'number' ? { lat: d.latitude, lon: d.longitude } : null;
+    }));
+    return out;
+  });
+  const sitesByDistance = useMemo(() => (here && coords.data ? nearestFirst(sites, coords.data.data, here) : sites.map((x) => ({ ...x, km: null as number | null }))), [here, coords.data, sites]);
+  const findNearest = async () => {
+    if (!coords.data || !Object.values(coords.data.data).some(Boolean)) { toast(t('field.nearest_none')); return; }
+    setLocating(true);
+    const p = await geo();
+    setLocating(false);
+    if (!p) { toast(t('field.nearest_denied'), 'err'); return; }
+    setHere(p);
+    const first = nearestFirst(sites, coords.data.data, p)[0];
+    if (first && first.km !== null) setSiteId(first.id);
+  };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
   // N-078: the weather and access window of the chosen site (Settings > Screens > Map). The coordinates come from the site itself; the
   // forecast from the configured source. Both reads are kept on the device like the other field reads, so the note survives a lost signal.
@@ -111,9 +136,9 @@ export function Field() {
     const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${siteId}`);
     return { latitude: d.latitude ?? null, longitude: d.longitude ?? null };
   });
-  const coords = siteGeo.data?.data;
-  const weather = useKept<WeatherDay[]>(store, `weather:${siteId ?? ''}:${mapCfg.weather_days}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo' && coords?.latitude != null && coords?.longitude != null,
-    async () => fetchForecast(mapCfg.weather_url, coords!.latitude!, coords!.longitude!, mapCfg.weather_days));
+  const geo = siteGeo.data?.data;
+  const weather = useKept<WeatherDay[]>(store, `weather:${siteId ?? ''}:${mapCfg.weather_days}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo' && geo?.latitude != null && geo?.longitude != null,
+    async () => fetchForecast(mapCfg.weather_url, geo!.latitude!, geo!.longitude!, mapCfg.weather_days));
 
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
@@ -191,8 +216,9 @@ export function Field() {
           <h2 className="font-bold">{t('field.snags_title')}</h2>
           <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
             <option value="">{t('field.pick_site')}</option>
-            {sites.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
+            {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
           </select>
+          {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
         {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
           <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
