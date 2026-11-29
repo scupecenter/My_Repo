@@ -220,6 +220,30 @@ describe('alert rules (0342)', () => {
   });
 });
 
+describe('link_empty alert rule (1083)', () => {
+  it('checks its params and fires once per link and week for records whose link field is empty', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await db.query(`INSERT INTO register_links (register_key, field_code, target_register, same_site, label_fields, enforce, sort_order)
+                    VALUES ('issues', 'empty_test_id', 'risks', false, ARRAY['title'], false, 902)`);
+    await fails(() => save(rule(`${PREFIX}-be1`, { kind: 'link_empty', params: { register_key: 'nope' } }), 'bad'), /register_key/);
+    await fails(() => save(rule(`${PREFIX}-be2`, { kind: 'link_empty', params: { min_rows: 0 } }), 'bad'), /min_rows/);
+    await fails(() => save(rule(`${PREFIX}-be3`, { kind: 'link_empty', params: { days: 3 } }), 'bad'), /params/);
+    const r = await save(rule(`${PREFIX}-empty`, { kind: 'link_empty', params: { register_key: 'issues', field_code: 'empty_test_id', min_rows: 1 }, title_en: 'Unlinked {{register}}.{{field}}', body_en: '{{count}} rows' }), 'add the empty link rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, '{}'::jsonb)`,
+      [site.id, REGION, adminId]);
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('stock_below_reorder alert rule (0475)', () => {
   it('fires once per item and week for an active item at or under its reorder level, and not for an item without a limit', async () => {
     await db.query('BEGIN');
