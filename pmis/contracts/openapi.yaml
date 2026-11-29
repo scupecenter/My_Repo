@@ -34,6 +34,7 @@ info:
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
+    - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
@@ -148,6 +149,7 @@ info:
 
     - 0.15.83 (2026-11-26): the evidence dot of the Site Master wide table (owner request 2026-11-26). Additive, read only, no migration. Each cell of `GET /site-master/{menu}/rows` may carry `docs` (`state` red when a document still has to be uploaded, yellow when all are uploaded but not all approved, green when all are approved; the counts `need`, `approved`, `pending`, `missing`, `rejected`, `expired`), computed from the mandatory document slots of the task behind the cell. Nothing is written and no permission changes. Each register record (`RegisterRecord`) may carry the same `docs`, computed from the mandatory slots of its logical record (`register_entity_id`).
     - 0.15.82 (2026-11-26): `GET /me/tasks.ics` returns My Work (do now and late) as an iCalendar file. Needs the session like every call; same rights and region scope as `GET /me/tasks`; nothing public and no token link. No migration.
+    - 0.15.511 (2026-11-27): the Linked records view of a site (D60, phase 3; migration 0651, mirror `db/sql/650_site_linked_records.sql`). Additive, read only. New `GET /registers/site-linked/{site_id}` (`getSiteLinkedRecords`): per enabled register the records of the site the caller can see, with the records they point to through the declared links, and a `linked` flag that marks registers with no declared link.
     - 0.15.365 (2026-11-27): two financial alert kinds for the generic alert rules (D59; migration 0408, mirror `db/sql/407_finance_alert_kinds.sql`): `advance_unsettled` (current approved advances still disbursed or in settlement for at least `days` days; `days` defaults to the Finance hub value `settle_warn_days`, else 30) and `invoice_due_soon` (approved invoices not Paid or Cancelled with a due date within `days` days, default 7, or past). The kind enum of the alert-rule schemas and the catalogue list grow; no new route, notifications only, same audience and dedupe journal. The advance page also gets buttons that create an expense or a settlement draft filled from the advance (web only, through the existing register create route).
     - 0.15.81 (2026-11-26): two more UI designs, `obsidian` and `sahara` (migration 0164): `UiBrand` gains the two names (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`). Visual only; the four existing designs, the light/dark theme and the storage are unchanged.
     - 0.15.370 (2026-11-27): the personal sidebar mode (migration 0527, mirror `db/sql/526_sidebar_mode.sql`; Ahmed's decision 2026-11-25). Additive. `UiNav` gains `mode` (`pinned` default, `autohide`); `ui_nav_check` is patched in place; a stored sidebar without it is unchanged. Audited like the other sidebar keys.
@@ -192,6 +194,7 @@ info:
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9, owner approval 2026-11-28; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
+    - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
     - 0.15.561 (2026-11-28): item 9, the group summary row of grouped tables. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `groupbar` (default true): the count and a status distribution bar on every group header of a grouped table, on the same framework as text size, wrap and zebra rows (organization default in Settings > Screens > Tables, personal choice per screen in the Layout panel). Migration 0652 (mirror `db/sql/651_group_summary_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
@@ -346,6 +349,7 @@ info:
     - 0.15.366 (2026-11-27): the dashboard card "Project Status detail", a compact table of the activities A1..A8 whose items open and close (approved by Ahmed 2026-11-27 20:22; migration 0523, mirror `db/sql/522_dash_ps_detail.sql`). Additive. One card code, `ps_detail`, in the dashboard settings catalogue (show, hide, order per tab). No new route or field: the card reads `activities[].items[]` (code, names, weight, progress_pct, done, applicable), which `GET /dashboard` (`DashboardProjectStatusActivity`) and `GET /project-status` (`ProjectStatusActivity`) already declare and return. No permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -9766,6 +9770,108 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorPerformanceReport'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/company-score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreRanking
+      summary: Company score ranking (computed on read)
+      description: |
+        K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+        adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
+        and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
+      responses:
+        '200':
+          description: The ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{party_id}/score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScore
+      summary: Score of one company with its factors
+      description: K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The score.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /companies/{party_id}/score/adjustment:
+    post:
+      tags: [registers]
+      operationId: setCompanyScoreAdjustment
+      summary: Set the bounded manual adjustment of the total (reason required, audited)
+      description: K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+      x-db-path: company_score_set_adjustment
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points, reason]
+              properties:
+                points: {type: integer, minimum: -100, maximum: 100}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Saved.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/company-score:
+    get:
+      tags: [settings]
+      operationId: getCompanyScoreSettings
+      summary: Weights, adjustment bound and delay ceiling of the company score
+      description: K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyScoreSettings
+      summary: Save the settings (reason, If-Match, audited)
+      description: K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
+      x-db-path: admin_set_company_score_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, weights, adjust_bound, delay_ceiling, grace_days, cost_ceiling_pct]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                weights: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 100}}
+                adjust_bound: {type: integer, enum: [5, 10, 20, 100], description: 'Cap of the manual adjustment in points, plus or minus; 100 means no limit.'}
+                delay_ceiling: {type: integer, minimum: 1, maximum: 3650}
+                grace_days: {type: integer, minimum: 0, maximum: 365}
+                cost_ceiling_pct: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/contractor-performance:
     get:
       tags: [settings]
@@ -10789,6 +10895,42 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/calendar/reminder-days:
+    get:
+      tags: [calendar]
+      operationId: getCalendarReminderDays
+      summary: Days before a tentative holiday that the daily job reminds (B-025)
+      description: |
+        0.15.849. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
+      responses:
+        '200':
+          description: The days.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarReminderDays'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [calendar]
+      operationId: setCalendarReminderDays
+      summary: Set the tentative-holiday reminder days (reason, audited)
+      description: |
+        0.15.849. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
+        with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
+      x-db-path: admin_set_cal_reminder_days
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalendarReminderDaysInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarReminderDays'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/calendar-confirmation:
     get:
@@ -13281,6 +13423,39 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/WarehouseOrderOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/site-linked/{site_id}:
+    get:
+      tags: [registers]
+      operationId: getSiteLinkedRecords
+      summary: The records of a site per register, with the records they point to (0.15.511)
+      description: |
+        0.15.511 (D60, phase 3). For every enabled register: the count of the current records of the site the caller can see (register view and region rule), the latest ten with the records they point to through the declared links, and `linked` (false = no link is declared for the register yet). Read only.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The registers with records at the site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, name_en, count, linked, items]
+                      properties:
+                        register_key: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: [string, 'null']}
+                        count: {type: integer}
+                        linked: {type: boolean}
+                        items: { type: array, items: { type: object, additionalProperties: true } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -27968,6 +28143,44 @@ components:
             uploads: { type: string, enum: [cards, rows, table, compact] }
             exports: { type: string, enum: [cards, rows, table, compact] }
             master_import: { type: string, enum: [cards, rows, table, compact] }
+        change_days: { type: integer, minimum: 7, maximum: 365, description: '0.15.849 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45.' }
+    CalendarReminderDays:
+      type: object
+      required: [reminder_days]
+      additionalProperties: false
+      properties:
+        reminder_days: { type: integer, minimum: 1, maximum: 90, description: '0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days).' }
+    CalendarReminderDaysInput:
+      type: object
+      required: [reminder_days, reason]
+      additionalProperties: false
+      properties:
+        reminder_days: { type: integer, minimum: 1, maximum: 90 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    UiPolling:
+      type: object
+      description: '0.15.849 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge.'
+      additionalProperties: false
+      properties:
+        menu_seconds: { type: integer, minimum: 5, maximum: 600 }
+        presence_seconds: { type: integer, minimum: 5, maximum: 600 }
+        data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+    UiRecords:
+      type: object
+      description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
+      additionalProperties: false
+      properties:
+        recent_max: { type: integer, minimum: 1, maximum: 50 }
+    UiCharts:
+      type: object
+      description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'
+      additionalProperties: false
+      properties:
+        tones:
+          type: array
+          minItems: 4
+          maxItems: 12
+          items: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     DataHubBatch:
       type: object
       required: [id, file_name, action, status, template_id, template_version, counts]
@@ -28121,7 +28334,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28132,6 +28345,9 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        polling: { $ref: '#/components/schemas/UiPolling' }
+        records: { $ref: '#/components/schemas/UiRecords' }
+        charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesPatch:
       type: object
@@ -28146,6 +28362,9 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        polling: { $ref: '#/components/schemas/UiPolling' }
+        records: { $ref: '#/components/schemas/UiRecords' }
+        charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesSetting:
       type: object
@@ -28977,7 +29196,7 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, yes_no, user, list, task] }
+        type: { type: string, enum: [text, number, date, yes_no, user, list, task, issue, risk] }
         required: { type: boolean }
         list: { $ref: '#/components/schemas/ListRef' }
         options:
@@ -29015,6 +29234,8 @@ components:
         files: { type: object, additionalProperties: { type: string }, description: 'id -> original file name (LIB-1: the name of the latest version of that file).' }
         files_latest: { type: object, additionalProperties: { type: string, format: uuid }, description: 'LIB-1: stored file id -> id of its latest version, present only when a newer version replaced it; a file field follows the latest version.' }
         tasks: { type: object, additionalProperties: { type: string }, description: 'id -> task code.' }
+        issues: { type: object, additionalProperties: { type: string }, description: '0.15.883. id -> issue title (the action items of a meeting can name an issue).' }
+        risks: { type: object, additionalProperties: { type: string }, description: '0.15.883. id -> risk code (the action items of a meeting can name a risk).' }
     ListValue:
       type: object
       required: [id, code, label_en, aliases, groups, sort_order, is_active, version]
