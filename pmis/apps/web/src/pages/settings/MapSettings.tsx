@@ -33,6 +33,8 @@ export function MapSettings() {
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiMap = f ?? { ...MAP_SEED, ...saved.map };
   const urlBad = !isSafeTileTemplate(v.tile_url);
+  const rl = v.route_link_url ?? '';
+  const routeBad = rl !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(rl) || !rl.includes('{points}'));
   const zoomBad = v.max_zoom < v.min_zoom;
   return (
     <div className="space-y-4" data-testid="page-map-settings">
@@ -74,11 +76,18 @@ export function MapSettings() {
           <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
           <FieldErr errs={errs} path="/sections/map/attribution" />
         </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t('maps.route_link')}</span>
+          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} />
+          <span className="block text-xs text-mute">{t('maps.route_link_note')}</span>
+          {routeBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-route-link-bad">{t('maps.route_link_bad')}</span>}
+          <FieldErr errs={errs} path="/sections/map/route_link_url" />
+        </label>
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
