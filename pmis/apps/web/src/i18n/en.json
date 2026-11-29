@@ -1468,6 +1468,8 @@
     "ek_name_en": "Name (English)",
     "ek_name_ar": "Name (Arabic)",
     "ek_order": "Order",
+    "ek_closed": "Closed states",
+    "ek_closed_note": "State codes of this kind that count as closed, separated by commas. They decide the open and overdue counts on the record page.",
     "section_registers_link-types": "Link types",
     "lt_title": "Link types",
     "lt_note": "The kinds of link kept between records in the one link store. Edit the names, hide a type or change the order; the kinds at both ends and where a link comes from are fixed in code. A type is hidden, never deleted.",
@@ -9140,6 +9142,9 @@
     "links": "Linked records ({{count}})",
     "no_links": "No linked records.",
     "open_count": "{{count}} open",
+    "overdue_count": "{{count}} overdue",
+    "last_activity": "last change {{date}}",
+    "open_page": "Open page",
     "hidden": "{{count}} linked records are not shown to you.",
     "open_record": "Open the record",
     "kind": {
