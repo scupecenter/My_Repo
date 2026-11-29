@@ -163,7 +163,10 @@
     "empty": "No budget set yet.",
     "planned": "Planned amount",
     "add_site": "Add a site",
-    "add_party": "Add a contractor"
+    "add_party": "Add a contractor",
+    "category": "Category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "no_category": "No category"
   },
   "fhub": {
     "ev_progress": "Progress",
@@ -181,6 +184,8 @@
     "equip_invoiced": "Invoiced",
     "equip_total": "Total",
     "equip_other_cur": "other currency, not counted",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
     "ev_cpi": "CPI",
     "ev_eac": "EAC",
     "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",

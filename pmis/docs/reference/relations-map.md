@@ -248,3 +248,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Committed cost (DB-F4).** Migration 1054: Procurement register fields `po_value` / `po_currency` (list Currency). `GET /finance-hub/budget` lines show `committed` from approved, current, not Cancelled orders by site and by `external_party_id`; same reader rule as advances (Procurement view regions). Derived, nothing stored beyond the two fields.
 
 **Equipment cost (DB-F5).** Migration 1055: `tools_equipment.purchase_cost/purchase_currency/purchase_date`; `invoices.equipment_id` declared in `register_links` (picker, Related records both sides, orphans). `GET /finance-hub/budget` `equipment[]` = purchase cost + linked invoices. Reader: Tools and equipment view regions + Invoices regions.
+
+**Budget category (DB-F6).** Migration 1056: list `BudgetCategory` (Settings > Lists); `finance.budgets` lines take an optional `category` (validated against the list in `admin_set_finance_budgets`). Budget report: `category` per line and `by_category`. Same rules as the budgets setting.
