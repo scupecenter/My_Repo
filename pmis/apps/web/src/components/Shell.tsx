@@ -10,6 +10,8 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -97,6 +99,9 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
+  // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
+  const recentMax = useUiFeatures().records?.recent_max;
+  useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
   // 0241: the appearance profile follows the signed-in user (own choices, else the organization defaults)
   const userAppearance = me.data?.user.appearance;
   // 0243: the workspace logo of the identity replaces the built-in badge; nothing changes without an enabled logo.
