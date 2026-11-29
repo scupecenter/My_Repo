@@ -1,6 +1,6 @@
 # Time tracking (N-056)
 
-Status: built, draft PR. Migration 0830 (db/sql 830), contract 0.15.830. Numbers to recheck at push time.
+Status: built, draft PR. Migration 0830 (db/sql 829), contract 0.15.830. Numbers to recheck at push time.
 
 ## What it does
 A person starts and stops a timer on a task, or adds time by hand, and reads a weekly timesheet by task and day (My Work, Timesheet). Settings, Workflow, Time tracking: the switch (off by default), the days back a person can add or change time (default 14), and the most minutes in one day (default 960). Everything is the caller's own.
