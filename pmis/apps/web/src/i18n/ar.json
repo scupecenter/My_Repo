@@ -4343,6 +4343,8 @@
     "c_status": "الحالة",
     "c_uploaded": "الرفع",
     "c_approved": "الاعتماد",
+    "c_captured": "تاريخ التصوير",
+    "capture_unknown": "غير معروف",
     "superseded": "تم استبداله",
     "empty": "لا مستندات مطابقة.",
     "kind": {

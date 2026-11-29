@@ -116,6 +116,11 @@ export class DocumentsController {
     return this.docs.list(auth, q);
   }
 
+  @Patch('files/:id/capture')
+  setCapture(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.docs.setCapture(auth, id, body);
+  }
+
   @ExportAction({ category: 'uploaded_files' })
   @Get('files/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {

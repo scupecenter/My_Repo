@@ -3229,6 +3229,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/{file_id}/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct the capture date of a file, or mark it unknown (audited, reason required)
+         * @description 0.15.974 (migration 0974). Same gate as withdrawing a file from the slot. 422 `validation_failed` (`/capture_date`, `/reason`), 409 `invalid_transition` (slot under review or approved, version not current, or no change).
+         */
+        patch: operations["setFileCapture"];
+        trace?: never;
+    };
     "/files/{file_id}/download": {
         parameters: {
             query?: never;
@@ -32966,6 +32986,44 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    setFileCapture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    capture_date?: string | null;
+                    unknown_capture_date?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The file as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        file_id: string;
+                        /** Format: date-time */
+                        capture_date: string | null;
+                        unknown_capture_date: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     downloadFile: {

@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.974 (2026-11-29): R3-5 / E5, inline edit of a file's capture date in the documents list (migration 0974, mirror `db/sql/974_file_capture_edit.sql`). Additive. `PATCH /files/{file_id}/capture` sets the capture date of the current file, or marks it unknown, with a reason (3 to 500 characters). Same gate and audit as the other document writes (the owning task or record in Data Entry, the edit right of its region, the entry actor); refused while the slot is under review, not required or approved, and for a withdrawn or superseded version. No permission change.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -5066,6 +5067,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /files/{file_id}/capture:
+    patch:
+      tags: [tasks]
+      operationId: setFileCapture
+      summary: Correct the capture date of a file, or mark it unknown (audited, reason required)
+      description: 0.15.974 (migration 0974). Same gate as withdrawing a file from the slot. 422 `validation_failed` (`/capture_date`, `/reason`), 409 `invalid_transition` (slot under review or approved, version not current, or no change).
+      x-db-path: doc_set_file_capture
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                capture_date: { type: [string, 'null'], format: date-time }
+                unknown_capture_date: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The file as saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file_id, capture_date, unknown_capture_date]
+                properties:
+                  file_id: { type: string, format: uuid }
+                  capture_date: { type: [string, 'null'], format: date-time }
+                  unknown_capture_date: { type: boolean }
+        '404': {$ref: '#/components/responses/NotFound'}
   /files/{file_id}/download:
     get:
       tags: [tasks]

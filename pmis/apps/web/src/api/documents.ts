@@ -100,6 +100,16 @@ export const useDocuments = (f: DocFilters) =>
     queryFn: () => api.get<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200 } }).then((r) => r.items),
   });
 
+/** E5 (0974): correct the capture date of a file (empty = unknown), with a reason. */
+export function useSetFileCapture() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fileId, capture, reason }: { fileId: string; capture: string | null; reason: string }) =>
+      api.patch<{ file_id: string; capture_date: string | null; unknown_capture_date: boolean }>(`/files/${fileId}/capture`, { body: capture ? { capture_date: capture, reason } : { unknown_capture_date: true, reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['documents'] }); },
+  });
+}
+
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
 export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string) => void, wait = 500): Promise<string> {
   const job = await api.post<Job>('/exports/zip', { idempotencyKey: crypto.randomUUID(), body: scope });
