@@ -1,4 +1,4 @@
--- 0890: personal API tokens, part of the security section (section 3 of the PM-platforms proposal; owner approval "implement fully" 2026-11-28).
+-- 0890: personal API tokens, part of the security section.
 --
 -- WHY. A person sometimes needs a script or a report tool to READ their data without sharing a password. A token is a long random secret that stands for its
 -- owner on a short list of read routes. It is OFF until a System Admin turns it on in Settings > Security > API tokens.
