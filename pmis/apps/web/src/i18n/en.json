@@ -19,7 +19,6 @@
       "settlement": "Settlement"
     }
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
   "taskSrc": {
     "title": "Task source rules",
     "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
@@ -132,6 +131,8 @@
     "aging_days": "Invoice aging bounds (days)"
   },
   "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
     "title": "Data hub settings",
     "widgets_title": "Landing page widgets",
     "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
@@ -1613,6 +1614,11 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "reminder_title": "Tentative holiday reminder",
+    "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
+    "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
+    "reminder_edit": "Change the reminder",
+    "reminder_days": "Days before the holiday",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a date, name or kind to edit it. Each change is saved and audited with this reason.",
     "inline_need_reason": "Write the reason first (3+ characters).",
@@ -5551,6 +5557,8 @@
     "file_missing": "A file that is not uploaded to this record",
     "person": "Person",
     "task_hint": "Task id",
+    "issue_hint": "Issue id",
+    "risk_hint": "Risk id",
     "remove_row": "Remove the row",
     "no_rows": "No row yet.",
     "add_row": "Add a row",
@@ -5756,6 +5764,44 @@
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",
     "no_aliases": "No value yet."
+  },
+  "companyScore": {
+    "title": "Company score",
+    "ranking_title": "Company score ranking",
+    "note": "Worked out automatically from the SLA of the tasks, the access permits, the issues, snags, quality results, orders and contracts. Nothing is typed. A factor with no data is left out and the others count more.",
+    "none": "No company to show.",
+    "no_data": "No data",
+    "company": "Company",
+    "total": "Score",
+    "details": "Details",
+    "manual": "Manual",
+    "manual_badge": "Manual adjustment {{points}}",
+    "adjust": "Adjust the score",
+    "points": "Points (from -{{max}} to {{max}}, 0 clears it)",
+    "factor": "Factor",
+    "value": "Value",
+    "weight": "Weight",
+    "f_schedule": "Schedule (SLA)",
+    "f_quality": "Quality",
+    "f_snags": "Snags",
+    "f_delays": "Delays",
+    "f_cost_of_delay": "Cost of delay",
+    "f_completed_work": "Completed work",
+    "f_compliance": "Compliance",
+    "f_responsiveness": "Responsiveness",
+    "flow_tasks": "SLA tasks late: {{late}} of {{total}} ({{days}} late days)",
+    "flow_sites": "Sites started within the grace after access: {{good}} of {{total}}",
+    "flow_assigned": "Average days from assignment to access: {{n}}",
+    "flow_start": "Average days from access to first work start: {{n}}",
+    "flow_cost": "Delay cost: {{cost}} {{cur}}",
+    "settings_title": "Company score settings",
+    "settings_note": "The weights add up to 100. A manual adjustment is limited to the bound and needs a reason.",
+    "sum": "Weights add up to {{n}} of 100",
+    "cap_none": "No limit",
+    "s_adjust_bound": "Manual adjustment cap (points)",
+    "s_delay_ceiling": "Delay ceiling (days, scores 0)",
+    "s_grace_days": "Start grace after access (days)",
+    "s_cost_ceiling_pct": "Delay cost ceiling (percent of PO value, scores 0)"
   },
   "contractorPerf": {
     "title": "Contractor performance",
@@ -6007,6 +6053,17 @@
     "amber": "Amber from",
     "red": "Red below {{amber}}",
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
+  },
+  "settingsSearch": {
+    "label": "Search settings",
+    "placeholder": "Search settings...",
+    "hint": "Type a setting name or what it does, then pick a result.",
+    "none": "Nothing found."
+  },
+  "settingsUse": {
+    "title": "Where this is used",
+    "hint": "The screens, reports and rules that read this setting.",
+    "open": "Open the screen"
   },
   "dashSettings": {
     "fr_title": "Restricted financial summary",
@@ -9039,6 +9096,14 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "behaviour_title": "Refresh and display",
+    "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
+    "poll_menu_seconds": "Menu counts and threads (seconds)",
+    "poll_presence_seconds": "Who is online (seconds)",
+    "poll_data_hub_seconds": "Data hub badge (seconds)",
+    "records_recent_max": "Recent records remembered per screen",
+    "charts_tones": "Chart and timeline colours",
+    "charts_tone_n": "Colour {{n}}",
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
@@ -9733,7 +9798,6 @@
     "revoke_title": "Revoke \"{{label}}\"?",
     "revoke_failed": "The link could not be revoked."
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
   "siteMerge": {
     "clashes": "Rows both sites have",
     "clashes_note": "The default winner is the row with progress. When both have progress, pick the winner yourself or another method. Nothing is deleted: the losing row stays on the hidden duplicate.",

@@ -165,7 +165,7 @@ Generated from `pg_constraint`; the part in brackets is the referencing column(s
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
 - **master_reconciliation_runs**: `hrf_stage_marks` (run_id), `import_uploads` (run_id), `master_reconciliation_diffs` (run_id), `master_reconciliation_rows` (run_id), `mi_apply_jobs` (run_id)
 - **matrix_cells**: `matrix_cell_assignees` (cell_id)
-- **meetings**: `meeting_actions` (meeting_id)
+- **meetings**: `meeting_actions` (meeting_id); 0883 (F3): the action items inside the meeting record (`action_items_list`) name an issue (`issue_id`) and a risk (`risk_id`) by id, no constraint, checked at save by `reg_clean_cell`
 - **message_threads**: `message_participants` (thread_id), `messages` (thread_id)
 - **permission_profiles**: `field_permissions` (profile_id), `permission_grants` (profile_id), `roles` (default_profile_id), `user_role_assignment_profiles` (profile_id)
 - **regions**: `daily_plan_rows` (region_id), `daily_plans` (region_id), `delegation_regions` (region_id), `doc_sequences` (region_id), `notifications` (region_id), `progress_snapshots` (region_id), `region_aliases` (region_id), `role_default_regions` (region_id), `saved_view_region_targets` (region_id), `site_drafts` (region_id), `site_snapshots` (region_id), `sites` (region_id), `sla_rules` (region_id), `status_updates` (region_id), `task_cover_decisions` (region_id), `task_delay_periods` (region_id), `user_role_assignment_regions` (region_id), `warehouse_region_vendors` (region_id), `watches` (region_id)
@@ -207,6 +207,7 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+| SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
@@ -214,6 +215,7 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
 
+**Hardcoded values in Settings (0849, N-070).** `ui.features` gains `polling`, `records`, `charts` and `data_hub.change_days` (validated in `ui_features_validate`); `calc_setting(calendar.tentative_reminder_days)` feeds the daily tentative-holiday reminder; `SiteStatus` and `AbsenceKind` are critical lists guarded by `fixed_codes_list_guard()` (labels, order and colour editable; codes fixed). The web reads them through `usePollMs`, `useChartTones` and `useFixedListCodes`, with the old constants as the fallback until the settings load.
 **"My day" strip (0850, N-076).** `GET /me/day` returns the four strip counts with the callers rights and region scope (the My Work rule, the Approvals inbox scope, the followed_change notifications); a module the caller cannot use counts as 0. `ui.features` gains `my_day {enabled, change_days}`. Browser reads it through `useMyDay` (`components/MyDayStrip.tsx` on My Work).
 **Row keys and peek (N-071).** `components/RowActions.tsx` adds Enter, X, E, N and Space on a focused grid row and a hover/Space peek card (`rowPeek` in `lib/rowNav.ts`). It only clicks controls the row already has, so permissions do not change. It is gated by the per-device switch `peek_keys` in `lib/uiExtras.ts` (Settings, interface extras); J / K and the context menu are untouched. No API, no migration. Spec `docs/spec/row-keys-peek.md`.
 
