@@ -4014,6 +4014,20 @@
       "snapshot": "From the snapshot of {{date}}",
       "computed": "Computed as of {{date}}"
     },
+    "causes": {
+      "title": "Issues by cause",
+      "hint": "Every site in delivery, counted once by the cause of its current stage. Late or blocked sites show the task they are stopped at; the others show their current task.",
+      "unavailable": "You cannot see the issues of this scope.",
+      "none": "No site in delivery has an open task.",
+      "sites": "Sites",
+      "blocked": "Blocked",
+      "late": "Late",
+      "on_track": "On track",
+      "category": "Category",
+      "manual": "Open issues (register)",
+      "no_reason": "No reason set",
+      "source": "Categories and reasons are the Settings lists the Issues register uses; the task to category map is edited in Settings."
+    },
     "ops": {
       "procurement_title": "Procurement and materials",
       "procurement_hint": "Open PR/PO aging and the materials position of the visible sites. Read only.",

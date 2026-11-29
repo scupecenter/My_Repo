@@ -7845,6 +7845,25 @@ paths:
               schema: {$ref: '#/components/schemas/IssueStoppedRowList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /issues/stage-causes:
+    get:
+      tags: [registers]
+      operationId: getIssueStageCauses
+      summary: Every in-delivery site with its current stage cause, counted by category (computed, never stored)
+      description: |
+        0.15.980 (dashboard card "Issues by cause"). One row per in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) that has an open task.
+        The cause is the stopped task (the latest late or blocked task, as `/issues/stopped-rows`) with `cause_state` late or blocked, or, when nothing is late or blocked,
+        the current task (first open task in workflow order) with `cause_state` on_track. `category` and `blocker_reason` come from `/settings/issue-task-map`, whose values are
+        the Settings lists IssueCategory and BlockerReason that the manual Issues register uses too. `by_category` counts the computed rows and, beside them, the open manual
+        Issues register records of the same category (`manual`), with the site codes of the computed rows for click-through. Read only; the caller's regions of `issues` apply.
+      responses:
+        '200':
+          description: The rows and the counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueStageCauses'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/issue-task-map:
     get:
       tags: [settings]
@@ -23097,6 +23116,59 @@ components:
           properties:
             total: {type: integer}
             not_classified: {type: integer}
+    IssueStageCauses:
+      type: object
+      required: [items, by_category, by_reason, counts]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [site_code, task_code, stage_code, cause_state, category]
+            properties:
+              site_code: {type: string}
+              task_code: {type: string}
+              task_name_en: {type: string}
+              task_name_ar: {type: [string, 'null']}
+              stage_code: {type: string}
+              stage_name: {type: string}
+              cause_state: {type: string, enum: [blocked, late, on_track]}
+              category: {type: string}
+              blocker_reason: {type: [string, 'null']}
+        by_category:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, computed, blocked, late, on_track, manual, site_codes]
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: [string, 'null']}
+              computed: {type: integer}
+              blocked: {type: integer}
+              late: {type: integer}
+              on_track: {type: integer}
+              manual: {type: integer}
+              site_codes: {type: array, items: {type: string}}
+        by_reason:
+          type: array
+          items:
+            type: object
+            required: [count]
+            properties:
+              code: {type: [string, 'null']}
+              label_en: {type: [string, 'null']}
+              label_ar: {type: [string, 'null']}
+              count: {type: integer}
+        counts:
+          type: object
+          required: [total, blocked, late, on_track, manual_open]
+          properties:
+            total: {type: integer}
+            blocked: {type: integer}
+            late: {type: integer}
+            on_track: {type: integer}
+            manual_open: {type: integer}
     IssueTaskMapItem:
       type: object
       required: [task_code]

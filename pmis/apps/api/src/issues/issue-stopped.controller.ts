@@ -13,6 +13,11 @@ export class IssueStoppedController {
     return this.svc.rows(auth);
   }
 
+  @Get('issues/stage-causes')
+  causes(@Auth() auth: AuthContext) {
+    return this.svc.stageCauses(auth);
+  }
+
   @Get('settings/issue-task-map')
   map(@Auth() auth: AuthContext) {
     return this.svc.map(auth);
