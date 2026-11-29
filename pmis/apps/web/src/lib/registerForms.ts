@@ -66,7 +66,7 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
-  // 0835 (N-084): the show-if rule of a column
+  // 0864 (N-084): the show-if rule of a column
   if (def && hiddenByRule(code, rulesOf(def.fields), d)) return true;
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one

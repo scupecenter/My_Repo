@@ -137,7 +137,7 @@ export class RegisterColumnsService {
     return this.door(Prisma.sql`SELECT admin_reg_field_default_set(${key}::text, ${field}::text, ${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
-  /** 0.15.835: the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
+  /** 0.15.864: the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
   async setShowIf(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(showIfBody, raw);
     await this.access.requireAdmin('fields', 'edit');

@@ -178,4 +178,4 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
 
-**Show-if rule (0835, N-084).** `register_fields.show_if` (jsonb, null = always shown) names another column of the same register, an operator and a value. Display only: the register form hides the column; no table reads it besides `rcol_json`.
+**Show-if rule (0864, N-084).** `register_fields.show_if` (jsonb, null = always shown) names another column of the same register, an operator and a value. Display only: the register form hides the column; no table reads it besides `rcol_json`.

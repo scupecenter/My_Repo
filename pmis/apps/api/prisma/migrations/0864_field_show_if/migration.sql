@@ -1,5 +1,5 @@
--- 0835_field_show_if (contract 0.15.835, N-084): a register column can be shown only when another column of the same register has a given value (show-if).
--- Mirror: db/sql/835_field_show_if.sql (kept byte-identical to prisma/migrations/0835_field_show_if/migration.sql).
+-- 0864_field_show_if (contract 0.15.864, N-084): a register column can be shown only when another column of the same register has a given value (show-if).
+-- Mirror: db/sql/864_field_show_if.sql (kept byte-identical to prisma/migrations/0864_field_show_if/migration.sql).
 --
 --   Additive. register_fields gets show_if (jsonb, NULL = always shown): {"field": <code>, "op": "eq"|"ne"|"in"|"filled"|"empty", "value": text or list of texts}.
 --   The form hides the column while the rule is false and does not send its value. It is a convenience of the screen: the server does not refuse a value for a
@@ -7,7 +7,7 @@
 --   door (System Admin or a delegate of fields.edit). The tested column must be another active column of the same register, and no loop (A shows on B, B shows on A)
 --   is accepted. rcol_json is patched in place so the Columns screen and the audit record carry the rule.
 ALTER TABLE register_fields ADD COLUMN IF NOT EXISTS show_if jsonb;
-COMMENT ON COLUMN register_fields.show_if IS '0835: show-if rule of the column in the register form (NULL = always shown); display only.';
+COMMENT ON COLUMN register_fields.show_if IS '0864: show-if rule of the column in the register form (NULL = always shown); display only.';
 
 CREATE OR REPLACE FUNCTION pg_temp.patch_fn(sig regprocedure, pairs text[]) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE d text := pg_get_functiondef(sig); i int; o text; n text;
@@ -15,7 +15,7 @@ BEGIN
   FOR i IN 1 .. array_length(pairs, 1) / 2 LOOP
     o := pairs[2 * i - 1]; n := pairs[2 * i];
     IF position(n IN d) > 0 THEN CONTINUE; END IF;
-    IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION '0835: % not found exactly once in %', left(o, 60), sig; END IF;
+    IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION '0864: % not found exactly once in %', left(o, 60), sig; END IF;
     d := replace(d, o, n);
   END LOOP;
   EXECUTE d;

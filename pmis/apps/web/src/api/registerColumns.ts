@@ -73,7 +73,7 @@ export function useSetColumnDefault(key: string) {
   });
 }
 
-/** 0.15.835 (N-084): the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
+/** 0.15.864 (N-084): the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
 export function useSetColumnShowIf(key: string) {
   const settle = useSettle(key);
   return useMutation<{ code: string; version: number; show_if?: unknown }, ApiError, { code: string; version?: number; rule: { field: string; op: string; value?: string | string[] } | null; reason: string }>({

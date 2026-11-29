@@ -9322,7 +9322,7 @@ export interface paths {
         get?: never;
         /**
          * Set or clear the show-if rule of a register column
-         * @description 0.15.835 (N-084). System Admin or a delegate of `fields.edit` (403 otherwise). The register form hides the column while the rule is false and does not send its value; the server does not refuse a value for a hidden column. `rule` is `{field, op, value}`: `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column is shown only by this one), `op` is eq, ne (text value), in (list of 1 to 50 texts), filled or empty (no value). `rule` null clears it. If-Match (the column version) is optional. Audited (`register_field_show_if`).
+         * @description 0.15.864 (N-084). System Admin or a delegate of `fields.edit` (403 otherwise). The register form hides the column while the rule is false and does not send its value; the server does not refuse a value for a hidden column. `rule` is `{field, op, value}`: `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column is shown only by this one), `op` is eq, ne (text value), in (list of 1 to 50 texts), filled or empty (no value). `rule` null clears it. If-Match (the column version) is optional. Audited (`register_field_show_if`).
          */
         put: operations["setRegisterFieldShowIf"];
         post?: never;
@@ -19890,7 +19890,7 @@ export interface components {
             import_aliases?: string[];
             /** @description 0.15.154. Prefilled on a new record (null or absent = none). */
             default_value?: unknown;
-            /** @description 0.15.835. Show-if rule of the column (null or absent = always shown). */
+            /** @description 0.15.864. Show-if rule of the column (null or absent = always shown). */
             show_if?: Record<string, never> | null;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
@@ -20018,7 +20018,7 @@ export interface components {
             in_list?: boolean;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
-            /** @description 0.15.835. Show-if rule: the column shows only while the column `field` matches (`op` eq, ne, in, filled, empty; `value`). Absent = always shown. */
+            /** @description 0.15.864. Show-if rule: the column shows only while the column `field` matches (`op` eq, ne, in, filled, empty; `value`). Absent = always shown. */
             show_if?: {
                 field?: string;
                 /** @enum {string} */

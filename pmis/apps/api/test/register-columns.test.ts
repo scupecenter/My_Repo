@@ -352,7 +352,7 @@ describe('default value of a column (0254)', () => {
   });
 });
 
-describe('show-if rule of a column (0835)', () => {
+describe('show-if rule of a column (0864)', () => {
   const sif = (code: string, rule: unknown, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/show-if`, { rule, reason: REASON }, headers);
   it('sets, serves to the form, validates, refuses a loop, clears and is admin only', async () => {
     expect((await add({ code: 'c_sif_kind', label_en: 'Kind', field_type: 'text' })).status).toBe(201);
