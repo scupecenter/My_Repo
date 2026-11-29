@@ -28,7 +28,11 @@ export class TxInterceptor implements NestInterceptor {
   private async run(req: Request, auth: AuthContext, next: CallHandler): Promise<unknown> {
     // Migration 0045: the request context (ip, user agent, request id, session, sign-in method, MFA, step-up, device, via) reaches every audit row.
     const until = await this.stepUp.validUntil(auth);
-    const ctx = { ...contextFromRequest(req, auth, until !== null), userId: auth.user.id, stepupUntil: until };
+    // 0905 (N-092, view-as): while the session views as another user, every read runs with the target's rights; the two
+    // view-as doors keep the admin as the acting user, so start and end name the admin in the audit.
+    const door = req.path.endsWith('/settings/view-as/start') || req.path.endsWith('/settings/view-as/end');
+    const acting = auth.session.viewAs && !door ? auth.session.viewAs.userId : auth.user.id;
+    const ctx = { ...contextFromRequest(req, auth, until !== null), userId: acting, stepupUntil: until };
     const outcome: Outcome = await this.db.client.$transaction(
       async (tx) => {
         await applyContext(tx, ctx);

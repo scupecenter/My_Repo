@@ -13,6 +13,8 @@ export interface SessionRow {
   twoFactor: boolean;
   /** The database clock at the moment the session was read; every age check uses it. */
   dbNow: Date;
+  /** 0905 (N-092, view-as): the user whose perspective this session views, read-only; null in a normal session. */
+  viewAs: { userId: string; displayName: string; employeeId: string | null; startedAt: Date } | null;
 }
 
 export interface UserRow {
