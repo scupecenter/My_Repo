@@ -74,6 +74,7 @@ export class AlertRulesService {
           { kind: 'invoice_due_soon', params: ['days'] },
           { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
+          { kind: 'stock_below_reorder', params: [] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
