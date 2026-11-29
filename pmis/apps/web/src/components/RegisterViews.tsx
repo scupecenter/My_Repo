@@ -179,7 +179,7 @@ export type RegisterLane = 'none' | 'region' | 'type';
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */
-export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
+export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, onAdd, size = 'md' }: {
   def: RegisterDefinition; records: RegisterRecord[]; by: string; lane: RegisterLane;
   regionName: (id: number | null | undefined) => string; onOpen: (id: string) => void;
   /** the board holds only the first records of a larger filtered set */
@@ -189,6 +189,8 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   /** drag a card to another column: the page saves the status field through the normal edit path (If-Match). Without it the board stays read only. */
   onMove?: (r: RegisterRecord, code: string, value: string | null) => void;
   onRefused?: (reason: string) => void;
+  /** "Add card" at the foot of a column: the page opens the new-record form with this column's status value set (field: its code, value: the column's value; none for the state board, whose only open column is the draft one) */
+  onAdd?: (preset: { code: string; value: string } | null) => void;
   /** Space on a focused card */
   onPreview?: (id: string) => void;
   /** V6 (0.15.574): the card size (Display option of the screen) */
@@ -258,6 +260,11 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
             const to = valueOfKey(col);
             if (field && to !== undefined) onMove(r, field.code, to === '' ? null : to);
           },
+        } : {})}
+        {...(onAdd ? {
+          onAdd: (col: string) => { const v = valueOfKey(col); onAdd(field && v !== undefined ? { code: field.code, value: v } : null); },
+          canAdd: (col: string) => { const v = valueOfKey(col); return field ? !!v : v === 'entry'; },
+          addLabel: (c: BoardColumn) => t('regviews.add_card', { name: c.name }),
         } : {})}
         cell={(col, ln) => {
           const all = cells.get(`${col}|${ln}`) ?? [];

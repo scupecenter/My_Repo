@@ -446,6 +446,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [approveOpen, setApproveOpen] = useState(false);
   const [loadingAll, setLoadingAll] = useState(false);
   const be = useUiFeatures().bulk_entry;
+  const be2 = useUiFeatures().board_add;
   // contract 0.15.1103: how many of the selected records the server lets this action run on (the preview of a bulk approve and a bulk void)
   const eligibleCount = (action: "approve" | "void") => real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes(action)).length;
   const previewText = (action: "approve" | "void") => {
@@ -1322,6 +1323,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onMove={moveCard}
               onRefused={(why) => toast(why, "err")}
               onPreview={setPreviewId}
+              onAdd={be2.enabled ? (preset) => {
+                const data = preset ? { [preset.code]: preset.value } : {};
+                setDuplicateSource(key, { id: "", register_key: key, state: "entry", data, version: 0, site_id: null, site_code: null, region_id: null, record_type: null, locked: false, allowed_actions: [] } as unknown as RegisterRecord);
+                setRecord("new");
+              } : undefined}
               size={tbl.display.card}
             />
           )}

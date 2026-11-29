@@ -22,6 +22,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 },
   bulk_entry: { approve_selected: true, preview_counts: true, select_matching: true },
   field_hints: { enabled: true, items: {} },
+  board_add: { enabled: true },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
 };
 

@@ -1739,6 +1739,10 @@ export const settingsHandlers = [
         else for (const [k, v] of Object.entries(items)) {
           if (!/^[a-z0-9_]{1,60}[.][a-z0-9_]{1,60}$/.test(k) || !v || typeof v !== 'object' || Object.entries(v).some(([x, y]) => !['en', 'ar'].includes(x) || typeof y !== 'string' || y.length > 300)) errs.push({ path: `${path}/items/${k}`, code: 'invalid' });
         }
+      } else if (name === 'board_add') {
+        const keys = ["enabled"];
+        for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
       } else if (name === 'unsaved_guard') {
         const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

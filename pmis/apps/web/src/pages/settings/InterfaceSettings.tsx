@@ -179,6 +179,14 @@ export function InterfaceSettings() {
         <FieldHintsEditor items={v.field_hints.items} disabled={!can} onChange={(items) => set('field_hints', { items })} />
         <FieldErr errs={errs} path="/sections/field_hints/items" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-board_add">
+        <div>
+          <h2 className="font-bold">{t('ui.board_add_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.board_add_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-board_add-enabled" checked={v.board_add.enabled} onChange={(e) => set('board_add', { enabled: e.target.checked })} />{t('ui.board_add_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/board_add/enabled" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>

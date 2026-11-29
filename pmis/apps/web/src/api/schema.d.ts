@@ -20104,6 +20104,10 @@ export interface components {
             enabled: boolean;
             items: { [key: string]: { en?: string; ar?: string } };
         };
+        /** @description 0.15.1105 (migration 1105). Add a card in the column of a register board. */
+        UiBoardAdd: {
+            enabled: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20125,6 +20129,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            board_add?: components["schemas"]["UiBoardAdd"];
             field_hints?: components["schemas"]["UiFieldHints"];
             bulk_entry?: components["schemas"]["UiBulkEntry"];
         };
