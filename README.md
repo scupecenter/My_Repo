@@ -30,9 +30,19 @@ The system models the standard telecom site-delivery pipeline:
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
+- **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
+- **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
+- **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
+- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
+- **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
+- **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
+- **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
+- **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records
 
@@ -49,6 +59,8 @@ Derived from the running system:
 | Administration | Users, roles, permissions, departments, groups, delegations, settings, announcements |
 
 ## Architecture
+
+The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 - **API**: Node.js (NestJS) + Prisma, contract-first against an OpenAPI 3.1 specification — no endpoint exists without a contract entry.
 - **Database**: PostgreSQL 16 with row-level security; migrations are mirrored SQL-first under `pmis/db/sql/`.
@@ -95,11 +107,15 @@ A scripted installer (`pmis/tools/install/`) provisions a production server, inc
 
 ## Documentation
 
+- `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
+- `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
+- `pmis/README.md` — what each folder of the application holds.
 - `pmis/HANDOVER.md` — current build state and reading order for implementers.
 - `pmis/CHANGELOG.md` — every rule and feature change, newest first.
 - `pmis/docs/adr/` — architecture decision records.
 - `pmis/docs/spec/` — task catalogue, business rules, and user stories.
 - `pmis/infra/RUNBOOK.md` — backup, restore, and disaster-recovery procedures.
+- `pmis/docs/ops/README.md` — operations index (deploy, update, migration recovery, feature notes).
 
 ## Contributing
 

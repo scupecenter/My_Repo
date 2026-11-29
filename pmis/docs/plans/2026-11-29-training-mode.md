@@ -1,0 +1,18 @@
+# Training mode banner (N-095, part 1)
+
+Status: built, draft PR. Migration 0829 (db/sql 829), contract 0.15.829.
+**Reading to confirm with Ahmed.** The request only said "training mode". This is the small, safe reading: a banner. If a real training sandbox is wanted, that is a separate, larger decision.
+
+## What it does
+Settings, Data, Training mode (System Admin only). A switch shows a "Training mode" banner at the top of every screen for everyone signed in, with an optional text in English and Arabic (empty text shows the built-in wording). Off by default.
+
+## What it does not do
+No separate data set, no change to mail or notifications, no change to any permission or workflow. It is a banner.
+
+## How
+- Setting ui.training_mode (guarded, like the operational limits), functions training_mode_state, training_mode_public and admin_set_training_mode.
+- GET and PUT /settings/training-mode. Everyone signed in reads; a System Admin writes with a reason, a step-up and If-Match. Audited as training_mode_update with before and after.
+- No new table, so no reset or RLS change; the setting lives in the existing settings table.
+
+## Tests
+Web (TrainingMode.test.tsx), API (training-mode.test.ts), Playwright training-mode.spec.ts (EN, AR, 390px phone).
