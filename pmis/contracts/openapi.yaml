@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1066 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1066, mirror `db/sql/1066_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -20999,6 +21000,92 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    get:
+      tags: [tasks]
+      operationId: listRecordChecklist
+      summary: The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+      description: No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+      responses:
+        '200':
+          description: The items in order, with the count done and the roll-up.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addRecordChecklistItem
+      summary: Add an item to the checklist of a record (0.15.1066, UX-6)
+      description: Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+      x-db-path: checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+                weight: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}/{item_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setRecordChecklistItem
+      summary: Tick or untick an item (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeRecordChecklistItem
+      summary: Remove an item from the checklist (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. The later items move up one place.
+      x-db-path: checklist_remove
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -23857,6 +23944,14 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    UiChecklists:
+      type: object
+      description: '0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens).'
+      properties:
+        weighted_kinds:
+          type: array
+          description: The record kinds whose roll-up counts the item weights; the others count each item once.
+          items: { type: string, enum: [task, snag, register_record] }
     UiMyDay:
       type: object
       description: '0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface).'
@@ -25352,6 +25447,28 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    RecordChecklistItem:
+      allOf:
+      - $ref: '#/components/schemas/TaskChecklistItem'
+      - type: object
+        required: [weight]
+        properties:
+          weight: {type: integer, minimum: 1, maximum: 100}
+    RecordChecklist:
+      type: object
+      description: 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up.
+      required: [kind, entity_id, can_edit, done, total, pct, weighted, items]
+      properties:
+        kind: {type: string, enum: [task, snag, register_record]}
+        entity_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        pct: {type: [number, 'null'], description: 'done / total in percent, or by weights when the kind is weighted in Settings; null with no items.'}
+        weighted: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RecordChecklistItem'}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
@@ -28199,7 +28316,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day, checklists]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28211,6 +28328,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -28225,6 +28343,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

@@ -13654,6 +13654,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checklists/{kind}/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+         * @description No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+         */
+        get: operations["listRecordChecklist"];
+        put?: never;
+        /**
+         * Add an item to the checklist of a record (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+         */
+        post: operations["addRecordChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checklists/{kind}/{entity_id}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an item from the checklist (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. The later items move up one place.
+         */
+        delete: operations["removeRecordChecklistItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick or untick an item (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+         */
+        patch: operations["setRecordChecklistItem"];
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -15697,6 +15754,11 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens). */
+        UiChecklists: {
+            /** @description The record kinds whose roll-up counts the item weights; the others count each item once. */
+            weighted_kinds?: ("task" | "snag" | "register_record")[];
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -17272,6 +17334,23 @@ export interface components {
             };
             /** Format: date-time */
             done_at: string | null;
+        };
+        RecordChecklistItem: components["schemas"]["TaskChecklistItem"] & {
+            weight: number;
+        };
+        /** @description 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up. */
+        RecordChecklist: {
+            /** @enum {string} */
+            kind: "task" | "snag" | "register_record";
+            /** Format: uuid */
+            entity_id: string;
+            can_edit: boolean;
+            done: number;
+            total: number;
+            /** @description done / total in percent, or by weights when the kind is weighted in Settings; null with no items. */
+            pct: number | null;
+            weighted: boolean;
+            items: components["schemas"]["RecordChecklistItem"][];
         };
         TaskChecklist: {
             /** Format: uuid */
@@ -20305,6 +20384,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            checklists: components["schemas"]["UiChecklists"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20317,6 +20397,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            checklists?: components["schemas"]["UiChecklists"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -51789,6 +51870,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManualPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecordChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items in order, with the count done and the roll-up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    weight?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The new item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    done: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
