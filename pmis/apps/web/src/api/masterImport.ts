@@ -125,6 +125,15 @@ export function useSaveAlias() {
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
 export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
   useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export type IntakeInboxResult = import('./schema').components['schemas']['IntakeInboxResult'];
+/** DI-7: a spreadsheet is read, its tables are classified by the rules of Settings and the names go to the queue (dry: the plan only). */
+export function useIntakeInbox() {
+  const qc = useQueryClient();
+  return useMutation<IntakeInboxResult, ApiError, { file: File; dry: boolean }>({
+    mutationFn: ({ file, dry }) => { const fd = new FormData(); fd.append('file', file); return api.post(`/import-intake/inbox${dry ? '?dry=1' : ''}`, { body: fd }); },
+    onSuccess: (r) => { if (!r.dry) void qc.invalidateQueries({ queryKey: ['import-intake'] }); },
+  });
+}
 export function useStageIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
