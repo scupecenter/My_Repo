@@ -8523,6 +8523,13 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
   },
+  "tabbar": {
+    "label": "Main screens",
+    "more": "More",
+    "pull": "Pull to refresh",
+    "release": "Release to refresh",
+    "refreshing": "Refreshing"
+  },
   "siteSummary": {
     "title": "Site summary",
     "progress": "{{done}} of {{total}} stages done",
@@ -9035,6 +9042,11 @@
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "ff_title": "Phone layout",
+    "ff_note": "For site teams on a phone. Each switch is off until you turn it on, and only changes the layout on small screens.",
+    "ff_tab_bar": "Bottom tab bar (My Work, Approvals, Inbox, Sites and More)",
+    "ff_pull_refresh": "Pull down to refresh the page",
+    "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",

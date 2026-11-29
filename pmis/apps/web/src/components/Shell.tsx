@@ -36,6 +36,9 @@ import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
+import { BottomTabBar } from './BottomTabBar';
+import { PullToRefresh } from './PullToRefresh';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 
 export { NAV };
@@ -151,6 +154,7 @@ function ShellFrame() {
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
   const sideItems = visibleNavItems(me.data).filter((n) => n.key !== 'field' || fieldOn);
+  const ff = useUiFeatures().field_first;
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
   const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => n.key !== 'field' || fieldOn);
@@ -300,8 +304,10 @@ function ShellFrame() {
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
         <AutoHints />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${ff?.tab_bar ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
       </div>
+      {ff?.pull_refresh && <PullToRefresh />}
+      {ff?.tab_bar && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
