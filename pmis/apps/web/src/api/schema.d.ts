@@ -20093,6 +20093,12 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.1103 (migration 1103). Bulk approve, a count preview before bulk void and select all matching records. */
+        UiBulkEntry: {
+            approve_selected: boolean;
+            preview_counts: boolean;
+            select_matching: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20114,6 +20120,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            bulk_entry?: components["schemas"]["UiBulkEntry"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];

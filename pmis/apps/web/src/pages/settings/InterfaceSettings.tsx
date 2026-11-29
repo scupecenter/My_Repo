@@ -120,6 +120,18 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-bulk_entry">
+        <div>
+          <h2 className="font-bold">{t('ui.bulk_entry_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.bulk_entry_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-approve_selected" checked={v.bulk_entry.approve_selected} onChange={(e) => set('bulk_entry', { approve_selected: e.target.checked })} />{t('ui.bulk_entry_approve_selected')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/approve_selected" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-preview_counts" checked={v.bulk_entry.preview_counts} onChange={(e) => set('bulk_entry', { preview_counts: e.target.checked })} />{t('ui.bulk_entry_preview_counts')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/preview_counts" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-select_matching" checked={v.bulk_entry.select_matching} onChange={(e) => set('bulk_entry', { select_matching: e.target.checked })} />{t('ui.bulk_entry_select_matching')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/select_matching" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
