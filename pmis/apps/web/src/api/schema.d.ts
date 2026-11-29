@@ -14927,7 +14927,7 @@ export interface components {
             };
             every: number;
             /** @enum {string} */
-            unit: "week" | "month";
+            unit: "day" | "week" | "month" | "quarter" | "year";
             /** Format: date */
             next_due: string;
             active?: boolean;

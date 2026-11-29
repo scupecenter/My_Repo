@@ -35,6 +35,26 @@ export function useGeneratePmDraft() {
 export const dueSchedules = (s: PmSchedules | undefined, registerKey?: string): PmSchedule[] =>
   (s?.schedules ?? []).filter((x) => x.active !== false && x.next_due <= s!.today && (!registerKey || x.register_key === registerKey));
 
+/** The field types a schedule copies from a record. Dates and person fields are left out: a repeat should not carry the old record's dates or people. */
+const REPEAT_TYPES = ["text", "number", "list", "yes_no"];
+
+/**
+ * R2-8: a new schedule prefilled from an existing record ("Repeat this record"). Same register, site and record type; the plain field values of the record
+ * (not read-only, not empty); every month, first due today. The caller reviews it and saves it like any schedule, with a reason.
+ */
+export function repeatFromRecord(
+  def: { register_key: string; name_en: string; fields: { code: string; type: string; read_only?: boolean | null }[] },
+  rec: { site_id?: string | null; record_type?: string | null; data: Record<string, unknown> },
+  taken: string[], today: string, name: string,
+): PmScheduleInput {
+  const data: Record<string, unknown> = {};
+  for (const f of def.fields) {
+    const v = rec.data[f.code];
+    if (REPEAT_TYPES.includes(f.type) && !f.read_only && v !== undefined && v !== null && v !== "") data[f.code] = v;
+  }
+  return { id: scheduleId(name, taken), name_en: name.slice(0, 120), name_ar: null, register_key: def.register_key, site_id: rec.site_id ?? null, record_type: rec.record_type ?? null, data, every: 1, unit: "month", next_due: today, active: true };
+}
+
 /** A new id from the English name: lower case, a-z 0-9 and hyphen, unique in the list. */
 export function scheduleId(name: string, taken: string[]): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "schedule";
