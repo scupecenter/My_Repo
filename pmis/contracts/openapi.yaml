@@ -27319,7 +27319,7 @@ components:
       required: [kind, alias, label, status, is_active]
       properties:
         kind: { type: string, enum: [region, role, site, contractor, user] }
-        alias: { type: string, description: The value in lower case (site, contractor and user: the normalised name, see `alias_norm`). }
+        alias: { type: string, description: 'The value in lower case (site, contractor and user, the normalised name, see `alias_norm`).' }
         label: { type: string }
         target: { type: [string, 'null'], description: 'The region id, the role code, the Site ID, the contractor name or the email of the person.' }
         target_name: { type: [string, 'null'] }
