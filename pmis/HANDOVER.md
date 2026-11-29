@@ -28,10 +28,11 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | API | `apps/api` | Built. Local sign-in (0010), approval engine (0015), Site Register streams (0016), SLA calendar and gates (0017, 0018), first four registers Procurement, GECOL, HLC and Permits & HSE (0019), Responsibility Matrix (0020), Dismantle register on the generic register framework (0021, rules 0022). |
 | API contract | `contracts/openapi.yaml` | OpenAPI 3.1 **v0.4.9**. Amendments 0.2.1 to 0.2.6 are in `docs/adr/0011-contract-v0.2.md`; later ones are in `CHANGELOG.md`. **Contract first:** no endpoint without it. |
 | Web app | `apps/web` | React app, wired to the real API for the matrix (changelog entry 42); the rest was built on MSW mocks generated from the contract. Run: `cd apps/web && npm install && npm run dev`. Tests: `npm test`, `npm run e2e`. Scripts in `apps/web/package.json`. |
+| Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | CI | `.github/workflows/ci.yml` | Four jobs: `api` (typecheck, lint, build, tests on PostgreSQL 16), `web` (typecheck, lint, unit tests, build, Playwright e2e), `contract` (Redocly lint of `openapi.yaml`), `installer` (bash syntax and shellcheck). Runs on pull requests to `main` and on pushes to `main`. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
-| Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
+| Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
