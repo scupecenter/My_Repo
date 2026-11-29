@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1060 (2026-11-29): data intake DI-11, correct a refused row in the preview (migration 1060, mirror `db/sql/1060_fix_batch_row.sql`). Additive, no table, no permission key. `PATCH /import-batches/{batch_id}/rows/{row_id}` (`ImportRowFixInput`, `ImportRowFixResult`): the uploader, while the register upload is not sent, gives the corrected cells of one refused row; the database checks the row again with the same function as the file and replaces it. Nothing is sent, decided or created; audited as `import_batch.row_fix` (cell codes, reason).
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -16710,6 +16711,36 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /import-batches/{batch_id}/rows/{row_id}:
+    parameters:
+    - {$ref: '#/components/parameters/BatchId'}
+    - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [templates]
+      operationId: fixImportBatchRow
+      summary: 'Correct the cells of one refused row of an upload that was not sent (DI-11)'
+      description: |
+        Only the person who uploaded the file, only while the batch is `validated` (not sent), only a register upload and only a row whose action is `error`. The corrected cells
+        replace the values of the row and the row is checked again by the same function as the file (the same lists, links, keys, duplicate rule and regions the uploader holds now);
+        the answer is the row as it is now, with its remaining errors. Nothing is sent, decided or created. Audited as `import_batch.row_fix` with the cell codes (never the values)
+        and the reason. A cell the file had and that was refused is not kept, so every cell that still shows an error is typed again.
+      x-db-path: imp_fix_batch_row
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportRowFixInput'}
+      responses:
+        '200':
+          description: The row after the check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportRowFixResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-batches/{batch_id}/error-report:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -27257,6 +27288,29 @@ components:
         is_active: { type: boolean, default: true }
         note: { type: [string, 'null'], maxLength: 500 }
         reason: { type: string, maxLength: 500 }
+    ImportRowFixInput:
+      type: object
+      required: [patch, reason]
+      additionalProperties: false
+      properties:
+        patch:
+          type: object
+          additionalProperties: false
+          properties:
+            data: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Field code to the corrected value.' }
+            custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] } }
+            site_code: { type: string, maxLength: 60 }
+            record_type: { type: string, maxLength: 60 }
+        reason: { type: string, maxLength: 500 }
+    ImportRowFixResult:
+      type: object
+      required: [id, row_no, action, errors]
+      properties:
+        id: { type: string, format: uuid }
+        row_no: { type: integer }
+        action: { type: string, enum: [create, update, unchanged, error] }
+        errors: { type: array, items: { type: object, additionalProperties: true } }
+        diff: { type: object, additionalProperties: true }
     ImportDecisionRequest:
       type: object
       required: [action, scope]

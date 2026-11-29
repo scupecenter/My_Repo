@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
@@ -102,6 +102,12 @@ export class ImportBatchesController {
   @Get(':id/rows')
   rows(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.imports.listRows(auth, id, q);
+  }
+
+  /** Contract 0.15.1060 (migration 1060): the uploader corrects the cells of one refused row of an upload that was not sent. */
+  @Patch(':id/rows/:rowId')
+  fixRow(@Auth() auth: AuthContext, @Param('id') id: string, @Param('rowId') rowId: string, @Body() body: unknown) {
+    return this.imports.fixRow(auth, id, rowId, body);
   }
 
   /** Contract 0.15.4 (migration 0085): the status of every site of the batch (of the file, for a Master file), with its warnings and data gaps. */

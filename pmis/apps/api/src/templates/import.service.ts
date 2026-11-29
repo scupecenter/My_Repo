@@ -36,6 +36,17 @@ const uploadBody = z.object({
   // Q462 (0073): "historical load: accept without documents", a System Admin under the open waiver
   historical_load_reason: z.string().trim().min(3).max(2000).optional(),
 }).passthrough();
+const fixRowBody = z
+  .object({
+    patch: z.object({
+      data: z.record(z.string().max(80), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])).optional(),
+      custom: z.record(z.string().max(80), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])).optional(),
+      site_code: z.string().trim().max(60).optional(),
+      record_type: z.string().trim().max(60).optional(),
+    }).strict(),
+    reason: z.string().max(500),
+  })
+  .strict();
 const decisionBody = z
   .object({
     action: z.enum(['review', 'approve', 'reject', 'discard', 'admin_approve']),
@@ -998,6 +1009,14 @@ export class ImportService {
     if (!r.queued || !r.job?.job_id) return null;
     this.jobs.kick(r.job.job_id);
     return { ...(await this.getBatch(auth, id)), accepted: true };
+  }
+
+  /** PATCH /import-batches/{id}/rows/{row_id} (DI-11, migration 1060): the uploader corrects the cells of one refused row before the upload is sent; the database checks the row again with the same function as the file. */
+  async fixRow(auth: AuthContext, id: string, rowId: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success || !uuidSchema.safeParse(rowId).success) throw problems.notFound();
+    const body = parse(fixRowBody, rawBody);
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`
+      SELECT imp_fix_batch_row(${id}::uuid, ${rowId}::uuid, ${JSON.stringify(body.patch)}::jsonb, ${body.reason}::text) AS r`);
   }
 
   async decide(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

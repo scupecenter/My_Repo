@@ -625,6 +625,23 @@ export const registerHandlers = [
     const limit = Math.min(Math.max(Number(u.get('limit')) || 200, 1), 200), start = Math.max(Number(u.get('cursor')) || 0, 0);
     return HttpResponse.json({ items: all.slice(start, start + limit).map(toRow), page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length } });
   }),
+  http.patch(`${B}/import-batches/:id/rows/:rowId`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const v = viewer()!;
+    if (b.uploaded_by !== (v.employee_id ?? '9999')) return problem(403, 'action_forbidden', 'Only the person who uploaded the file can correct its rows.');
+    if (b.status !== 'validated') return problem(409, 'invalid_transition', 'Rows are corrected before the upload is sent.');
+    const row = b.rows.find((x) => x.id === params.rowId);
+    if (!row) return problem(404, 'not_found', 'Row not found');
+    if (row.action !== 'error') return problem(409, 'invalid_transition', 'Only a refused row is corrected.');
+    const body = await request.json().catch(() => ({})) as { patch?: { data?: Record<string, unknown> }; reason?: string };
+    if ((body.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const given = Object.keys(body.patch?.data ?? {});
+    row.errors = row.errors.filter((e) => !e.field || !given.includes(e.field));
+    if (row.errors.length === 0) { row.action = 'create'; row.decision = 'pending'; }
+    return HttpResponse.json({ id: row.id, row_no: row.row_no, action: row.action, errors: row.errors, diff: row.diff });
+  }),
   http.post(`${B}/import-batches/:id/submit`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = R().batches.find((x) => x.id === params.id);
