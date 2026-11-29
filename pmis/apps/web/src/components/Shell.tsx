@@ -33,6 +33,7 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { HelpMenu } from './HelpMenu';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
@@ -284,6 +285,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <QuickCreate me={me.data} allowed={allowed} />
           <NotificationBell count={pending} />
+          <HelpMenu />
           <Popover.Root>
             <Popover.Trigger asChild>
               <button className="flex items-center gap-2 rounded-full border border-line px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
