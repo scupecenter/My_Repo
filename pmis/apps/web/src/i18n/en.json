@@ -9057,6 +9057,22 @@
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
   },
+  "mywork_bulk": {
+    "bar": "Bulk actions on selected tasks",
+    "selected": "{{count}} selected",
+    "status": "Status",
+    "op_claim": "Claim",
+    "op_release": "Release",
+    "op_start": "Start",
+    "op_submit": "Submit",
+    "apply": "Apply",
+    "date": "Planned date",
+    "assignee": "Assignee",
+    "find": "Find a person (2 letters or more)",
+    "assignee_note": "The same rule as a single reassignment: it needs the reassign right and an eligible holder; tasks the server refuses are counted and left as they are.",
+    "result": "{{what}}: {{done}} done, {{failed}} not done.",
+    "select_group": "Select all in {{group}}"
+  },
   "ui": {
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",

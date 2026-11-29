@@ -228,3 +228,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 
 **Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
+
+**My Work bulk actions (UX-2).** No new table or link: ticked tasks call `POST /tasks/{id}/{claim|release|start|submit}`, `PATCH /tasks/{id}` and `POST /tasks/reassign` one by one; the confirmation limit is `ui.features` triage.bulk_confirm.

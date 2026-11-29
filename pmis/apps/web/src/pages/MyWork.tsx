@@ -8,6 +8,7 @@ import { downloadFile } from '@/api/client';
 import { useMe, useMyTasks } from '@/api/hooks';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
+import { MyWorkBulk } from '@/components/MyWorkBulk';
 import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
 import { PersonTag } from '@/components/PersonTag';
@@ -52,13 +53,13 @@ const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
 const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock]] as const;
 
-function Row({ task, n, tbl, onOpen }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void }) {
+function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; checked: boolean; onCheck: () => void }) {
   const { t, i18n } = useTranslation();
   const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
   const claimed = task.ball_in_court?.claimed_by;
   const cell = (id: string): ReactNode => {
     switch (id) {
-      case 'rowno': return <RowNo n={n} />;
+      case 'rowno': return <span className="flex items-center gap-1"><input type="checkbox" aria-label={`${task.site_code} ${task.task_code}`} data-testid={`mywork-check-${task.id}`} checked={checked} onChange={onCheck} /><RowNo n={n} /></span>;
       case 'site': return <b className="mono">{task.site_code}</b>;
       case 'task': return <span className="block min-w-0"><button type="button" className="flex w-full min-w-0 items-center gap-1 text-start" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen(task.id)}><span className="mono shrink-0 font-semibold">{task.task_code}</span><Trunc text={name} /></button>
         {task.last_return_note && <span className="block truncate text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</span>}</span>;
@@ -82,6 +83,8 @@ export function MyWork() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
   const [open, setOpen] = useState<string | null>(null);
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const flip = (id: string) => setPick((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x; });
   // F5 (0.15.32): List (the three buckets) or Board (the tasks board by approval state); the layout, the "mine" switch and the F3 tree live in the URL
   const [sp, setSp] = useSearchParams();
   const board = sp.get('layout') === 'board';
@@ -110,6 +113,8 @@ export function MyWork() {
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
   const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const everyTask = [late, doNow, waiting].flatMap((x) => x.data?.items ?? []);
+  const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
@@ -147,6 +152,7 @@ export function MyWork() {
         layout={switcher}
         exporter={<ExportCsvButton testid="my-work-export" name="my-work" head={['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')]}
           rows={() => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); }} />} />
+      {pickedTasks.length > 0 && <MyWorkBulk picked={pickedTasks} onDone={() => setPick(new Set())} />}
       <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>
         <div role="list" style={{ minWidth: totalWidth(tbl.cols, false) }}>
@@ -157,10 +163,10 @@ export function MyWork() {
             return (
               <Fragment key={id}>
                 <section data-testid={`my-work-bucket-${id}`} aria-label={t(`myWork.${id}`)}>
-                  <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><Icon size={16} />{t(`myWork.${id}`)}
+                  <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><input type="checkbox" aria-label={t('mywork_bulk.select_group', { group: t(`myWork.${id}`) })} data-testid={`mywork-select-${id}`} checked={items.length > 0 && items.every((x) => pick.has(x.id))} onChange={() => setPick((c) => { const x = new Set(c); const all = items.every((y) => x.has(y.id)); for (const y of items) { if (all) x.delete(y.id); else x.add(y.id); } return x; })} /><Icon size={16} />{t(`myWork.${id}`)}
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
-                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} checked={pick.has(x.id)} onCheck={() => flip(x.id)} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );

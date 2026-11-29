@@ -70,6 +70,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Inbox triage | `docs/plans/2026-11-29-inbox-triage.md` | Done, Later, grouping, bulk bar and keys on the Inbox; row keys on Approvals and My Work; ui.features section triage (migration 0945, contract 0.15.945) |
+| My Work bulk actions | `docs/plans/2026-11-29-my-work-bulk.md` | Tick tasks on My Work; bulk claim, release, start, submit, planned date, assignee; confirmation above the Settings limit; no new endpoint |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 
