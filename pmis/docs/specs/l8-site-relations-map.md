@@ -1,6 +1,6 @@
 # L8: relations map of a site
 
-Read only. Migration 0830 (mirror `db/sql/829_site_relations_map.sql`), contract 0.15.661, stacked on #445 (the Linked records tab).
+Read only. Migration 0859 (mirror `db/sql/858_site_relations_map.sql`), contract 0.15.859, stacked on #445 (the Linked records tab).
 
 - What: `site_relations_map(site)` and `GET /registers/site-relations/{site_id}`. Nodes are the registers with records at the site; edges are the active declared links (`register_links`) with exact counts: records holding a link, resolved, broken.
 - Mechanism reused: `register_links`, `register_link_pairs()`, the orphan logic of `register_link_orphans` (a link is broken when the id is not a current record of the target), the region rule of `site_linked_records`.

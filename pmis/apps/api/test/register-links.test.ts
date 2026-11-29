@@ -104,7 +104,7 @@ describe('register links (migration 0409)', () => {
   });
 });
 
-describe('relations map of a site (migration 0830)', () => {
+describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
