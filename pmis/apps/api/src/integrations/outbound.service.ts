@@ -135,7 +135,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const enc = b.kind === "webhook" && b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${b.target}::text, ${enc}::text,
-        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text) AS j`);
+        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
     return r[0]!.j;
   }
 
