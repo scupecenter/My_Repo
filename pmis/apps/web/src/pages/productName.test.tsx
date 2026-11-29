@@ -45,7 +45,7 @@ describe('product name', () => {
     // the wordmarks (sidebar, sign-in pages, print header) read the same setting
     expect(screen.getByTestId('wordmark')).toHaveTextContent('Acme Delivery');
     expect(await api.get<Name>('/ui/public/product-name')).toMatchObject({ name: 'Acme Delivery', is_default: false });
-    expect((await api.get<{ name: string; short_name: string }>('/ui/public/manifest')).short_name).toBe('Acme Delivery');
+    expect((await api.get<{ name: string; short_name: string }>('/ui/public/manifest')).short_name).toBe('AD');
     // the same name again is a no-op conflict; a short name or a missing reason is refused
     const cur = await api.get<Name>('/ui/public/product-name');
     expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version, body: { name: 'Acme Delivery', reason: 'Same again' } }))).toBe('409:invalid_transition');

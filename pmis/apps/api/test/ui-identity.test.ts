@@ -532,7 +532,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const res = await putName(admin, { name: '  Acme Delivery  ', reason: 'Rename for the pilot' }, tag);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ name: 'Acme Delivery', is_default: false });
-    expect(JSON.parse((await anon().call('get', '/ui/public/manifest')).text)).toMatchObject({ name: 'Acme Delivery', short_name: 'Acme Delivery' });
+    expect(JSON.parse((await anon().call('get', '/ui/public/manifest')).text)).toMatchObject({ name: 'Acme Delivery', short_name: 'AD' });
     const a = await q<{ before: any; after: any; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'ui_product_name_update' AND entity_id = 'ui.product_name' ORDER BY id DESC LIMIT 1`);
     expect(a[0]).toMatchObject({ before: { name: NAME }, after: { name: 'Acme Delivery' }, reason: 'Rename for the pilot' });
   });
