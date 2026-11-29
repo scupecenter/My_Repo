@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +80,20 @@ export function DailyPlan() {
   const [unlocking, setUnlocking] = useState<DailyPlanRegion | null>(null);
   const [locking, setLocking] = useState<DailyPlanRegion | null>(null);
   const fail = (e: unknown) => toast(errText(e, t), 'err');
+  /** Duplicate a plan row: the site goes into the next working day's plan of its region (if it is not there yet) with the same manual values and remark; the normal add and save of that plan. */
+  const copyToNext = async (r: DailyPlanRow) => {
+    const tp = tomorrow.data?.plans.find((x) => x.region_id === r.region_id);
+    if (!next || !tp || !tp.can_edit) return;
+    const vals = r.values as Record<string, string | null | undefined>;
+    const overrides: Record<string, string | null> = {};
+    for (const k of r.overridden as string[]) if (vals[k] !== undefined) overrides[k] = vals[k] ?? null;
+    let version = tp.version;
+    try {
+      try { const d = await ops.add.mutateAsync({ date: next, region: r.region_id, version, site_code: r.site_code }); version = d.plans.find((x) => x.region_id === r.region_id)?.version ?? version; } catch { /* the site may already be in that plan: the values are still copied */ }
+      await ops.save.mutateAsync({ date: next, region: r.region_id, site: r.site_id, version, body: { overrides, reason: r.reason ?? null, remark: r.remark ?? null } });
+      toast(t('dailyPlan.copied_next', { site: r.site_code, date: next }));
+    } catch (e) { fail(e); }
+  };
   const shownDate = tab === 'progress' ? date : (next ?? '');
   const [hist, setHist] = useState<DailyPlanRegion | null>(null);
   const histQ = usePlanHistory(hist ? shownDate : null, hist?.region_id ?? null);
@@ -214,6 +228,7 @@ export function DailyPlan() {
                     <td className="whitespace-nowrap p-1 text-end">
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                        {next && <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.copy_next', { site: r.site_code })} title={t('dailyPlan.copy_next', { site: r.site_code })} data-testid={`daily-plan-copy-${r.site_code}`} onClick={() => void copyToNext(r)}><Copy size={14} aria-hidden /></button>}
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
                           onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
