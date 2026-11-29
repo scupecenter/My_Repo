@@ -276,7 +276,7 @@ function F13Panel({
   const dec = ex.decisions;
   return (
     <div
-      className="grid gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
       <Card
@@ -496,6 +496,7 @@ function F13Panel({
           <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
         ) : (
           <>
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -546,6 +547,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}

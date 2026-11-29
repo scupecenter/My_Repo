@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
-const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 };
+const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
 const ON = { ...SEED, enabled: true, tile_url: '/tiles/{z}/{x}/{y}.png', attribution: 'Map data from the server owner' };
 
 describe('Map tiles setting', () => {
@@ -40,6 +40,11 @@ describe('Map tiles setting', () => {
       const bad = await admin.api.call('put', '/settings/ui-features', { sections: { map: { ...ON, tile_url: url } }, reason: 'Bad address' }, tag);
       expect(bad.status).toBe(422);
       expect(codes(bad).every((c) => c.startsWith('/sections/map'))).toBe(true);
+    }
+    for (const link of ['http://maps.example.org/{points}', 'https://maps.example.org/dir/', 'https://maps.example.org/ {points}', 7]) {
+      const badLink = await admin.api.call('put', '/settings/ui-features', { sections: { map: { ...ON, route_link_url: link } }, reason: 'Bad link' }, tag);
+      expect(badLink.status).toBe(422);
+      expect(codes(badLink)).toContain('/sections/map/route_link_url:invalid');
     }
     const badZoom = await admin.api.call('put', '/settings/ui-features', { sections: { map: { ...ON, min_zoom: 10, max_zoom: 5, extra: 1 } }, reason: 'Bad zoom' }, tag);
     expect(badZoom.status).toBe(422);
