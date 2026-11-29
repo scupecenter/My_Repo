@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/Select';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -47,7 +48,7 @@ export function SnapshotSchedule() {
       </p>
       <label className="block text-sm">
         {t("snapshotSchedule.weekday")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="snapshot-schedule-weekday"
           value={cur}
@@ -58,7 +59,7 @@ export function SnapshotSchedule() {
               {t(`weekday.${d}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

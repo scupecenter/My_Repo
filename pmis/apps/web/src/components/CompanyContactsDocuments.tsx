@@ -9,6 +9,7 @@ import { QueryFallback } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { fieldErrors } from '@/lib/fields';
+import { Select } from '@/components/Select';
 
 const chip: Record<string, string> = { expired: 'bg-lateBg text-lateInk', expiring: 'bg-waitBg text-waitInk', missing: 'bg-lateBg text-lateInk', valid: 'bg-doneBg text-doneInk', ok: 'bg-doneBg text-doneInk', no_expiry: 'bg-doneBg text-doneInk' };
 
@@ -107,10 +108,10 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
       {canEdit && (
         <form className="grid gap-2 sm:grid-cols-6" onSubmit={(e) => { e.preventDefault(); add(); }} data-testid="company-doc-form">
           <label className="text-sm font-semibold">{t('companyDocs.type')}
-            <select className="input mt-1 font-normal" data-testid="cd-type" value={f.type_code} onChange={(e) => setF({ ...f, type_code: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="cd-type" value={f.type_code} onChange={(e) => setF({ ...f, type_code: e.target.value })}>
               <option value="" />
               {(types.data?.types ?? []).filter((x) => x.is_active).map((x) => <option key={x.code} value={x.code}>{(ar ? x.label_ar : null) ?? x.label_en}</option>)}
-            </select>
+            </Select>
             {errs['/type_code'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/type_code']}`, { defaultValue: errs['/type_code'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.number')}<input className="input mt-1 font-normal" data-testid="cd-number" value={f.doc_number} onChange={(e) => setF({ ...f, doc_number: e.target.value })} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.issued')}<input type="date" className="input mt-1 font-normal" data-testid="cd-issued" value={f.issued_on} onChange={(e) => setF({ ...f, issued_on: e.target.value })} /></label>

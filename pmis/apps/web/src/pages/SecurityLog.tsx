@@ -14,6 +14,7 @@ import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLar
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
@@ -63,9 +64,9 @@ export function SecurityLog() {
         <label className="text-sm font-semibold">{t('seclog.from')}<DateInput className="input mt-1 font-normal" data-testid="seclog-from" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('seclog.to')}<DateInput className="input mt-1 font-normal" data-testid="seclog-to" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('seclog.outcome')}
-          <select className="input mt-1 font-normal" data-testid="seclog-outcome" value={f.outcome} onChange={(e) => setF({ ...f, outcome: e.target.value })}><option value="">{t('common.all')}</option>{['success', 'failure', 'info'].map((o) => <option key={o} value={o}>{t(`seclog.outcome_${o}`)}</option>)}</select></label>
+          <Select className="input mt-1 font-normal" data-testid="seclog-outcome" value={f.outcome} onChange={(e) => setF({ ...f, outcome: e.target.value })}><option value="">{t('common.all')}</option>{['success', 'failure', 'info'].map((o) => <option key={o} value={o}>{t(`seclog.outcome_${o}`)}</option>)}</Select></label>
         <label className="text-sm font-semibold">{t('seclog.event')}
-          <select multiple size={3} className="input mt-1 font-normal" data-testid="seclog-event" value={f.event} onChange={(e) => setF({ ...f, event: [...e.target.selectedOptions].map((o) => o.value) })}>{EVENTS.map((x) => <option key={x} value={x}>{t(`seclog.ev_${x}`)}</option>)}</select></label>
+          <Select multiple size={3} className="input mt-1 font-normal" data-testid="seclog-event" value={f.event} onChange={(e) => setF({ ...f, event: [...e.target.selectedOptions].map((o) => o.value) })}>{EVENTS.map((x) => <option key={x} value={x}>{t(`seclog.ev_${x}`)}</option>)}</Select></label>
         <label className="min-w-48 flex-1 text-sm font-semibold">{t('seclog.search')}<input className="input mt-1 font-normal" data-testid="seclog-q" placeholder={t('seclog.search_hint')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
       </div>
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />

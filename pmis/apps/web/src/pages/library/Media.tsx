@@ -17,6 +17,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { Select } from '@/components/Select';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -201,9 +202,9 @@ export function LibraryMedia() {
         </section>))}</div>;
   const sel = (k: keyof MediaFilter, label: string, opts: { v: string; l: string }[]) => (
     <label className="text-xs font-semibold text-mute">{label}
-      <select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
+      <Select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
         <option value="">{t('media.all')}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-      </select>
+      </Select>
     </label>);
   return (
     <div data-testid="page-library-media">

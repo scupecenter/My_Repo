@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
@@ -39,10 +40,10 @@ export function FieldPwaSettings() {
         <Switch label={t('fps.show_distance')} disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
-          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+          <Select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
             <option value="km">{t('fps.unit_km')}</option>
             <option value="mi">{t('fps.unit_mi')}</option>
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
         </label>
         {NUMS.map((n) => (

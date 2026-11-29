@@ -11,6 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 type Dlg =
@@ -200,10 +201,10 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : "webhook")}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : "webhook")}>
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">
               {t("outbound.label")}

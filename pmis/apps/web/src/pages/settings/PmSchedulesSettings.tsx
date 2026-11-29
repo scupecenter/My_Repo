@@ -11,6 +11,7 @@ import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 const UNITS = ["week", "month"] as const;
@@ -76,17 +77,17 @@ export function PmSchedulesSettings() {
               </div>
               <div className="grid gap-2 md:grid-cols-4">
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.register")}</span>
-                  <select className="input w-full" data-testid={`pm-register-${g.id}`} value={g.register_key} onChange={(e) => change(i, { register_key: e.target.value, data: {}, record_type: null })}>
+                  <Select className="input w-full" data-testid={`pm-register-${g.id}`} value={g.register_key} onChange={(e) => change(i, { register_key: e.target.value, data: {}, record_type: null })}>
                     {s.catalogue.registers.map((r) => <option key={r.key} value={r.key}>{(ar && r.name_ar) || r.name_en}</option>)}
-                  </select></label>
+                  </Select></label>
                 <div className="block space-y-1 md:col-span-1"><span className="text-xs font-semibold text-mute">{t("pm.site")}{siteScoped ? " *" : ""}</span>
                   <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
                     <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>
-                  <select className="input" aria-label={t("pm.unit")} data-testid={`pm-unit-${g.id}`} value={g.unit} onChange={(e) => change(i, { unit: e.target.value as PmScheduleInput["unit"] })}>
+                  <Select className="input" aria-label={t("pm.unit")} data-testid={`pm-unit-${g.id}`} value={g.unit} onChange={(e) => change(i, { unit: e.target.value as PmScheduleInput["unit"] })}>
                     {UNITS.map((u) => <option key={u} value={u}>{t(`pm.unit_${u}`)}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.next_due")}</span>
                   <DateInput dir="ltr" className="input w-full" data-testid={`pm-next-${g.id}`} value={g.next_due} onChange={(e) => change(i, { next_due: e.target.value })} /></label>
@@ -95,10 +96,10 @@ export function PmSchedulesSettings() {
                 <div className="text-xs font-semibold text-mute">{t("pm.template")}</div>
                 {entries.map(([code, v]) => (
                   <div key={code} className="flex flex-wrap items-center gap-2" data-testid={`pm-field-${g.id}-${code}`}>
-                    <select className="input" aria-label={t("pm.field")} value={code} onChange={(e) => { const d = { ...g.data }; delete d[code]; d[e.target.value] = v; change(i, { data: d }); }}>
+                    <Select className="input" aria-label={t("pm.field")} value={code} onChange={(e) => { const d = { ...g.data }; delete d[code]; d[e.target.value] = v; change(i, { data: d }); }}>
                       {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
                       {!fields.some((f) => f.code === code) && <option value={code}>{code}</option>}
-                    </select>
+                    </Select>
                     <input className="input min-w-40 flex-1" aria-label={t("pm.value")} value={typeof v === "string" ? v : String(v ?? "")} onChange={(e) => change(i, { data: { ...g.data, [code]: e.target.value } })} />
                     <button className="btn" aria-label={t("pm.remove_field")} onClick={() => { const d = { ...g.data }; delete d[code]; change(i, { data: d }); }}><Trash2 size={14} aria-hidden="true" /></button>
                   </div>

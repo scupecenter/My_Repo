@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 type F = 'email' | 'phone';
@@ -23,9 +24,9 @@ function Assignees({ id, list, onChange }: { id: string; list: MatrixAssigneeT[]
     <div className="space-y-1" data-testid={id}>
       <div className="flex flex-wrap gap-1">{list.map((a) => <span key={a.ref_id} className="chip gap-1 bg-openBg text-openInk" data-testid={`${id}-chip-${a.label}`}>{t(`holder.${a.kind}`)}: {a.label}<button type="button" aria-label={t('common.remove')} onClick={() => onChange(list.filter((x) => x.ref_id !== a.ref_id))}><X size={12} /></button></span>)}</div>
       <div className="flex gap-1">
-        <select className="input w-auto" aria-label={t('sv.kind')} data-testid={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{(['role', 'group', 'user'] as const).map((k) => <option key={k} value={k}>{t(`holder.${k}`)}</option>)}</select>
-        {kind === 'role' && <select className="input" aria-label={t('holder.role')} data-testid={`${id}-role`} value="" onChange={(e) => { const r = roles.data?.find((x) => x.id === e.target.value); if (r) add({ kind: 'role', ref_id: r.id, label: r.name_en }); }}><option value="">—</option>{(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}</select>}
-        {kind === 'group' && <select className="input" aria-label={t('holder.group')} data-testid={`${id}-group`} value="" onChange={(e) => { const g = groups.data?.find((x) => x.id === e.target.value); if (g) add({ kind: 'group', ref_id: g.id, label: g.name }); }}><option value="">—</option>{(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
+        <Select className="input w-auto" aria-label={t('sv.kind')} data-testid={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{(['role', 'group', 'user'] as const).map((k) => <option key={k} value={k}>{t(`holder.${k}`)}</option>)}</Select>
+        {kind === 'role' && <Select className="input" aria-label={t('holder.role')} data-testid={`${id}-role`} value="" onChange={(e) => { const r = roles.data?.find((x) => x.id === e.target.value); if (r) add({ kind: 'role', ref_id: r.id, label: r.name_en }); }}><option value="">—</option>{(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}</Select>}
+        {kind === 'group' && <Select className="input" aria-label={t('holder.group')} data-testid={`${id}-group`} value="" onChange={(e) => { const g = groups.data?.find((x) => x.id === e.target.value); if (g) add({ kind: 'group', ref_id: g.id, label: g.name }); }}><option value="">—</option>{(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select>}
       </div>
       {kind === 'user' && <PeoplePicker id={`${id}-people`} single value={people} onChange={(v) => { setPeople([]); if (v[0]) add({ kind: 'user', ref_id: v[0].id, label: v[0].display_name, employee_id: v[0].employee_id, user_id: v[0].id }); }} />}
     </div>

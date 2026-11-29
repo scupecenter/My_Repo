@@ -12,6 +12,7 @@ import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { HomeScreenCard } from './HomeScreenCard';
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
@@ -85,9 +86,9 @@ export function InterfaceSettings() {
         </div>
         <Switch label={t('ui.inbox_tabs')} disabled={!can} data-testid="ui-inbox-tabs" checked={v.inbox.tabs_enabled} onChange={(e) => set('inbox', { tabs_enabled: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.inbox_default_tab')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })}>
             {INBOX_TABS.map((x) => <option key={x} value={x}>{t(`inbox.tab_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/inbox/default_tab" />
         </label>
         <fieldset className="space-y-1" disabled={!can}>
@@ -107,15 +108,15 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.panel_note')}</p>
         </div>
         <label className="block text-sm font-semibold">{t('ui.panel_mode')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-panel-mode" value={v.panel.mode} onChange={(e) => set('panel', { mode: e.target.value as UiFeatures['panel']['mode'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-panel-mode" value={v.panel.mode} onChange={(e) => set('panel', { mode: e.target.value as UiFeatures['panel']['mode'] })}>
             {(['popover', 'side_panel'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_mode_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/panel/mode" />
         </label>
         <label className="block text-sm font-semibold">{t('ui.panel_width')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-width" value={v.panel.width} onChange={(e) => set('panel', { width: e.target.value as UiFeatures['panel']['width'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-width" value={v.panel.width} onChange={(e) => set('panel', { width: e.target.value as UiFeatures['panel']['width'] })}>
             {(['narrow', 'medium', 'wide'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_width_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/panel/width" />
         </label>
         <Switch label={t('ui.panel_tabs')} disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />

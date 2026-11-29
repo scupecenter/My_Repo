@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
+import { Select } from '@/components/Select';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -218,13 +219,13 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
       <div className="grid gap-3 sm:grid-cols-2">
         {mode === 'type' && (
           <label className={lbl}>{t('studio.columns.new_type')}
-            <select className={field} data-testid="studio-col-type-select" value={type} onChange={(e) => { setType(e.target.value as ColumnType); reset(); }}>
-              {COLUMN_TYPE_LIST.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</select></label>
+            <Select className={field} data-testid="studio-col-type-select" value={type} onChange={(e) => { setType(e.target.value as ColumnType); reset(); }}>
+              {COLUMN_TYPE_LIST.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</Select></label>
         )}
         {type === 'list' && (
           <label className={lbl}>{t('studio.columns.new_list')}
-            <select className={field} data-testid="studio-col-list-select" value={list} onChange={(e) => { setList(e.target.value); reset(); }}>
-              <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</select></label>
+            <Select className={field} data-testid="studio-col-list-select" value={list} onChange={(e) => { setList(e.target.value); reset(); }}>
+              <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</Select></label>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

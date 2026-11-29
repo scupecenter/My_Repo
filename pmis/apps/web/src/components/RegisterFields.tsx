@@ -7,6 +7,7 @@ import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -66,10 +67,10 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
         </>
       );
       if (field.options?.length) return (
-        <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
+        <Select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
           <option value="">{t('registers.choose')}</option>
           {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
-        </select>
+        </Select>
       );
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     case 'user':
