@@ -284,7 +284,7 @@ BEGIN
     RETURN QUERY SELECT u, false; RETURN;
   END IF;
   INSERT INTO public.users (email, display_name, m365_object_id, status, updated_at)
-  VALUES (lower(btrim(p_email)), left(nullif(btrim(coalesce(p_display_name, '')), ''), 120), left(coalesce(p_sub, ''), 200), 'pending_assignment', now())
+  VALUES (lower(btrim(p_email)), left(coalesce(nullif(btrim(coalesce(p_display_name, '')), ''), split_part(lower(btrim(p_email)), '@', 1)), 120), left(coalesce(p_sub, ''), 200), 'pending_assignment', now())
   RETURNING id INTO u;
   RETURN QUERY SELECT u, true;
 END $$;
