@@ -113,6 +113,27 @@ describe('a computed column', () => {
   });
 });
 
+describe('an auto-number column', () => {
+  it('numbers new records, keeps a given value and refuses typing', async () => {
+    const bad = await add({ code: 'an_bad', label_en: 'Bad', field_type: 'auto_number', auto_number: { prefix: 'bad prefix!' } });
+    expect(bad.status).toBe(422);
+    const req = await add({ code: 'an_req', label_en: 'Req', field_type: 'auto_number', required: true });
+    expect(req.status).toBe(422);
+    const r = await add({ code: 'an_no', label_en: 'Number', field_type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('an_no')).toMatchObject({ type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    await clear();
+    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
+    expect(typed.status).toBe(422);
+    const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
+    const two = await createRec(t, { pr_no: `GC-AN2-${Date.now()}`, request_date: '2026-01-05' });
+    expect(one.data.an_no).toBe('T-007');
+    expect(two.data.an_no).toBe('T-008');
+    const ch = await admin.api.call('patch', `${F}/an_no`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
 describe('a list column', () => {
   it('picks an existing catalogue', async () => {
     expect((await admin.api.call('post', '/list-catalogues', { code: 'ExistingProbe', name_en: 'Existing probe', reason: REASON })).status).toBe(201);
