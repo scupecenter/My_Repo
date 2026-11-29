@@ -16,5 +16,8 @@ None needed: the panel is read only and hides itself when empty. Nothing is stor
 ## Tests
 `apps/api/test/entity-related-rules.test.ts` (region rules, groups left out, counts) and `EntityRelated.test.tsx`.
 
+## Screens
+Site page, Company page and task drawer show the panel inline (hidden when empty). Snag cards, document rows (Site > Documents) and warehouse item rows get a Related button that opens the same list in a dialog; it reads only when opened.
+
 ## Not in this change
-Panels on the snag, document and warehouse item screens (the endpoint already serves them), and the grouped counts in lists, follow in later items of the program.
+Grouped counts in lists and the other items of the program.

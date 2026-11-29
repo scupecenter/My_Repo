@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
-import { EntityRelated } from './EntityRelated';
+import { EntityRelated, EntityRelatedButton } from './EntityRelated';
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
 vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state }));
@@ -26,5 +26,12 @@ describe('EntityRelated', () => {
     expect(screen.getByTestId('entity-related-group-task')).toHaveTextContent('(7+)');
     expect(screen.getByRole('link', { name: 'A1 Survey' })).toHaveAttribute('href', '/sites/s1?task=t1');
     expect(screen.getByRole('link', { name: 'PR-12' })).toHaveAttribute('href', '/registers/procurement?record=e1');
+  });
+  it('a row button reads nothing until it is opened, then lists the groups or says nothing is linked', () => {
+    state.isError = false; state.data = [];
+    render(<MemoryRouter><EntityRelatedButton kind="snag" id="n1" testid="rel-btn" /></MemoryRouter>);
+    expect(screen.queryByTestId('rel-btn-dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId('rel-btn'));
+    expect(screen.getByTestId('entity-related-empty')).toBeInTheDocument();
   });
 });
