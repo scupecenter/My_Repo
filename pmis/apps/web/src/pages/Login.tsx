@@ -35,11 +35,11 @@ export function Login() {
   const { t, i18n } = useTranslation();
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
+  const showRemember = card?.show_remember ?? true, showHelp = card?.show_help ?? true;
+  const arLang = i18n.language === 'ar';
   // 0.15.906: the SSO button shows when SSO is on; the label is the configured one or the default.
   const sso = useSsoPublic().data;
   const ssoLabel = ((arLang ? sso?.button_ar : sso?.button_en) || (arLang ? sso?.button_en : sso?.button_ar) || '').trim() || t('login.sso');
-  const showRemember = card?.show_remember ?? true, showHelp = card?.show_help ?? true;
-  const arLang = i18n.language === 'ar';
   const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title');
   const welcomeSub = (arLang ? card?.welcome_subtitle_ar : card?.welcome_subtitle_en)?.trim() || (arLang ? card?.welcome_subtitle_en : card?.welcome_subtitle_ar)?.trim() || t('login.subtitle');
   const saved = readRememberedId();
