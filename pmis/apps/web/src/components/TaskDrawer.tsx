@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { EntityRelated } from './EntityRelated';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -179,6 +180,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <h3 className="mb-1 font-semibold">{t('approvals.documents', { count: task.slots.length })}</h3>
           <DocSlots task={task} edit={edit} />
         </section>
+        <EntityRelated kind="task" id={task.id} />
         <div {...panelProps('comments', tab)}><Comments task={task} /></div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>

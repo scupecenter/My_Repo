@@ -9073,6 +9073,12 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "group": {
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_movement": "Warehouse movements"
+    },
     "change_pending": "Change pending",
     "title": "Related records",
     "to": "Points to:",
