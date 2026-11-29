@@ -1,4 +1,4 @@
-import { CalendarDays, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
+import { MediaCompare } from './MediaCompare';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -170,6 +171,8 @@ export function LibraryMedia() {
   const job = useMediaExportJob(jobId).data;
   const pick: Pick = { picked, toggle: (it) => setPicked((p) => { const n = new Set(p); if (!n.delete(pickKey(it))) n.add(pickKey(it)); return n; }) };
   const chosen = items.filter((it) => picked.has(pickKey(it)));
+  const [comparing, setComparing] = useState(false);
+  const canCompare = chosen.length === 2 && chosen.every((it) => it.mime_type.startsWith('image/'));
   const runExport = () => start.mutate(chosen.map((it) => ({ kind: it.kind, id: it.id })), {
     onSuccess: (j) => { setJobId(j.id); toast(t('media.export_started')); },
     onError: (e) => { if (e instanceof ApiError && e.code === 'step_up_required') return; const c = e instanceof ApiError ? e.problem.errors?.[0]?.code : undefined; toast(c === 'export_too_large' ? t('media.export_too_large') : c === 'not_visible' ? t('media.export_not_visible') : e instanceof ApiError && e.code === 'export_locked' ? t('errors.export_locked') : t('errors.generic'), 'err'); },
@@ -221,6 +224,7 @@ export function LibraryMedia() {
         </span>}
         exporter={<span className="flex items-center gap-1">
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="media-pick-all" disabled={!items.length} onClick={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map(pickKey)))}>{chosen.length === items.length && items.length > 0 ? t('media.pick_none') : t('media.pick_all')}</button>
+          <Tip text={t('media.compare_hint_pick')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-compare" disabled={!canCompare} onClick={() => setComparing(true)}><Columns2 size={14} aria-hidden />{t('media.compare')}</button></Tip>
           <Tip text={t('media.export_hint')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-export" disabled={!chosen.length || start.isPending || busy} onClick={runExport}><PackageOpen size={14} aria-hidden />{busy ? t('media.exporting') : t('media.export', { count: chosen.length })}</button></Tip>
         </span>}
         layout={<LayoutPanel testid="media-view" views={{ value: mode, options: viewOptions, onChange: pickView }} />}
@@ -229,6 +233,7 @@ export function LibraryMedia() {
         <>
           {body}
           {viewing && <MediaViewer it={viewing} ar={ar} onClose={() => setViewing(null)} />}
+          {comparing && canCompare && <MediaCompare items={[chosen[0]!, chosen[1]!]} ar={ar} onClose={() => setComparing(false)} />}
           {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</button></div>}
         </>
       )}

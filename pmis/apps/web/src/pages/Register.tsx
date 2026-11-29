@@ -20,6 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -67,6 +68,7 @@ import {
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
 import { HlcLegacyDialog } from "@/components/P4cPanels";
+import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
@@ -310,7 +312,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed");
+  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
@@ -375,6 +377,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
     { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
     { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
+    ...(layouts.includes("matrix") ? [{ id: "matrix", label: t("riskmx.title"), hint: t("view.matrix_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-matrix" }] : []),
     ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
     ...(layouts.includes("timeline") ? [{ id: "timeline", label: t("timeline.title"), hint: t("view.timeline_hint"), icon: <CalendarRange size={14} />, testid: "register-layout-timeline" }] : []),
   ];
@@ -481,6 +484,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
   };
+  const startCopy = (id: string) => {
+    const src = real.find((x) => x.id === id);
+    if (!src) return;
+    setDuplicateSource(key, src);
+    setRecord("new");
+  };
+  useEffect(() => {
+    const on = (e: Event) => startCopy(String((e as CustomEvent<{ id: string }>).detail?.id ?? ""));
+    window.addEventListener(DUPLICATE_EVENT, on);
+    return () => window.removeEventListener(DUPLICATE_EVENT, on);
+  });
   // The 8-second undo of the last saved edit (inline, bulk-free cell edit or board drag): the toast button and Ctrl+Z (outside text fields) run the same function once.
   const lastUndo = useRef<UndoEntry | null>(null);
   // N-080: the last 10 saved edits with their revert (the history panel below the toolbar); the 8-second limit is only for the toast and Ctrl+Z
@@ -564,6 +578,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {
         onError: (e) => toast(registerErrorMessage(t, e), "err"),
         onSuccess: (saved) => savedToast(t("regviews.moved"), saved, code, before),
+      },
+    );
+  };
+  // a risk dragged to another cell of the matrix (N-077): probability and impact are saved together through the normal edit path; undo for 8 seconds
+  const rateRisk = (r: RegisterRecord, probability: number, impact: number) => {
+    const before = { probability: r.data.probability ?? null, impact: r.data.impact ?? null };
+    save.mutate(
+      { record: r, patch: { data: { probability, impact } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) =>
+          toast(t("riskmx.moved", { probability, impact }), "ok", {
+            ms: 8000,
+            action: {
+              label: t("common.undo"),
+              onClick: () =>
+                save.mutate(
+                  { record: saved, patch: { data: before } },
+                  {
+                    onSuccess: () => toast(t("registers.inline_undone")),
+                    onError: (e) => toast(registerErrorMessage(t, e), "err"),
+                  },
+                ),
+            },
+          }),
       },
     );
   };
@@ -1256,6 +1295,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               partial={partial}
             />
           )}
+          {layout === "matrix" && (
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
+          )}
           {layout === "feed" && (
             <RegisterFeed
               def={def}
@@ -1331,6 +1373,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           }
                         }
                       }}
+                      data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
                       data-locked={r.locked || undefined}
@@ -1451,6 +1494,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("findReplace.button")}
             </button>
+            {picked.size === 1 && (
+              <button
+                type="button"
+                className="btn"
+                data-testid="register-bulk-duplicate"
+                onClick={() => startCopy([...picked][0])}
+              >
+                {t("registers.duplicate")}
+              </button>
+            )}
             {picked.size === 1 && (
               <button
                 type="button"
