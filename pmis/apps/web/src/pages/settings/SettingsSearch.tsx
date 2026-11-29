@@ -19,14 +19,14 @@ export const matches = (query: string, haystack: string): boolean => {
 
 /** The search index of Settings, built from the real tabs and sections (admin-only ones only for system administrators). */
 export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean): SettingsHit[] {
-  const use = (k: string) => (lang === "ar" ? WHERE_USED[k]?.ar : WHERE_USED[k]?.en) ?? "";
+  const whereUsed = (k: string) => (lang === "ar" ? WHERE_USED[k]?.ar : WHERE_USED[k]?.en) ?? "";
   const out: SettingsHit[] = [];
   for (const tab of SETTINGS_TABS) {
     const tabName = t(`settings.tab_${tab.key}`);
-    out.push({ tab: tab.key, section: null, to: `/admin/settings/${tab.key}`, haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : use(tab.key)}` });
+    out.push({ tab: tab.key, section: null, to: `/admin/settings/${tab.key}`, haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
     for (const s of tab.sections) {
       if (s.adminOnly && !isAdmin) continue;
-      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${tab.key}/${s.key}`, haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${use(`${tab.key}/${s.key}`)}` });
+      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${tab.key}/${s.key}`, haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
     }
   }
   return out;
