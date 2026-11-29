@@ -22,11 +22,13 @@ type Baseline = Record<'no_links' | 'inline_options' | 'untyped_ref' | 'orphan_l
 const baseline = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'links-settings-baseline.json'), 'utf8')) as Baseline;
 
 let db: PgClient;
+/** Other test files create registers (custom_*) and lists (F17..., P5Test..., Zl...) in the same database; they are not seed data, so they are not judged. */
+const TEST_ARTIFACT = /^(custom_|F17|P5Test|Zl[a-z]{2}[0-9a-f]{6})/;
 const found: Baseline = { no_links: [], inline_options: [], untyped_ref: [], orphan_list: [] };
 
 beforeAll(async () => {
   db = await superDb();
-  const q = async (sql: string): Promise<string[]> => (await db.query<{ k: string }>(sql)).rows.map((r) => r.k).sort();
+  const q = async (sql: string): Promise<string[]> => (await db.query<{ k: string }>(sql)).rows.map((r) => r.k).filter((k) => !TEST_ARTIFACT.test(k)).sort();
   found.no_links = await q(`
     SELECT d.register_key AS k FROM register_definitions d
     WHERE d.enabled AND d.is_active
