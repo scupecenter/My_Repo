@@ -515,6 +515,7 @@ const dashView = () => ({
   catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
+let rollups: import('@/api/rollups').RollupDef[] = [{ code: 'open_procurements', name_en: 'Procurements', name_ar: null, host_register: 'sites', source_register: 'procurement', link_field: 'site_ref', agg: 'count', value_field: null, include_states: ['approved'], is_active: true, sort_order: 0, version: 1, value_count: 3, queued: 0 }];
 let linkTypes = [
   { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
 ];
@@ -737,6 +738,17 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
     linkTypes = linkTypes.map((k) => (k.code === cur.code ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/settings/rollups`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: rollups, links: [{ source_register: 'procurement', link_field: 'site_ref', host_register: 'sites' }] }); }),
+  http.put(`${B}/settings/rollups/:code`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; source_register?: string; link_field?: string; agg?: string; value_field?: string | null; include_states?: string[]; is_active?: boolean; sort_order?: number };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = rollups.find((r) => r.code === params.code);
+    const next = { code: String(params.code), name_en: b.name_en?.trim() ?? '', name_ar: b.name_ar ?? null, host_register: 'sites', source_register: b.source_register ?? '', link_field: b.link_field ?? '', agg: (b.agg ?? 'count') as 'count', value_field: b.value_field ?? null,
+      include_states: (b.include_states ?? ['approved']) as ('approved')[], is_active: b.is_active ?? true, sort_order: b.sort_order ?? 0, version: (cur?.version ?? 0) + 1, value_count: 0, queued: 0 };
+    rollups = cur ? rollups.map((r) => (r.code === cur.code ? next : r)) : [...rollups, next];
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
