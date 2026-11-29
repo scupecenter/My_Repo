@@ -5,7 +5,7 @@ import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetti
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
 
-import type { DuplicateRowsSettings } from './types';
+import type { DuplicateRowsSettings, ViewAs } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -105,6 +105,19 @@ export const useSetUiIdentity = () => {
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
+/** 0.15.905 (migration 0905, N-092 view-as): start and end the read-only view-as of this session (System Admin only; step-up on start). */
+export const useStartViewAs = () => {
+  const qc = useQueryClient();
+  return useMutation<ViewAs, ApiError, { user_id: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/view-as/start', { body }), onSettled: () => refresh(qc, 'session'),
+  });
+};
+export const useEndViewAs = () => {
+  const qc = useQueryClient();
+  return useMutation<ViewAs, ApiError, void>({
+    mutationFn: () => api.post('/settings/view-as/end'), onSettled: () => refresh(qc, 'session'),
+  });
+};
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
   return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({
