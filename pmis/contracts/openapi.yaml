@@ -316,6 +316,7 @@ info:
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.646 (2026-11-28): the task source rules of the registers (which register record is the source of which task, with an optional order status or other field condition) can be read and edited in Settings (GET and PUT /settings/task-source-rules, reason, If-Match, audited, migration 0770). The workflow path is unchanged: only an open task is linked, an approved task is never reopened or re-dated.
     - 0.15.625 (2026-11-28): Companies K3, contacts and documents with expiry (migration 0745, mirror `db/sql/744_company_contacts_documents.sql`). Additive. New tables `company_contacts`, `company_documents` and `company_document_types`, hung on the company (external_parties). `GET/PUT /settings/company-document-types` (the one list of document types: label EN/AR, required for company types, alert lead days, hide not delete; reason, If-Match, audited `company_doc_types_update`). `GET/POST /companies/{id}/contacts` and `PATCH /companies/{id}/contacts/{contact_id}` (name, role, phone, email, one primary; hide not delete; audited `company_contact_save`). `GET/POST /companies/{id}/documents`, `PATCH /companies/{id}/documents/{doc_id}` and `GET /companies/{id}/documents/{doc_id}/file` (type, number, issue and expiry date, notes, one file through the same store, scan and encryption as every document; the download is audited and covered by the uploaded files download lock). `GET /companies/compliance` and `GET /companies/{id}/compliance` give expired, expiring and missing required documents per company (information only). The daily job alerts once per document and stage (due, expired) to the contractor alert roles, like the safety certificate. Needs the Contractors or Procurement view to read, an edit right on either to write. The tables are KEEP in the data reset plan. No grant, role or permission change.
     - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
@@ -7643,6 +7644,52 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/task-source-rules:
+    get:
+      tags: [settings]
+      operationId: getTaskSourceRules
+      summary: The task source rules of the registers, with the registers, their fields and the tasks to pick from
+      description: 0.15.646 (migration 0770, automation item 4). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+      responses:
+        '200':
+          description: The rules.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskSourceRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setTaskSourceRules
+      summary: Save task source rules (reason, If-Match, audited)
+      description: |
+        0.15.646. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+        "a record of this register that matches these conditions is the source of this task and gives it the date of this field". The workflow is unchanged: the record is linked to
+        the task at its submission only while the task is open, and the final approval gives the task its date and approves it. An approved task is never reopened or re-dated.
+        Field errors: `unknown_register`, `unknown_task`, `not_a_date_field`, `unknown_field`, `duplicate`, `invalid`.
+      x-db-path: admin_save_register_task_sources
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskSourceRulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskSourceRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/register-rules:
     get:
       tags: [settings]
@@ -34245,3 +34292,69 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    TaskSourceRule:
+      type: object
+      required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]
+      properties:
+        register_key: {type: string}
+        task_code: {type: string}
+        date_field: {type: string}
+        data_eq: {type: object, additionalProperties: {type: string}}
+        data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
+        sort_order: {type: integer}
+        is_active: {type: boolean}
+    TaskSourceRules:
+      type: object
+      required: [rows, registers, tasks, version, can_edit]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/TaskSourceRule'}}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, fields]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              fields:
+                type: array
+                items:
+                  type: object
+                  required: [code, label_en, field_type]
+                  properties:
+                    code: {type: string}
+                    label_en: {type: string}
+                    label_ar: {type: [string, 'null']}
+                    field_type: {type: string}
+                    options: {type: [array, 'null'], items: {type: string}}
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [code, name_en]
+            properties:
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    TaskSourceRulesInput:
+      type: object
+      required: [rows, reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        rows:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [register_key, task_code, date_field]
+            properties:
+              register_key: {type: string}
+              task_code: {type: string}
+              date_field: {type: string}
+              data_eq: {type: object, additionalProperties: {type: string}}
+              data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
+              sort_order: {type: integer}
+              is_active: {type: boolean}
