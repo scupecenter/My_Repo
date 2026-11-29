@@ -374,7 +374,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.41: Settings, Identity & themes
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read
-      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /ui-profiles', 'POST /ui-profiles', 'PATCH /ui-profiles/:id', 'POST /ui-profiles/:id/archive', 'GET /settings/ui-profile-default', 'PUT /settings/ui-profile-default', 'GET /settings/comfort-defaults', 'PUT /settings/comfort-defaults', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public',
+      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /ui-profiles', 'POST /ui-profiles', 'PATCH /ui-profiles/:id', 'POST /ui-profiles/:id/archive', 'GET /settings/ui-profile-default', 'PUT /settings/ui-profile-default', 'GET /settings/comfort-defaults', 'PUT /settings/comfort-defaults', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
