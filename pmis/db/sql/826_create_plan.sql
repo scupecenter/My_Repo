@@ -1,5 +1,5 @@
 -- 0826_create_plan: the "Create plan" door (every site that needs action, the 17:56/17:57 closed rule, the plan type of 17:58, the row's
--- engineer and company, the discipline default view of 17:47/17:48) and the wider plan columns of 17:48 (owner voice decisions 2026-11-28).
+-- engineer and company, the discipline default view of 17:47/17:48) and the wider plan columns of 17:48 (decisions of 2026-11-28).
 -- Mirror: db/sql/826_create_plan.sql (kept identical to apps/api/prisma/migrations/0826_create_plan/migration.sql).
 --
 --   Additive. A site NEEDS ACTION while it is not closed: closed = overall_status 'completed' (the system derives it from the workflow's final
