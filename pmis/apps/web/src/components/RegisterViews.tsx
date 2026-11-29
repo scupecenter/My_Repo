@@ -14,6 +14,7 @@ import { fieldLabel, showValue } from '@/components/RegisterFields';
 import { STATE_TONE } from '@/components/RegisterDrawer';
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
+import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
@@ -444,7 +445,6 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
   );
 }
 
-const TL_TONES = ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'];
 const TL_MAX = 8;
 const TL_DEFAULT = 4;
 
@@ -458,6 +458,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
   def: RegisterDefinition; records: RegisterRecord[]; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
 }) {
   const { t, i18n } = useTranslation();
+  const tones = useChartTones();
   const [sp, setSp] = useSearchParams();
   const dates = dateFields(def);
   const chosen = useMemo(() => {
@@ -491,7 +492,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
           return (
             <label key={f.code} className="inline-flex items-center gap-1.5 text-xs">
               <input type="checkbox" checked={on} disabled={!on && chosen.length >= TL_MAX} onChange={() => toggle(f.code)} data-testid={`timeline-col-${f.code}`} className="accent-[var(--accent)]" />
-              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TL_TONES[i % TL_TONES.length] }} />}
+              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
               {fieldLabel(f, i18n.language)}
             </label>
           );
@@ -515,7 +516,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
                     {r.points.map((p) => (
                       <span key={p.key} role="img" aria-label={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`}
-                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: TL_TONES[chosen.indexOf(p.key) % TL_TONES.length] }} />
+                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(p.key) % tones.length] }} />
                     ))}
                   </div>
                 </li>
