@@ -14,6 +14,7 @@ export function IndexReading({
   overrides,
   className = "",
   digits = 2,
+  compact = false,
 }: {
   kind: IndexKind;
   value: number | string | null | undefined;
@@ -23,6 +24,8 @@ export function IndexReading({
   className?: string;
   /** decimals of the value (the S-curve card has always shown three) */
   digits?: number;
+  /** table cell: the value and the label on one line, the explanation as a hover hint (a table shows it once under the table) */
+  compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const st = useIndexTexts().data;
@@ -30,6 +33,17 @@ export function IndexReading({
   const n = value === null || value === undefined || value === "" ? null : Number(value);
   const band = indexBand(n, st ? { lower: st.lower, upper: st.upper } : undefined);
   const explain = indexExplain(kind, t, typed);
+  if (compact)
+    return (
+      <span className={`tnum ${className}`} data-testid={testid} title={explain} data-band={band ?? "na"}>
+        {n === null ? "—" : (
+          <>
+            <b data-testid={`${testid}-value`}>{n.toFixed(digits)}</b>
+            <span className="ms-1 text-xs" data-testid={`${testid}-label`}>· {indexLabel(kind, band ?? "on", t, typed)}</span>
+          </>
+        )}
+      </span>
+    );
   return (
     <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid}>
       <span className={`chip border border-line ${tone ?? ""}`} title={explain} data-band={band ?? "na"}>
