@@ -399,6 +399,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/presence/editing'],
   ['post', '/presence/editing/stop'],
   ['get', '/presence/editing'],
+  // Contract 0.15.585 (0717): per-user dashboard widgets (own card order, hidden cards, layout templates).
+  ['get', '/me/dashboard-layout'],
+  ['put', '/me/dashboard-layout/:tab'],
+  ['delete', '/me/dashboard-layout/:tab'],
+  ['get', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates/:id/apply'],
+  ['delete', '/me/dashboard-templates/:id'],
   // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
@@ -690,6 +698,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
+  ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],

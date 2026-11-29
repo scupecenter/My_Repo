@@ -51,6 +51,7 @@ info:
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
+    - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
     - 0.15.531 (2026-11-28): personal notification settings on top of the applied policy (migration 0583, mirror `db/sql/582`): `GET/PUT /me/notification-prefs` (per type bell and e-mail choices, scheduled do-not-disturb, ETag), `POST /me/notification-prefs/snooze`, `POST /me/notification-prefs/test`, `GET /me/notification-prefs/decisions`, and the org switches `GET/PUT /admin/notification-personal` (System Admin). Quiet time holds e-mail and push, never the bell; a mandatory type is never held. Additive.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 PM-platforms research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -110,6 +111,7 @@ info:
     - 0.15.98 (2026-11-27): the dashboard follow-up sections (owner approval 2026-11-26, dashboard proposals item 1; migration 0230). Additive and read only. New `GET /dashboard/ops` (`getDashboardOps`, `DashboardOps`): the sections that follow the operations beyond F13, each part `available: false` when the caller may not see its module. First section `procurement`: the open orders (order status not one of the closing statuses of the contractor rules, as in `GET /reports/contractor-performance`), the PRs waiting for a PO/WO and the open PO/WOs, each aged in calendar days and bucketed 0-7, 8-14, 15-30, over 30, and the materials position: the receive rate (dispatched against required of `warehouse_site_qty` over the active, not cancelled sites), the count of sites with a shortage line, the top shortage lines with their contractor (the party of the site's newest open order; unattributed when none) and the shortage per contractor. No price is returned (no price is stored on a Procurement record). The dashboard settings catalogue gains the card `ops_procurement`, so the card shows, hides and orders per tab in Settings > Dashboard like every other card. No grant, role or permission change.
     - 0.15.292 (2026-11-27): the central Media gallery (owner decisions GAL-1 and LIB-1, 2026-11-27; migration 0396, mirror `db/sql/395_media_gallery.sql`). Additive. New `GET/PUT /media/settings` (setting `media.gallery`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_gallery_update`), `GET /media/items` (keyset page of the images of `document_files` and `snag_photos` that the caller may already see, with filters), `GET /media/facets` and `GET /media/items/{kind}/{id}/thumbnail` (made on first request, kept beside the original; 404 for an item the caller may not see). No new table and no new storage: the gallery reads the owning slot's rows, so visibility is the slot's (Documents view in the region, the register's module, and the Quality module for a snag photo). A withdrawn or rejected item is hidden, never deleted. New `ErrorCode` values `thumbnail_unsupported`, `thumbnails_unavailable`. No permission, visibility or authentication change.
     - 0.15.532 (2026-11-28): export of a selection from the Media gallery (migration 0471, mirror `db/sql/470_media_export_cap.sql`). Additive. New `POST /media/exports` (a list of gallery items, at most 1000; each must be visible to the caller in the gallery, 422 `not_visible` otherwise; a step-up; refused above the size cap, 422 `export_too_large`; audited `document_zip_start` with entity `media_export`; answers a job), `GET /media/exports/{id}` (the requester's own job only) and `GET /media/exports/{id}/download` (a zip of `SITE/NAME` files plus `index.csv`; audited `document_zip_download`; 7 days). Files that wait for the virus scan are left out and listed in the index. New key `export_max_mb` (10 to 5000, default 500) in the setting `media.gallery` (`MediaSettings`; optional in `MediaSettingsInput`, an older client keeps the current value). The job is a row of `document_export_jobs` with `scope.kind = media_export`: no new table. Both export routes are locked by the export lock key. No permission or visibility change.
+    - 0.15.534 (2026-11-28): notices for the Media gallery (migration 0472, mirror `db/sql/471_media_notifications.sql`). Additive. `MediaSettings` and `MediaSettingsInput` gain `notify_new_photo`, `notify_min_photos`, `notify_export_ready` (default on), `min_photos_after_hours` (1 to 720, default 24) and `min_photos_repeat_days` (1 to 90, default 7); a write that leaves them out keeps the current values. No new endpoint and no new notification kind: a new photo on a followed site is a `followed_change`, photos below the minimum and a finished export are `system` notices; the link is `/library/media?q=<site code>` or `/library/media?export=<id>`.
     - 0.15.97 (2026-11-27): the sign-in page settings (owner request 2026-11-26; migration 0197). Additive. New `GET/PUT /settings/login-page` (`getLoginPage`, `setLoginPage`; setting `ui.login_page`): the sign-in page announcement (English and Arabic, kind info or maintenance, both texts empty hides it), the background animation switch, the default language of the signed-out pages and up to five support links ({label_en, label_ar, url}; http(s) or mailto only). Every signed-in user reads the state (the post-login splash shows `server_version` from it); a System Admin or a delegate of `settings` edit for all regions changes it with a reason, a step-up and If-Match (audited `login_page_update`, before and after). New `GET /settings/login-page/public` (`getLoginPagePublic`, no session): ONLY what the sign-in page renders (announcement, animation, default_locale, support_links) - no version, no audit data, nothing about users; cached 30 seconds and rate limited per address. No permission, visibility or authentication change.
     - 0.15.96 (2026-11-27): responsibility-matrix coverage screen (CHANGELOG MatrixCoverage; no migration). Additive and read only. `GET /matrix/coverage` (`getMatrixCoverage`, System Admin or an all-region delegate of the matrix): for each active stage and enabled register row and each of the seven regions, whether the matrix cell has an actor, so empty cells show before a task or record stalls. Settings > Workflow > Coverage.
     - 0.15.241 (2026-11-27): region health on the dashboard and the Weekly status page (owner request 2026-11-27, item 12 of the 2026-11-27 batch; migration 0341, mirror `db/sql/340_region_health.sql`; CHANGELOG RegionHealth). Additive. New `GET /status-updates/region-health` (`getRegionHealth`): one row per region the caller may view on `sites` (all seven when unrestricted), with the current working week's region update of the Weekly status (`health`, `summary`, `author`, `updated_at`) or `missing_update` true when the region has not posted this week; read only. The dashboard card catalogue gains `region_health` ("Region health"), shown at the end of a tab until the tab layout names it (migration 0108 rule). No table, no permission change.
@@ -144,6 +146,7 @@ info:
     - 0.15.371 (2026-11-27): weight item measure rule checked (migration 0552, mirror `db/sql/551_weight_rule_check.sql`; Settings review gap 1). Additive, no new path. `PUT /settings/weight-sets/{id}`: a measure rule that looks like JSON but does not parse is 422 `validation_failed` (it was 500). Publish and preview: `weight_set_errors` adds `measure_rule_invalid` (path `/activities/{n}/items`) for a rule that is not an object, has an unknown method (none, tasks, register), names no task, names a task code that is in no workflow, has a plan outside MS1 to MS10, or has a `central` that is not true/false.
     - 0.15.456 (2026-11-28): five extra register links declared in `register_links` (L10; migration 0596, mirror `db/sql/595_extra_register_links.sql`). Additive, no endpoint change. Optional fields `lessons_learned.incident_id`, `lessons_learned.issue_id` and `incidents.permit_id` (same site, declared with the check off); the generic picker, the Related records panel on both sides, the orphan report and the filters pick them up through the declaration.
     - 0.15.435 (2026-11-28): the health index bands are editable (Settings review gap 8, approved by the owner 2026-11-27; migration 0574, mirror `db/sql/573_health_bands.sql`). Additive. (1) `GET /settings/dashboard/health-bands` (`getHealthBands`, needs `dashboard.view`) and `PUT /settings/dashboard/health-bands` (`setHealthBands`, `admin.settings` edit for all regions, reason, If-Match, audited as `health_bands_update` with before and after): the existing setting `dashboard.health_bands` (green from this score, amber from this score, red below; default 85 and 70). Whole numbers: green 1 to 100, amber 0 to 99, green above amber (422 `invalid`, `invalid_order`). The bands colour the live health index from the save on; the stored weekly and month-end snapshots are not rewritten. No new table.
+    - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3, approved by the owner 2026-11-27; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
     - 0.15.431 (2026-11-28): the number of weeks the dashboard forecast averages is editable (Settings review gap 4, approved by the owner 2026-11-27; migration 0572, mirror `db/sql/571_forecast_window.sql`). Additive. `GET /settings/dashboard/forecast-window` (`getForecastWindow`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-window` (`setForecastWindow`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_window_update` with before and after): the new setting `dashboard.forecast_window_weeks` (a whole number 2 to 12, default 4, the value that was fixed in the web code). The progress curve card reads it when it is drawn: the forecast date uses the mean weekly gain over that many last weeks of the saved snapshots. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
     - 0.15.432 (2026-11-28): green and amber thresholds for the progress vs plan index (SPI), the progress against plan in points and the weekly velocity are editable (Settings review gap 5, approved by the owner 2026-11-27; owner choice 2026-11-28: nothing changes on deploy; migration 0573, mirror `db/sql/572_progress_rag.sql`). Additive. `GET /settings/dashboard/progress-rag` (`getProgressRag`, needs `dashboard.view`) and `PUT /settings/dashboard/progress-rag` (`setProgressRag`, `admin.settings` edit for all regions, reason, If-Match, audited as `progress_rag_update` with before and after): the new setting `dashboard.progress_rag`. A figure is coloured only when an admin has turned it on and saved it, so no colour appears until then; the suggested numbers (`default_green`, `default_amber`) are shown in the editor and are not stored. The three figures are NOT rows of the 10-KPI catalogue of `GET /settings/dashboard`, because that catalogue also feeds the counters, the KPI alert rules and the rule that every catalogue KPI has a stored threshold. Higher is better for all three. No new table.
@@ -171,6 +174,7 @@ info:
     - 0.15.71 (2026-11-24): the project data reset becomes selectable (owner decision 2026-11-24; migration 0152, mirror `db/sql/151_data_reset_scope.sql`; CHANGELOG 207). Additive and backward compatible: a request without `parts` is everything as before. New path `GET /settings/data-reset/plan?parts=...` (`data_reset_dry_run`): the counts of a chosen scope per part and per table, the closure and its hash. `POST /settings/data-reset/requests` takes optional `parts` (codes of the catalogue `DataResetPart`); the database adds every dependent part (`depends_on`) and stores the normalised closure and its SHA-256 on the request (`DataResetRequest.scope`, `scope_hash`). `POST .../approve` takes optional `scope_hash` (the scope the approver saw): a different hash, or a request whose closure would be different today, is 409 `scope_changed`; the approval stores `approved_scope_hash`, and start and execute check it again. `DataResetState.plan` is a `DataResetPlan` (now with `parts`, the catalogue with labels EN/AR, `depends_on`, `dependents` and rows, `scope`, `accounts_to_deactivate`) and `everything` (the parts of "everything"). Three optional identity parts, never in everything: `users` (deactivate every account but the System Admins, the break-glass account, the requester, the approver and the runner), `roles` (assignments, groups but the System Admins group, delegations), `staff` (staff registry, absences). `DataResetPlanTable` gains `part` and the action `optional`. New `ErrorCode` `scope_changed`.
     - 0.15.70 (2026-11-24): W5 of plan `docs/plans/2026-11-23-next-ui-cleanup.md`, the Library menu with Forms and Archive (migration 0151, mirror `db/sql/150_library.sql`; CHANGELOG 205; 0.15.69 is reserved for W2). Additive. (1) Library > Forms: `GET /library/forms` (the approved forms and the uploaded blank forms), `POST /library/forms/{template_id}/preview` (auto-filled, no number) and `POST /library/forms/{template_id}/generate` (numbered by the existing numbering service, kept, audited; the copy is "generated" in the Archive), `GET /library/generated/{doc_id}/download` (`purpose` download, print or view; audited) and `POST /library/generated/{doc_id}/void` (step-up). Who generates: the L1 holder of the task the document belongs to, or a holder of "Documents: generate" (grant `library.forms` `create`) for the region, while that task is open; the L2 holder approves the signed upload with the task, as before. (2) Library > Archive: `GET /library/archive` (one card per Document Library type with a file or a generated document, grouped by stream, counts approved, waiting review and missing), `GET /library/archive/rows` (the list: lifecycle `LibraryDocStatus`, the W8 search, the filter tree of the screen `library-archive`, server counts) and `POST /library/archive/zip` (bulk zip of the filtered files through the existing zip export, limit from the setting). Previews and version history reuse `GET /files/{file_id}/download` and `GET /documents?file_group_id=`. (3) Settings > Documents > Form templates: `GET`/`POST /library/form-templates`, `GET .../{template_id}/html`, `POST .../{template_id}/approve` and `.../retire` (System Admin or an all-regions delegate of `document_types` edit, reason, step-up for approve and retire, audited). (4) Settings > Documents > Archive: `GET`/`PUT /settings/library-archive` (guarded key `library.archive`). (5) Saved views and the filter builder accept the screen `library-archive` (module `sites.documents`). The CW warehouse forms of `/generated-forms` and `/form-templates` (DN, RN, PAC, FAC, snag list with warehouse lines) stay as specified and are not served yet.
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
+    - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9, owner approval 2026-11-28; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
@@ -306,8 +310,10 @@ info:
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
     - 0.15.408 (2026-11-27): hardening layer 1a, locks for the Warehouse (migration 0565). Additive. `GET /entity-locks` lists the open locks of a kind; `POST` and `DELETE` on `/entity-locks/{kind}/{id}` lock or unlock one Warehouse item or movement (the kinds `daily_plan` and `daily_plan_row` are used from the next migration), and `POST` and `DELETE` on `/entity-locks/columns/{kind}/{field}` lock or unlock a column for every record. Same model as the register locks: the administer right, a reason, step-up and an audit entry; a locked record or column answers 403 `register_locked` from the item and movement writers for everyone except a System Admin. `DELETE /warehouse/items/{id}` no longer deletes: it hides the item (`is_active` false, reason, audit); the response keeps `deleted` and adds `hidden`. No grant, role or permission change.
+    - 0.15.409 (2026-11-27): hardening layer 1b, locks for the Daily Plan (migration 0566, after 0565). Additive. The `entity-locks` routes of 0.15.408 take the kinds `daily_plan` (the plan of a region and day) and `daily_plan_row` (one stored row, and a column of the rows for every plan). A locked plan or row refuses the plan doors (a manual value, add, remove, and the template import) with 403 `register_locked` for everyone except a System Admin; a locked column refuses a body that names it. The plan head gains `plan_id` and `entity_locked`, a row gains `row_id` (null until stored), and `can_edit` is false on a locked plan for a non-admin. Same administer right, reason, step-up and audit as the register locks. The day lock of 0149 is unchanged.
     - 0.15.562 (2026-11-28): a module with registers and no permission grant is told to the System Admins and shown on the Matrix coverage screen (L8; migration 0702, mirror `db/sql/701_module_no_grants_notice.sql`). `GET /matrix/coverage` gains `modules_without_grants` (module_key, name_en, registers). The daily job writes one in-app notification (kind `module_no_grants`, link the Matrix, the admin's language) per System Admin and module the first time the module is seen without grants. Read and notify only: no grant, role, profile or Matrix cell is changed and the seeds stay empty. Additive, no table or setting.
     - 0.15.586 (2026-11-28): Settings > Register links on the D60 table (migration 0713, mirror `db/sql/712_register_link_catalogue.sql`). Additive. `GET /settings/register-links` (`listRegisterLinkCatalogue`, every signed-in user) lists every declared link of `register_links`, switched-off ones included, with the version; `PUT /settings/register-links` (`saveRegisterLinkCatalogue`, System Admin, reason, If-Match, audited) switches a link on or off, sets `enforce` and `same_site`, and declares a new link; a link is switched off, never removed, and its register, field and target never change. New column `register_links.rev` (version). The picker, the check and the orphan report stay D60 (`GET /registers/{key}/links`, `GET /registers/{key}/link-options/{field}`).
     - 0.15.564 (2026-11-28): the missing photo indicator (D6, no migration, no table). Additive and read only. `DocumentSlot` gains `photo_min_count` and `photos_missing`, from the `photo_rules.min_count` of the document type (set in Settings > Documents) and the current image files of the slot. They inform only; nothing is blocked. No new right: the slots are shown to whoever can already see the task.
@@ -19579,6 +19585,27 @@ paths:
                       items: {$ref: '#/components/schemas/SystemLogEntry'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/issues-trend:
+    get:
+      tags: [dashboard]
+      operationId: getIssuesTrend
+      summary: Issues opened against closed per week (0.15.869)
+      description: |
+        0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+        `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+        issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+      x-db-path: issues_weekly_trend
+      parameters:
+      - {name: weeks, in: query, schema: {type: integer, minimum: 4, maximum: 52, default: 12}}
+      responses:
+        '200':
+          description: The weeks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssuesTrend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/ops:
     get:
       tags: [dashboard]
@@ -20834,6 +20861,150 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/dashboard-layout:
+    get:
+      tags: [dashboard]
+      operationId: getMyDashboardLayouts
+      summary: The caller's own dashboard card layouts (0.15.585)
+      description: >-
+        0.15.585 (migration 0717). The tabs the caller customised, each with the card order, the hidden cards and the version to send back on save.
+        A tab that is absent follows the global layout of `GET /settings/dashboard`.
+      responses:
+        '200':
+          description: The caller's layouts per tab.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserDashboardLayouts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /me/dashboard-layout/{tab}:
+    parameters:
+      - {name: tab, in: path, required: true, schema: {type: string, enum: [pmo, cw, te]}}
+    put:
+      tags: [dashboard]
+      operationId: saveMyDashboardLayout
+      summary: Arrange and hide the cards of one dashboard tab for the caller (0.15.585)
+      description: >-
+        0.15.585 (migration 0717). Stores the caller's own order and hidden cards of the tab. `version` is the version read with the layout
+        (0 when the tab was not customised yet); a stale version answers 412 `precondition_failed`. Unknown card code or a card listed twice answers 422
+        `validation_failed`. Personal: no audit row, no change for any other user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserDashboardLayoutSave'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserDashboardLayoutSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [dashboard]
+      operationId: resetMyDashboardLayout
+      summary: Back to the global layout of one tab (0.15.585)
+      description: 0.15.585 (migration 0717). Removes the caller's own layout of the tab; the tab follows the global layout of Settings > Dashboard again. No error when there was none.
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tab, reset]
+                properties:
+                  tab: {type: string, enum: [pmo, cw, te]}
+                  reset: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/dashboard-templates:
+    get:
+      tags: [dashboard]
+      operationId: getMyDashboardTemplates
+      summary: The caller's dashboard layout templates (0.15.585)
+      description: 0.15.585 (migration 0717). Named sets of the three tab layouts, oldest first.
+      responses:
+        '200':
+          description: The caller's templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserDashboardTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [dashboard]
+      operationId: saveMyDashboardTemplate
+      summary: Save the caller's layouts as a named template (0.15.585)
+      description: >-
+        0.15.585 (migration 0717). A name the caller already uses is replaced. At most 20 templates (422 `validation_failed`, `/name` `too_many`).
+        A tab the template omits keeps the global layout when the template is applied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserDashboardTemplateSave'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, layouts]
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {type: string}
+                  layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/dashboard-templates/{template_id}/apply:
+    post:
+      tags: [dashboard]
+      operationId: applyMyDashboardTemplate
+      summary: Apply a template to the caller's dashboard (0.15.585)
+      description: 0.15.585 (migration 0717). Each tab the template holds replaces the caller's layout of that tab; a card the catalogue no longer has is dropped. A template of another user answers 404.
+      parameters:
+        - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The caller's layouts after the template was applied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserDashboardLayouts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/dashboard-templates/{template_id}:
+    delete:
+      tags: [dashboard]
+      operationId: deleteMyDashboardTemplate
+      summary: Delete a dashboard template of the caller (0.15.585)
+      description: 0.15.585 (migration 0717). Idempotent; a template of another user is never touched.
+      parameters:
+        - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /saved-views/{view_id}/pin:
     post:
       tags: [saved-views]
@@ -26784,6 +26955,7 @@ components:
       type: object
       required: [region_id, site_id, site_code, origin, values, auto, overridden, planned_count, actual_count, below_target, reason_missing, frozen]
       properties:
+        row_id: {type: [string, 'null'], format: uuid, description: 'The stored row (null until the row is saved or added); the target of a row lock (0.15.409).'}
         region_id: {type: integer}
         site_id: {type: string, format: uuid}
         site_code: {type: string}
@@ -26828,6 +27000,8 @@ components:
       type: object
       required: [region_id, plan_date, version, locked, row_count, reason_missing_count, can_edit, can_lock, can_unlock]
       properties:
+        plan_id: {type: [string, 'null'], format: uuid, description: 'The plan header (null until the first change); the target of a plan lock (0.15.409).'}
+        entity_locked: {type: boolean, description: 'The plan carries an open entity lock (0.15.409): a non-admin cannot edit it.'}
         region_id: {type: integer}
         region_code: {type: string}
         region_name_en: {type: string}
@@ -28428,7 +28602,7 @@ components:
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
-      required: [enabled, snag_photos, document_kinds, register_keys, include_site_documents, exclude_doc_codes, image_only, show_withdrawn, page_size, export_max_mb, thumbnails, version, can_edit, thumbnails_available]
+      required: [enabled, snag_photos, document_kinds, register_keys, include_site_documents, exclude_doc_codes, image_only, show_withdrawn, page_size, export_max_mb, notify_new_photo, notify_min_photos, notify_export_ready, min_photos_after_hours, min_photos_repeat_days, thumbnails, version, can_edit, thumbnails_available]
       properties:
         enabled: { type: boolean }
         snag_photos: { type: boolean }
@@ -28440,6 +28614,11 @@ components:
         show_withdrawn: { type: boolean, description: 'Whether withdrawn and rejected items can be listed (they are never deleted).' }
         page_size: { type: integer, minimum: 12, maximum: 200 }
         export_max_mb: { type: integer, minimum: 10, maximum: 5000, description: 'Size cap of an export of a selection (0.15.532).' }
+        notify_new_photo: { type: boolean, description: 'On: followers of a site are told of a new photo (0.15.534).' }
+        notify_min_photos: { type: boolean, description: 'On: the record owner and the Team Leads are told of photo slots below their minimum (0.15.534).' }
+        notify_export_ready: { type: boolean, description: 'On: the person who asked is told when a media export is ready (0.15.534).' }
+        min_photos_after_hours: { type: integer, minimum: 1, maximum: 720, description: 'Hours after which a photo slot below its minimum counts as late (0.15.534).' }
+        min_photos_repeat_days: { type: integer, minimum: 1, maximum: 90, description: 'Days before the same site is told again (0.15.534).' }
         thumbnails: { $ref: '#/components/schemas/MediaThumbnails' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -28462,6 +28641,11 @@ components:
             show_withdrawn: { type: boolean }
             page_size: { type: integer }
             export_max_mb: { type: integer, minimum: 10, maximum: 5000 }
+            notify_new_photo: { type: boolean }
+            notify_min_photos: { type: boolean }
+            notify_export_ready: { type: boolean }
+            min_photos_after_hours: { type: integer, minimum: 1, maximum: 720 }
+            min_photos_repeat_days: { type: integer, minimum: 1, maximum: 90 }
             thumbnails: { $ref: '#/components/schemas/MediaThumbnails' }
     MediaExportInput:
       type: object
@@ -28874,7 +29058,7 @@ components:
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
-      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, finance, compare, phase_scope]
+      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, finance, compare, phase_scope]
       properties:
         as_of: {type: string, format: date-time}
         scope_regions:
@@ -28888,6 +29072,9 @@ components:
         quality: {$ref: '#/components/schemas/DashboardOpsQuality'}
         approvals: {$ref: '#/components/schemas/DashboardOpsApprovals'}
         changes_meetings: {$ref: '#/components/schemas/DashboardOpsChangesMeetings'}
+        invoices_due: {$ref: '#/components/schemas/DashboardOpsInvoicesDue'}
+        warehouse_pending: {$ref: '#/components/schemas/DashboardOpsWarehousePending'}
+        stale_open: {$ref: '#/components/schemas/DashboardOpsStaleOpen'}
         finance: {$ref: '#/components/schemas/DashboardOpsFinance'}
         compare: {$ref: '#/components/schemas/DashboardOpsCompare'}
         phase_scope: {$ref: '#/components/schemas/DashboardOpsPhaseScope'}
@@ -29134,6 +29321,66 @@ components:
               anyOf:
                 - $ref: '#/components/schemas/DashboardOpsAging'
                 - type: 'null'
+    DashboardOpsInvoicesDue:
+      type: object
+      description: "0.15.563 (L4): the open invoices (approved, not Paid, not Cancelled) of the regions in scope. Counts and ages only."
+      required: [available, open, overdue, due_soon, no_due_date, overdue_aging, age_aging]
+      properties:
+        available: {type: boolean, description: "False without the invoices view; every figure is then null."}
+        open: {type: [integer, 'null']}
+        overdue: {type: [integer, 'null'], description: "Due date before today."}
+        due_soon: {type: [integer, 'null'], description: "Due within the next 7 days."}
+        no_due_date: {type: [integer, 'null']}
+        overdue_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+        age_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+    DashboardOpsWarehousePending:
+      type: object
+      description: "0.15.563 (L4): the warehouse movements still in entry, review or approval."
+      required: [available, pending, by_state, aging]
+      properties:
+        available: {type: boolean, description: "False without the warehouse view; every figure is then null."}
+        pending: {type: [integer, 'null']}
+        by_state:
+          type: [array, 'null']
+          items:
+            type: object
+            required: [state, count]
+            properties:
+              state: {type: string, enum: [entry, in_review, in_approval]}
+              count: {type: integer}
+        aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
+    DashboardOpsStaleOpen:
+      type: object
+      description: "0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right."
+      required: [available, stale_days, risks, issues, idle_aging]
+      properties:
+        available: {type: boolean, description: "False when the caller has neither the risks nor the issues view."}
+        stale_days: {type: [integer, 'null'], description: "The fixed threshold, 30 days."}
+        risks:
+          type: [object, 'null']
+          required: [open, stale]
+          properties:
+            open: {type: integer}
+            stale: {type: integer}
+        issues:
+          type: [object, 'null']
+          required: [open, stale]
+          properties:
+            open: {type: integer}
+            stale: {type: integer}
+        idle_aging:
+          anyOf:
+            - $ref: '#/components/schemas/DashboardOpsAging'
+            - type: 'null'
     DashboardOpsCompare:
       type: object
       description: "0.15.207 (item 10): the contractors side by side. No amounts."
@@ -29487,6 +29734,24 @@ components:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    IssuesTrend:
+      type: object
+      required: [available, weeks, items]
+      properties:
+        available: { type: boolean }
+        weeks: { type: integer }
+        as_of: { type: [string, 'null'], format: date }
+        items:
+          type: array
+          items:
+            type: object
+            required: [week_start, week_end, opened, closed, open_end]
+            properties:
+              week_start: { type: string, format: date }
+              week_end: { type: string, format: date, description: 'The Sunday, or today for the current week.' }
+              opened: { type: integer, minimum: 0 }
+              closed: { type: integer, minimum: 0 }
+              open_end: { type: integer, minimum: 0 }
     SnapshotScheduleInput:
       type: object
       required: [weekday]
@@ -31587,6 +31852,78 @@ components:
         screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
         filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view (hidden fields left out).' }
         position: {type: integer, minimum: 1}
+    UserDashboardTab:
+      type: object
+      description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'
+      required: [order, hidden, version]
+      additionalProperties: false
+      properties:
+        order: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
+        hidden: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: The hidden cards.}
+        version: {type: integer, minimum: 1}
+    UserDashboardLayouts:
+      type: object
+      description: '0.15.585: the tabs the caller customised; a tab that is absent follows the global layout.'
+      required: [tabs]
+      additionalProperties: false
+      properties:
+        tabs:
+          type: object
+          additionalProperties: false
+          properties:
+            pmo: {$ref: '#/components/schemas/UserDashboardTab'}
+            cw: {$ref: '#/components/schemas/UserDashboardTab'}
+            te: {$ref: '#/components/schemas/UserDashboardTab'}
+    UserDashboardLayoutSave:
+      type: object
+      description: '0.15.585: PUT /me/dashboard-layout/{tab} body.'
+      required: [order, hidden, version]
+      additionalProperties: false
+      properties:
+        order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        version: {type: integer, minimum: 0, description: The version read with the layout; 0 for a tab not customised yet.}
+    UserDashboardLayoutSaved:
+      type: object
+      required: [tab, order, hidden, version]
+      additionalProperties: false
+      properties:
+        tab: {type: string, enum: [pmo, cw, te]}
+        order: {type: array, items: {type: string}}
+        hidden: {type: array, items: {type: string}}
+        version: {type: integer, minimum: 1}
+    UserDashboardTemplateTab:
+      type: object
+      required: [order, hidden]
+      additionalProperties: false
+      properties:
+        order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+    UserDashboardTemplateLayouts:
+      type: object
+      description: '0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied.'
+      additionalProperties: false
+      properties:
+        pmo: {$ref: '#/components/schemas/UserDashboardTemplateTab'}
+        cw: {$ref: '#/components/schemas/UserDashboardTemplateTab'}
+        te: {$ref: '#/components/schemas/UserDashboardTemplateTab'}
+    UserDashboardTemplateSave:
+      type: object
+      description: '0.15.585: POST /me/dashboard-templates body.'
+      required: [name, layouts]
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
+    UserDashboardTemplate:
+      type: object
+      required: [id, name, layouts, created_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
+        created_at: {type: string, format: date-time}
     SavedView:
       type: object
       required: [id, screen_key, name, filters, columns, sort, stripped_columns, owner, owner_left, is_owner, shared, can_edit, can_share, is_active, version, imported, created_at, updated_at]
@@ -32501,6 +32838,7 @@ components:
         manual_items_measured: {type: integer, description: '0.11.0. Since 0.12.7 (Q175) 0 below the whole project.'}
         manual_items_planned: {type: integer, description: '0.12.7 (Q177).'}
         central_line: {oneOf: [{$ref: '#/components/schemas/CentralLine'}, {type: 'null'}], description: '0.12.7 (Q175): null for the project-wide figure.'}
+        site_complexity_weighting: {type: boolean, description: '0.15.824 (B9): whether the per-site complexity coefficients (setting `dashboard.site_complexity_weighting`) are applied to the cross-site figures.'}
         activities: {type: array, items: {$ref: '#/components/schemas/DashboardProjectStatusActivity'}}
     DashboardFinalClosure:
       description: The Final Closure KPI, apart from Project Status. Ages are in working days from the end of the DLP; a site whose DLP has not ended counts in `not_due`.
