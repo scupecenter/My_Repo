@@ -7,6 +7,7 @@ import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { insertMention, mentionQuery } from '@/lib/x';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -32,6 +33,32 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
         <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
           {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
           {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+
+/** E12: a note field is long text where typing `@` offers colleagues; the chosen one becomes the `@1234` token the server notifies. */
+function NoteInput({ id, value, onChange, disabled, invalid, label }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean; invalid?: boolean; label: string }) {
+  const { t } = useTranslation();
+  const q = mentionQuery(value);
+  const found = usePicker(q ?? '');
+  const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
+  return (
+    <div className="relative">
+      <textarea id={id} data-testid={id} className="input min-h-24" aria-label={label} aria-invalid={invalid || undefined} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} disabled={disabled} value={value}
+        onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); onChange(value.replace(/@[^\s@()]*$/, '')); } }} />
+      {options.length > 0 && (
+        <ul role="listbox" aria-label={t('mention.people')} data-testid={`${id}-mentions`} className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">
+          {options.map((u) => (
+            <li key={u.id}>
+              <button type="button" role="option" aria-selected={false} data-testid={`${id}-opt-${u.employee_id}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => onChange(insertMention(value, u.employee_id ?? ''))}>
+                <span>{u.display_name}</span><span className="mono text-xs text-mute">@{u.employee_id}</span>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -97,6 +124,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
       return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     default:
+      if (field.format === 'note') return <NoteInput id={id} label={fieldLabel(field, i18n.language)} value={(value as string) ?? ''} onChange={onChange} disabled={ro} invalid={invalid} />;
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   }
 }
