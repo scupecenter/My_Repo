@@ -224,6 +224,8 @@ export const MOCK_COMPANIES = [
 ];
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
+const FIELD_CHANGES = new Map<string, { field: string; old_value: unknown; new_value: unknown; at: number }>();
+const UNDO_WINDOW_MS = 30 * 60_000;
 export const registerHandlers = [
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
@@ -294,6 +296,33 @@ export const registerHandlers = [
     R().records.unshift(r); save();
     return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
   }),
+  // R3-7: the last change of each field inside the undo window (the audit log in the real API), and the undo of one field through the normal edit.
+  http.get(`${B}/registers/:key/records/:id/field-changes`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const items = [...FIELD_CHANGES.entries()].filter(([k, v]) => k.startsWith(`${r.id}:`) && Date.now() - v.at < UNDO_WINDOW_MS)
+      .map(([, v]) => ({ field: v.field, old_value: v.old_value, new_value: v.new_value, at: new Date(v.at).toISOString(), expires_at: new Date(v.at + UNDO_WINDOW_MS).toISOString() }));
+    return HttpResponse.json({ window_minutes: UNDO_WINDOW_MS / 60000, items });
+  }),
+  http.post(`${B}/registers/:key/records/:id/fields/:code/undo`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const bad = noMatch(request, r); if (bad) return bad;
+    if (r.state !== 'entry') return problem(409, 'invalid_transition', 'Only a record in entry can be edited');
+    if (!actions(r)!.includes('edit')) return problem(403, 'not_eligible_holder', 'You do not hold this level');
+    const code = params.code as string;
+    const last = FIELD_CHANGES.get(`${r.id}:${code}`);
+    if (!last || Date.now() - last.at >= UNDO_WINDOW_MS) return problem(409, 'invalid_transition', 'This field has no change inside the undo window to put back.');
+    if (JSON.stringify(r.data[code] ?? null) !== JSON.stringify(last.new_value)) return problem(409, 'invalid_transition', 'The field was changed again after that change, so nothing was put back.');
+    const data = { ...r.data };
+    if (last.old_value === null) delete data[code]; else data[code] = last.old_value;
+    FIELD_CHANGES.set(`${r.id}:${code}`, { field: code, old_value: last.new_value, new_value: last.old_value, at: Date.now() });
+    r.data = data;
+    step(r, 'edit', 1); touch(r); save();
+    return tag(r);
+  }),
   http.get(`${B}/registers/:key/records/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
@@ -322,6 +351,9 @@ export const registerHandlers = [
     }
     // the legacy request fields of an HLC record entered before 0042 are kept as they are (readable, never typed)
     for (const k of ['request_no', 'request_date']) if (r.data[k] !== undefined && !(k in next)) next[k] = r.data[k];
+    for (const c of new Set([...Object.keys(r.data), ...Object.keys(next)])) {
+      if (JSON.stringify(r.data[c] ?? null) !== JSON.stringify(next[c] ?? null)) FIELD_CHANGES.set(`${r.id}:${c}`, { field: c, old_value: r.data[c] ?? null, new_value: next[c] ?? null, at: Date.now() });
+    }
     r.data = next;
     linkHlc(r);
     deriveDismantle(r, R().records);

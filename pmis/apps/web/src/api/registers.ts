@@ -28,7 +28,7 @@ function patchLists(qc: QueryClient, key: string, fn: (items: RegisterRecord[]) 
 }
 const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
-  if (id) void qc.invalidateQueries({ queryKey: ['register-record', key, id] });
+  if (id) { void qc.invalidateQueries({ queryKey: ['register-record', key, id] }); void qc.invalidateQueries({ queryKey: ['register-field-changes', key, id] }); }
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
   // Q131: the record's document slots move with submit, approval and rejection
   void qc.invalidateQueries({ queryKey: ['record-slots', key] });
@@ -148,6 +148,19 @@ export function useRecordTransfer(key: string) {
 /** `GET .../history` (contract 0.4.5): the steps of this version, oldest first, auto-skips included. */
 export const useRecordHistory = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-history', key, id], enabled: !!id, retry: false, queryFn: () => api.get<Page<RegisterRecordStep>>(`/registers/${key}/records/${id}/history`) });
+
+/** R3-7 (migration 0973): the fields of a record changed inside the undo window, each with the value before (read from the audit log). */
+export type FieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
+export const useFieldChanges = (key: string, id: string | null) =>
+  useQuery({ queryKey: ['register-field-changes', key, id], enabled: !!id, retry: false, queryFn: () => api.get<{ window_minutes: number; items: FieldChange[] }>(`/registers/${key}/records/${id}/field-changes`) });
+/** R3-7: put the old value of ONE field back through the normal record edit (If-Match = record version). */
+export function useUndoField(key: string) {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; code: string }>({
+    mutationFn: ({ record, code }) => api.post(`/registers/${key}/records/${record.id}/fields/${code}/undo`, { version: record.version }),
+    onSettled: (_d, _e, v) => { settle(qc, key, v.record.id); void qc.invalidateQueries({ queryKey: ['register-history', key, v.record.id] }); },
+  });
+}
 
 /** `GET .../versions`: every version of the logical record, newest first. */
 export const useRecordVersions = (key: string, id: string | null) =>

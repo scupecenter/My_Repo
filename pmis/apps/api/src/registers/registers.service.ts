@@ -854,6 +854,34 @@ export class RegistersService {
     return this.get(auth, key, id);
   }
 
+  /**
+   * R3-7 (migration 0973): the fields of a record changed inside the undo window (setting registers.field_undo), each with the value before the change, read from the audit log.
+   * The record screen shows "Undo last change" next to these fields while the caller may edit.
+   */
+  async fieldChanges(auth: AuthContext, key: string, id: string): Promise<{ window_minutes: number; items: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }> {
+    const { row } = await this.rowFor(auth, key, id);
+    const w = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_field_undo_policy_json() ->> 'window_minutes')::int AS m`);
+    const r = await this.db.tx.$queryRaw<{ j: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }[]>(Prisma.sql`SELECT reg_field_last_changes(${row.id}::uuid) AS j`);
+    return { window_minutes: w[0]?.m ?? 30, items: r[0]?.j ?? [] };
+  }
+
+  /**
+   * R3-7: undo the last change of ONE field. The old value comes from the audit log; it is written back through update(), the normal save path (If-Match, edit right, locks, field rules,
+   * audit), so the undo is itself audited and can be undone in turn. Refused with 409 `invalid_transition` when there is no change inside the window (none, or older than the window) or when the field was changed again since (nothing is overwritten).
+   */
+  async undoField(auth: AuthContext, key: string, id: string, code: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, key, id);
+    const { rows: fields } = await this.fieldRows(key);
+    const f = fields.find((x) => x.code === code);
+    if (!f || f.derived || f.field_type === 'file' || f.field_type === 'child_list') throw problems.validation([{ path: '/field', code: 'not_undoable', message: 'This field has no single value to put back.' }]);
+    const all = await this.db.tx.$queryRaw<{ j: { field: string; old_value: unknown; new_value: unknown }[] }[]>(Prisma.sql`SELECT reg_field_last_changes(${row.id}::uuid) AS j`);
+    const last = (all[0]?.j ?? []).find((x) => x.field === code);
+    if (!last) throw new ProblemException(409, 'invalid_transition', { detail: 'This field has no change inside the undo window to put back.' });
+    const now = (row.data ?? {})[code] ?? null;
+    if (JSON.stringify(now) !== JSON.stringify(last.new_value ?? null)) throw new ProblemException(409, 'invalid_transition', { detail: 'The field was changed again after that change, so nothing was put back.' });
+    return this.update(auth, key, id, ifMatch, { data: { [code]: last.old_value ?? null } });
+  }
+
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);

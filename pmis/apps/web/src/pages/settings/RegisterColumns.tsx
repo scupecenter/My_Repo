@@ -16,6 +16,7 @@ import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
+import { FieldUndoCard } from './FieldUndoCard';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 
@@ -85,6 +86,7 @@ function ItemsPage() {
     <section className="space-y-3" data-testid="page-register-columns">
       <RegisterStatePanel />
       <RegisterRulesPanel />
+      <FieldUndoCard />
       <RegisterLinksPanel />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
