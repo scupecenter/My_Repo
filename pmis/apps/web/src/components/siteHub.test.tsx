@@ -31,3 +31,13 @@ describe('Site Hub (0997)', () => {
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om'], default_scopes: ['cw'] }));
   });
 });
+
+describe('Site Hub sidebar presets', () => {
+  it('the old section route redirects to the Hub on that scope', async () => {
+    const { App } = await import('@/App');
+    await signIn('pm');
+    renderApp(<App />, { route: '/sites?section=cw' });
+    const btn = await screen.findByTestId('site-hub-scope-cw', undefined, { timeout: 8000 });
+    expect(btn).toHaveAttribute('aria-pressed', 'true');
+  });
+});

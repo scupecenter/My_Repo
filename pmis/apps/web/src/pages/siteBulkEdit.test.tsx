@@ -156,7 +156,7 @@ describe('Site Master wide table: the list filters', () => {
     await signIn('pm');
     const urls: URL[] = [];
     server.use(http.get(`${API_BASE}/site-master/:menu/rows`, ({ request }) => { urls.push(new URL(request.url)); return HttpResponse.json({ total: 0, filtered: 0, offset: 0, limit: 200, rows: [] }); }));
-    renderApp(<App />, { route: '/sites?section=te&bucket=mine&stage_code=MS2&workflow_locks=locked' });
+    renderApp(<Sites />, { route: '/sites?section=te&bucket=mine&stage_code=MS2&workflow_locks=locked' });
     await waitFor(() => expect(urls.some((u) => u.searchParams.get('bucket') === 'mine' && u.searchParams.get('stage_code') === 'MS2' && u.searchParams.get('workflow_locks') === 'locked')).toBe(true));
   });
 });

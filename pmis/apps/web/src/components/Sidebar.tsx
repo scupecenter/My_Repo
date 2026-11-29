@@ -26,10 +26,12 @@ const loadList = (key: string): string[] => { const v = loadPref<unknown>(key, [
 export function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
   if (!pathname.startsWith('/sites')) return { stream: '', view: '', section: '' };
   const p = new URLSearchParams(search);
-  return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
+  // the Site Hub presets (`?layout=hub&scope=cw`) select the same entry the old section route did, while exactly one scope is chosen
+  const scopes = p.get('layout') === 'hub' ? (p.get('scope') ?? '').split(',').filter(Boolean) : [];
+  return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? (scopes.length === 1 ? scopes[0]! : '') };
 }
 
-/** The six Site Master sub-menus under "Site Master" (owner decision 2026-11-15, F15; the Master parent is the entry itself). Each opens `/sites?section=`. */
+/** The six Site Master sub-menus under "Site Master" (owner decision 2026-11-15, F15; the Master parent is the entry itself). Each opens the Site Hub on that scope (`/sites?layout=hub&scope=`); the old `/sites?section=` routes redirect there. */
 function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
   const loc = useLocation();
@@ -40,7 +42,7 @@ function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <div className="ms-6 border-s border-line ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
-      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, i18n.language === 'ar' ? m.ar : m.en))}
+      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?layout=hub&scope=${m.key}`, sel.section === m.key, i18n.language === 'ar' ? m.ar : m.en))}
     </div>
   );
 }

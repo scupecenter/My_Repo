@@ -93,7 +93,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-site-master-te')).not.toBeInTheDocument();
     await u.hover(screen.getByTestId('nav-sites'));
     expect(await screen.findByTestId('nav-flyout-sites')).toBeInTheDocument();
-    expect(screen.getByTestId('nav-site-master-te')).toHaveAttribute('href', '/sites?section=te');
+    expect(screen.getByTestId('nav-site-master-te')).toHaveAttribute('href', '/sites?layout=hub&scope=te');
     await u.unhover(screen.getByTestId('nav-sites'));
     await waitFor(() => expect(screen.queryByTestId('nav-flyout-sites')).not.toBeInTheDocument());
     // the arrow still opens them in place, and then there is no flyout
