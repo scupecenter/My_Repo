@@ -61,6 +61,12 @@ Only the certificate question is skipped. Every other question is still asked.
 
     sudo bash pmis/tools/install/install-db-backup.sh
 
+## Smoke test
+
+The installer ends with `smoke-test.sh`: from outside, through nginx, it loads the main screens, the script and style files the index names, the
+security headers, `/api/v1/health`, and checks that the core API routes answer 401 without a session. It only reads. Run it again any time:
+`bash pmis/tools/install/smoke-test.sh [https://host[:port]]`. `test-smoke.sh` tests it against a small local server.
+
 ## Tests
 
 `test-le-existing.sh` runs the option 4 helpers against a fake `/etc/letsencrypt` tree made in a temporary directory:

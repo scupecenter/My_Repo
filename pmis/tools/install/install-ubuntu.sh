@@ -930,6 +930,12 @@ if (( USE_UFW )); then
   ufw --force enable
 fi
 
+# ---------------------------------------------------------------- smoke test
+# The main screens and the guarded API routes, from outside through nginx. A failure is a warning: the install itself finished.
+say "Smoke test of the main screens"
+SMOKE_URL="https://127.0.0.1"; [[ $HTTPS_PORT == 443 ]] || SMOKE_URL="https://127.0.0.1:$HTTPS_PORT"
+bash "$SCRIPT_DIR/smoke-test.sh" "$SMOKE_URL" || warn "The smoke test reported problems (above). Check: journalctl -u gsdn-pmis-api -n 100; then run: bash $SCRIPT_DIR/smoke-test.sh"
+
 # ---------------------------------------------------------------- done
 say "Done"
 cat <<EOF
