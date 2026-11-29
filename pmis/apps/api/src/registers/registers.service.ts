@@ -734,7 +734,7 @@ export class RegistersService {
   private async attachRefs(out: Record<string, unknown>[]): Promise<void> {
     const meta = new Map<string, { rows: FieldRow[]; cats: Map<string, CatalogueInfo> }>();
     for (const d of out) if (!meta.has(d.register_key as string)) meta.set(d.register_key as string, await this.fieldRows(d.register_key as string));
-    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>() };
+    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>(), issues: new Set<string>(), risks: new Set<string>() };
     const add = (set: Set<string>, v: unknown) => { if (isUuid(v)) set.add(v.toLowerCase()); };
     for (const d of out) {
       const data = (d.data ?? {}) as Record<string, unknown>;
@@ -752,6 +752,8 @@ export class RegistersService {
           for (const row of v as Record<string, unknown>[]) for (const c of childColumns(f)) {
             if (c.type === 'user') add(ids.users, row[c.code]);
             if (c.type === 'task') add(ids.tasks, row[c.code]);
+            if (c.type === 'issue') add(ids.issues, row[c.code]);
+            if (c.type === 'risk') add(ids.risks, row[c.code]);
           }
         }
         const cat = f.list_catalogue ? m.cats.get(f.list_catalogue) : undefined;
@@ -779,6 +781,10 @@ export class RegistersService {
         WHERE f.id = ANY(${[...ids.files]}::uuid[]) AND s.register_entity_id IS NOT NULL`) : [],
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
+      issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
+        SELECT i.id::text AS id, i.title FROM issues i WHERE i.id = ANY(${[...ids.issues]}::uuid[])`) : [],
+      risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
+        SELECT r.id::text AS id, r.risk_code FROM risks r WHERE r.id = ANY(${[...ids.risks]}::uuid[])`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();
@@ -798,6 +804,10 @@ export class RegistersService {
       }
       const tasks = refs.tasks.filter((x) => has(x.id));
       if (tasks.length) r.tasks = Object.fromEntries(tasks.map((x) => [x.id, x.code]));
+      const issues = refs.issues.filter((x) => has(x.id));
+      if (issues.length) r.issues = Object.fromEntries(issues.map((x) => [x.id, x.title]));
+      const risks = refs.risks.filter((x) => has(x.id));
+      if (risks.length) r.risks = Object.fromEntries(risks.map((x) => [x.id, x.risk_code]));
       if (Object.keys(r).length) d.refs = r;
     }
   }
