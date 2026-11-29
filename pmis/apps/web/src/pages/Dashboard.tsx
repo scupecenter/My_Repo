@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { CardToolsHost } from "@/components/CardTools";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
@@ -34,7 +35,6 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
-import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
@@ -958,7 +958,7 @@ export function Dashboard() {
   if (dash.isError && !d) {
     return (
       <div data-testid="page-dashboard">
-        <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
+        <PageHeader title={t("dash.title")} settings="dashboard" />
         <EmptyState
           title={
             dash.error instanceof Error &&
@@ -1060,9 +1060,7 @@ export function Dashboard() {
   return (
     <div className="space-y-4" data-testid="page-dashboard">
       {userId && <CardToolsHost userId={userId} />}
-      <header>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
+      <PageHeader title={t("dash.title")} subtitle={t("dash.subtitle")} settings="dashboard" context={<>
           {basis && (
             <span
               className={`chip ${basis.source === "live" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
@@ -1077,10 +1075,7 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
-        </div>
-        <p className="text-mute">{t("dash.subtitle")}</p>
-      </header>
+        </>} />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div

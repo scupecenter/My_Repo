@@ -13,7 +13,7 @@ import { Tip } from './Tip';
 export function PageHeader({ title, subtitle, context, testid, settings, actions }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; /** the page's own buttons, at the end of the title row, before the settings gear */ actions?: ReactNode }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1>{context}{(settings || actions) && <span className="ms-auto flex items-center gap-2">{actions}{settings && <ScreenSettingsLink screen={settings} />}</span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1>{context}{(settings || actions) && <span className="ms-auto flex items-center gap-2 print:hidden">{actions}{settings && <ScreenSettingsLink screen={settings} />}</span>}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );
