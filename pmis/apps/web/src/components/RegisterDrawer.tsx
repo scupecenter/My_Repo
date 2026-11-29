@@ -151,7 +151,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
   // UX-4: the viewer's role codes for the display-only show-if rule of a field
-  const viewerRoles = (useMe().data?.assignments ?? []).map((x) => x.role.code);
+  const viewerRoles = (useMe(true).data?.assignments ?? []).map((x) => x.role.code);
   const matrix = useMatrix().data;
   const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const hist = useRecordHistory(key, record?.id ?? null);
