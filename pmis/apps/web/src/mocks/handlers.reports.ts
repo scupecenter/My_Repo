@@ -36,7 +36,7 @@ export const reportsHandlers = [
     for (const r of rows) groups.set(String(r[by as 'state' | 'region' | 'site_code'] ?? ''), (groups.get(String(r[by as 'state' | 'region' | 'site_code'] ?? '')) ?? 0) + 1);
     const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
     const out: ReportRun = {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: (def as { register?: string }).register ?? 'site_master',
       params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, group_by: by },
       columns: [
         { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
