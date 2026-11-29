@@ -17,13 +17,13 @@ export function errText(e: unknown, t: (k: string) => string) {
 }
 
 /** Dialog with an optional mandatory reason (min 3 characters, as the contract says). `onSubmit` gets the trimmed reason. */
-export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline }: {
-  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean;
+export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline, ids, reasonLabel, reasonError, minReason = 3, danger, description }: {
+  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Older testids kept by a migrated dialog (dialog, submit, reason, reason error, error); each defaults to the `${testid}-...` name. */ ids?: { dialog?: string; submit?: string; reason?: string; reasonError?: string; error?: string }; /** label and error text of the reason field when the page names it differently (a note, a justification) */ reasonLabel?: string; reasonError?: string; /** shortest accepted reason, 3 by default (the server rule) */ minReason?: number; /** destructive submit button */ danger?: boolean; /** visible line under the title (otherwise only for screen readers) */ description?: string; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
-  const short = withReason && reason.trim().length < 3;
+  const short = withReason && reason.trim().length < minReason;
   // Decision 11: typed input in the dialog (any field, or the reason) is guarded; closing it by Cancel, Esc or a click outside asks first
   const [typed, setTyped] = useState(false);
   const sent = useRef(false); // Save was pressed: what follows (a close, a navigation) is the save itself, so it is not asked about, unless the save failed
@@ -40,21 +40,21 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid={testid} onInput={() => { setTyped(true); sent.current = false; }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
+        <Dialog.Content data-testid={ids?.dialog ?? testid} onInput={() => { setTyped(true); sent.current = false; }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">{title}</Dialog.Description>
+          <Dialog.Description className={description ? "text-sm text-mute" : "sr-only"}>{description ?? title}</Dialog.Description>
           {children}
           {withReason && (
             <div>
-              <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}<RequiredMark /></label>
-              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
-              {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
+              <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{reasonLabel ?? t('common.reason')}<RequiredMark /></label>
+              <textarea id={`${testid}-reason`} data-testid={ids?.reason ?? `${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
+              {touched && short && <p role="alert" data-testid={ids?.reasonError ?? `${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{reasonError ?? t('common.reason_required')}</p>}
             </div>
           )}
-          {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
+          {error && <p role="alert" data-testid={ids?.error ?? `${testid}-error`} className="text-lateInk">{error}</p>}
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
+            <button className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={ids?.submit ?? `${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
