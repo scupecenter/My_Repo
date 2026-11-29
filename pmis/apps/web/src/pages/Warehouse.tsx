@@ -1,4 +1,6 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { MoreMenu } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
@@ -470,11 +472,12 @@ function Gaps() {
 export function Warehouse() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('items');
+  const printer = usePrintAction();
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><MoreMenu items={[printer.view(`${t('wh.title')} - ${t(`wh.tab_${tab}`)}`)]} /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line">
         {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).map((k) => (

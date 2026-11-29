@@ -1,4 +1,6 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
+import { MoreMenu } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +50,7 @@ function StandInPrompt({ waiting }: { waiting: number }) {
 export function Approvals() {
   const { t } = useTranslation();
   const toast = useToast();
+  const printer = usePrintAction();
   const [tab, setTab] = useState<(typeof TABS)[number]>('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function Approvals() {
 
   return (
     <div data-testid="page-approvals">
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="approvals" /><MoreMenu items={[printer.view(t('approvals.title'), [q.trim()].filter(Boolean))]} /></span></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
       <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
