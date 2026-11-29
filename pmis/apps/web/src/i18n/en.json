@@ -8945,7 +8945,13 @@
     "today": "Today",
     "note": "{{shown}} of {{total}} loaded sites have a date in the chosen columns ({{all}} match the filters; the first 100 are drawn).",
     "hint_records": "Pick up to {{max}} date fields. Read only: dates change through their records.",
-    "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields."
+    "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields.",
+    "group_by": "Group by person",
+    "group_none": "No grouping",
+    "no_person": "No person",
+    "person_records": "{{count}} records",
+    "person_active": "{{count}} open today",
+    "person_peak": "peak {{count}} at once"
   },
   "rowActions": {
     "duplicate": "Duplicate record",
