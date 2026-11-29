@@ -13,10 +13,10 @@ export function AccessGuide() {
   const all = useAssignments({ role_id: '', include_ended: true });
   const cat = useCatalogue(), prof = useProfiles(true), regions = useRegions();
   const rows = useMemo(() => (all.data?.pages ?? []).flatMap((p) => p.items), [all.data]);
-  const people = useMemo(() => { const m = new Map<string, string>(); rows.forEach((r) => m.set(r.user.employee_id, r.user.display_name)); return [...m.entries()]; }, [rows]);
+  const people = useMemo(() => { const m = new Map<string, string>(); rows.forEach((r) => m.set(r.user.id, r.user.display_name)); return [...m.entries()]; }, [rows]);
   const [who, setWho] = useState(''), [mod, setMod] = useState(''), [reg, setReg] = useState('');
   const nm = (x: { name_en: string; name_ar?: string | null }) => (ar && x.name_ar) || x.name_en;
-  const mine = rows.filter((r) => r.user.employee_id === who);
+  const mine = rows.filter((r) => r.user.id === who);
   const verdict = who && mod ? explainAccess(mine, mod, reg ? Number(reg) : null, prof.data ?? []) : null;
   const steps = ['role', 'profile', 'scope', 'result'] as const;
   return (
