@@ -345,6 +345,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
   },
   "toast": {
