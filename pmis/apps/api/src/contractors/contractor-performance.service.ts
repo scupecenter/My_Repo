@@ -14,6 +14,7 @@ const thresholdsSchema = z.object({
   thresholds: z.object({
     min_sample: z.number().int().min(1).max(100),
     snag_overdue_pct: pct, snag_return_pct: pct, quality_fail_pct: pct, contract_expiry_days: days,
+    delay_damage_per_day: z.number().min(0).max(1_000_000_000).optional(),
   }).strict(),
 }).strict();
 
@@ -21,6 +22,8 @@ export type Level = 'ok' | 'amber' | 'red' | 'insufficient';
 interface Pair { amber: number; red: number }
 export interface Thresholds {
   min_sample: number; snag_overdue_pct: Pair; snag_return_pct: Pair; quality_fail_pct: Pair; contract_expiry_days: Pair;
+  /** G-7: the rate per day of delay (absent or 0 = no damages column). */
+  delay_damage_per_day?: number;
 }
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
@@ -60,7 +63,7 @@ export function overall(levels: Level[]): Level {
  *   delay days and issues  from `issues` of the party; snags from `snags` (responsible party; cancelled ones are not counted); quality from
  *   `quality_inspections` (a result of Pass or Fail counts, N/A and Pending do not); orders from `procurement_records` (open = the order status is
  *   not one of the closing statuses of the contractor rules); contract from the active rows of `external_party_contracts`, else the party's own end date.
- * The rows are those the caller's regions let it read (row security). The thresholds are the setting `contractors.performance`, edited in Settings.
+ * delay_damages (G-7) = delay days x the rate per day of the same setting; null when no rate is set. The rows are those the caller's regions let it read (row security). The thresholds are the setting `contractors.performance`, edited in Settings.
  */
 @Injectable()
 export class ContractorPerformanceService {
@@ -141,6 +144,7 @@ export class ContractorPerformanceService {
         LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id
       WHERE p.is_active
       ORDER BY p.name`);
+    const rate = t.delay_damage_per_day ?? 0;
     const items = rows.map((r) => {
       const overdue = pctLevel(r.snags_overdue, r.snags_total, t.snag_overdue_pct, t.min_sample);
       const returned = pctLevel(r.snags_returned, r.snags_total, t.snag_return_pct, t.min_sample);
@@ -148,7 +152,10 @@ export class ContractorPerformanceService {
       const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
       return {
         party_id: r.party_id, name: r.name, type: r.type,
-        delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
+        delay_days: r.delay_days,
+        // G-7: derived, never typed: the delay days of the party times the rate per day of Settings (null while no rate is set)
+        delay_damages: rate > 0 ? Math.round(r.delay_days * rate * 100) / 100 : null,
+        issues_total: r.issues_total, issues_open: r.issues_open,
         snags: { total: r.snags_total, open: r.snags_open, overdue: r.snags_overdue, overdue_pct: overdue.pct, overdue_level: overdue.level,
                  returned: r.snags_returned, returned_pct: returned.pct, returned_level: returned.level },
         quality: { total: r.quality_total, failed: r.quality_failed, fail_pct: fail.pct, fail_level: fail.level },

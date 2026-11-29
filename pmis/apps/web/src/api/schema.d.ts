@@ -19817,6 +19817,8 @@ export interface components {
             snag_return_pct: components["schemas"]["PerfPair"];
             quality_fail_pct: components["schemas"]["PerfPair"];
             contract_expiry_days: components["schemas"]["PerfPair"];
+            /** @description 0.15.1063 (G-7): the rate per day of delay for the damages column; absent or 0 = the column is off. */
+            delay_damage_per_day?: number;
         };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];
@@ -19834,6 +19836,8 @@ export interface components {
             name: string;
             type: string;
             delay_days: number;
+            /** @description 0.15.1063 (G-7): delay_days x delay_damage_per_day of the setting; null while no rate is set. Derived, never typed. */
+            delay_damages?: number | null;
             issues_total: number;
             issues_open: number;
             snags: {

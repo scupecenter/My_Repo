@@ -5752,6 +5752,9 @@
     "no_aliases": "No value yet."
   },
   "contractorPerf": {
+    "delay_damages": "Delay damages (LYD)",
+    "damage_rate": "Delay damages rate per day (LYD)",
+    "damage_rate_note": "Delay days x this rate gives the delay damages column of the report. Leave empty or 0 to switch the column off. Nothing is charged or stored.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
     "none": "No contractor to show.",
