@@ -236,15 +236,18 @@ VALUES ('sso_applied', 'workflow', NULL,
 -- predate this change).
 ALTER TYPE "AuthMethod" ADD VALUE IF NOT EXISTS 'oidc';
 
--- auth_session_create (0014) extends its proof rule with the OIDC method: the proof is a consumed one-time sign-in state
+-- auth_session_create (as last defined in 0402: new-device pass, two-factor, absolute session limit) extends its proof rule with the OIDC method: the proof is a consumed one-time sign-in state
 -- for this user's email (the callback consumed it in the same minute). The 0904 sign-in block pauses SSO sign-ins for
 -- everyone except a System Admin too; the read tolerates the setting not existing yet (a deploy where 0906 lands first).
-CREATE OR REPLACE FUNCTION auth_session_create(p_user uuid, p_token_hash text, p_method "AuthMethod", p_csrf text,
-  p_ip inet, p_user_agent text) RETURNS uuid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE sid uuid;
+CREATE OR REPLACE FUNCTION public.auth_session_create(p_user uuid, p_token_hash text, p_method "AuthMethod", p_csrf text, p_ip inet, p_user_agent text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE sid uuid; two boolean := false; pass_id uuid; pass_via text;
 BEGIN
-  IF coalesce(current_setting('app.user_id', true), '') <> p_user::text THEN
+  IF coalesce(public.app_ctx_user()::text, '') <> p_user::text THEN
     RAISE EXCEPTION 'session must be created for the signing-in user' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' OR p_csrf IS NULL OR length(p_csrf) < 32 THEN
@@ -255,10 +258,38 @@ BEGIN
     RAISE EXCEPTION 'account may not sign in' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_method = 'local' THEN
-    IF NOT EXISTS (SELECT 1 FROM public.local_credentials c WHERE c.user_id = p_user AND c.enabled
-                   AND (c.locked_until IS NULL OR c.locked_until <= now())
-                   AND c.last_success_at > now() - interval '1 minute') THEN
-      RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+    two := EXISTS (SELECT 1 FROM public.user_totp t WHERE t.user_id = p_user AND t.required);
+    IF NOT two THEN
+      -- 0292: when the new-device step applies, a pass of the last minute is needed (one use). A pass made by a code already carries its own password check.
+      IF public.new_device_applies(p_user) THEN
+        UPDATE public.auth_device_pass SET used_at = now()
+         WHERE id = (SELECT p.id FROM public.auth_device_pass p WHERE p.user_id = p_user AND p.used_at IS NULL AND p.created_at > now() - interval '1 minute'
+                      ORDER BY p.created_at DESC LIMIT 1 FOR UPDATE)
+        RETURNING id, via INTO pass_id, pass_via;
+        IF pass_id IS NULL THEN
+          RAISE EXCEPTION 'no recent new-device check' USING ERRCODE = 'insufficient_privilege';
+        END IF;
+      END IF;
+      IF pass_via IS DISTINCT FROM 'code' THEN
+        IF NOT EXISTS (SELECT 1 FROM public.local_credentials c WHERE c.user_id = p_user AND c.enabled
+                       AND (c.locked_until IS NULL OR c.locked_until <= now())
+                       AND c.last_success_at > now() - interval '1 minute') THEN
+          RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+        END IF;
+      ELSE
+        IF NOT EXISTS (SELECT 1 FROM public.local_credentials c WHERE c.user_id = p_user AND c.enabled AND (c.locked_until IS NULL OR c.locked_until <= now())) THEN
+          RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+        END IF;
+      END IF;
+    ELSE
+      IF NOT EXISTS (SELECT 1 FROM public.local_credentials c JOIN public.user_totp t ON t.user_id = c.user_id
+                     WHERE c.user_id = p_user AND c.enabled AND (c.locked_until IS NULL OR c.locked_until <= now())
+                       AND c.last_success_at > now() - interval '6 minutes'
+                       AND t.required AND t.secret_enc IS NOT NULL
+                       AND t.last_success_at > now() - interval '1 minute' AND t.last_success_at >= c.last_success_at)
+         OR NOT EXISTS (SELECT 1 FROM public.auth_pending p WHERE p.user_id = p_user AND p.used_at > now() - interval '1 minute') THEN
+        RAISE EXCEPTION 'no recent successful sign-in with a code' USING ERRCODE = 'insufficient_privilege';
+      END IF;
     END IF;
   ELSIF p_method = 'oidc' THEN
     -- The proof of an OIDC sign-in: a consumed one-time state (0906) for the user's email, consumed in the last minute
@@ -281,14 +312,14 @@ BEGIN
       RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
     END IF;
   ELSE
-    -- Break-glass sign-in is not built yet; it extends this function with its own proof.
+    -- M365 and break-glass sign-in are not built yet; they extend this function with their own proof.
     RAISE EXCEPTION 'sign-in method % not available', p_method USING ERRCODE = 'feature_not_supported';
   END IF;
-  INSERT INTO public.user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at, ip, user_agent)
-  VALUES (p_token_hash, p_user, p_method, p_csrf, now() + interval '12 hours', p_ip, left(p_user_agent, 400))
+  INSERT INTO public.user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at, ip, user_agent, two_factor)
+  VALUES (p_token_hash, p_user, p_method, p_csrf, now() + make_interval(hours => public.ops_limit('session.absolute_hours')), p_ip, left(p_user_agent, 400), two)
   RETURNING id INTO sid;
   RETURN sid;
-END $$;
+END $function$;
 
 -- First SSO sign-in provisions the account by email (status pending_assignment; a System Admin assigns roles later) only when the
 -- API says the email domain is on the allow-list (SSO_ALLOWED_DOMAINS), else it only finds the existing one. Owned by pmis_identity_owner so the users backstop (0009) passes; callable only from the API's
