@@ -60,7 +60,7 @@ export function PreviewDialog({ diff, problems, warnings, cycle, loading, canPub
       {diff && <ul className="list-disc ps-5 text-sm">
         {line('ms_added', diff.milestones.added)}{line('ms_removed', diff.milestones.removed)}{line('ms_renamed', diff.milestones.renamed)}{diff.milestones.reordered && <li data-testid="wfe-prev-ms_reordered">{t('wfe.prev.ms_reordered')}</li>}
         {line('g_added', diff.gates.added)}{line('g_removed', diff.gates.removed)}{line('g_changed', diff.gates.changed)}
-        {line('t_added', diff.tasks.added)}{line('t_deactivated', diff.tasks.deactivated)}{line('t_moved', diff.tasks.moved)}{line('t_renamed', diff.tasks.renamed)}{line('t_relinked', diff.tasks.relinked)}{line('t_closing', diff.tasks.closing)}
+        {line('t_added', diff.tasks.added)}{line('t_deactivated', diff.tasks.deactivated)}{line('t_moved', diff.tasks.moved)}{line('t_renamed', diff.tasks.renamed)}{line('t_relinked', diff.tasks.relinked)}{line('t_closing', diff.tasks.closing)}{line('t_repeatable', diff.tasks.repeatable)}
       </ul>}
       <p className={`text-sm ${cycle ? 'text-lateInk' : 'text-doneInk'}`} role={cycle ? 'alert' : undefined} data-testid="wfe-prev-cycle">{cycle ? t('wfe.cycle_found', { path: cycle.join(arrow) }) : t('wfe.no_cycle')}</p>
       {problems.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk" data-testid="wfe-prev-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}

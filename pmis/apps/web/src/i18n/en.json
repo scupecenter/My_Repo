@@ -7438,7 +7438,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_repeatable": "Repeatable setting changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -7646,6 +7647,14 @@
       "master_impact_unconfirmed": "The parallel run is on: confirm the Master impact.",
       "workflow_invalid": "The version cannot be published:"
     }
+  },
+  "repeatTask": {
+    "title": "Repeat this task",
+    "add": "Add another task of this type",
+    "hint": "This task type is repeatable: the site can hold several tasks of it. The new task starts locked and opens when its predecessors are done.",
+    "reason": "Reason",
+    "cancel": "Cancel",
+    "added": "Task added"
   },
   "adminOverride": {
     "title": "Admin date override",
@@ -8274,6 +8283,7 @@
     "change_t_renamed": "Task renamed",
     "change_t_relinked": "Order changed",
     "change_t_closing": "Closing task changed",
+    "change_t_repeatable": "Repeatable setting changed",
     "change_sla_changed": "SLA changed",
     "change_weight_changed": "Weight changed",
     "new_column": "New Site Master column",
