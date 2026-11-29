@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.941 (2026-11-29): affected-preview before saving a risky setting (migration 0941, mirror `db/sql/941_setting_impact_preview.sql`). Additive, read-only. New `POST /settings/impact-preview` ({key, body}) returns what a proposed value of `tasks.idle_alert` or `kanban.wip_limits` would change; it needs the right of the save of that setting. No table, no setting, no write path.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -14580,6 +14581,30 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/impact-preview:
+    post:
+      tags: [settings]
+      operationId: previewSettingImpact
+      summary: What a proposed value of a setting would change, before it is saved (0.15.941)
+      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`) or `kanban.wip_limits` (body `{limits}`). 422 for a value out of range or an unknown key.
+      x-db-path: preview_idle_alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingImpactRequest'}
+      responses:
+        '200':
+          description: The counts the proposed value would change.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/IdleImpactPreview'}
+                  - {$ref: '#/components/schemas/WipImpactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -34946,6 +34971,55 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    SettingImpactRequest:
+      type: object
+      required: [key, body]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits]}
+        body: {type: object, additionalProperties: true}
+    IdleImpactPreview:
+      type: object
+      required: [key, open_tasks, idle_now, idle_after, newly_idle, no_longer_idle, samples]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert]}
+        current: {type: object, additionalProperties: true}
+        proposed: {type: object, additionalProperties: true}
+        open_tasks: {type: integer}
+        idle_now: {type: integer}
+        idle_after: {type: integer}
+        newly_idle: {type: integer}
+        no_longer_idle: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [task_id, label, working_days]
+            properties:
+              task_id: {type: string, format: uuid}
+              label: {type: string}
+              working_days: {type: integer}
+    WipImpactPreview:
+      type: object
+      required: [key, columns, newly_over, no_longer_over, over_after]
+      properties:
+        key: {type: string, enum: [kanban.wip_limits]}
+        newly_over: {type: integer}
+        no_longer_over: {type: integer}
+        over_after: {type: integer}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, name_ar, count, limit_now, limit_after, over_now, over_after]
+            properties:
+              key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              count: {type: integer}
+              limit_now: {type: [integer, 'null']}
+              limit_after: {type: [integer, 'null']}
+              over_now: {type: boolean}
+              over_after: {type: boolean}
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]

@@ -42,6 +42,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Affected-preview before saving**: the confirm step of the idle-task alert and of the board WIP limits shows what the new value would change on live data (tasks that become idle, columns that go over the limit) before it is saved; read-only. Publish flows (workflow versions, SLA rule sets, weight sets) keep their own previews. Plan `pmis/docs/plans/2026-11-29-setting-impact-preview.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records

@@ -5,6 +5,7 @@ import { useKanbanWip, useSetKanbanWip } from '@/api/boards';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { WipImpact } from '@/components/ImpactPreview';
 
 const MIN = 1;
 const MAX = 10000;
@@ -60,6 +61,7 @@ export function KanbanWip() {
         <FormDialog open onClose={() => setOpen(false)} testid="wip-dialog" title={t('board.wip_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, limits: next, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('board.wip_confirm')}</p>
+          <WipImpact limits={next} />
         </FormDialog>
       )}
     </section>
