@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
+import { EntitySearch, useCompanySearch } from './EntityPicker';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -421,11 +422,16 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>
               {editable && rk === 'procurement' ? (
                 <div><label htmlFor="reg-contractor" className="text-sm text-mute">{t('registers.contractor_company')}</label>
-                  <select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
-                    <option value="">{t('registers.choose')}</option>
-                    {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}</option>)}
-                    {party && !(companies.data ?? []).some((c) => c.id === party) && record?.external_party && <option value={party}>{record.external_party.name}</option>}
-                  </select>
+                  <div className="mb-1 flex flex-wrap gap-1" data-testid="reg-contractor">
+                    {party && (
+                      <span className="chip gap-1 bg-openBg text-openInk" data-testid="reg-contractor-chip">
+                        {companies.data?.find((c) => c.id === party)?.name ?? record?.external_party?.name ?? party}
+                        <button type="button" aria-label={t('common.remove')} data-testid="reg-contractor-clear" onClick={() => { setParty(''); setDirty(true); }}><X size={12} /></button>
+                      </span>
+                    )}
+                  </div>
+                  <EntitySearch id="reg-contractor-search" useSearch={useCompanySearch} inline ariaLabel={t('registers.contractor_company')} placeholder={t('registers.choose')} markPicked={party ? [party] : []}
+                    onPick={(h) => { setParty(h.id); setDirty(true); }} />
                   <p className="text-xs text-mute">{t('registers.contractor_hint')}</p>
                 </div>
               ) : <div className="font-semibold" data-testid="reg-view-contractor">{(rk === 'procurement' ? record?.external_party?.name : record?.procurement_contractor?.name) ?? '—'}</div>}
