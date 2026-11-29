@@ -7,7 +7,7 @@ import { DbService } from "../db/db.service";
 import { board, monthOf, type OnAirMonthRow, type OnAirRegion } from "./on-air-board.rules";
 
 /**
- * On-Air board of the regions (contract tag `dashboard`, 0.15.890, no migration, read only). Needs dashboard.view; the regions are those
+ * On-Air board of the regions (contract tag `dashboard`, 0.15.896, no migration, read only). Needs dashboard.view; the regions are those
  * of the caller's sites view scope. A site is On-Air when its MS6 task is approved (as the monthly counter reads it); the month is that of the approved date.
  * Nothing is written and nothing runs on a timer.
  */

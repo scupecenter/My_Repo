@@ -215,7 +215,7 @@ export const dashboardHandlers = [
       },
     });
   }),
-  // 0.15.890: the On-Air board of the regions, a fixed demo board for the current month
+  // 0.15.896: the On-Air board of the regions, a fixed demo board for the current month
   http.get(`${B}/dashboard/on-air-board`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

@@ -13127,8 +13127,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The On-Air board of the regions (0.15.890)
-         * @description 0.15.890, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+         * The On-Air board of the regions (0.15.896)
+         * @description 0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
          */
         get: operations["getOnAirBoard"];
         put?: never;
