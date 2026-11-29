@@ -1,9 +1,12 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
+import { ShowIfEditor } from '@/components/ShowIfEditor';
+import { useRoles } from '@/api/sites';
+import { showIfSummary, type ShowIfRule } from '@/lib/showIf';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnShowIf, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -21,7 +24,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn };
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'showif'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -121,6 +124,9 @@ function RegisterColumnsOf() {
   const regDefs = useRegisterDefs();
   const setDefault = useSetColumnDefault(key);
   const [dval, setDval] = useState<unknown>('');
+  const setShowIf = useSetColumnShowIf(key);
+  const roleList = useRoles().data ?? [];
+  const [sval, setSval] = useState<ShowIfRule>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState({ en: '', ar: '' });
@@ -200,7 +206,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
+              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('showIf.column')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
@@ -230,6 +236,15 @@ function RegisterColumnsOf() {
                             : null}
                         </span>
                       ); })()}
+                  </td>
+                  <td className="p-2" data-testid={`regcols-showif-${c.code}`}>
+                    <span className="inline-flex items-center gap-1">
+                      <span className={(c as { show_if?: unknown }).show_if ? '' : 'text-mute'}>{showIfSummary((c as { show_if?: ShowIfRule | null }).show_if, (code) => fields.find((x) => x.code === code)?.label_en ?? code) || '—'}</span>
+                      {c.is_active && !c.required
+                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-showif-edit-${c.code}`} aria-label={t('showIf.edit', { code: c.code })} title={t('showIf.edit', { code: c.code })}
+                            onClick={() => { setSval(((c as { show_if?: ShowIfRule | null }).show_if ?? {}) as ShowIfRule); setDlg({ k: 'showif', c }); }}><EyeOff size={14} /></button>
+                        : null}
+                    </span>
                   </td>
                   <td className="p-2">{c.usage?.records_with_value ?? 0}</td>
                   <td className="p-2">{c.is_active ? t('regcols.active') : t('regcols.inactive')}</td>
@@ -272,6 +287,16 @@ function RegisterColumnsOf() {
             </div>
           );
         })()}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'showif'} onClose={close} testid="column-showif" title={dlg?.k === 'showif' ? t('showIf.title', { code: dlg.c.code }) : ''} error={err} busy={setShowIf.isPending}
+        onSubmit={(reason) => dlg?.k === 'showif' && void run(() => setShowIf.mutateAsync({ code: dlg.c.code, version: dlg.c.version, rule: Object.keys(sval).length ? sval : null, reason }), t('regcols.saved'))}>
+        {dlg?.k === 'showif' && (
+          <div className="space-y-2">
+            <ShowIfEditor rule={sval} onChange={setSval} columns={fields.filter((x) => x.is_active)} roles={roleList} self={dlg.c.code} />
+            <button type="button" className="btn btn-ghost text-sm" data-testid="column-showif-clear" onClick={() => setSval({})}>{t('showIf.clear')}</button>
+          </div>
+        )}
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'react'} onClose={close} testid="column-react" title={dlg?.k === 'react' ? t('regcols.reactivate', { code: dlg.c.code }) : ''} error={err} busy={upd.isPending}

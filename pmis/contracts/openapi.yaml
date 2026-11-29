@@ -197,6 +197,7 @@ info:
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9, owner approval 2026-11-28; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.1003 (2026-11-29): show-if rule per register column, display only (migration 1002, UX-4). Additive. `PUT /registers/{register_key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears) and `show_if` on `RegisterColumn` and `RegisterField`. The record form hides the column when the rule does not hold (other column values, record state, viewer role). The server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden column is not protected. A required column cannot have a rule.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
     - 0.15.561 (2026-11-28): item 9, the group summary row of grouped tables. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `groupbar` (default true): the count and a status distribution bar on every group header of a grouped table, on the same framework as text size, wrap and zebra rows (organization default in Settings > Screens > Tables, personal choice per screen in the Layout panel). Migration 0652 (mirror `db/sql/651_group_summary_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
@@ -15336,6 +15337,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/show-if:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldShowIf
+      summary: Set or clear the show-if rule of a register column (display only)
+      description: |
+        0.15.1003. System Admin or a delegate of `fields.edit` (403 otherwise). The rule has up to three parts that must all hold for the form to show the column: `when` (up to 10 conditions on other active columns of the register: `{field, op, value}`, op eq, ne, in, filled or empty), `states` (record states: new, entry, in_review, in_approval, approved, voided) and `roles` (role codes of the viewer). It only hides the column in the form: the server never reads it for validation, rights, saving or export, and no value is cleared. A required column cannot have a rule (422). A null rule clears it.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields-order:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -29057,6 +29096,24 @@ components:
         op: { type: string, enum: [sum, diff, product, ratio, days_between] }
         a: { type: string }
         b: { type: string }
+    ShowIfRule:
+      type: object
+      additionalProperties: false
+      description: '0.15.1003. Display-only show-if rule of a register column; every part present must hold.'
+      properties:
+        when:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [field, op]
+            additionalProperties: false
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [eq, ne, in, filled, empty] }
+              value: {}
+        states: { type: array, minItems: 1, items: { type: string, enum: [new, entry, in_review, in_approval, approved, voided] } }
+        roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
     RegisterColumnUsage:
       type: object
       properties:
@@ -29082,6 +29139,7 @@ components:
         in_export: { type: boolean }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
+        show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }], description: '0.15.1003. Display-only show-if rule (null or absent = always shown).' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
@@ -29225,6 +29283,7 @@ components:
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
+        show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }], description: '0.15.1003. Display-only show-if rule (null or absent = always shown).' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }

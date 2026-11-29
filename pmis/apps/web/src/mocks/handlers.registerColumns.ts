@@ -281,6 +281,23 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/show-if`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { rule?: unknown; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    if (c.required && b.rule) return invalid("/rule", "not_supported");
+    const rule = b.rule === undefined ? null : b.rule;
+    (c as { show_if?: unknown }).show_if = rule;
+    // the form reads the register definition: keep it in step (the real API serves it from the same column)
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) (rf as { show_if?: unknown }).show_if = rule ?? undefined;
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, show_if: rule });
+  }),
   http.delete(
     `${B}/registers/:key/fields/:code`,
     async ({ params, request }) => {

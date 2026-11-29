@@ -72,3 +72,11 @@ export function useSetColumnDefault(key: string) {
     mutationFn: ({ code, version, value, reason }) => api.put(`/registers/${key}/fields/${code}/default`, { version, body: { value, reason } }), onSettled: settle,
   });
 }
+
+/** 1002 (UX-4): the display-only show-if rule of a column (null clears it). The server never reads it for validation, rights, saving or export. */
+export function useSetColumnShowIf(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; show_if?: unknown }, ApiError, { code: string; version?: number; rule: unknown; reason: string }>({
+    mutationFn: ({ code, version, rule, reason }) => api.put(`/registers/${key}/fields/${code}/show-if`, { version, body: { rule, reason } }), onSettled: settle,
+  });
+}

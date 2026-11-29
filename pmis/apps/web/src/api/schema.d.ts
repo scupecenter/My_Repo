@@ -9999,6 +9999,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/show-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the show-if rule of a register column (display only)
+         * @description 0.15.1003. System Admin or a delegate of `fields.edit` (403 otherwise). The rule has up to three parts that must all hold for the form to show the column: `when` (up to 10 conditions on other active columns of the register: `{field, op, value}`, op eq, ne, in, filled or empty), `states` (record states: new, entry, in_review, in_approval, approved, voided) and `roles` (role codes of the viewer). It only hides the column in the form: the server never reads it for validation, rights, saving or export, and no value is cleared. A required column cannot have a rule (422). A null rule clears it.
+         */
+        put: operations["setRegisterFieldShowIf"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields-order": {
         parameters: {
             query?: never;
@@ -21162,6 +21182,17 @@ export interface components {
             a: string;
             b: string;
         };
+        /** @description 0.15.1003. Display-only show-if rule of a register column; every part present must hold. */
+        ShowIfRule: {
+            when?: {
+                field: string;
+                /** @enum {string} */
+                op: "eq" | "ne" | "in" | "filled" | "empty";
+                value?: unknown;
+            }[];
+            states?: ("new" | "entry" | "in_review" | "in_approval" | "approved" | "voided")[];
+            roles?: string[];
+        };
         RegisterColumnUsage: {
             records_with_value?: number;
             records_missing_value?: number;
@@ -21185,6 +21216,8 @@ export interface components {
             import_aliases?: string[];
             /** @description 0.15.154. Prefilled on a new record (null or absent = none). */
             default_value?: unknown;
+            /** @description 0.15.1003. Display-only show-if rule (null or absent = always shown). */
+            show_if?: components["schemas"]["ShowIfRule"] | null;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -21311,6 +21344,8 @@ export interface components {
             in_list?: boolean;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
+            /** @description 0.15.1003. Display-only show-if rule (null or absent = always shown). */
+            show_if?: components["schemas"]["ShowIfRule"] | null;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -45131,6 +45166,47 @@ export interface operations {
                         code: string;
                         version: number;
                         default_value?: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setRegisterFieldShowIf: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule: components["schemas"]["ShowIfRule"] | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        show_if?: components["schemas"]["ShowIfRule"] | null;
                     };
                 };
             };

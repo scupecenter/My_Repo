@@ -617,6 +617,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/fields/:code/impact'],
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
+  ['put', '/registers/:key/fields/:code/show-if'],
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
