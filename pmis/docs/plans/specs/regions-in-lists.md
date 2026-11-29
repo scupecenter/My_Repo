@@ -1,6 +1,6 @@
 # Regions managed in Lists (N-109)
 
-Decision (Ahmed, relayed by the main agent, 2026-11-28): manage the regions in Lists like the other lists, no special setting.
+Decision: manage the regions in Lists like the other lists, no special setting.
 
 ## Requirement
 A critical list "Regions" in Registers > Lists with add, edit of names (EN and AR), reorder and hide. Hide only. Hiding is refused while users, roles, sites, plans or vendors reference the region. Audit with a reason. Permission checks keep reading the same region ids. "All regions" means the active list.
@@ -19,4 +19,4 @@ Registers (site region), Settings (no new setting), hub D55 (no new tile), gear 
 Moving sites, users or plans from one region to another (done where they are edited), merging regions, deleting a region.
 
 ## N-044 (same PR)
-Decision (Ahmed, relayed 2026-11-28): field roles default to all regions; each user's region is assigned later in Roles and permissions; show the site count per choice. The default already holds in the seed (`roles.default_all_regions = true`) and in the role form; the new part is `site_count` on `GET /regions` and the count in the five region pickers (Roles, Assign, User, Delegation, Invite). The export picker is unchanged.
+Decision: field roles default to all regions; each user's region is assigned later in Roles and permissions; show the site count per choice. The default already holds in the seed (`roles.default_all_regions = true`) and in the role form; the new part is `site_count` on `GET /regions` and the count in the five region pickers (Roles, Assign, User, Delegation, Invite). The export picker is unchanged.

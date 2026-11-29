@@ -1,4 +1,4 @@
--- N-109 (review backlog): the regions are managed in Registers > Lists like any other critical list (Ahmed, relayed 2026-11-28).
+-- N-109 (review backlog): the regions are managed in Registers > Lists like any other critical list.
 -- The ids stay integers (RLS compares integers) and the seven existing ids keep their meaning. This migration only widens what
 -- the table can hold and adds the list "Regions"; it does not touch any permission or access check (app_resolve_region_ids,
 -- wf_actor_regions, RLS and the assignment tables are unchanged). Additive.
