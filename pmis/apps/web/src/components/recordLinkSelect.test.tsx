@@ -17,8 +17,9 @@ describe('RecordLinkSelect (D60, generic link picker)', () => {
     let v: string | null = null;
     renderApp(<RecordLinkSelect registerKey="invoices" field="payment_ref_id" siteId="s1" value="" onChange={(n) => { v = n; }} editable targetLabel="procurement" />);
     const sel = await screen.findByTestId('reg-field-payment_ref_id');
+    await userEvent.click(sel);
     await screen.findByText('PO-1 · PR-9');
-    await userEvent.selectOptions(sel, 'e2');
+    await userEvent.click(await screen.findByTestId('reg-field-payment_ref_id-opt-e2'));
     expect(v).toBe('e2');
   });
 

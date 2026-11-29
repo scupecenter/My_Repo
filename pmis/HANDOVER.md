@@ -178,3 +178,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-29 (Select to Chooser part 7, no migration): Studio add task, milestone, gate and column, task form and lists filter use the one Chooser; Chooser gets a disabled prop. Spec `docs/plans/2026-11-29-select-chooser-part7.md`.
 - 2026-11-29 (Select to Chooser part 8, no migration): register layout options, derive rules, alert rule module use the one Chooser. Spec `docs/plans/2026-11-29-select-chooser-part8.md`.
+| 2026-11-29 | Select-to-Chooser part 9 | register link pickers (7), Chooser invalid/inputId | docs/plans/2026-11-29-select-chooser-part9.md |
