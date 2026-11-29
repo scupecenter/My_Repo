@@ -34,6 +34,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
 | Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
+| Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
+| Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |
@@ -142,6 +144,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Quick-create (+) opens directly when one entry is allowed (N-119) | `apps/web/src/components/Shell.tsx` | The + of the top bar shows no menu when this person may start only one thing: it opens that page. Two or more entries keep the menu. No setting, no migration. |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
@@ -151,6 +154,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
 - Access requests (N-045 option B, migration 0873, contract 0.15.873): the locked-area state writes a request (`POST /access-requests`, one open per person and page, in-app notice to the System Admins). Profiles shows the open ones; Approve adds View to a chosen profile through the existing profile PUT (step-up, reason, audit) and then records the decision (`POST /access-requests/{id}/decision`); Decline only records it. Notice texts: setting `access_request.texts` (title, body, granted, declined), defaults built in; no Settings screen for it yet. No permission evaluation change.
+- Changelog fragments (N-027): a PR may add one file in `docs/changelog-fragments` instead of editing `CHANGELOG.md`; `node tools/assemble-changelog.mjs` prints them for the owner to join. Nothing is written by the script.
 - Notification channels (N-063, first part, no migration): Settings > Alerts > Outbound lists WhatsApp, SMS and Telegram as routes through a webhook destination to the owner's own gateway; no provider key in the app. Direct delivery waits for the owner's provider choice and a migration. Quiet hours and snooze already exist (migration 0583).
 - 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
 - 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.

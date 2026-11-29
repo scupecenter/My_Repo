@@ -7936,6 +7936,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/login-page/background/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * A background image of the sign-in page (no session) (0.15.828)
+         * @description The bytes of an enabled background image, only while `bg_mode` is images (404 otherwise). Cached 30 seconds, rate limited per address.
+         */
+        get: operations["getLoginPageBackground"];
+        /**
+         * Upload a background image into a slot (reason, step-up, audited) (0.15.828)
+         * @description Same rules as the workspace logo upload (PNG, JPEG, SVG or WebP, 256 KiB at most, a reason, a step-up, `If-Match` on the slot `version` (see `bg_slots`) once the slot has an image). An upload enables the image. Returns the login page state.
+         */
+        put: operations["putLoginPageBackground"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Show or hide a background image (reason, step-up, audited) (0.15.828)
+         * @description Hide never deletes. `If-Match` is the slot `version` (see `bg_slots`). Returns the login page state.
+         */
+        patch: operations["setLoginPageBackgroundEnabled"];
+        trace?: never;
+    };
     "/settings/download-locks": {
         parameters: {
             query?: never;
@@ -22189,6 +22219,41 @@ export interface components {
             welcome_title_ar: string;
             welcome_subtitle_en: string;
             welcome_subtitle_ar: string;
+            /**
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
+             * @enum {string}
+             */
+            layout: "single" | "split";
+            /**
+             * @description The side of the panel in the split layout (start follows the reading direction).
+             * @enum {string}
+             */
+            panel_side: "start" | "end";
+            panel_title_en: string;
+            panel_title_ar: string;
+            panel_text_en: string;
+            panel_text_ar: string;
+            panel_bullets_en: string[];
+            panel_bullets_ar: string[];
+            /**
+             * @description The animated graphic, or the uploaded background images.
+             * @enum {string}
+             */
+            bg_mode: "graphic" | "images";
+            /** @enum {string} */
+            bg_transition: "fade" | "slide" | "zoom";
+            bg_interval_s: number;
+            /** @enum {string} */
+            overlay_color: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            /** @description percent */
+            overlay_opacity: number;
+            /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
+            frozen: boolean;
+            /** Format: date-time */
+            frozen_until: string | null;
+            /** @description Empty or an http(s) or mailto address. */
+            frozen_contact_url: string;
+            bg_slots: components["schemas"]["LoginBgSlot"][];
             /** @description The system version, shown to signed-in users only (the post-login splash and this screen). */
             server_version: string;
             /** Format: date-time */
@@ -22218,6 +22283,40 @@ export interface components {
             welcome_title_ar?: string;
             welcome_subtitle_en?: string;
             welcome_subtitle_ar?: string;
+            /**
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
+             * @enum {string}
+             */
+            layout?: "single" | "split";
+            /**
+             * @description The side of the panel in the split layout (start follows the reading direction).
+             * @enum {string}
+             */
+            panel_side?: "start" | "end";
+            panel_title_en?: string;
+            panel_title_ar?: string;
+            panel_text_en?: string;
+            panel_text_ar?: string;
+            panel_bullets_en?: string[];
+            panel_bullets_ar?: string[];
+            /**
+             * @description The animated graphic, or the uploaded background images.
+             * @enum {string}
+             */
+            bg_mode?: "graphic" | "images";
+            /** @enum {string} */
+            bg_transition?: "fade" | "slide" | "zoom";
+            bg_interval_s?: number;
+            /** @enum {string} */
+            overlay_color?: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            /** @description percent */
+            overlay_opacity?: number;
+            /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
+            frozen?: boolean;
+            /** Format: date-time */
+            frozen_until?: string | null;
+            /** @description Empty or an http(s) or mailto address. */
+            frozen_contact_url?: string;
         };
         /** @description 0.15.97. The public sign-in page config: ONLY what the signed-out pages render. No version, no audit data, nothing about users. */
         LoginPagePublic: {
@@ -22241,6 +22340,52 @@ export interface components {
             welcome_title_ar: string;
             welcome_subtitle_en: string;
             welcome_subtitle_ar: string;
+            /**
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
+             * @enum {string}
+             */
+            layout: "single" | "split";
+            /**
+             * @description The side of the panel in the split layout (start follows the reading direction).
+             * @enum {string}
+             */
+            panel_side: "start" | "end";
+            panel_title_en: string;
+            panel_title_ar: string;
+            panel_text_en: string;
+            panel_text_ar: string;
+            panel_bullets_en: string[];
+            panel_bullets_ar: string[];
+            /**
+             * @description The animated graphic, or the uploaded background images.
+             * @enum {string}
+             */
+            bg_mode: "graphic" | "images";
+            /** @enum {string} */
+            bg_transition: "fade" | "slide" | "zoom";
+            bg_interval_s: number;
+            /** @enum {string} */
+            overlay_color: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            /** @description percent */
+            overlay_opacity: number;
+            /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
+            frozen: boolean;
+            /** Format: date-time */
+            frozen_until: string | null;
+            /** @description Empty or an http(s) or mailto address. */
+            frozen_contact_url: string;
+            /** @description Enabled images, only while bg_mode is images. */
+            bg_images: {
+                slot: number;
+                version: number;
+                mime: string;
+            }[];
+        };
+        LoginBgSlot: {
+            slot: number;
+            version: number;
+            mime: string;
+            enabled: boolean;
         };
         /** @description 0.15.193. The download lock categories (setting `security.download_locks`, migration 0293). */
         DownloadLocks: {
@@ -41213,6 +41358,106 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getLoginPageBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putLoginPageBackground: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                slot: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setLoginPageBackgroundEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                slot: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getDownloadLocks: {
