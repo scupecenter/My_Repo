@@ -50,6 +50,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | HLC record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
 | Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
+| Dashboard card tools | Site Master list (`/sites?dashboard_status=`), the card's own figures | derived link; notes are local (`pmis.dash.card_notes`) | click a part of the status chart to open the matching sites; per-card note and one-card PDF | notes chosen, kept in this browser only |
 | Dashboard period compare | The same dashboard read for an earlier reference date (`GET /dashboard?ref_date`) | derived, URL param `cmp` (week or month) | change chips beside progress and the status counts | derived, nothing stored |
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
