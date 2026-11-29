@@ -37,3 +37,4 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [site-timeline-options.md](site-timeline-options.md) | Show dependency connectors and baseline ghost bars on the site timeline |

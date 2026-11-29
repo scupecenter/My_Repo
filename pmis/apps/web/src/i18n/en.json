@@ -8546,6 +8546,8 @@
     "view_timeline": "Timeline",
     "view_network": "Network",
     "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
+    "ghost_late": "{{days}} day(s) after the baseline",
+    "ghost_early": "{{days}} day(s) before the baseline",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {
@@ -9036,6 +9038,10 @@
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
     "my_day_change_days": "Followed sites changed within (days)",
+    "gantt_title": "Site timeline (Gantt)",
+    "gantt_note": "How the stage timeline on the site page is drawn. It stays read only: dates change only through the existing actions.",
+    "gantt_deps": "Draw the dependency connectors between stages",
+    "gantt_ghost": "Draw the baseline ghost bar (baseline date to current date)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

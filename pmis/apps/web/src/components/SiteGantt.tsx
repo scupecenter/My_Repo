@@ -7,7 +7,7 @@ import { SiteNetwork } from './SiteNetwork';
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
+export function SiteGantt({ site, today, showDeps = true, showGhost = true }: { site: SiteDetail; today?: string; showDeps?: boolean; showGhost?: boolean }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
@@ -16,8 +16,8 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
     <span key={label} title={label} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${cls}`} style={{ left: `${pos(m, d)}%` }} />
   );
-  const conflicts = m.deps.filter((d) => d.conflict).length;
-  const depOf = (code: string) => m.deps.find((d) => d.to === code);
+  const conflicts = showDeps ? m.deps.filter((d) => d.conflict).length : 0;
+  const depOf = (code: string) => (showDeps ? m.deps.find((d) => d.to === code) : undefined);
   return (
     <details className="card my-3 p-3" data-testid="site-gantt">
       <summary className="cursor-pointer text-sm font-semibold">
@@ -51,6 +51,19 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                       style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                     />
                   )}
+                  {dep && (
+                    <span data-testid={`gantt-dep-v-${r.code}`} aria-hidden="true" className={`absolute top-[-0.875rem] z-0 h-6 w-px ${dep.conflict ? 'bg-late' : 'bg-accent/40'}`} style={{ left: `${pos(m, dep.fromDay)}%` }} />
+                  )}
+                  {showGhost && r.baseline !== null && (r.actual ?? r.planned) !== null && (r.actual ?? r.planned) !== r.baseline && (() => {
+                    const cur = (r.actual ?? r.planned) as number;
+                    const late = cur > r.baseline;
+                    const days = Math.abs(cur - r.baseline);
+                    return (
+                      <span data-testid={`gantt-ghost-${r.code}`} data-slip={late ? 'late' : 'early'} title={t(late ? 'gantt.ghost_late' : 'gantt.ghost_early', { days })}
+                        className={`absolute top-1/2 h-2 -translate-y-1/2 rounded ${late ? 'bg-late/25' : 'bg-accent/25'}`}
+                        style={{ left: `${Math.min(pos(m, r.baseline), pos(m, cur))}%`, width: `${Math.abs(pos(m, cur) - pos(m, r.baseline))}%` }} />
+                    );
+                  })()}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'))}

@@ -29,3 +29,26 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-row-A')).toBeNull();
   });
 });
+
+describe('SiteGantt options (V-4)', () => {
+  const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01')] } as never;
+  it('draws a ghost bar from the baseline to the current date and an elbow connector', () => {
+    const withBase = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-05' }, { ...node('B', '2026-02-20'), baseline_date: '2026-02-25' }] } as never;
+    render(<SiteGantt site={withBase} today="2026-02-25" />);
+    expect(screen.getByTestId('gantt-ghost-A').getAttribute('data-slip')).toBe('late');
+    expect(screen.getByTestId('gantt-ghost-B').getAttribute('data-slip')).toBe('early');
+    expect(screen.getByTestId('gantt-dep-v-B')).toBeTruthy();
+  });
+  it('hides the connectors and the ghost bars when the settings are off', () => {
+    const withBase = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-05' }, node('B', '2026-03-01')] } as never;
+    render(<SiteGantt site={withBase} today="2026-02-25" showDeps={false} showGhost={false} />);
+    expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
+    expect(screen.queryByTestId('gantt-dep-B')).toBeNull();
+    expect(screen.queryByTestId('gantt-dep-v-B')).toBeNull();
+    expect(screen.queryByTestId('gantt-conflicts')).toBeNull();
+  });
+  it('no ghost bar without a baseline or when the date is the baseline', () => {
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.queryByTestId(/^gantt-ghost-/)).toBeNull();
+  });
+});

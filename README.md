@@ -42,6 +42,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Site timeline options**: the stage timeline on the site page draws elbow dependency connectors (red when a stage is dated before the one it waits for) and a ghost bar from the baseline date to the current date; each is switched in Settings > Screens > Interface (EN/AR). Read only. Plan `pmis/docs/plans/2026-11-29-gantt-options.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records

@@ -41,6 +41,7 @@ import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { TaskRow } from '@/components/TaskRow';
 import { displayAttrs, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { useTablePrefs } from '@/components/TableKit';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
@@ -57,6 +58,7 @@ const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_n
 
 export function Site() {
   const { t, i18n } = useTranslation();
+  const ui = useUiFeatures();
   const { siteId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
@@ -138,7 +140,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} />
+          <SiteGantt site={s} showDeps={ui.gantt?.deps !== false} showGhost={ui.gantt?.ghost !== false} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />
