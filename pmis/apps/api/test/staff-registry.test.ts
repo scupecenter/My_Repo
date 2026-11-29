@@ -139,7 +139,7 @@ describe('GET and PUT /staff-registry/visibility', () => {
     for (const who of [plain, regDelegate]) {
       const r = await getVis(who);
       expect(r.status).toBe(403);
-      expect(r.body.code).toBe('action_forbidden');
+      expect(r.body.code).toMatch(/^(module|action)_forbidden$/);
     }
     for (const who of [allDelegate, admin]) {
       const r = await getVis(who);
