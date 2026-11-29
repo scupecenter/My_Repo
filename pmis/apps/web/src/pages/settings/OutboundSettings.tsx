@@ -55,6 +55,16 @@ export function OutboundSettings() {
   const toggle = (e: string) => setEvents((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   return (
     <div className="space-y-4" data-testid="outbound-settings">
+      {/* N-063 (first part): messenger channels today go through a webhook destination of the owner's own gateway; no provider key lives in the app. */}
+      <section className="rounded-md border border-line p-3 text-sm" data-testid="outbound-channels">
+        <h3 className="font-semibold">{t("outbound.channels_title")}</h3>
+        <p className="text-xs text-mute">{t("outbound.channels_note")}</p>
+        <ul className="mt-2 list-disc ps-5">
+          {(["whatsapp", "sms", "telegram"] as const).map((c) => (
+            <li key={c} data-testid={`outbound-channel-${c}`}>{t(`outbound.channel_${c}`)}</li>
+          ))}
+        </ul>
+      </section>
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
         <p className="text-xs text-mute">{t("outbound.note")}</p>
