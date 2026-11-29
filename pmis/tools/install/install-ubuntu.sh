@@ -24,6 +24,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PMIS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR="$PMIS_DIR/apps/api/prisma/migrations"
 API_SRC="$PMIS_DIR/apps/api"
+TEMPLATES="$PMIS_DIR/infra/templates"
+# shellcheck source=lib-render.sh
+. "$SCRIPT_DIR/lib-render.sh"
 WEB_DIR="$PMIS_DIR/apps/web"
 API_ROOT=/opt/gsdn-pmis/api
 WEB_ROOT=/var/www/gsdn-pmis
@@ -556,27 +559,8 @@ MINIO_OPTS=--address 127.0.0.1:$MINIO_PORT --console-address 127.0.0.1:$((MINIO_
 EOF
   umask 022
   chown root:gsdn-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
-  cat > /etc/systemd/system/gsdn-pmis-minio.service <<EOF
-[Unit]
-Description=GSDN Workspace MinIO object storage
-After=network.target
-
-[Service]
-User=gsdn-minio
-Group=gsdn-minio
-EnvironmentFile=$CONF_DIR/minio.env
-ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=$MINIO_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+  render_template "$TEMPLATES/gsdn-pmis-minio.service.tpl" /etc/systemd/system/gsdn-pmis-minio.service CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" \
+    MINIO_DIR="$MINIO_DIR" || die "Could not write the MinIO service."
   systemctl daemon-reload
   systemctl enable -q gsdn-pmis-minio
   systemctl restart gsdn-pmis-minio
@@ -675,29 +659,8 @@ EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
 
-cat > /etc/systemd/system/gsdn-pmis-api.service <<EOF
-[Unit]
-Description=GSDN Workspace API
-After=network.target postgresql@16-main.service$API_AFTER
-Requires=postgresql@16-main.service
-
-[Service]
-User=$SERVICE_USER
-Group=$SERVICE_USER
-WorkingDirectory=$API_ROOT
-EnvironmentFile=$CONF_DIR/pmis.env
-ExecStart=/usr/bin/node $API_ROOT/dist/main.js
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+render_template "$TEMPLATES/gsdn-pmis-api.service.tpl" /etc/systemd/system/gsdn-pmis-api.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" \
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q gsdn-pmis-api
 systemctl restart gsdn-pmis-api
@@ -754,13 +717,8 @@ install -d "$TLS_DIR" "$ACME_ROOT"
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
-     cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-}
-EOF
+     render_template "$TEMPLATES/nginx-acme.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+       || die "Could not write the nginx site."
      ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
@@ -801,109 +759,14 @@ if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$ho
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(cat <<TILES_EOF
-  location /tiles/ {
-    alias ${TILES_DIR%/}/;
-    expires 7d;
-    add_header Cache-Control "public";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-TILES_EOF
-)
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" CSP_DIRECTIVE="$CSP_DIRECTIVE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
-cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-  location / { return 301 https://$REDIRECT_HOST\$request_uri; }
-}
-
-server {
-  listen $HTTPS_PORT ssl;
-  http2 on;
-  server_name $SERVER_NAME;
-
-  ssl_certificate     $CERT_PATH;
-  ssl_certificate_key $KEY_PATH;
-  ssl_protocols TLSv1.2 TLSv1.3;
-
-  root $WEB_ROOT;
-  index index.html;
-
-  add_header X-Content-Type-Options nosniff always;
-  add_header X-Frame-Options DENY always;
-  add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "max-age=31536000" always;
-  $CSP_DIRECTIVE
-
-  location /api/ {
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
-    client_max_body_size 25m;
-  }
-  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
-  # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
-  location /assets/ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /sw.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /manifest.webmanifest {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /mockServiceWorker.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /index.html {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-  }
-  location / { try_files \$uri /index.html; }
-}
-EOF
+render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  CSP_DIRECTIVE="$CSP_DIRECTIVE" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
 rm -f /etc/nginx/sites-enabled/default
 # nginx before 1.25 does not know "http2 on;": fall back to the old syntax.

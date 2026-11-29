@@ -69,6 +69,15 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 
     bash pmis/tools/install/test-le-existing.sh
 
+## Config templates
+
+The files the installers write (nginx site, systemd units for the API, MinIO, file backup and database jobs, pgBackRest config) live in
+`pmis/infra/templates/*.tpl`. A placeholder is written `@@NAME@@`; `lib-render.sh` (`render_template TEMPLATE DEST NAME=value ...`) fills them,
+fails if a value is missing or a name is unknown, and replaces the destination only after the whole file rendered. Values are never
+shell-expanded. `test-templates.sh` renders every template with sample values.
+
+    bash pmis/tools/install/test-templates.sh
+
 CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Installer scripts (syntax and shellcheck)").
 
 ## Stored files: encryption, virus scan and backup (ADR 0008, Q134)
