@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -14,6 +14,7 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
+import { defaultFromOf, defaultsAfter } from '@/lib/showIf';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
@@ -212,7 +213,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
   const sections = sectionsFor(def, data);
-  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // 0970: a column that takes its default from another one is filled when that one changes, until the person types in it
+  const typedCodes = useRef<Set<string>>(new Set());
+  const dfRules = record ? {} : defaultFromOf(rawDef?.fields ?? []);
+  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); typedCodes.current.add(code); setData((d) => { const nx = { ...d, [code]: v }; return { ...nx, ...defaultsAfter(code, dfRules, nx, typedCodes.current) }; }); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {

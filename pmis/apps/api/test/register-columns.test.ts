@@ -375,6 +375,46 @@ describe('show-if rule of a column (0864)', () => {
   });
 });
 
+describe('required-if and default-from of a column (0970)', () => {
+  const lg = (code: string, body: Record<string, unknown>, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/logic`, { reason: REASON, ...body }, headers);
+  it('sets and validates the rules, admin only, and serves them to the form', async () => {
+    for (const c of ['c_lg_kind', 'c_lg_why', 'c_lg_copy']) expect((await add({ code: c, label_en: c, field_type: 'text' })).status).toBe(201);
+    const rule = { field: 'c_lg_kind', op: 'eq', value: 'other' };
+    expect((await lg('c_lg_why', { required_if: rule, default_from: null }, plain)).status).toBe(403);
+    const ok = await lg('c_lg_why', { required_if: rule, default_from: null });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.required_if).toEqual(rule);
+    expect((await lg('c_lg_copy', { required_if: null, default_from: { field: 'c_lg_kind' } })).status).toBe(200);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; required_if?: unknown; default_from?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_lg_why')?.required_if).toEqual(rule);
+    expect(gecol?.fields.find((f) => f.code === 'c_lg_copy')?.default_from).toEqual({ field: 'c_lg_kind' });
+    expect((await lg('c_lg_why', { required_if: { field: 'c_lg_why', op: 'filled' }, default_from: null })).status).toBe(422);
+    expect((await lg('c_lg_why', { required_if: { field: 'no_such', op: 'filled' }, default_from: null })).status).toBe(422);
+    expect((await lg('c_lg_why', { required_if: { field: 'c_lg_kind', op: 'filled', value: 'x' }, default_from: null }) ).status).toBe(422);
+    expect((await lg('c_lg_kind', { required_if: null, default_from: { field: 'c_lg_copy' } })).status).toBe(422);
+    expect((await lg('c_lg_why', { required_if: rule, default_from: null }, admin, { 'If-Match': '"999"' })).status).toBe(412);
+  });
+  it('the database enforces required-if on create and edit, and fills the default on create', async () => {
+    await clear();
+    const bad = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data: { c_lg_kind: 'other' } });
+    expect(bad.status, JSON.stringify(bad.body)).toBe(422);
+    expect(JSON.stringify(bad.body)).toContain('required_if');
+    const good = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data: { c_lg_kind: 'other', c_lg_why: 'because' } });
+    expect(good.status, JSON.stringify(good.body)).toBe(201);
+    expect(good.body.data.c_lg_copy).toBe('other');
+    const edit = await t.entry.api.call('patch', `${recPath(t.key)}/${good.body.id}`, { data: { c_lg_why: null } }, { 'If-Match': `"${good.body.version}"` });
+    expect(edit.status, JSON.stringify(edit.body)).toBe(422);
+    const plainRec = await rec({ c_lg_kind: 'x' });
+    expect(plainRec.data.c_lg_copy).toBe('x');
+  });
+  it('clears both rules', async () => {
+    expect((await lg('c_lg_why', { required_if: null, default_from: null })).status).toBe(200);
+    expect((await lg('c_lg_copy', { required_if: null, default_from: null })).status).toBe(200);
+    expect((await field('c_lg_why'))?.required_if ?? null).toBeNull();
+  });
+});
+
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;

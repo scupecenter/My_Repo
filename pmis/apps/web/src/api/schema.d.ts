@@ -9784,6 +9784,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/logic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the required-if and default-from rules of a register column
+         * @description 0.15.970 (N-084 part 2). System Admin or a delegate of `fields.edit` (403 otherwise). `required_if` is `{field, op, value}` (same shape as show-if): the column is required while the rule holds (422 `required_if` on save or upload), unless its own show-if rule hides it. `default_from` is `{field}`: a new record takes the value of that column when this one is empty. `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column takes its default from this one). Each rule null clears it. If-Match (the column version) is optional. Audited (`register_field_logic`).
+         */
+        put: operations["setRegisterFieldLogic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}/show-if": {
         parameters: {
             query?: never;
@@ -20915,6 +20935,10 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.864. Show-if rule of the column (null or absent = always shown). */
             show_if?: Record<string, never> | null;
+            /** @description 0.15.970. Required-if rule of the column (null or absent = not conditional). */
+            required_if?: Record<string, never> | null;
+            /** @description 0.15.970. Default-from rule of the column: {field} (null or absent = none). */
+            default_from?: Record<string, never> | null;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -21047,6 +21071,17 @@ export interface components {
                 /** @enum {string} */
                 op?: "eq" | "ne" | "in" | "filled" | "empty";
                 value?: unknown;
+            };
+            /** @description 0.15.970. Required-if rule {field, op, value}: the column is required while it holds. Absent = not conditional. */
+            required_if?: {
+                field?: string;
+                /** @enum {string} */
+                op?: "eq" | "ne" | "in" | "filled" | "empty";
+                value?: unknown;
+            };
+            /** @description 0.15.970. Default-from rule: a new record takes the value of the column `field` when this one is empty. Absent = none. */
+            default_from?: {
+                field?: string;
             };
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
@@ -44503,6 +44538,56 @@ export interface operations {
                         code: string;
                         version: number;
                         default_value?: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setRegisterFieldLogic: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    required_if: {
+                        field?: string;
+                        /** @enum {string} */
+                        op?: "eq" | "ne" | "in" | "filled" | "empty";
+                        value?: unknown;
+                    } | null;
+                    default_from: {
+                        field?: string;
+                    } | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        required_if?: unknown;
+                        default_from?: unknown;
                     };
                 };
             };

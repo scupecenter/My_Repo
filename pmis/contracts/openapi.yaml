@@ -33,6 +33,7 @@ info:
     ## Versions
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.864 (2026-11-29): show-if rule per register column, N-084 (migration 0864). Additive. `PUT /registers/{key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears); `RegisterColumn.show_if` and `RegisterField.show_if`. The register form hides the column while the rule is false; the server does not refuse a value for a hidden column. The form also gets a step-by-step mode and a formatting bar on long text (screen only, no API).
+    - 0.15.970 (2026-11-29): required-if and default-from rules per register column, N-084 part 2 (migration 0970). Additive. `PUT /registers/{key}/fields/{code}/logic` (`setRegisterFieldLogic`, System Admin or delegate of `fields.edit`, reason, optional If-Match; each rule null clears); `RegisterColumn` and `RegisterField` carry `required_if` and `default_from`. The database enforces required-if on every save and template upload (422 `required_if`) and fills default-from when a record is created.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
@@ -15037,6 +15038,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/logic:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldLogic
+      summary: Set or clear the required-if and default-from rules of a register column
+      description: |
+        0.15.970 (N-084 part 2). System Admin or a delegate of `fields.edit` (403 otherwise). `required_if` is `{field, op, value}` (same shape as show-if): the column is required while the rule holds (422 `required_if` on save or upload), unless its own show-if rule hides it. `default_from` is `{field}`: a new record takes the value of that column when this one is empty. `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column takes its default from this one). Each rule null clears it. If-Match (the column version) is optional. Audited (`register_field_logic`).
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [required_if, default_from, reason]
+              properties:
+                required_if: { type: [object, 'null'], properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
+                default_from: { type: [object, 'null'], properties: { field: { type: string } } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  required_if: {}
+                  default_from: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields/{code}/show-if:
     put:
       tags: [registers]
@@ -28739,6 +28780,8 @@ components:
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         show_if: { type: [object, 'null'], description: '0.15.864. Show-if rule of the column (null or absent = always shown).' }
+        required_if: { type: [object, 'null'], description: '0.15.970. Required-if rule of the column (null or absent = not conditional).' }
+        default_from: { type: [object, 'null'], description: '0.15.970. Default-from rule of the column: {field} (null or absent = none).' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
@@ -28883,6 +28926,8 @@ components:
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         show_if: { type: object, description: '0.15.864. Show-if rule: the column shows only while the column `field` matches (`op` eq, ne, in, filled, empty; `value`). Absent = always shown.', properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
+        required_if: { type: object, description: '0.15.970. Required-if rule {field, op, value}: the column is required while it holds. Absent = not conditional.', properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
+        default_from: { type: object, description: '0.15.970. Default-from rule: a new record takes the value of the column `field` when this one is empty. Absent = none.', properties: { field: { type: string } } }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }

@@ -281,6 +281,31 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/logic`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const st = state(String(params.key));
+    const c = st?.fields.find((f) => f.code === params.code);
+    if (!st || !c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { required_if?: { field?: string; op?: string } | null; default_from?: { field?: string } | null; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const req = b.required_if ?? null, def = b.default_from ?? null;
+    const known = (f?: string) => !!f && f !== params.code && st.fields.some((x) => x.code === f && x.is_active);
+    if (req) {
+      if (!known(req.field)) return invalid("/required_if/field", "unknown_column");
+      if (!["eq", "ne", "in", "filled", "empty"].includes(String(req.op))) return invalid("/required_if/op", "invalid");
+    }
+    if (def) {
+      if (!known(def.field)) return invalid("/default_from/field", "unknown_column");
+      if ((st.fields.find((x) => x.code === def.field) as { default_from?: { field?: string } | null } | undefined)?.default_from?.field === params.code) return invalid("/default_from/field", "loop");
+    }
+    Object.assign(c, { required_if: req, default_from: def });
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) Object.assign(rf, { required_if: req ?? undefined, default_from: def ?? undefined });
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, required_if: req, default_from: def });
+  }),
   http.put(`${B}/registers/:key/fields/:code/show-if`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;

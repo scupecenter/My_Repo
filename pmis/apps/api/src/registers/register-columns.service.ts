@@ -36,6 +36,7 @@ const fieldBase = {
 const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason }).strict();
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
+const logicBody = z.object({ required_if: z.union([z.object({ field: code, op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']), value: z.union([z.string().max(200), z.array(z.string().max(200)).min(1).max(50)]).optional() }).strict(), z.null()]), default_from: z.union([z.object({ field: code }).strict(), z.null()]), reason }).strict();
 const showIfBody = z.object({ rule: z.union([z.object({ field: code, op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']), value: z.union([z.string().max(200), z.array(z.string().max(200)).min(1).max(50)]).optional() }).strict(), z.null()]), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
@@ -135,6 +136,13 @@ export class RegisterColumnsService {
     const b = parse(defaultBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_default_set(${key}::text, ${field}::text, ${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 0.15.970: the required-if and default-from rules of a column (null clears each); enforced by the database on every save and upload. */
+  async setLogic(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(logicBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_logic_set(${key}::text, ${field}::text, ${JSON.stringify(b.required_if)}::jsonb, ${JSON.stringify(b.default_from)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** 0.15.864: the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
