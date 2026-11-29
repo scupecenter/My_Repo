@@ -22,7 +22,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  writer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: [5], modules: null });
+  writer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
 });
 afterAll(async () => {
