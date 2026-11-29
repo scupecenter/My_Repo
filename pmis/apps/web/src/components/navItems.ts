@@ -59,7 +59,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'audit', to: '/audit', icon: 'audit', group: 'logs' },
   { key: 'logs.field_changes', to: '/admin/logs/field-changes', icon: 'fieldChanges', group: 'logs' },
   { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'logs' },
-  { key: 'logs.system', to: '/admin/logs/system', icon: 'systemLog', group: 'logs' },
+  { key: 'logs.system', to: '/admin/logs/system', icon: 'systemLog', group: 'admin' },
   { key: 'logs.online', to: '/admin/logs/online', icon: 'sessions', group: 'admin' },
   { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'admin' },
   { key: 'logs.job_runs', to: '/admin/logs/job-runs', icon: 'jobRuns', group: 'admin' },

@@ -38,7 +38,7 @@ const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav
 
 /**
  * Admin is the last heading and holds every admin-only screen: the admin and system screens, the three data screens (Master import, Data reset, Recycle bin)
- * and the admin-only monitoring screens (Online sessions, Security alerts, Job runs, Deployments, Integrity checks, Mail delivery) (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
+ * and the admin-only monitoring screens (Online sessions, Security alerts, Job runs, Deployments, Integrity checks, Mail delivery) and the System Log (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
  */
 
 /**
@@ -56,7 +56,6 @@ const SUBS: Record<string, [string, string[]][]> = {
   logs: [
     ['activity', ['audit', 'logs.field_changes', 'logs.activity_report']],
     ['security', ['admin.security_log']],
-    ['system', ['logs.system']],
   ],
   work: [['team', ['workload', 'status_updates', 'absence']]],
 };
