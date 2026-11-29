@@ -1,12 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import type { TrainingMode } from '@/api/types';
 import { App } from '@/App';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
+
+vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
 
 /** Settings > Data > Training mode (N-095, 0829): a banner only, System Admin only, saved with a reason and a step-up. */
 describe('Training mode', () => {
