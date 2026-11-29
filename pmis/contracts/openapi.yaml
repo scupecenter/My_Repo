@@ -35,6 +35,7 @@ info:
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
@@ -158,6 +159,7 @@ info:
     - 0.15.510 (2026-11-27): the orphans alert of the register links (D60 follow-up; migration 0650, mirror `db/sql/649_link_orphans_alert.sql`). Additive. New alert kind `link_orphans` for the generic alert rules (params `register_key`, `field_code`, `min_rows`; one in-app notification per declared link with at least `min_rows` dangling rows, once per working week) and `GET /settings/alert-rules/link-orphans` (`getLinkOrphans`, System Admin): the dangling counts per link with up to 20 example record ids.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
+    - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
     - 0.15.803 (2026-11-28): dashboard item 9, the activity heat calendar. Additive. `GET /dashboard/activity-calendar` (`getDashboardActivityCalendar`, schema `ActivityCalendar`): deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months, region and permission scoped, every count from a real record. No migration of tables (migration 0803 adds the card `activity_calendar` to the card catalogue, mirror `db/sql/802_dash_activity_calendar.sql`).
     - 0.15.436 (2026-11-28): an old published workflow version can be deleted after a full snapshot is archived (owner request relayed 2026-11-27; migration 0575, mirror `db/sql/574_workflow_version_delete.sql`). Additive. `POST /workflow/versions/{version}/delete` (`deleteWorkflowVersion`): `workflow_versions` administer for all regions (the publish right), a reason, `If-Match`, a password step-up and the typed confirmation `v<version>`; audited as `workflow_version_delete`. Allowed only for a published version that is not the one in force, has started, has no site, no site task and no site migration (409 `invalid_transition` with `reasons`: `current`, `not_started`, `sites`, `site_tasks`, `migrations`). The version and all its milestones, gates, tasks, links, matrix cells, SLA rules, placements, scenario rules, streams and views are written first as one snapshot (`workflow_version_archive`, kept on a data reset); the delete runs in the same transaction. `GET /workflow/version-archive` (`listWorkflowVersionArchive`, `administer`) lists the archived versions (no snapshot body); `POST /workflow/version-archive/{id}/restore` (`restoreWorkflowVersion`, `administer`, reason, step-up) puts one back as it was (published, same version number, same ids) in one transaction and answers 409 `invalid_transition` without changing anything when the version number or an id exists again, it was already restored, or a row it points to is gone. Drafts are still discarded with `/discard`; a published version stays immutable and tasks are still deactivated, not deleted.
     - 0.15.621 (2026-11-28): personal record templates (migration 0741, mirror `db/sql/740_personal_record_templates.sql`). Additive, personal. `GET /record-templates?register_key=` (the caller's own), `POST /record-templates` (save plain field values under a name for one register: text, number, list, yes/no, at most 200 values and 20 KB; 409 `duplicate` for a name in use, 422 `validation_failed`, at most 30 per register), `POST /record-templates/{id}/archive` (hidden, never deleted; another person's id answers 404). A template only fills the form; the normal create still checks every right and value. No grant, role or permission change.
@@ -313,6 +315,7 @@ info:
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.625 (2026-11-28): Companies K3, contacts and documents with expiry (migration 0745, mirror `db/sql/744_company_contacts_documents.sql`). Additive. New tables `company_contacts`, `company_documents` and `company_document_types`, hung on the company (external_parties). `GET/PUT /settings/company-document-types` (the one list of document types: label EN/AR, required for company types, alert lead days, hide not delete; reason, If-Match, audited `company_doc_types_update`). `GET/POST /companies/{id}/contacts` and `PATCH /companies/{id}/contacts/{contact_id}` (name, role, phone, email, one primary; hide not delete; audited `company_contact_save`). `GET/POST /companies/{id}/documents`, `PATCH /companies/{id}/documents/{doc_id}` and `GET /companies/{id}/documents/{doc_id}/file` (type, number, issue and expiry date, notes, one file through the same store, scan and encryption as every document; the download is audited and covered by the uploaded files download lock). `GET /companies/compliance` and `GET /companies/{id}/compliance` give expired, expiring and missing required documents per company (information only). The daily job alerts once per document and stage (due, expired) to the contractor alert roles, like the safety certificate. Needs the Contractors or Procurement view to read, an edit right on either to write. The tables are KEEP in the data reset plan. No grant, role or permission change.
     - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
     - 0.15.408 (2026-11-27): hardening layer 1a, locks for the Warehouse (migration 0565). Additive. `GET /entity-locks` lists the open locks of a kind; `POST` and `DELETE` on `/entity-locks/{kind}/{id}` lock or unlock one Warehouse item or movement (the kinds `daily_plan` and `daily_plan_row` are used from the next migration), and `POST` and `DELETE` on `/entity-locks/columns/{kind}/{field}` lock or unlock a column for every record. Same model as the register locks: the administer right, a reason, step-up and an audit entry; a locked record or column answers 403 `register_locked` from the item and movement writers for everyone except a System Admin. `DELETE /warehouse/items/{id}` no longer deletes: it hides the item (`is_active` false, reason, audit); the response keeps `deleted` and adds `hidden`. No grant, role or permission change.
@@ -9740,6 +9743,265 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/company-document-types:
+    get:
+      tags: [settings]
+      operationId: getCompanyDocumentTypes
+      summary: Document types of the companies (label EN/AR, required for company types, alert lead days)
+      description: 0.15.625 (migration 0745, Companies K3). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole list.
+      responses:
+        '200':
+          description: The types.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocumentTypes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyDocumentTypes
+      summary: Save the document types (reason, If-Match, audited)
+      description: |
+        0.15.625. System Admin, or a delegation of `admin.settings` edit for all regions. A type is added or changed, hidden with `is_active` false, and never deleted (a type missing from the list stays as it is).
+        `required_for` lists company types (`cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, `other`); it is empty until the owner sets it. Audited as `company_doc_types_update`.
+        Field errors: `invalid`, `duplicate`, `out_of_range`, `unknown_type`.
+      x-db-path: admin_save_company_doc_types
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentTypesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocumentTypes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /companies/compliance:
+    get:
+      tags: [registers]
+      operationId: listCompanyCompliance
+      summary: The document status of every active company (the red chip of the company list)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `missing`, `expiring` or `ok`; information only, nothing is blocked.
+      responses:
+        '200':
+          description: One row per active company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyCompliance'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{id}/compliance:
+    get:
+      tags: [registers]
+      operationId: getCompanyCompliance
+      summary: The document status of one company
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyCompliance'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{id}/contacts:
+    get:
+      tags: [registers]
+      operationId: listCompanyContacts
+      summary: The contacts of a company (hidden ones included)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The contacts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyContact'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createCompanyContact
+      summary: Add a contact to a company
+      description: |
+        0.15.625. Needs an edit right on Contractors or Procurement. One contact is primary; setting a new primary clears the old one. Audited as `company_contact_save`.
+        Field errors: `required`, `invalid`, `too_long`, `unknown_key`.
+      x-db-path: company_contact_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyContactInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyContact'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/{id}/contacts/{contact_id}:
+    patch:
+      tags: [registers]
+      operationId: updateCompanyContact
+      summary: Change or hide a contact (If-Match)
+      description: 0.15.625. A contact is hidden with `is_active` false, never deleted. Audited as `company_contact_save` with before and after.
+      x-db-path: company_contact_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: contact_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyContactInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyContact'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/{id}/documents:
+    get:
+      tags: [registers]
+      operationId: listCompanyDocuments
+      summary: The documents and certificates of a company (hidden ones included)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `expiring` (inside the lead days of its type), `valid` or `no_expiry`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyDocument'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createCompanyDocument
+      summary: Add a document or certificate (multipart, the file is optional)
+      description: |
+        0.15.625. Needs an edit right on Contractors or Procurement. The file goes through the same type check, size cap (25 MB), virus scan and encryption as every document.
+        A renewed certificate is a new row; the older one stays as history. Audited as `company_document_save`. Field errors: `unknown_type`, `before_issue`, `invalid`, `too_long`, `unknown_key`; file errors `file_rejected`, `file_too_large`.
+      x-db-path: company_document_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {description: The file is too large.}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/{id}/documents/{doc_id}:
+    patch:
+      tags: [registers]
+      operationId: updateCompanyDocument
+      summary: Change or hide a document (If-Match; a new file replaces the file of this row)
+      description: 0.15.625. A document is hidden with `is_active` false, never deleted. Audited as `company_document_save` with before and after.
+      x-db-path: company_document_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /companies/{id}/documents/{doc_id}/file:
+    get:
+      tags: [registers]
+      operationId: downloadCompanyDocumentFile
+      summary: Download the file of a company document (audited, covered by the uploaded files download lock)
+      description: |
+        0.15.625. Needs the Contractors or Procurement view. `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`. The audit row `company_document_download` is written first.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /reports/team-scope-mismatch:
     get:
       tags: [registers]
@@ -19880,6 +20142,23 @@ paths:
               schema: {$ref: '#/components/schemas/ActivityCalendar'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/sparklines:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSparklines
+      summary: The last 12 weekly points of progress, whole project and per region (0.15.804)
+      description: |
+        Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+        limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+        snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+      responses:
+        '200':
+          description: The sparkline series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sparklines'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -26542,6 +26821,110 @@ components:
         cw_delivery_scopes: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle).' }
         internal_team_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House).' }
         closed_order_statuses: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q145: the order statuses that end an order (default Closed, Cancelled, Completed).' }
+    CompanyDocumentType:
+      type: object
+      required: [code, label_en, label_ar, required_for, lead_days, has_expiry, is_active]
+      properties:
+        code: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        label_en: {type: string}
+        label_ar: {type: [string, 'null']}
+        required_for: {type: array, items: {type: string}}
+        lead_days: {type: integer, minimum: 0, maximum: 365}
+        has_expiry: {type: boolean}
+        is_active: {type: boolean}
+    CompanyDocumentTypes:
+      type: object
+      required: [types, party_types, version, can_edit]
+      properties:
+        types: {type: array, items: {$ref: '#/components/schemas/CompanyDocumentType'}}
+        party_types: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    CompanyDocumentTypesInput:
+      type: object
+      required: [types, reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        types:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [code, label_en]
+            properties:
+              code: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+              label_en: {type: string, minLength: 1, maxLength: 80}
+              label_ar: {type: [string, 'null'], maxLength: 80}
+              required_for: {type: array, items: {type: string}}
+              lead_days: {type: integer, minimum: 0, maximum: 365}
+              has_expiry: {type: boolean}
+              is_active: {type: boolean}
+    CompanyCompliance:
+      type: object
+      required: [party_id, status, expired, expiring, missing, valid]
+      properties:
+        party_id: {type: string, format: uuid}
+        status: {type: string, enum: [expired, missing, expiring, ok]}
+        expired: {type: integer}
+        expiring: {type: integer}
+        missing: {type: integer}
+        valid: {type: integer}
+    CompanyContact:
+      type: object
+      required: [id, party_id, name, role, phone, email, is_primary, is_active, version, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        party_id: {type: string, format: uuid}
+        name: {type: string}
+        role: {type: [string, 'null']}
+        phone: {type: [string, 'null']}
+        email: {type: [string, 'null']}
+        is_primary: {type: boolean}
+        is_active: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+    CompanyContactInput:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        role: {type: [string, 'null'], maxLength: 120}
+        phone: {type: [string, 'null'], maxLength: 40}
+        email: {type: [string, 'null'], maxLength: 200}
+        is_primary: {type: boolean}
+        is_active: {type: boolean}
+    CompanyDocument:
+      type: object
+      required: [id, party_id, type_code, title, doc_number, issued_on, expires_on, notes, has_file, original_name, mime_type, size_bytes, status, is_active, version, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        party_id: {type: string, format: uuid}
+        type_code: {type: string}
+        type_label_en: {type: [string, 'null']}
+        type_label_ar: {type: [string, 'null']}
+        title: {type: [string, 'null']}
+        doc_number: {type: [string, 'null']}
+        issued_on: {type: [string, 'null'], format: date}
+        expires_on: {type: [string, 'null'], format: date}
+        notes: {type: [string, 'null']}
+        has_file: {type: boolean}
+        original_name: {type: [string, 'null']}
+        mime_type: {type: [string, 'null']}
+        size_bytes: {type: [integer, 'null']}
+        status: {type: string, enum: [expired, expiring, valid, no_expiry]}
+        is_active: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+    CompanyDocumentInput:
+      type: object
+      properties:
+        type_code: {type: string}
+        title: {type: [string, 'null'], maxLength: 160}
+        doc_number: {type: [string, 'null'], maxLength: 80}
+        issued_on: {type: [string, 'null'], format: date}
+        expires_on: {type: [string, 'null'], format: date}
+        notes: {type: [string, 'null'], maxLength: 2000}
+        is_active: {type: boolean}
+        file: {type: string, format: binary}
     ContractorRules:
       allOf:
       - {$ref: '#/components/schemas/ContractorRulesInput'}
@@ -27060,8 +27443,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, date_approaching] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}.' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, date_approaching, stock_below_reorder] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}.' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -27078,7 +27461,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, date_approaching] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, date_approaching, stock_below_reorder] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -33625,6 +34008,23 @@ components:
         name_ar: {type: [string, 'null']}
         sort_order: {type: integer, description: 'Workflow order (the stage sequence for a milestone).'}
         stream_code: {type: [string, 'null'], description: 'For a milestone: its stream.'}
+    Sparklines:
+      type: object
+      description: '0.15.804: the sparklines of the dashboard (item 10).'
+      required: [points, project, regions]
+      properties:
+        points: {type: integer, description: 'The most weekly points of a series (12).'}
+        project:
+          type: [array, 'null']
+          items: {type: object, required: [date, actual_pct], properties: {date: {type: string, format: date}, actual_pct: {type: number}}}
+        regions:
+          type: array
+          items:
+            type: object
+            required: [region_id, points]
+            properties:
+              region_id: {$ref: '#/components/schemas/RegionId'}
+              points: {type: array, items: {type: object, required: [date, actual_pct], properties: {date: {type: string, format: date}, actual_pct: {type: number}}}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'
