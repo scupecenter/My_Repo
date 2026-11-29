@@ -1318,7 +1318,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
+            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={moveCard} onRefused={(why) => toast(why, "err")} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
