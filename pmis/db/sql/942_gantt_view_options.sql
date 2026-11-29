@@ -1,6 +1,6 @@
 -- 0942_gantt_view_options (work item V-4): the site timeline (Gantt) shows its dependency connectors and its baseline ghost bars as configured in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
---   gantt {deps, ghost} - draw the dependency connectors, draw the ghost bar from the baseline date to the current date (both default on).
+--   gantt {deps, ghost, critical} - draw the dependency connectors, draw the ghost bar from the baseline date to the current date (both default on), mark the critical path of the stage dependency (UX-8, default off).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
 -- Mirror: apps/api/prisma/migrations/0942_gantt_view_options/migration.sql (kept byte-identical).
@@ -11,7 +11,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"gantt": {"deps": true, "ghost": true}, ';
+  seed_add text := '"gantt": {"deps": true, "ghost": true, "critical": false}, ';
   list_marker text := '''panel'', ''data_hub'', ''map''';
   list_add text := '''panel'', ''data_hub'', ''map'', ''gantt''';
   block_marker text := '  s := p_sections -> ''panel'';';
@@ -21,13 +21,16 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/gantt', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('deps', 'ghost') THEN errs := errs || public.reg_err_item('/sections/gantt/' || kk, 'unknown_key', 'Unknown key.'); END IF;
+        IF kk NOT IN ('deps', 'ghost', 'critical') THEN errs := errs || public.reg_err_item('/sections/gantt/' || kk, 'unknown_key', 'Unknown key.'); END IF;
       END LOOP;
       IF s -> 'deps' IS NOT NULL AND jsonb_typeof(s -> 'deps') IS DISTINCT FROM 'boolean' THEN
         errs := errs || public.reg_err_item('/sections/gantt/deps', 'invalid', 'A boolean.');
       END IF;
       IF s -> 'ghost' IS NOT NULL AND jsonb_typeof(s -> 'ghost') IS DISTINCT FROM 'boolean' THEN
         errs := errs || public.reg_err_item('/sections/gantt/ghost', 'invalid', 'A boolean.');
+      END IF;
+      IF s -> 'critical' IS NOT NULL AND jsonb_typeof(s -> 'critical') IS DISTINCT FROM 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/gantt/critical', 'invalid', 'A boolean.');
       END IF;
     END IF;
   END IF;

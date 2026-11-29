@@ -15656,6 +15656,8 @@ export interface components {
             deps?: boolean;
             /** @description Draw the ghost bar from the baseline date to the current date. */
             ghost?: boolean;
+            /** @description Mark the critical path (the chain of dated stages, its length and its longest wait). */
+            critical?: boolean;
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {

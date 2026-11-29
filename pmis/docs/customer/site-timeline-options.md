@@ -6,3 +6,5 @@ On a site page, the timeline shows each stage with its baseline, planned and act
 - **Baseline ghost bar**: a faint bar from the baseline date to the current date. Red tint: later than the baseline. Green tint: earlier. Hover for the number of days.
 
 A System Admin turns each one on or off in Settings > Screens > Interface. The timeline is read only.
+
+- **Critical path** (off unless switched on in Settings): marks the chain of dated stages, shows how many days it spans from the first to the last stage, and which wait between two stages is the longest.

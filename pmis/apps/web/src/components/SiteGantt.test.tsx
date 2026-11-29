@@ -52,3 +52,20 @@ describe('SiteGantt options (V-4)', () => {
     expect(screen.queryByTestId(/^gantt-ghost-/)).toBeNull();
   });
 });
+
+describe('SiteGantt critical path (UX-8)', () => {
+  const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-11')] } as never;
+  it('marks the chain of dated stages, with its length and longest wait, only when the setting is on', () => {
+    const { unmount } = render(<SiteGantt site={site} today="2026-02-25" showCritical />);
+    expect(screen.getByTestId('gantt-critical').getAttribute('data-days')).toBe('29');
+    expect(screen.getByTestId('gantt-critical').getAttribute('data-longest')).toBe('19');
+    expect(screen.getByTestId('gantt-row-B').querySelector('[data-critical="true"]')).toBeTruthy();
+    unmount();
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.queryByTestId('gantt-critical')).toBeNull();
+  });
+  it('shows nothing with a single dated stage', () => {
+    render(<SiteGantt site={{ pipeline: [node('A', undefined, '2026-02-10')] } as never} showCritical />);
+    expect(screen.queryByTestId('gantt-critical')).toBeNull();
+  });
+});

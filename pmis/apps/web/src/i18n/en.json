@@ -8548,7 +8548,9 @@
     "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "ghost_late": "{{days}} day(s) after the baseline",
     "ghost_early": "{{days}} day(s) before the baseline",
-    "dep_conflict": "Dated before the stage it waits for"
+    "dep_conflict": "Dated before the stage it waits for",
+    "critical": "Critical path: {{count}} days from {{from}} to {{to}}. Longest wait: {{days}} days before {{stage}}.",
+    "critical_tip": "On the critical path"
   },
   "siteActivity": {
     "c_entity": "Entity",
@@ -9042,6 +9044,7 @@
     "gantt_note": "How the stage timeline on the site page is drawn. It stays read only: dates change only through the existing actions.",
     "gantt_deps": "Draw the dependency connectors between stages",
     "gantt_ghost": "Draw the baseline ghost bar (baseline date to current date)",
+    "gantt_critical": "Mark the critical path on the site timeline",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

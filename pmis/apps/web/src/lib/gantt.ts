@@ -36,6 +36,17 @@ export function buildGantt(pipeline: Node[] | undefined, todayIso?: string): Gan
   return { rows, min: Math.min(...all), max: Math.max(...all), today, deps };
 }
 
+export interface CriticalPath { codes: string[]; days: number; from: string; to: string; longest: { to: string; days: number } }
+
+/** UX-8: the critical path of the stage dependency (each dated stage waits for the one before it). The path is the whole dated chain; its length is the days from the first stage to the last, and the longest wait is the biggest gap between two neighbours. Null when fewer than two dated stages. */
+export function criticalPath(model: GanttModel): CriticalPath | null {
+  const d = model.deps;
+  if (!d.length) return null;
+  let longest = { to: d[0]!.to, days: Math.max(0, d[0]!.toDay - d[0]!.fromDay) };
+  for (const x of d) if (x.toDay - x.fromDay > longest.days) longest = { to: x.to, days: x.toDay - x.fromDay };
+  return { codes: [d[0]!.from, ...d.map((x) => x.to)], days: Math.max(0, d[d.length - 1]!.toDay - d[0]!.fromDay), from: d[0]!.from, to: d[d.length - 1]!.to, longest };
+}
+
 /** Position 0..100 of a day on the model's span. */
 export function pos(model: GanttModel, d: number): number {
   const span = Math.max(model.max - model.min, 1);

@@ -10,6 +10,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     await expect(page.getByTestId('ui-gantt')).toBeVisible();
     await expect(page.getByTestId('ui-gantt-deps')).toBeVisible();
     await expect(page.getByTestId('ui-gantt-ghost')).toBeVisible();
+    await expect(page.getByTestId('ui-gantt-critical')).toBeVisible();
     await page.getByTestId('ui-gantt').screenshot({ path: `test-results/gantt-options-${c.locale}.png` });
   });
 }
