@@ -1,6 +1,6 @@
 # Spec: the CW warehouse forms (DN, RN, PAC, FAC, snag list)
 
-Status: built in this PR (contract 0.15.583, migration 0712). The second part after "generate from the record". The contract already describes them (`/generated-forms`, `/form-templates`, `FormKind` dn, rn, pac, fac, snag_list; contract 0.15.70 says they "are not served yet").
+Status: built in this PR (contract 0.15.712, migration 0712). The second part after "generate from the record". The contract already describes them (`/generated-forms`, `/form-templates`, `FormKind` dn, rn, pac, fac, snag_list; contract 0.15.70 says they "are not served yet").
 
 ## Recommendation: serve them through the Library, not a second stack
 The Library already has what `/generated-forms` was specified to have: versioned HTML templates (Settings > Documents > Form templates, approve and retire with step-up), numbering from `doc_sequences`, the kept copy, print and download, void with step-up, audit, the Archive. Building a parallel `/generated-forms` PDF stack would duplicate all of it. So: the five CW forms are Library form templates plus a `lines` section in the form context. The `/generated-forms` paths stay in the contract as "superseded by Library forms" (a contract note, no removal) unless the owner prefers the separate PDF route.

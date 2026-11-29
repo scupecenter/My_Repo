@@ -8,7 +8,7 @@ import { startApp, superDbDocs } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
- * The CW warehouse forms through the Library (spec docs/plans/spec-cw-warehouse-forms.md, migration 0712, contract 0.15.583): the CW sections of the
+ * The CW warehouse forms through the Library (spec docs/plans/spec-cw-warehouse-forms.md, migration 0712, contract 0.15.712): the CW sections of the
  * form context (contractor, warehouse, movement lines, snags, BoQ, PAC reference, signatories), the guards of lib_check_generate (DN/RN need a
  * movement with printable lines, PAC is refused while a CW snag is open, FAC needs an issued PAC and waits for its DLP expiry unless a System Admin
  * overrides), the {REGION} numbering with the site's region code, the movement link, the audit extras and the seeds (E3_CWRN_GEN, the settings).
