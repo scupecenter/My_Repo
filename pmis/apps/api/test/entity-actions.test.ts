@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { actor, makeSite, makeTask } from './wf-helpers';
 
 /**
- * FR-6b..d (0.15.926, no migration): follow, labels and activity by kind and id. Each must give what the owning reader gives, to the same people only, and
+ * FR-6b..d (0.15.927, no migration): follow, labels and activity by kind and id. Each must give what the owning reader gives, to the same people only, and
  * follow the Settings switch of the feature. Region 9, shared with nobody else.
  */
 const REGION = 9;

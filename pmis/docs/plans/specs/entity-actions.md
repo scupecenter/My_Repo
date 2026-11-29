@@ -1,4 +1,4 @@
-# Follow, labels and activity by kind (FR-6b..d, contract 0.15.926)
+# Follow, labels and activity by kind (FR-6b..d, contract 0.15.927)
 
 No migration, no new table, no rule of its own. Same pattern as FR-6a (comments).
 

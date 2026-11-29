@@ -3,7 +3,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { EntityActionsService } from "./entity-actions.service";
 
-/** 0.15.926 (FR-6b..d): follow, labels and activity of any record whose kind has the feature. */
+/** 0.15.927 (FR-6b..d): follow, labels and activity of any record whose kind has the feature. */
 @Controller()
 export class EntityActionsController {
   constructor(private readonly svc: EntityActionsService) {}

@@ -9,7 +9,7 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 
 /**
- * FR-6b..d (no migration, contract 0.15.926): follows, labels and activity of any record by kind and id, in the same shape as the comment reader of FR-6a.
+ * FR-6b..d (no migration, contract 0.15.927): follows, labels and activity of any record by kind and id, in the same shape as the comment reader of FR-6a.
  * It adds no rule of its own. Every call finds the record and hands the work to the service that already owns that kind (FollowService, LabelsService,
  * WorkflowService.history, RegistersService.history), so the visibility, region and module checks, the paging and the DTOs are those of the existing
  * endpoints. A kind without the active feature in entity_features answers 404, so hiding the feature in Settings hides it here too. Stopping a follow is
