@@ -55,7 +55,7 @@ const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
-const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none' };
+const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
 describe('Settings > Screens > Interface (ui.features)', () => {

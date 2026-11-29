@@ -1,6 +1,6 @@
 -- 0945_inbox_triage_options (work item UX-2): the Inbox triage (Done, Later, grouping, keys) is set in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
---   triage {keys, later, group} - the Inbox keys on or off, what Later snoozes to (tomorrow, next_sunday, in_a_week) and the default grouping (none, record, kind); defaults true, tomorrow, none.
+--   triage {keys, later, group, bulk_confirm} - the Inbox keys on or off, what Later snoozes to (tomorrow, next_sunday, in_a_week) and the default grouping (none, record, kind); defaults true, tomorrow, none, 20 (a bulk action on more items than bulk_confirm asks for a confirmation first).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
 -- Mirror: apps/api/prisma/migrations/0945_inbox_triage_options/migration.sql (kept byte-identical).
@@ -11,7 +11,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"triage": {"keys": true, "later": "tomorrow", "group": "none"}, ';
+  seed_add text := '"triage": {"keys": true, "later": "tomorrow", "group": "none", "bulk_confirm": 20}, ';
   list_marker text := '''panel'', ''data_hub'', ''map''';
   list_add text := '''panel'', ''data_hub'', ''map'', ''triage''';
   block_marker text := '  s := p_sections -> ''panel'';';
@@ -21,13 +21,16 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/triage', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('keys', 'later', 'group') THEN errs := errs || public.reg_err_item('/sections/triage/' || kk, 'unknown_key', 'Unknown key.'); END IF;
+        IF kk NOT IN ('keys', 'later', 'group', 'bulk_confirm') THEN errs := errs || public.reg_err_item('/sections/triage/' || kk, 'unknown_key', 'Unknown key.'); END IF;
       END LOOP;
       IF s -> 'keys' IS NOT NULL AND jsonb_typeof(s -> 'keys') IS DISTINCT FROM 'boolean' THEN
         errs := errs || public.reg_err_item('/sections/triage/keys', 'invalid', 'A boolean.');
       END IF;
       IF s -> 'later' IS NOT NULL AND (jsonb_typeof(s -> 'later') IS DISTINCT FROM 'string' OR (s ->> 'later') NOT IN ('tomorrow', 'next_sunday', 'in_a_week')) THEN
         errs := errs || public.reg_err_item('/sections/triage/later', 'invalid', 'tomorrow, next_sunday or in_a_week.');
+      END IF;
+      IF s -> 'bulk_confirm' IS NOT NULL AND (jsonb_typeof(s -> 'bulk_confirm') IS DISTINCT FROM 'number' OR CASE WHEN (s ->> 'bulk_confirm') ~ '^[0-9]{1,3}$' THEN (s ->> 'bulk_confirm')::int NOT BETWEEN 2 AND 500 ELSE true END) THEN
+        errs := errs || public.reg_err_item('/sections/triage/bulk_confirm', 'out_of_range', 'A whole number from 2 to 500.');
       END IF;
       IF s -> 'group' IS NOT NULL AND (jsonb_typeof(s -> 'group') IS DISTINCT FROM 'string' OR (s ->> 'group') NOT IN ('none', 'record', 'kind')) THEN
         errs := errs || public.reg_err_item('/sections/triage/group', 'invalid', 'none, record or kind.');

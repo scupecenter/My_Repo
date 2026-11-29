@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useBulkConfirm } from '@/components/BulkConfirm';
 import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
@@ -76,7 +77,9 @@ export function Approvals() {
 
   const picked = items.filter((i) => checked.has(i.task.id));
   const kindOfPicked = picked.length && picked.every((i) => i.level_kind === picked[0].level_kind) ? picked[0].level_kind : null;
-  const runBulk = (action: 'pass' | 'approve') =>
+  const confirmBulk = useBulkConfirm();
+  const runBulk = (action: 'pass' | 'approve') => confirmBulk.guard(picked.length, () => doBulk(action), t(action === 'pass' ? 'approvals.pass' : 'approvals.approve'));
+  const doBulk = (action: 'pass' | 'approve') =>
     bulk.mutate({ action, items: picked }, {
       onSuccess: (r) => {
         setChecked(new Set());
@@ -128,6 +131,7 @@ export function Approvals() {
             </label>
           </div>
           </div>
+          {confirmBulk.dialog}
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
               <span className="flex-1 text-sm font-semibold">{t('approvals.selected', { count: picked.length })}</span>
