@@ -13,6 +13,8 @@ export interface SessionRow {
   twoFactor: boolean;
   /** The database clock at the moment the session was read; every age check uses it. */
   dbNow: Date;
+  /** 0911 (S-9): the idle limit of this session's account in minutes (session.admin_idle_minutes for a System Admin, else session.idle_hours). */
+  idleMinutes: number;
 }
 
 export interface UserRow {
