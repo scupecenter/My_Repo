@@ -9609,6 +9609,21 @@
     "o_running": "Running",
     "o_skipped": "Skipped"
   },
+  "findReplace": {
+    "button": "Find and replace",
+    "title": "Find and replace in {{count}} selected records",
+    "field": "Field",
+    "find": "Find",
+    "replace_with": "Replace with",
+    "match_case": "Match case",
+    "whole_value": "Whole value only",
+    "summary": "{{changes}} will change. {{skipped}} cannot be edited and are left alone.",
+    "apply": "Replace in {{count}} records",
+    "more": "and {{count}} more",
+    "result": "Replaced in {{done}} records, {{refused}} refused.",
+    "undo": "Undo",
+    "undone": "Restored {{done}} records, {{left}} changed since and left as they are."
+  },
   "configChanges": {
     "title": "Configuration changes",
     "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
