@@ -62,6 +62,7 @@ The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - **Web**: React + TypeScript + Vite + Tailwind, generated API types, MSW-mocked e2e tests.
 - **Files**: pluggable storage (local or S3-compatible) with per-file encryption keys and virus scanning on upload.
 - **Design system**: shared tokens (`pmis/design/tokens.*`) synced into the web app.
+- **Whiteboards**: a canvas of sticky notes with mind-map branches for rollout planning sessions; drag or use the arrow keys, colour, hide (never delete), internal only. Menu Library > Whiteboards; switch and note limit in Settings > Screens > Whiteboard (EN/AR). Plan `pmis/docs/plans/2026-11-29-whiteboards.md`.
 
 Design principles: contract-first, database-enforced authorization, immutable history, configuration over code, and no deletions (records are withdrawn, never erased).
 
