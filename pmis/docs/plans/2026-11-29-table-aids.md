@@ -17,3 +17,6 @@ StandardTable: a "Group by" choice over any column (saved per screen on the devi
 
 ## TA-3 summary row
 StandardTable: a summary row under the table with one chosen aggregate (sum, average, min, max, count) per column that declares `num`, saved per screen on the device. Applies to every StandardTable column that declares `num` (JobRuns rows so far). Columns without numbers have none (reason: nothing to aggregate).
+
+## DS-3 tables as cards on a phone
+StandardTable under 640px: a card list (title, status, two key lines) chosen by `card` roles on the columns; a button shows the full scrolling table. Applies to every StandardTable (JobRuns, Deployments so far). Not applicable: register grids on TableKit (their own phone layout, a follow-up). The organisation-wide choice of key columns in Settings needs a new setting (endpoint + migration, range 1020-1039): not built here, to confirm with Main. Reduced to a code default per column for now.

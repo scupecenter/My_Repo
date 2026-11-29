@@ -14,9 +14,9 @@ export function JobRuns() {
   const q = useJobRuns();
   const cols: StdCol<JobRun>[] = [
     { id: 'name', label: t('logs.j_name'), w: 200, pinned: true, cell: (j) => <span className="mono text-xs" dir="ltr">{j.name}</span>, text: (j) => j.name },
-    { id: 'started', label: t('logs.j_started'), w: 170, cell: (j) => <span className="mono text-xs" dir="ltr">{stamp(j.started_at)}</span>, text: (j) => stamp(j.started_at) },
-    { id: 'duration', label: t('logs.j_duration'), w: 100, cell: (j) => <span className="mono text-xs">{secs(j.started_at, j.finished_at)}</span>, text: (j) => secs(j.started_at, j.finished_at) },
-    { id: 'outcome', label: t('logs.j_outcome'), w: 110, cell: (j) => <span className={`chip ${TONE[j.outcome]}`} data-testid={`job-outcome-${j.id}`}>{t(`logs.j_${j.outcome}`)}</span>, text: (j) => t(`logs.j_${j.outcome}`) },
+    { id: 'started', label: t('logs.j_started'), w: 170, card: 'line', cell: (j) => <span className="mono text-xs" dir="ltr">{stamp(j.started_at)}</span>, text: (j) => stamp(j.started_at) },
+    { id: 'duration', label: t('logs.j_duration'), w: 100, card: 'line', cell: (j) => <span className="mono text-xs">{secs(j.started_at, j.finished_at)}</span>, text: (j) => secs(j.started_at, j.finished_at) },
+    { id: 'outcome', label: t('logs.j_outcome'), w: 110, card: 'status', cell: (j) => <span className={`chip ${TONE[j.outcome]}`} data-testid={`job-outcome-${j.id}`}>{t(`logs.j_${j.outcome}`)}</span>, text: (j) => t(`logs.j_${j.outcome}`) },
     { id: 'rows', label: t('logs.j_rows'), w: 80, cell: (j) => <span className="mono text-xs">{j.rows ?? '—'}</span>, text: (j) => String(j.rows ?? ''), num: (j) => j.rows },
     { id: 'error', label: t('logs.j_error'), w: 320, cell: (j) => <span className="text-lateInk" dir="auto">{j.error ?? ''}</span>, text: (j) => j.error ?? '' },
   ];
