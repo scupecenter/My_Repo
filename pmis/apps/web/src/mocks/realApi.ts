@@ -964,6 +964,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/library'],
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],
+  ['post', '/reports/:key/xlsx'],
+  ['post', '/reports/:key/docx'],
+  ['post', '/reports/:key/png'],
   // Contract 0.15.8401: send by email and the delivery log.
   ['post', '/reports/:key/send'],
   ['get', '/reports/deliveries'],

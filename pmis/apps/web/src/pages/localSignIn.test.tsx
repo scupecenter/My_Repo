@@ -419,7 +419,7 @@ describe('hybrid mode list', () => {
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',  'GET /me/menu-counts','GET /me/day', 'GET /me/tasks.ics',
       'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
       // contract 0.15.598: Report Center library, run and PDF
-      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf',
+      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf', 'POST /reports/:key/xlsx', 'POST /reports/:key/docx', 'POST /reports/:key/png',
       // contract 0.15.8401 (migration 8401): Report Center send by email and the delivery log
       'POST /reports/:key/send', 'GET /reports/deliveries', 'GET /reports/deliveries/:id/snapshot',
       // contract 0.15.8402 (migration 8402): Report Center schedules
