@@ -3,7 +3,7 @@
 --   The position of the device is read only when the person presses "Nearest first"; it is never stored or sent. A stored section without the keys stays valid and
 --   takes the defaults. No table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently
 --   (never rebuilt from an old base), so every section added by other migrations stays.
--- Mirror: db/sql/845_field_nearest_sites.sql (kept byte-identical).
+-- Mirror: db/sql/846_field_nearest_sites.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
