@@ -21,6 +21,7 @@ import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
+import { RegistersOpenSettings } from "./RegistersOpenSettings";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
 
@@ -158,6 +159,7 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <RegistersOpenSettings />
       <ProgressRag />
       <ForecastMethod />
       <ForecastWindow />

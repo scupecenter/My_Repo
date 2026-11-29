@@ -25,6 +25,9 @@ describe('Dashboard ops: invoices, pending warehouse movements and stale open ri
     expect(screen.getByTestId('dash-stale-aging')).toHaveTextContent('91');
     expect(await screen.findByTestId('dash-registers-total')).toHaveTextContent('9');
     expect(screen.getByTestId('dash-registers-row-deliverables')).toHaveTextContent('oldest 21 d');
+    expect(screen.getByTestId('dash-registers-overdue')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-registers-idle')).toHaveTextContent('4');
+    expect(screen.getByTestId('dash-registers-row-meetings')).toHaveTextContent('no due date field');
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {

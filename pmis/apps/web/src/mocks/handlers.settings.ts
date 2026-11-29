@@ -493,6 +493,19 @@ const dashView = () => ({ ...dashState, catalogue: DASH_CATALOGUE });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
 const snapView = () => ({ ...snapState });
+const RO_REGISTERS = [
+  { register_key: 'deliverables', name_en: 'Deliverables', name_ar: 'المخرجات', date_fields: [{ code: 'due_date', label_en: 'Due date', label_ar: 'تاريخ الاستحقاق' }, { code: 'submitted_on', label_en: 'Submitted on', label_ar: 'تاريخ التسليم' }] },
+  { register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', date_fields: [{ code: 'meeting_date', label_en: 'Meeting date', label_ar: 'تاريخ الاجتماع' }] },
+];
+let roState = { version: 0, idle_days: 30, due_fields: {} as Record<string, string | null>, updated_at: null as string | null, updated_by: null as null };
+const roView = () => ({
+  version: roState.version, idle_days: roState.idle_days, due_fields: roState.due_fields, updated_at: roState.updated_at, updated_by: roState.updated_by,
+  registers: RO_REGISTERS.map((r) => {
+    const set = Object.prototype.hasOwnProperty.call(roState.due_fields, r.register_key);
+    const eff = set ? roState.due_fields[r.register_key] : r.date_fields.find((f) => f.code === 'due_date')?.code ?? null;
+    return { register_key: r.register_key, name_en: r.name_en, name_ar: r.name_ar, due_field: eff, due_source: eff === null ? null : set ? 'setting' : 'default', date_fields: r.date_fields };
+  }),
+});
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 const RAG_CAT = [
   { code: 'spi', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, default_green: 0.95, default_amber: 0.85 },
@@ -651,6 +664,24 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     snapState = { ...snapState, version: snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() };
     return HttpResponse.json(snapView(), tag(snapState.version));
+  }),
+  // ------------------------------------------------------------------ the rules of the card "Open work in every register" (contract 0.15.891, L4)
+  http.get(`${B}/settings/dashboard/registers-open`, () => { const g = guard(); if (g) return g; return HttpResponse.json(roView(), tag(roState.version)); }),
+  http.put(`${B}/settings/dashboard/registers-open`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, roState.version); if (p) return p;
+    const b = (await request.json()) as { idle_days?: number; due_fields?: Record<string, string | null>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!Number.isInteger(b.idle_days) || b.idle_days! < 1 || b.idle_days! > 365) errs.push({ path: '/idle_days', code: 'invalid' });
+    for (const [k, c] of Object.entries(b.due_fields ?? {})) {
+      const r = RO_REGISTERS.find((x) => x.register_key === k);
+      if (!r || (c !== null && !r.date_fields.some((f) => f.code === c))) errs.push({ path: `/due_fields/${k}`, code: 'invalid' });
+    }
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    roState = { ...roState, version: roState.version + 1, idle_days: b.idle_days!, due_fields: b.due_fields ?? {}, updated_at: new Date().toISOString() };
+    return HttpResponse.json(roView(), tag(roState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default

@@ -106,6 +106,8 @@ import { IssuesTrendController } from './dashboard/issues-trend.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
 import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
+import { RegistersOpenController } from './dashboard/registers-open.controller';
+import { RegistersOpenService } from './dashboard/registers-open.service';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
@@ -302,6 +304,7 @@ TrainingModeController, DashboardController, DashboardSettingsController, Dashbo
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
+      RegistersOpenController, // 0.15.891 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
@@ -350,6 +353,7 @@ TrainingModeService, DashboardService, DashboardActivityService, DashboardSparkl
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
+      RegistersOpenService, // 0.15.891 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)

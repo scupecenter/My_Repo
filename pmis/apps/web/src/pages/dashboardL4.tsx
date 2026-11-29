@@ -178,9 +178,17 @@ export function OpsRegistersCard({ ops }: { ops: Ops }) {
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.reg_hint")}</p>
-          <p className="mb-3 text-sm" data-testid="dash-registers-total">
-            {t("dash.ops.reg_total")} <b className="ms-1 tnum">{c.total ?? 0}</b>
-          </p>
+          <div className="mb-3 flex flex-wrap gap-2 text-sm">
+            <span className="chip border border-line" data-testid="dash-registers-total">
+              {t("dash.ops.reg_total")} <b className="ms-1 tnum">{c.total ?? 0}</b>
+            </span>
+            <span className="chip border border-line" data-testid="dash-registers-overdue">
+              {t("dash.ops.reg_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.overdue ?? 0}</b>
+            </span>
+            <span className="chip border border-line" data-testid="dash-registers-idle">
+              {t("dash.ops.reg_idle", { days: c.idle_days })} <b className={`ms-1 tnum ${(c.idle ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.idle ?? 0}</b>
+            </span>
+          </div>
           {(c.registers ?? []).length === 0 ? (
             <p className="text-mute" data-testid="dash-registers-none">
               {t("dash.ops.reg_none")}
@@ -196,6 +204,8 @@ export function OpsRegistersCard({ ops }: { ops: Ops }) {
                   <span className="text-mute">
                     {t("dash.ops.reg_entry")} {r.entry} · {t("dash.ops.reg_review")} {r.in_review} · {t("dash.ops.reg_approval")} {r.in_approval}
                     {r.oldest_days !== null && ` · ${t("dash.ops.reg_oldest", { days: r.oldest_days })}`}
+                    {` · ${t("dash.ops.reg_overdue")} ${r.overdue === null ? t("dash.ops.reg_no_due") : r.overdue}`}
+                    {` · ${t("dash.ops.reg_idle", { days: c.idle_days })} ${r.idle}`}
                   </span>
                 </li>
               ))}
