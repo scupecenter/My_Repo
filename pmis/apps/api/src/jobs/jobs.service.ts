@@ -31,7 +31,7 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   myAlertRules?: number;
-  /** 0830: the personal alert rules of the people, in-app notifications about their own records only; deduped per rule, day and record. A failure is logged and leaves the other steps alone. */
+  /** 0838: the personal alert rules of the people, in-app notifications about their own records only; deduped per rule, day and record. A failure is logged and leaves the other steps alone. */
   private async myAlertRules(): Promise<number> {
     const n = await this.runs.run('my_alert_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT my_alert_rules_run() AS n`)[0]?.n ?? 0));
     if (n === null) {

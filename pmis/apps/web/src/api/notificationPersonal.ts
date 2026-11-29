@@ -50,7 +50,7 @@ export const useSetNotificationPersonalSettings = () => {
   });
 };
 
-/** Contract 0.15.737: personal alert rules (own rules only). */
+/** Contract 0.15.838: personal alert rules (own rules only). */
 export interface MyAlertRule { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string }
 export interface MyAlertRules { allowed: boolean; max_rules: number; items: MyAlertRule[] }
 export interface MyAlertRuleInput { label?: string | null; register_key?: string | null; states: string[]; days: number; enabled?: boolean }

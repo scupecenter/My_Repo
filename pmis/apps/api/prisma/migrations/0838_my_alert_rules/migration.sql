@@ -1,5 +1,5 @@
--- 0830_my_alert_rules (contract 0.15.737): personal alert rules, a rule builder per user (N-091). Notifications only, additive.
--- Mirror: db/sql/829_my_alert_rules.sql (kept identical to prisma/migrations/0830_my_alert_rules/migration.sql).
+-- 0838_my_alert_rules (contract 0.15.838): personal alert rules, a rule builder per user (N-091). Notifications only, additive.
+-- Mirror: db/sql/837_my_alert_rules.sql (kept identical to prisma/migrations/0838_my_alert_rules/migration.sql).
 --
 --   user_alert_rules       one row per personal rule: the owner, an optional register, the states to watch (entry, in_review, in_approval), a number of idle
 --                          days (1 to 365), an optional label, on or off. A rule is never deleted: it is switched off (hide, never delete). At most 25 per person.

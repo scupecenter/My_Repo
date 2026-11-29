@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
-/** Migration 0830 (contract 0.15.737): personal alert rules. Own rules only, validated, switched off and never deleted, the daily run, the personal switch. */
+/** Migration 0838 (contract 0.15.838): personal alert rules. Own rules only, validated, switched off and never deleted, the daily run, the personal switch. */
 let app: NestExpressApplication;
 let db: PgClient;
 let a: Actor;

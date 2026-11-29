@@ -97,13 +97,13 @@ export interface paths {
         };
         /**
          * The caller's own personal alert rules
-         * @description 0.15.737. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+         * @description 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
          */
         get: operations["listMyAlertRules"];
         put?: never;
         /**
          * Create a personal alert rule
-         * @description 0.15.737. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+         * @description 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
          */
         post: operations["createMyAlertRule"];
         delete?: never;
@@ -122,7 +122,7 @@ export interface paths {
         get?: never;
         /**
          * Change or switch off one of the caller's own alert rules
-         * @description 0.15.737. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+         * @description 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
          */
         put: operations["saveMyAlertRule"];
         post?: never;
@@ -13582,7 +13582,7 @@ export interface components {
             allow_dnd: boolean;
             dedupe_minutes: number;
             decision_retention_days: number;
-            /** @description Most personal alert rules per person (0.15.737, default 25). */
+            /** @description Most personal alert rules per person (0.15.838, default 25). */
             max_alert_rules?: number;
             version: number;
         };
@@ -25926,7 +25926,7 @@ export interface operations {
                     allow_dnd?: boolean;
                     dedupe_minutes?: number;
                     decision_retention_days?: number;
-                    /** @description Most personal alert rules per person (0.15.737, default 25). */
+                    /** @description Most personal alert rules per person (0.15.838, default 25). */
                     max_alert_rules?: number;
                     reason: string;
                 };

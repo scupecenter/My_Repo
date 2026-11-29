@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 const STATES = ['entry', 'in_review', 'in_approval'] as const;
 
 /**
- * Profile > Notifications > My rules (N-091, contract 0.15.737): a person builds their own idle-record rules. A rule watches the records I created or that
+ * Profile > Notifications > My rules (N-091, contract 0.15.838): a person builds their own idle-record rules. A rule watches the records I created or that
  * are pinned to me, in the states I choose, idle for at least N days, optionally in one register; the daily job sends one bell notice per record per day.
  * A rule is switched off, never deleted. The administrator's personal-notification switch turns the builder off.
  */
