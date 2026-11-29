@@ -8,7 +8,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { Switch } from '@/components/ui';
 
 type Pending = { kind: 'set' } | { kind: 'bypass' };
 
@@ -47,11 +46,14 @@ export function NewDeviceCode() {
       </div>
 
       <div className="space-y-2">
-        <Switch label={t('newdevice.enable')} description={t('newdevice.enable_note')} data-testid="newdevice-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="newdevice-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+          <span><span className="font-semibold">{t('newdevice.enable')}</span><span className="block text-xs text-mute">{t('newdevice.enable_note')}</span></span>
+        </label>
         {!cur.mail_ready && <p className="text-sm text-lateInk" data-testid="newdevice-no-mail">{t('newdevice.no_mail')}</p>}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label>{t('newdevice.minutes')}<input type="number" min={5} max={30} className="input ms-2 w-24" data-testid="newdevice-minutes" value={v.minutes} onChange={(e) => setDraft({ ...v, minutes: Number(e.target.value) })} /></label>
-          <Switch label={t('newdevice.include_admins')} data-testid="newdevice-admins" checked={v.admins} onChange={(e) => setDraft({ ...v, admins: e.target.checked })} />
+          <label className="flex items-center gap-2"><input type="checkbox" data-testid="newdevice-admins" checked={v.admins} onChange={(e) => setDraft({ ...v, admins: e.target.checked })} />{t('newdevice.include_admins')}</label>
         </div>
         <p className="text-xs text-mute">{t('newdevice.admins_note')}</p>
         <button className="btn btn-accent" data-testid="newdevice-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('newdevice.save')}</button>

@@ -7,7 +7,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { Switch } from '@/components/ui';
 
 type Draft = { sharing: boolean; exporting: boolean };
 
@@ -41,12 +40,15 @@ export function SecurityLocks() {
       </div>
       <div className="space-y-3">
         {rows.map((r) => (
-          <Switch label={<><span>
+          <label key={r.id} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid={`locks-${r.id}`} checked={r.on} disabled={ro} onChange={(e) => setDraft({ ...v, [r.key]: e.target.checked })} />
+            <span>
               <span className="font-semibold">{t(`seclocks.${r.id}`)}</span>
               {(r.key === 'sharing' ? cur.block_public_sharing : cur.disable_export) && <span className="chip ms-2 bg-state-locked-bg text-state-locked-fg" data-testid={`locks-${r.id}-in-force`}>{t('seclocks.in_force')}</span>}
               <span className="block text-xs text-mute">{t(`seclocks.${r.id}_note`)}</span>
               {r.id === 'export' && <span className="block text-xs text-mute" data-testid="locks-export-ui-note">{t('seclocks.export_ui_note')}</span>}
-            </span></>} data-testid={`locks-${r.id}`} checked={r.on} disabled={ro} onChange={(e) => setDraft({ ...v, [r.key]: e.target.checked })} />
+            </span>
+          </label>
         ))}
       </div>
       <p className="text-xs text-mute" data-testid="locks-updated">
@@ -100,11 +102,14 @@ function DownloadLocksCard() {
       </div>
       <div className="space-y-3">
         {rows.map((r) => (
-          <Switch label={<><span>
+          <label key={r.id} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid={`dllocks-${r.id}`} checked={v[r.key]} disabled={ro} onChange={(e) => setDraft({ ...v, [r.key]: e.target.checked })} />
+            <span>
               <span className="font-semibold">{t(`dllocks.${r.id}`)}</span>
               {base[r.key] && <span className="chip ms-2 bg-state-locked-bg text-state-locked-fg" data-testid={`dllocks-${r.id}-in-force`}>{t('seclocks.in_force')}</span>}
               <span className="block text-xs text-mute">{t(`dllocks.${r.id}_note`)}</span>
-            </span></>} data-testid={`dllocks-${r.id}`} checked={v[r.key]} disabled={ro} onChange={(e) => setDraft({ ...v, [r.key]: e.target.checked })} />
+            </span>
+          </label>
         ))}
       </div>
       <p className="text-xs text-mute" data-testid="dllocks-updated">
