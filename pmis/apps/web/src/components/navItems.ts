@@ -60,13 +60,13 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'logs.field_changes', to: '/admin/logs/field-changes', icon: 'fieldChanges', group: 'logs' },
   { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'logs' },
   { key: 'logs.system', to: '/admin/logs/system', icon: 'systemLog', group: 'logs' },
-  { key: 'logs.online', to: '/admin/logs/online', icon: 'sessions', group: 'logs' },
-  { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'logs' },
-  { key: 'logs.job_runs', to: '/admin/logs/job-runs', icon: 'jobRuns', group: 'logs' },
-  { key: 'logs.deployments', to: '/admin/logs/deployments', icon: 'deployments', group: 'logs' },
+  { key: 'logs.online', to: '/admin/logs/online', icon: 'sessions', group: 'admin' },
+  { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'admin' },
+  { key: 'logs.job_runs', to: '/admin/logs/job-runs', icon: 'jobRuns', group: 'admin' },
+  { key: 'logs.deployments', to: '/admin/logs/deployments', icon: 'deployments', group: 'admin' },
   { key: 'logs.activity_report', to: '/admin/logs/activity-report', icon: 'report', group: 'logs' },
-  { key: 'logs.integrity', to: '/admin/logs/integrity', icon: 'integrity', group: 'logs' },
-  { key: 'logs.mail', to: '/admin/logs/mail', icon: 'mail', group: 'logs' },
+  { key: 'logs.integrity', to: '/admin/logs/integrity', icon: 'integrity', group: 'admin' },
+  { key: 'logs.mail', to: '/admin/logs/mail', icon: 'mail', group: 'admin' },
 ];
 
 /** Entries opened by a grant rather than by the server's module list (security log, online now). */

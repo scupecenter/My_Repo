@@ -21,6 +21,7 @@ const LEGACY_NAMES: Record<string, { en: RegExp; ar: RegExp }> = {
   registers: { en: /^\s*registers\s*&\s*logs\s*$/i, ar: /^\s*السجلات والقيود\s*$/ },
   logs: { en: /^\s*logs\s*&\s*monitoring\s*$/i, ar: /^\s*السجلات والمراقبة\s*$/ },
   work: { en: /^\s*work\s*$/i, ar: /^\s*العمل\s*$/ },
+  admin: { en: /^\s*administration\s*$/i, ar: /^\s*الإدارة\s*$/ },
 };
 export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'logs', 'admin'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring (Ahmed's decision 2026-11-27). */
@@ -36,8 +37,8 @@ export const NAV_SIDE: readonly NavItem[] = NAV.filter((n) => n.key === 'admin.u
 const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav[`group_${g}`] ?? g;
 
 /**
- * Administration is the last heading and holds every admin and system screen, including the three admin-only data screens (Master import, Data reset,
- * Recycle bin) that used to sit under the Data Hub (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
+ * Admin is the last heading and holds every admin-only screen: the admin and system screens, the three data screens (Master import, Data reset, Recycle bin)
+ * and the admin-only monitoring screens (Online sessions, Security alerts, Job runs, Deployments, Integrity checks, Mail delivery) (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
  */
 
 /**
@@ -54,8 +55,8 @@ const SUBS: Record<string, [string, string[]][]> = {
   ],
   logs: [
     ['activity', ['audit', 'logs.field_changes', 'logs.activity_report']],
-    ['security', ['admin.security_log', 'logs.alerts', 'logs.online']],
-    ['system', ['logs.system', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']],
+    ['security', ['admin.security_log']],
+    ['system', ['logs.system']],
   ],
   work: [['team', ['workload', 'status_updates', 'absence']]],
 };
