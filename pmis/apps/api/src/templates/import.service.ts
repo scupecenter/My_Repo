@@ -1011,12 +1011,14 @@ export class ImportService {
     return { ...(await this.getBatch(auth, id)), accepted: true };
   }
 
-  /** PATCH /import-batches/{id}/rows/{row_id} (DI-11, migration 1060): the uploader corrects the cells of one refused row before the upload is sent; the database checks the row again with the same function as the file. */
+  /** PATCH /import-batches/{id}/rows/{row_id} (DI-11, migrations 1060 and 1061, a register, task or new-sites upload): the uploader corrects the cells of one refused row before the upload is sent; the database checks the row again with the same function as the file. */
   async fixRow(auth: AuthContext, id: string, rowId: string, rawBody: unknown): Promise<Record<string, unknown>> {
     if (!uuidSchema.safeParse(id).success || !uuidSchema.safeParse(rowId).success) throw problems.notFound();
     const body = parse(fixRowBody, rawBody);
     return this.call<Record<string, unknown>>(auth, Prisma.sql`
-      SELECT imp_fix_batch_row(${id}::uuid, ${rowId}::uuid, ${JSON.stringify(body.patch)}::jsonb, ${body.reason}::text) AS r`);
+      SELECT CASE WHEN (SELECT b.register_key FROM import_batches b WHERE b.id = ${id}::uuid) IS NULL
+        THEN imp_fix_batch_row_raw(${id}::uuid, ${rowId}::uuid, ${JSON.stringify(body.patch)}::jsonb, ${body.reason}::text)
+        ELSE imp_fix_batch_row(${id}::uuid, ${rowId}::uuid, ${JSON.stringify(body.patch)}::jsonb, ${body.reason}::text) END AS r`);
   }
 
   async decide(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

@@ -286,6 +286,25 @@ describe('upload: match and validate', () => {
     expect(byTask(rows2, 'B4').errors[0]).toMatchObject({ column: 'B4 CW Survey Actual', code: 'future_date' });
   });
 
+  it('lets the uploader correct a refused task row in the preview (1061): checked again by the same rules, audited with the cells, the rest of the batch kept', async () => {
+    const t = await streamTeam(app, db, { B4: 'open', B5: 'open' });
+    const buf = await filled(t.entry.api, 'TPL-CIVIL', [{ 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2035-12-30') }]);
+    const batch = await upload(t.entry.api, buf);
+    const bad = byTask(await rowsOf(t.entry.api, batch.id), 'B4');
+    expect(bad.action).toBe('error');
+    const field = (bad.errors as { field?: string; code: string }[]).find((e) => e.code === 'future_date')!.field!;
+    const path = `/import-batches/${batch.id}/rows/${bad.id}`;
+    const other = await streamTeam(app, db, { B4: 'open' });
+    expect((await other.entry.api.call('patch', path, { patch: { data: { [field]: '2026-01-05' } }, reason: 'typed again' })).status).toBeGreaterThanOrEqual(403);
+    const done = await t.entry.api.call('patch', path, { patch: { data: { [field]: '2026-01-05' } }, reason: 'typed again' });
+    expect(done.status).toBe(200);
+    expect(JSON.stringify(done.body.errors)).not.toContain('future_date');
+    const au = await q<{ after: { cells: string[] } }>(db, `SELECT after FROM audit_log WHERE action = 'import_batch.row_fix' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [bad.id]);
+    expect(au[0]!.after.cells).toEqual([field]);
+    expect(JSON.stringify(au[0]!.after)).not.toContain('2026-01-05');
+    expect((await q(db, `SELECT 1 FROM import_batch_row_raw WHERE batch_id = $1`, [batch.id])).length).toBe(1);
+  });
+
   it('refuses an unknown site, a site outside the regions, a task the site does not have, a repeated task and a task row of a not-owned holder', async () => {
     const t = await streamTeam(app, db, { B4: 'open' });
     const far = await makeSite(db, SOUT, { prefix: 'FAR' });

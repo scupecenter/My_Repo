@@ -1488,6 +1488,17 @@ model ImportBatch {
 }
 
 // action: create, update, unchanged, error. decision: pending, approved, rejected, pending_previous_approval (CHECKs, 0037).
+// DI-11 (1061): the file row as it was read, kept while its batch can still be corrected. Written only by the staging functions and imp_fix_batch_row_raw.
+model ImportBatchRowRaw {
+  batch_id String @db.Uuid
+  sheet    String
+  row_no   Int
+  raw      Json
+
+  @@id([batch_id, sheet, row_no])
+  @@map("import_batch_row_raw")
+}
+
 model ImportBatchRow {
   id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch_id           String    @db.Uuid

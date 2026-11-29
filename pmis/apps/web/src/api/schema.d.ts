@@ -10854,7 +10854,7 @@ export interface paths {
         head?: never;
         /**
          * Correct the cells of one refused row of an upload that was not sent (DI-11)
-         * @description Only the person who uploaded the file, only while the batch is `validated` (not sent), only a register upload and only a row whose action is `error`. The corrected cells
+         * @description Only the person who uploaded the file, only while the batch is `validated` (not sent), only a row whose action is `error`, in a register, task (stream or Master) or new-sites upload (migration 1061 keeps the file row of the uploads staged from then on; an older upload is corrected in the file; a historical load too). The corrected cells
          *     replace the values of the row and the row is checked again by the same function as the file (the same lists, links, keys, duplicate rule and regions the uploader holds now);
          *     the answer is the row as it is now, with its remaining errors. Nothing is sent, decided or created. Audited as `import_batch.row_fix` with the cell codes (never the values)
          *     and the reason. A cell the file had and that was refused is not kept, so every cell that still shows an error is typed again.

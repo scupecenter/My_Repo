@@ -248,7 +248,7 @@ export function RegisterBatch() {
                       <td className="p-2"><span className={`chip ${ACTION_TONE[r.action]}`}>{t(`batch.action_${r.action}`)}</span></td>
                       <td className="p-2">{r.action === 'error' ? <span className="text-mute">—</span> : <RowDiff row={r} def={def} site={siteBatch} fmt={fmt} />}</td>
                       <td className="p-2 text-lateInk">
-                        {r.action === 'error' ? <><RowErrors row={r} site={siteBatch} />{b?.status === 'validated' && !stream && !siteBatch && !!r.errors?.some((e) => e.field) && <button className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`batch-fix-${rowId(r)}`} onClick={() => setFixing(r)}>{t('batchReview.fix')}</button>}</> : r.note ? <span className="text-mute" data-testid={`batch-note-${rowId(r)}`}>{r.note}</span> : !r.warnings?.length ? '—' : null}
+                        {r.action === 'error' ? <><RowErrors row={r} site={siteBatch} />{b?.status === 'validated' && !!r.errors?.some((e) => e.field) && <button className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`batch-fix-${rowId(r)}`} onClick={() => setFixing(r)}>{t('batchReview.fix')}</button>}</> : r.note ? <span className="text-mute" data-testid={`batch-note-${rowId(r)}`}>{r.note}</span> : !r.warnings?.length ? '—' : null}
                         <RowWarnings row={r} />
                       </td>
                       <td className="p-2">{r.action === 'error' ? '—' : r.action === 'unchanged' ? <span className="text-mute">{t('batch.skipped')}</span>
