@@ -1765,6 +1765,10 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'role_views') {
+        for (const key of Object.keys(o)) if (key !== 'items') errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (o.items !== undefined && (!Array.isArray(o.items) || o.items.length > 100 || o.items.some((e) => !e || typeof e !== 'object' || Object.keys(e).length !== 3 || !uuid.test(String((e as Record<string, unknown>).role_id)) || !uuid.test(String((e as Record<string, unknown>).view_id)) || !/^[a-z][a-z0-9_-]{0,39}$/.test(String((e as Record<string, unknown>).screen_key))))) errs.push({ path: `${path}/items`, code: 'invalid' });
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

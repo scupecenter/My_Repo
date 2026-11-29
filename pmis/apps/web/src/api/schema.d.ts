@@ -15650,6 +15650,17 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1040 (V-6): a default saved view per role and screen (Settings > Screens > Interface). */
+        UiRoleViews: {
+            /** @description Up to 100 entries. A person with no default of their own opens the entry of their role when the view is one they can already see. */
+            items?: {
+                /** Format: uuid */
+                role_id: string;
+                screen_key: string;
+                /** Format: uuid */
+                view_id: string;
+            }[];
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20230,6 +20241,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            role_views: components["schemas"]["UiRoleViews"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20242,6 +20254,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            role_views?: components["schemas"]["UiRoleViews"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

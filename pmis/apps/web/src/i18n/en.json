@@ -9032,11 +9032,28 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "roleviews": {
+    "role": "Role",
+    "screen": "Screen",
+    "view": "View",
+    "hidden_view": "A view you cannot see",
+    "remove": "Remove this row",
+    "add": "Add a default view",
+    "screen_my-work": "My Work",
+    "screen_approvals": "Approvals",
+    "screen_site-tasks": "Site tasks",
+    "screen_tasks-board": "Tasks board",
+    "screen_audit-log": "Audit log",
+    "screen_field-changes": "Field changes",
+    "screen_system-log": "System log"
+  },
   "ui": {
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
     "my_day_change_days": "Followed sites changed within (days)",
+    "role_views_title": "Default view by role",
+    "role_views_note": "A person with no default view of their own opens the view set here for their role. It is a display preference: it shares nothing and changes no right. A view the person cannot already see is ignored.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

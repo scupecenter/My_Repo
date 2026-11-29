@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1040 (2026-11-29): default view per role (V-6; migration 1040, mirror `db/sql/1040_role_default_views.sql`). Additive. `ui.features` gains the section `role_views` {items} (default none): a default saved view per role and screen, a display preference. No endpoint change, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -23779,6 +23780,21 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiRoleViews:
+      type: object
+      description: '0.15.1040 (V-6): a default saved view per role and screen (Settings > Screens > Interface).'
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [role_id, screen_key, view_id]
+            properties:
+              role_id: { type: string, format: uuid }
+              screen_key: { type: string }
+              view_id: { type: string, format: uuid }
+          description: A person with no default view of their own opens the entry of their role, only when the view is one they can already see. A display preference; it shares nothing.
     ListCounts:
       type: object
       additionalProperties: false
@@ -28087,7 +28103,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day, role_views]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28099,6 +28115,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        role_views: { $ref: '#/components/schemas/UiRoleViews' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -28113,6 +28130,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        role_views: { $ref: '#/components/schemas/UiRoleViews' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

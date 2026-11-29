@@ -1,6 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { server } from '@/mocks/server';
+import { UI_FEATURES_SEED } from '@/api/uiFeatures';
 import { api } from '@/api/client';
 import { DefaultViewsSection } from '@/components/DefaultViewsSection';
 import { SavedViews } from '@/components/SavedViews';
@@ -35,5 +38,17 @@ describe('Default view per screen', () => {
     expect(await screen.findByTestId('dv-row-dv-test2')).toHaveTextContent('Mine B');
     await userEvent.setup().click(screen.getByTestId('dv-reset-dv-test2'));
     await waitFor(() => expect(screen.queryByTestId('dv-row-dv-test2')).toBeNull());
+  });
+
+  it('V-6: with no default of their own, the person opens the default view of their role (a view they can see)', async () => {
+    await signIn('pm');
+    const me = await api.get<Record<string, unknown>>('/me');
+    const roleId = '11111111-1111-4111-8111-111111111111';
+    server.use(http.get('*/me', () => HttpResponse.json({ ...me, assignments: [{ role: { id: roleId }, valid_from: '2026-01-01T00:00:00Z', valid_to: null }] })));
+    const v = await api.post<{ id: string }>('/saved-views', { body: { screen_key: 'dv-role', name: 'Role view', filters: { q: 'role' } } });
+    server.use(http.get('*/settings/ui-features', () => HttpResponse.json({ version: 1, sections: { ...UI_FEATURES_SEED, role_views: { items: [{ role_id: roleId, screen_key: 'dv-role', view_id: v.id }] } } })));
+    const apply = vi.fn();
+    renderApp(<SavedViews<F> screen="dv-role" value={{ q: '' }} empty={{ q: '' }} onApply={apply} />);
+    await waitFor(() => expect(apply).toHaveBeenCalledWith({ q: 'role' }));
   });
 });
