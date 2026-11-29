@@ -5862,7 +5862,7 @@ export interface paths {
         };
         /**
          * The sites of one day against the capacity limits
-         * @description R2-9 (migration 0950). Per region the caller may open on the Daily Plan (the rule of `getDailyPlans`; regions the caller may not open are left out): the number of sites of the plan, the limit that applies (the region's own, else the default; null = no limit), `over_region`, and the contractors with more sites than their limit. Information only: the limit never blocks an entry and never changes a row.
+         * @description R2-9 (migration 0960). Per region the caller may open on the Daily Plan (the rule of `getDailyPlans`; regions the caller may not open are left out): the number of sites of the plan, the limit that applies (the region's own, else the default; null = no limit), `over_region`, and the contractors with more sites than their limit. Information only: the limit never blocks an entry and never changes a row.
          */
         get: operations["getDailyPlanCapacity"];
         put?: never;
@@ -6100,7 +6100,7 @@ export interface paths {
         get: operations["getDailyPlanCapacitySettings"];
         /**
          * Set the Daily Plan capacity limits
-         * @description R2-9 (migration 0950). System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`): the two defaults are a whole number 1 to 500 or null (`invalid`); `regions` is keyed by region id (`unknown_region`) with `max_sites` and `max_sites_per_contractor`, each a whole number 1 to 500 or null to use the default. Audited (`daily_plan_capacity_update`, before and after).
+         * @description R2-9 (migration 0960). System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`): the two defaults are a whole number 1 to 500 or null (`invalid`); `regions` is keyed by region id (`unknown_region`) with `max_sites` and `max_sites_per_contractor`, each a whole number 1 to 500 or null to use the default. Audited (`daily_plan_capacity_update`, before and after).
          */
         put: operations["setDailyPlanCapacitySettings"];
         post?: never;

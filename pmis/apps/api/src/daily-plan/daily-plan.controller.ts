@@ -20,7 +20,7 @@ export class DailyPlanController {
     return this.svc.day(q);
   }
 
-  /** R2-9 (0950): the sites of the day against the capacity limits. */
+  /** R2-9 (0960): the sites of the day against the capacity limits. */
   @Get('capacity')
   capacity(@Query() q: Record<string, unknown>) {
     return this.svc.capacity(q);
@@ -122,7 +122,7 @@ export class DailyPlanSettingsController {
     return r;
   }
 
-  /** R2-9 (0950): capacity limits of the Daily Plan. */
+  /** R2-9 (0960): capacity limits of the Daily Plan. */
   @Get('daily-plan/capacity')
   async getCapacity(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.capacitySettings();

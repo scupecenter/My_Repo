@@ -1,5 +1,5 @@
--- 0950_daily_plan_capacity: capacity limits in the Daily Plan (R2-9). A soft limit: the plan shows when a region or a contractor has more sites in a day than the limit.
--- Mirror: db/sql/950_daily_plan_capacity.sql (kept identical to prisma/migrations/0950_daily_plan_capacity/migration.sql).
+-- 0960_daily_plan_capacity: capacity limits in the Daily Plan (R2-9). A soft limit: the plan shows when a region or a contractor has more sites in a day than the limit.
+-- Mirror: db/sql/960_daily_plan_capacity.sql (kept identical to prisma/migrations/0960_daily_plan_capacity/migration.sql).
 --
 --   One guarded setting `daily_plan.capacity` = {max_sites_per_region, max_sites_per_contractor, regions}: the two defaults are a whole number 1 to 500 or null (no limit);
 --   `regions` is an optional override per region id, {"<id>": {max_sites, max_sites_per_contractor}} (a key missing or null inherits the default). It changes only through
@@ -13,7 +13,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('daily_plan.capacity', '{"version": 0, "max_sites_per_region": null, "max_sites_per_contractor": null, "regions": {}}'::jsonb,
-        'R2-9 (migration 0950): Daily Plan capacity limits (sites per region and per contractor per day). Changed only through admin_set_daily_plan_capacity.', now())
+        'R2-9 (migration 0960): Daily Plan capacity limits (sites per region and per contractor per day). Changed only through admin_set_daily_plan_capacity.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_dpc ON settings;
@@ -52,7 +52,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('daily_plan.capacity', '{"version": 0}'::jsonb, 'R2-9 (migration 0950): Daily Plan capacity limits.', now())
+  VALUES ('daily_plan.capacity', '{"version": 0}'::jsonb, 'R2-9 (migration 0960): Daily Plan capacity limits.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'daily_plan.capacity' FOR UPDATE;
   cur := public.dp_capacity_cfg();

@@ -238,7 +238,7 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT admin_set_daily_plan_settings(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
   }
 
-  /** R2-9 (0950): GET /daily-plans/capacity: the sites of the day per region against the capacity limits (information only). */
+  /** R2-9 (0960): GET /daily-plans/capacity: the sites of the day per region against the capacity limits (information only). */
   capacity(q: Query): Promise<J> {
     const d = oneParam(q, 'date');
     if (d === undefined) throw problems.validation([{ path: '/date', code: 'required', message: 'A date YYYY-MM-DD is required.' }]);

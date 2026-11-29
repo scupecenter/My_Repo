@@ -233,7 +233,7 @@ export const dailyPlanHandlers = [
     p.locked = false; p.lock_kind = null; p.unlocked = true; p.version++;
     return HttpResponse.json(day(date, [region]));
   }),
-  // R2-9: capacity limits (information only), the same rules as dp_capacity_json and admin_set_daily_plan_capacity (migration 0950)
+  // R2-9: capacity limits (information only), the same rules as dp_capacity_json and admin_set_daily_plan_capacity (migration 0960)
   http.get(`${B}/daily-plans/capacity`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);
