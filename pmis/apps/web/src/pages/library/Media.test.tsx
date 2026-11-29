@@ -17,7 +17,7 @@ const item = (id: string, over: Partial<MediaItem> = {}): MediaItem => ({
   has_thumbnail: false, download_url: `/files/${id}/download`, ...over,
 });
 const settings = (): MediaSettings => ({
-  enabled: true, snag_photos: true, document_kinds: ['photo'], register_keys: [], include_site_documents: true, exclude_doc_codes: [], image_only: true, show_withdrawn: false, page_size: 60, export_max_mb: 500,
+  enabled: true, snag_photos: true, document_kinds: ['photo'], register_keys: [], include_site_documents: true, exclude_doc_codes: [], image_only: true, show_withdrawn: false, page_size: 60, export_max_mb: 500, notify_new_photo: true, notify_min_photos: true, notify_export_ready: true, min_photos_after_hours: 24, min_photos_repeat_days: 7,
   thumbnails: { enabled: true, small_px: 320, medium_px: 960, quality: 78, format: 'webp', max_source_mb: 25 }, version: 3, can_edit: true, thumbnails_available: true,
 });
 
@@ -36,6 +36,29 @@ describe('Library > Media', () => {
     expect(screen.getAllByTestId('media-open')[0]).toHaveAttribute('href', '/sites/s1');
     await u.selectOptions(screen.getByTestId('media-f-source'), 'snags');
     await waitFor(() => expect(seen.some((s) => s.includes('source=snags'))).toBe(true));
+  });
+
+  it('compares two chosen photos: older is before, newer is after, as a slider or side by side (N-074)', async () => {
+    await signIn('pm');
+    server.use(
+      http.get(`${API_BASE}/media/items`, () => HttpResponse.json({ enabled: true, items: [item('a1', { uploaded_at: '2026-11-22T10:00:00Z' }), item('a2', { uploaded_at: '2026-11-10T10:00:00Z' })], page: { limit: 60, next_cursor: null } })),
+      http.get(`${API_BASE}/media/facets`, () => HttpResponse.json({ document_types: [], snag_types: [], registers: [] })),
+    );
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/library/media" element={<LibraryMedia />} /></Routes>, { route: '/library/media' });
+    await screen.findByTestId('media-card-a1');
+    expect(screen.getByTestId('media-compare')).toBeDisabled();
+    await u.click(screen.getByTestId('media-pick-a1'));
+    expect(screen.getByTestId('media-compare')).toBeDisabled();
+    await u.click(screen.getByTestId('media-pick-a2'));
+    await u.click(screen.getByTestId('media-compare'));
+    expect(await screen.findByTestId('media-compare-dialog')).toBeInTheDocument();
+    await u.click(screen.getByTestId('media-compare-mode-side'));
+    const side = await screen.findByTestId('media-compare-side');
+    expect(side.textContent?.indexOf('2026-11-10')).toBeLessThan(side.textContent?.indexOf('2026-11-22') ?? 0);
+    expect(screen.getByTestId('media-compare-before')).toBeInTheDocument();
+    await u.click(screen.getByTestId('media-compare-mode-slider'));
+    expect(await screen.findByTestId('media-compare-nopreview')).toBeInTheDocument();
   });
 
   it('switches the view mode from the Layout panel: list, by site and by date', async () => {
