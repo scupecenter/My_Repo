@@ -79,7 +79,7 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/charts/tones', 'invalid', 'A row of 4 to 12 hex colours, like #0f766e.');
         ELSIF (SELECT count(*) FROM jsonb_array_elements(s -> 'tones')) < 4 OR (SELECT count(*) FROM jsonb_array_elements(s -> 'tones')) > 12 THEN
           errs := errs || public.reg_err_item('/sections/charts/tones', 'out_of_range', 'From 4 to 12 colours.');
-        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'tones') el WHERE jsonb_typeof(el) IS DISTINCT FROM 'string' OR (el #>> '{}') !~ '^#[0-9a-fA-F]{6}$') THEN
+        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'tones') tone WHERE jsonb_typeof(tone) IS DISTINCT FROM 'string' OR (tone #>> '{}') !~ '^#[0-9a-fA-F]{6}$') THEN
           errs := errs || public.reg_err_item('/sections/charts/tones', 'invalid', 'Each colour is a hex value, like #0f766e.');
         END IF;
       END IF;
@@ -201,7 +201,9 @@ END $$;
 
 ALTER FUNCTION admin_set_cal_reminder_days(integer, text) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION admin_set_cal_reminder_days(integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION admin_set_cal_reminder_days(integer, text) TO pmis_definer;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  GRANT EXECUTE ON FUNCTION admin_set_cal_reminder_days(integer, text) TO pmis_app;
+END IF; END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_hardcoded_applied', 'workflow', NULL,

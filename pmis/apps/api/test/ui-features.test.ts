@@ -60,6 +60,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
+      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -176,9 +177,12 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       expect(r.rows[0].n).toBe(n);
       const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
       expect(c.rows[0].critical).toBe(true);
+      // as the app role, never the migration superuser (the guard lets migrations write)
+      await db.query('SET ROLE pmis_app');
       await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
       await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
       await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await db.query('RESET ROLE');
     }
   });
 
