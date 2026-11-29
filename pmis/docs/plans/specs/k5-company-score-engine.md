@@ -27,7 +27,7 @@ Connections checked: performance report and thresholds, dashboard scorecard (K6)
 Docs in this PR: this spec. Code PR adds HANDOVER and relations-map lines, openapi paths.
 Arabic changelog entry (PR body only): محرك تقييم الشركات: عوامل بأوزان قابلة للتعديل، مدخلات يدوية بملاحظات، وتعديل يدوي محدود بسبب إلزامي مع شارة "يدوي".
 
-## Revised design (owner rule relayed by Main 2026-11-28 16:08: everything automatic) and as built (migration 0820, mirror db/sql/819)
+## Revised design (owner rule relayed by Main 2026-11-28 16:08: everything automatic) and as built (migration 0898, mirror db/sql/819)
 No factor is typed. The manual factor input of the first draft (table `company_score_inputs`, `POST .../score/inputs`) is dropped. Only the bounded adjustment stays (plus or minus 10 by default, a reason is required, audited).
 - Schedule (25): the company's tasks with an SLA (`task_instances` of the party, due date = `due_date`, else `sla_target_date`; rules waiting for confirmation are left out). Late = finished after the due date, or still open past it. Score = on-time share.
 - Delays (10): late days of those tasks plus the delay days of its issues, against the ceiling in days (default 30 = 0).

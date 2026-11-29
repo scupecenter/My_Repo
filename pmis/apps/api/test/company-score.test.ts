@@ -5,7 +5,7 @@ import { emptyFlow, scoreOf, type Flow, type PerfRow, type ScoreConfig } from '.
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** K5 (migration 0820): the score is computed on read; its settings and manual input are audited and bounded. */
+/** K5 (migration 0898): the score is computed on read; its settings and manual input are audited and bounded. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

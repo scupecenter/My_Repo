@@ -1,0 +1,15 @@
+# Configuration changes, config diff (N-095, part 3)
+
+Status: built, draft PR. No migration, no contract change, no new endpoint.
+
+## What it does
+Settings, Data, Configuration changes (System Admin only). A read-only list of the audit rows of the settings (entity type setting), newest first. Each row shows the setting key, who, when and the reason, and one line per changed field: added (+), removed (-) or changed (~, old -> new). A filter narrows the list to one setting key.
+
+## Reused
+GET /audit-log with entity_type=setting, with the rights and the hash-chained rows it already has. The diff is computed in the browser (lib/configDiff.ts). Nothing is stored or changed.
+
+## Limits
+It shows what the audit log recorded. A setting whose change was not audited shows nothing. Long values are cut at 160 characters.
+
+## Tests
+Web (ConfigChanges.test.tsx, configDiff.test.ts) and Playwright config-changes.spec.ts (EN, AR, 390px phone).

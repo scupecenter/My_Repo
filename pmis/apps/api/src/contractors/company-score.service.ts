@@ -21,7 +21,7 @@ const adjustBody = z.object({ points: z.number().int().min(-50).max(50), reason:
 interface ConfigJson { weights: Weights; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number; version: number; updated_at: string; can_edit: boolean }
 
 /**
- * Company score (K5, migration 0820), computed on read from the contractor performance report and the manual input. The ranking and the page of one company
+ * Company score (K5, migration 0898), computed on read from the contractor performance report and the manual input. The ranking and the page of one company
  * read the same engine, so the dashboard scorecard and this screen never disagree.
  *   GET /reports/company-score, GET /companies/{party_id}/score   contractors view
  *   GET/PUT /settings/company-score                               weights, adjustment bound, delay ceiling (settings edit, all regions, reason, If-Match)
