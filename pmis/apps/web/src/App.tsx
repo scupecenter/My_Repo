@@ -74,6 +74,7 @@ import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
 import { SystemLog } from '@/pages/logs/SystemLog';
 import { SettingsRoutes } from '@/pages/settings/Settings';
 import { FaviconSync } from '@/components/PublicLogo';
+import { DocumentTitle } from '@/components/DocumentTitle';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -204,6 +205,7 @@ export function App() {
   return (
     <>
     <FaviconSync />
+    <DocumentTitle />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
