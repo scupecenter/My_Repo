@@ -39,7 +39,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'data_hub', to: '/data-hub', icon: 'dataHub', group: 'data' },
   { key: 'templates', to: '/templates', icon: 'document', group: 'data' },
   { key: 'master_import', to: '/templates/master-import', icon: 'compare', group: 'admin' },
-  { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
+  { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'admin' },
   { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'admin' },
   { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'admin' },
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
@@ -58,7 +58,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'announcements', to: '/admin/announcements', icon: 'announcement', group: 'admin' },
   { key: 'audit', to: '/audit', icon: 'audit', group: 'logs' },
   { key: 'logs.field_changes', to: '/admin/logs/field-changes', icon: 'fieldChanges', group: 'logs' },
-  { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'logs' },
+  { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'admin' },
   { key: 'logs.system', to: '/admin/logs/system', icon: 'systemLog', group: 'admin' },
   { key: 'logs.online', to: '/admin/logs/online', icon: 'sessions', group: 'admin' },
   { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'admin' },
