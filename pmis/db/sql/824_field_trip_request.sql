@@ -442,6 +442,7 @@ DROP TRIGGER IF EXISTS z_field_trip_letter_notify ON document_files;
 CREATE TRIGGER z_field_trip_letter_notify AFTER INSERT ON document_files FOR EACH ROW EXECUTE FUNCTION field_trip_letter_notify();
 
 -- 8. Q441: the mail notification kinds are edited in Settings; the catalogue must hold every kind a migration writes (0339's list + those of 0824).
+--    This re-create also keeps the kinds earlier migrations patched in place (0561, 0658, 0713, 0744), or it would silently drop them.
 DO $$
 BEGIN
   EXECUTE $sql$
@@ -458,7 +459,8 @@ BEGIN
         'daily_plan_reminder',
         'triage_decision',
         'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation',
-        'expiry_radar', 'approval_digest', 'weekly_digest'
+        'expiry_radar', 'approval_digest', 'weekly_digest',
+        'structure_proposal', 'structure_decision', 'export_ready', 'daily_digest', 'company_document'
       ]) WITH ORDINALITY AS t(k, ord)
     $f$
   $sql$;
