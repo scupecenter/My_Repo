@@ -32,7 +32,7 @@ describe('GET /me/day', () => {
     expect(res.body.change_days).toBeGreaterThanOrEqual(1);
     expect(res.body.change_days).toBeLessThanOrEqual(30);
     // a user with no site region sees zeroes instead of a refusal (the strip stays readable)
-    const none = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [99], modules: null });
+    const none = await actor(app, db, { level: 'view', grants: G('messages', 'view'), regions: [7], modules: null });
     const r2 = await none.api.call('get', '/me/day');
     expect(r2.status).toBe(200);
     expect(r2.body.late).toBe(0);
