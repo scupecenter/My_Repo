@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { SiteGantt } from './SiteGantt';
 
@@ -38,5 +39,14 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
     fireEvent.click(screen.getByTestId('gantt-whatif-reset'));
     expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+  });
+  it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
+    const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    await userEvent.click(screen.getByTestId('gantt-view-network'));
+    expect(screen.getByTestId('net-node-A')).toBeTruthy();
+    expect(screen.getByTestId('net-edge-B').getAttribute('data-conflict')).toBe('false');
+    expect(screen.getByTestId('net-edge-C').getAttribute('data-conflict')).toBe('true');
+    expect(screen.queryByTestId('gantt-row-A')).toBeNull();
   });
 });

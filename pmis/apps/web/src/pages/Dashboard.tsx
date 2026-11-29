@@ -1,3 +1,6 @@
+import { CardToolsHost } from "@/components/CardTools";
+import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
+import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
@@ -593,10 +596,16 @@ export function Dashboard() {
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
     filter: encodeFilter(decodeFilter(sp.get("adv"))),
   };
+  const cmp = parseCompare(sp.get("cmp"));
+  // N-066: the filter bar can stay in view while the cards scroll (a choice of this browser)
+  const [barSticky, setBarSticky] = useState<boolean>(() => loadPref<boolean>("dash.filtersSticky", false));
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
   const d = dash.data;
+  // N-066: the same view for an earlier reference date, only read while a comparison is chosen
+  const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
+  const pd = cmp ? prevDash.data : undefined;
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -686,6 +695,7 @@ export function Dashboard() {
           itemStyle: { borderColor: p.card, borderWidth: 2 },
           data: STATUSES.filter((s) => s !== "cancelled").map((s) => ({
             name: t(`status.${s}`),
+            status: s,
             value: d?.headline.by_overall_status[s] ?? 0,
             itemStyle: {
               color: {
@@ -1048,6 +1058,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4" data-testid="page-dashboard">
+      {userId && <CardToolsHost userId={userId} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -1104,8 +1115,9 @@ export function Dashboard() {
       <div
         role="toolbar"
         aria-label={t("dash.filters.label")}
-        className="card flex flex-wrap items-end gap-3 p-3 print:hidden"
+        className={`card flex flex-wrap items-end gap-3 p-3 print:hidden ${barSticky ? "sticky top-14 z-20 shadow" : ""}`}
         data-testid="dash-filters"
+        data-sticky={barSticky ? "true" : "false"}
       >
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
@@ -1208,6 +1220,17 @@ export function Dashboard() {
             }
           />
         </label>
+        <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <button
+          type="button"
+          className="btn"
+          data-testid="dash-bar-sticky"
+          aria-pressed={barSticky}
+          title={t("dash.compare.sticky_hint")}
+          onClick={() => { const n = !barSticky; setBarSticky(n); savePref("dash.filtersSticky", n); }}
+        >
+          {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
+        </button>
         <button
           className="btn"
           data-testid="dash-today"
@@ -1231,6 +1254,7 @@ export function Dashboard() {
                   adv: "",
                   stream: "",
                   view: "",
+                  cmp: "",
                 })
               }
             >
@@ -1558,6 +1582,7 @@ export function Dashboard() {
                         >
                           {pct(ps?.progress_pct)}
                         </span>
+                        <ChangeChip testid="dash-progress-change" mode={cmp} unit=" pt" goodUp delta={changeOf(ps?.progress_pct, pd?.headline.project_status?.progress_pct)} />
                         <Sparkline points={sparks.data?.project ?? undefined} testid="dash-spark-project" />
                         <span
                           className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
@@ -1640,7 +1665,7 @@ export function Dashboard() {
                       aria-label={t("dash.kpi.sites")}
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-32 shrink-0">
+                        <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
                             height={128}
@@ -1653,6 +1678,10 @@ export function Dashboard() {
                                 .join(", "),
                             })}
                             testid="dash-status-chart"
+                            onClick={(p) => {
+                              const st = (p.data as { status?: string } | undefined)?.status;
+                              if (st) nav(sites({ dashboard_status: st }));
+                            }}
                           />
                         </div>
                         <div className="min-w-0">
@@ -1678,6 +1707,7 @@ export function Dashboard() {
                                 <b className="ms-1 tnum">
                                   {d.headline.by_overall_status[s]}
                                 </b>
+                                <ChangeChip testid={`dash-status-change-${s}`} mode={cmp} delta={changeOf(d.headline.by_overall_status[s], pd?.headline.by_overall_status[s])} />
                               </Link>
                             ))}
                           </div>
