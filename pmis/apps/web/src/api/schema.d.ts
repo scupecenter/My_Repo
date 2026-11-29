@@ -11346,7 +11346,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The values of other files that mean a region or a PMIS role (Q8, Q10) */
+        /** The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1) */
         get: operations["listImportAliases"];
         /**
          * Create or change one alias (reason, audited)
@@ -19748,11 +19748,11 @@ export interface components {
         };
         ImportAlias: {
             /** @enum {string} */
-            kind: "region" | "role";
-            /** @description The value in lower case. */
+            kind: "region" | "role" | "site" | "contractor" | "user";
+            /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
-            /** @description The region id, or the role code. */
+            /** @description The region id, the role code, the Site ID, the contractor name or the email of the person. */
             target?: string | null;
             target_name?: string | null;
             /** @enum {string} */
@@ -19764,7 +19764,7 @@ export interface components {
         };
         ImportAliasInput: {
             /** @enum {string} */
-            kind: "region" | "role";
+            kind: "region" | "role" | "site" | "contractor" | "user";
             alias: string;
             label?: string;
             target?: string | null;
@@ -47820,7 +47820,7 @@ export interface operations {
     listImportAliases: {
         parameters: {
             query?: {
-                kind?: "region" | "role";
+                kind?: "region" | "role" | "site" | "contractor" | "user";
             };
             header?: never;
             path?: never;
