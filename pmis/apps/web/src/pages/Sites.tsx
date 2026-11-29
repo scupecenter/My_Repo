@@ -41,6 +41,7 @@ import { useVirtual } from '@/components/useVirtual';
 import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
+import { useFixedListCodes } from '@/api/lists';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
@@ -55,11 +56,13 @@ const MENU_VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: ''
 const SITE_COLUMNS: SitesExportColumnCode[] = ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'];
 // Extra pixels of a status chip (its own padding and border) when columns are sized to content.
 const CHIP_PX = 24;
-const STATUSES = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
+// 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
+const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
 
 export function Sites() {
+  const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
@@ -371,7 +374,7 @@ export function Sites() {
           <TableCount testid="sites-count" noun="sites" total={counts.total} filtered={counts.filtered} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
         </span>}
         layout={/* V1: one Layout panel — the view switcher, the current view's options (the board's swimlanes) and the Display options of the table views */
-          <LayoutPanel testid="sites-view"
+          <LayoutPanel testid="sites-view" ranged={!!menu && layout === 'grid'}
           views={{ value: asMap ? 'map' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
           options={asCalendar ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('calview.field')}</span>
@@ -425,7 +428,7 @@ export function Sites() {
               <button type="button" className="btn" data-testid="site-master-locks-lock" onClick={() => setLocksDlg(true)}>{t('locks.bulk_lock')}</button>
             </>}
           </div>
-          <SiteMasterGrid menu={menu} testid="site-master-grid" onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={grid360Rows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onEditCell={(e) => saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value })} />
+          <SiteMasterGrid menu={menu} testid="site-master-grid" rangeEdit={tbl.display.rangeedit} onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={grid360Rows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onEditCell={(e) => saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value })} />
           {srcCell ? <SiteMasterSourcePanel siteId={srcCell.siteId} siteCode={srcCell.siteCode} ord={srcCell.ord} onClose={() => setSrcCell(null)} /> : <p className="mt-1 text-xs text-mute" data-testid="site-master-source-hint">{t('siteMaster.src.hint')}</p>}
           {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
         </div>
