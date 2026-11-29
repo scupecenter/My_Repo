@@ -112,7 +112,7 @@ export function useSaveMapping() {
 }
 
 /** Q8 / Q10: the role and region aliases of the import. */
-export const useImportAliases = (kind: 'region' | 'role') =>
+export const useImportAliases = (kind: ImportAliasInput['kind']) =>
   useQuery({ queryKey: ['import-aliases', kind], queryFn: () => api.get<{ items: ImportAlias[]; can_edit: boolean }>('/import-aliases', { query: { kind } }) });
 export function useSaveAlias() {
   const qc = useQueryClient();
