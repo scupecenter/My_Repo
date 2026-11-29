@@ -109,6 +109,11 @@ export type SiteMapItem = S['SiteMapItem'];
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
 
+// ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
+export type ActivityCalendar = S['ActivityCalendar'];
+export const useActivityCalendar = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
+
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
   useQuery({ queryKey: ['manual-items'], queryFn: () => api.get<ManualItemList>('/project-status/manual-items') });
@@ -186,3 +191,14 @@ export function useDecideDelayPeriod(taskId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
+export type IssuesTrend = S['IssuesTrend'];
+/** Read only; the caller's issues regions apply on the server. */
+export const useIssuesTrend = (weeks = 12, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-issues-trend', weeks],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+  });
