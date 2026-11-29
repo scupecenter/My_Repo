@@ -170,6 +170,31 @@ describe('SiteMap', () => {
     expect(screen.getByTestId('map-legend-stream:CW')).toHaveAttribute('data-pulse', 'false');
   }, T);
 
+  it('route planner (N-081): picks sites from the list, orders them, builds the map link, leaves out a site without coordinates', async () => {
+    await signIn('pm');
+    useRows();
+    page();
+    expect(await screen.findByTestId('route-hint')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('map-layout'));
+    expect(await screen.findByTestId('map-route-add-MAP-NOXY')).toBeDisabled();
+    fireEvent.click(await screen.findByTestId('map-route-add-MAP-P1'));
+    fireEvent.click(screen.getByTestId('map-route-add-MAP-P2'));
+    fireEvent.click(screen.getByTestId('map-route-add-MAP-AIR'));
+    expect(screen.getByTestId('map-route-add-MAP-P1')).toBeDisabled();
+    expect(await screen.findByTestId('route-summary')).toHaveTextContent('3 stops');
+    fireEvent.click(screen.getByTestId('route-down-MAP-P1'));
+    const order = within(screen.getByTestId('route-stops')).getAllByRole('listitem').map((li) => li.getAttribute('data-testid'));
+    expect(order).toEqual(['route-stop-MAP-P2', 'route-stop-MAP-P1', 'route-stop-MAP-AIR']);
+    const href = screen.getByTestId('route-open').getAttribute('href') ?? '';
+    expect(href).toBe('https://www.google.com/maps/dir/32.800000,13.200000/32.800000,13.200000/32.800000,13.200000');
+    expect(screen.getByTestId('route-open')).toHaveAttribute('rel', 'noopener noreferrer');
+    fireEvent.click(screen.getByTestId('route-remove-MAP-AIR'));
+    fireEvent.click(screen.getByTestId('route-remove-MAP-P2'));
+    expect(screen.getByTestId('route-open')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('route-clear'));
+    expect(await screen.findByTestId('route-hint')).toBeInTheDocument();
+  }, T);
+
   it('the site card shows the site information, the current task with its holder and a link to the site page; no personal data', async () => {
     await signIn('pm');
     // a mock site that is in progress with a current milestone
