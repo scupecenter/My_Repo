@@ -143,12 +143,14 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 ## 7. Next
 
+| What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
+- Notification channels (N-063, first part, no migration): Settings > Alerts > Outbound lists WhatsApp, SMS and Telegram as routes through a webhook destination to the owner's own gateway; no provider key in the app. Direct delivery waits for the owner's provider choice and a migration. Quiet hours and snooze already exist (migration 0583).
 - 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
 - 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
@@ -157,4 +159,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-102, migration 0874, contract 0.15.874): the plan-freeze variance report also splits by contractor - the Site Master column AJ Contractor Name (the party of the site's first active CW order, the civil works contractor normally); the report names the field it used (contractor_source; the rule is read on the source tables because the report is SECURITY DEFINER and the Site Master view is not, so no Settings switch fits). Source: `plan_freeze_report`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
 - 2026-11-28 (0.15.480, migration 0621): a System Admin freezes the plan under a name (`plan_freezes` + `plan_freeze_rows`, an independent copy of the approved baseline dates of every active site's milestones) and Reports > Workload shows the variance per stage and region and the 50 worst rows, scoped to the caller's regions; freezes are hidden, never deleted (audit `plan_freeze_create` / `plan_freeze_hide`). Source: `insights.service.ts` (plan freezes).
+- 2026-11-29 (N-035, no migration): the dashboard treemap hides the label of a tile under 4 percent of all sites (tooltip keeps the name) and cuts long labels with an ellipsis. Source: `dashboardCharts.tsx` `treemapLabelText`, spec `docs/spec/dashboard-treemap-funnel.md`.
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
