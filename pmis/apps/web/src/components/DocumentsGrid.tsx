@@ -28,7 +28,6 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
  */
 export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
-  const pad = rowPad(useTableDisplayDefaults().density);
   const toast = useToast();
   const pad = rowPad(useTableDisplayDefaults().density); // Settings > Display density, as every other grid
   const frozen = pin({ pinned: true }, false);
