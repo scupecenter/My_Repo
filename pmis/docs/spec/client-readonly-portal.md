@@ -1,6 +1,6 @@
 # Client read-only portal (spec)
 
-Status: spec first, the code follows in this PR. Builds on guest access (PR #635, migration 0731). Planned migration 0733 if one is needed (rechecked at push time). Off by default.
+Status: built. Builds on guest access (PR #635, migration 0872). No migration and no new endpoint were needed: the portal reads `GET /me` (the GUEST assignment carries the scope and the end date), `GET /regions`, `GET /sites` and `GET /registers`, all already on the guest route list. Off by default (with guest access itself).
 
 ## What it is
 A calm landing page for a guest account: instead of the staff shell, a client sees only a small read-only view of what was shared with it (chosen regions and modules), the end date of the access, and a sign-out.
@@ -14,8 +14,8 @@ A calm landing page for a guest account: instead of the staff shell, a client se
 
 ## Build plan
 1. Web route `/portal` and a guest-only layout; the sign-in redirect sends a guest there.
-2. A small read model over existing endpoints (summary of the shared sites and registers); a new read endpoint only if the existing ones cannot give it, and it is added to the guest route list.
-3. Tests: guest sees the portal, staff do not, no write control is rendered, expired guest is signed out.
+2. The read model reuses the existing endpoints (`/me`, `/regions`, `/sites`, `/registers`); no new endpoint was needed, so nothing was added to the guest route list.
+3. Tests (`pages/Portal.test.tsx`): a guest lands on the portal from `/` and from a staff route, staff never see it, the only button is the sign-out, sign-out works. The expired guest is refused by the session guard (covered by the API tests of #635).
 
 ## Covered / excluded
 Covered: view of shared data in the chosen scope. Excluded: everything that writes, exports, downloads or messages.
