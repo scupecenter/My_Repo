@@ -351,6 +351,7 @@ info:
     - 0.15.366 (2026-11-27): the dashboard card "Project Status detail", a compact table of the activities A1..A8 whose items open and close (approved by Ahmed 2026-11-27 20:22; migration 0523, mirror `db/sql/522_dash_ps_detail.sql`). Additive. One card code, `ps_detail`, in the dashboard settings catalogue (show, hide, order per tab). No new route or field: the card reads `activities[].items[]` (code, names, weight, progress_pct, done, applicable), which `GET /dashboard` (`DashboardProjectStatusActivity`) and `GET /project-status` (`ProjectStatusActivity`) already declare and return. No permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -13725,6 +13726,52 @@ paths:
                   groups: { type: array, items: { $ref: '#/components/schemas/RelatedRecordGroup' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/related:
+    get:
+      tags: [registers]
+      operationId: listEntityRelated
+      summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+      description: |
+        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+        group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+        `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, groups]
+                properties:
+                  kind: { type: string }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, register_key, count, truncated, items]
+                      properties:
+                        group: { type: string, enum: [register, task, snag, document, warehouse_movement] }
+                        register_key: { type: [string, 'null'] }
+                        count: { type: integer }
+                        truncated: { type: boolean }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title, state, href]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              state: { type: [string, 'null'] }
+                              href: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/car_dispatcher/records/{record_id}/extend:
     post:
