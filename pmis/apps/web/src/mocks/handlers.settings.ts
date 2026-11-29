@@ -490,6 +490,11 @@ let dashState = {
 };
 const dashView = () => ({ ...dashState, catalogue: DASH_CATALOGUE });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
+let entityFeatures = [
+  { code: 'task_comments', kind: 'task', feature: 'comments', name_en: 'Task comments', name_ar: 'تعليقات المهمة', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { code: 'site_follows', kind: 'site', feature: 'follows', name_en: 'Site follows', name_ar: 'متابعة الموقع', module_key: 'sites', is_active: true, sort_order: 30, version: 1 },
+  { code: 'site_labels', kind: 'site', feature: 'labels', name_en: 'Site labels', name_ar: 'تصنيفات الموقع', module_key: 'sites', is_active: true, sort_order: 50, version: 1 },
+];
 let fileSources = [
   { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
   { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
@@ -701,6 +706,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
     fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/entity-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityFeatures }); }),
+  http.patch(`${B}/settings/entity-features/:code`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = entityFeatures.find((k) => k.code === params.code);
+    if (!cur) return problem(404, 'not_found', 'Unknown entity feature');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    entityFeatures = entityFeatures.map((k) => (k.code === cur.code ? next : k));
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),

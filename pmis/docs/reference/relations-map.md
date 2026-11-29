@@ -230,3 +230,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 2026-11-29 (0.15.922, migration 0922, FR-2): `record_links` mirrors every Register links field (register_record to register_record, type `register_field`, source `register_links`) into one store, kept in step by triggers on `register_records` and `register_links`; `GET /record-links?kind&id` reads both directions. Other link sources (foreign keys, ids in JSON, per-feature tables) join as `link_types` rows in later changes.
 
 2026-11-29 (0.15.923, migration 0923, FR-4): `file_sources` names the tables that own stored files (document file, snag photo, company document); `files_of(kind,id)` and `GET /files?kind&id` read the live files of one record from every active source, with scan state and never the storage key. Upload and download paths are unchanged.
+
+2026-11-29 (0.15.924, migration 0924, FR-5): `entity_features` lists which features (comments, follows, labels) each kind of record has and the table that stores them (`comments`, `watches`, `user_label_links`); `GET /entity-features?kind` reads it. No row of those tables moves; locks are not part of this step.

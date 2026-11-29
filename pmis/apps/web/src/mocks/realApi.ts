@@ -607,6 +607,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/file-sources'],
   ['patch', '/settings/file-sources/:source'],
   ['get', '/files'],
+  ['get', '/entity-features'],
+  ['patch', '/settings/entity-features/:code'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
