@@ -22,3 +22,18 @@ export type EntityComments = { items: components['schemas']['Comment'][]; page: 
 /** The comment thread of any record whose kind has the comments feature (contract 0.15.925). Same rows and checks as the task and register-record readers. */
 export const useEntityComments = (kind: string, id: string) =>
   useQuery({ queryKey: ['entity-comments', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<EntityComments>(`/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/comments`) });
+
+/** FR-6b..d (contract 0.15.926): follow, labels and activity of any record by kind and id. The same services answer as for the old routes. */
+const ent = (kind: string, id: string, what: string) => `/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/${what}`;
+export const useEntityLabels = (kind: string, id: string) =>
+  useQuery({ queryKey: ['entity-labels', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<{ items: Record<string, unknown>[] }>(ent(kind, id, 'labels')) });
+export const useEntityActivity = (kind: string, id: string) =>
+  useQuery({ queryKey: ['entity-activity', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<{ items: Record<string, unknown>[]; page: { limit: number; next_cursor: string | null } }>(ent(kind, id, 'activity')) });
+export const useEntityFollow = (kind: string, id: string) => {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['follows'] });
+  return {
+    follow: useMutation({ mutationFn: () => api.put(ent(kind, id, 'follow')), onSuccess: done }),
+    unfollow: useMutation({ mutationFn: () => api.del(ent(kind, id, 'follow')), onSuccess: done }),
+  };
+};

@@ -1,0 +1,64 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { actor, makeSite, makeTask } from './wf-helpers';
+
+/**
+ * FR-6b..d (0.15.926, no migration): follow, labels and activity by kind and id. Each must give what the owning reader gives, to the same people only, and
+ * follow the Settings switch of the feature. Region 9, shared with nobody else.
+ */
+const REGION = 9;
+let app: NestExpressApplication;
+let db: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+describe('follow, labels and activity by kind', () => {
+  it('follows and stops following a site, and the switch in Settings hides the follow', async () => {
+    const s = await makeSite(db, REGION);
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    expect((await a.api.call('put', `/entities/site/${s}/follow`)).status).toBe(200);
+    const mine = await a.api.call('get', '/me/follows');
+    expect(mine.body.items.some((x: any) => x.entity_id === s)).toBe(true);
+    expect((await a.api.call('delete', `/entities/site/${s}/follow`)).status).toBe(204);
+    await db.query(`UPDATE entity_features SET is_active = false WHERE code = 'site_follows'`);
+    try {
+      expect((await a.api.call('put', `/entities/site/${s}/follow`)).status).toBe(404);
+      expect((await a.api.call('delete', `/entities/site/${s}/follow`)).status).toBe(204);
+    } finally {
+      await db.query(`UPDATE entity_features SET is_active = true WHERE code = 'site_follows'`);
+    }
+  });
+
+  it('reads labels of a record, refuses a kind without the feature and a bad id', async () => {
+    const s = await makeSite(db, REGION);
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    const r = await a.api.call('get', `/entities/site/${s}/labels`);
+    expect(r.status).toBe(200);
+    expect(r.body.items).toEqual([]);
+    expect((await a.api.call('get', `/entities/task/${s}/labels`)).status).toBe(404);
+    expect((await a.api.call('get', `/entities/site/not-a-uuid/labels`)).status).toBe(422);
+  });
+
+  it('gives the same activity as the task history, and a stranger gets 404 on both', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'B1', 'open');
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    const stranger = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [REGION + 1], modules: null });
+    const old = await a.api.call('get', `/tasks/${tid}/history`);
+    const one = await a.api.call('get', `/entities/task/${tid}/activity`);
+    expect(one.status).toBe(200);
+    expect(one.body.items.map((x: any) => x.id)).toEqual(old.body.items.map((x: any) => x.id));
+    expect((await stranger.api.call('get', `/tasks/${tid}/history`)).status).toBe(404);
+    expect((await stranger.api.call('get', `/entities/task/${tid}/activity`)).status).toBe(404);
+    expect((await a.api.call('get', `/entities/company/${tid}/activity`)).status).toBe(404);
+  });
+});
