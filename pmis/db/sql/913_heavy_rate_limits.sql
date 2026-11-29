@@ -1,5 +1,5 @@
--- 0912_heavy_rate_limits: per-person rate limits for the heavy authenticated routes (S-3 of the security review, 2026-11-29).
--- Mirror: db/sql/912_heavy_rate_limits.sql (kept identical to prisma/migrations/0912_heavy_rate_limits/migration.sql).
+-- 0913_heavy_rate_limits: per-person rate limits for the heavy authenticated routes (S-3 of the security review, 2026-11-29).
+-- Mirror: db/sql/913_heavy_rate_limits.sql (kept identical to prisma/migrations/0913_heavy_rate_limits/migration.sql).
 -- Depends on 0402_ops_limits (the ops.limits setting and ops_limits_catalogue()) and on 0571 (the catalogue tail it patches).
 --
 -- Three more limits in the existing Settings > Security > Limits list, not new settings (one place per kind of thing):
@@ -31,4 +31,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('heavy_rate_limits_applied', 'workflow', NULL,
         jsonb_build_object('limits', jsonb_build_array('rate.export_per_minute', 'rate.import_per_minute', 'rate.search_per_minute'), 'setting', 'ops.limits'),
-        'S-3: per-person rate limits for export, import and search join Settings > Security > Limits (migration 0912).');
+        'S-3: per-person rate limits for export, import and search join Settings > Security > Limits (migration 0913).');

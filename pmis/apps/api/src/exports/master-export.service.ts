@@ -267,7 +267,7 @@ export class MasterExportService {
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.export_per_minute'); // 0912 (S-3)
+    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = this.limiter.hit(`export:${auth.user.id}`, perMinute);
       if (wait > 0) {

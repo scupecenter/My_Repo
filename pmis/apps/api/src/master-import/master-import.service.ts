@@ -116,7 +116,7 @@ export class MasterImportService {
 
   // ------------------------------------------------------------------ upload (preview)
   async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0912 (S-3)
+    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
@@ -376,7 +376,7 @@ export class MasterImportService {
   }
 
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0912 (S-3)
+    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
