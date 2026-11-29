@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 /**
  * Settings > Registers > Contractors > Documents (Companies K3): the one list of document types of a company (commercial registration, tax, insurance, safety, trade licence,
@@ -55,9 +55,9 @@ export function CompanyDocumentTypes() {
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm font-semibold">{t('companyDocs.code')}<input className="input mt-1 font-normal" data-testid="cdt-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.label_en')}<input className="input mt-1 font-normal" data-testid="cdt-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.label_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="cdt-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} /></label>
+          <Field label={t('companyDocs.code')}><input className="input mt-1 font-normal" data-testid="cdt-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} /></Field>
+          <Field label={t('companyDocs.label_en')}><input className="input mt-1 font-normal" data-testid="cdt-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} /></Field>
+          <Field label={t('companyDocs.label_ar')}><input className="input mt-1 font-normal" dir="rtl" data-testid="cdt-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} /></Field>
           <button className="btn" data-testid="cdt-new-add" disabled={!addable}
             onClick={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], lead_days: 30, has_expiry: true, is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }}>{t('companyDocs.add')}</button>
         </div>

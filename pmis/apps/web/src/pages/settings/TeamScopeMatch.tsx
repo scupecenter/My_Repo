@@ -1,4 +1,5 @@
 import { Plus, X } from 'lucide-react';
+import { Field } from '@/components/ui';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -127,11 +128,9 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
       {editable && (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm font-semibold">{t('scopeMatch.new_specialization')}
-              <input className="input mt-1 font-normal" data-testid="tsm-new-spec" maxLength={60} value={newSpec} onChange={(e) => setNewSpec(e.target.value)} /></label>
+            <Field label={t('scopeMatch.new_specialization')}><input className="input mt-1 font-normal" data-testid="tsm-new-spec" maxLength={60} value={newSpec} onChange={(e) => setNewSpec(e.target.value)} /></Field>
             <button type="button" className="btn" data-testid="tsm-add-spec" onClick={addSpec}><Plus size={14} />{t('scopeMatch.add_specialization')}</button>
-            <label className="text-sm font-semibold">{t('scopeMatch.new_scope')}
-              <input className="input mt-1 font-normal" data-testid="tsm-new-scope" maxLength={60} value={newScope} onChange={(e) => setNewScope(e.target.value)} /></label>
+            <Field label={t('scopeMatch.new_scope')}><input className="input mt-1 font-normal" data-testid="tsm-new-scope" maxLength={60} value={newScope} onChange={(e) => setNewScope(e.target.value)} /></Field>
             <button type="button" className="btn" data-testid="tsm-add-scope" onClick={addScope}><Plus size={14} />{t('scopeMatch.add_scope')}</button>
           </div>
           <p className="text-xs text-mute">{t('scopeMatch.step_up_note')}</p>

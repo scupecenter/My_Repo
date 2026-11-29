@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
@@ -86,8 +86,8 @@ export function CustomRegisters() {
 
       <FormDialog open={dlg?.k === 'create'} onClose={close} title={t('custreg.new')} testid="custreg-dialog-create" busy={create.isPending} error={err} disabled={nameEn.trim().length < 2}
         onSubmit={(reason) => void run(() => create.mutateAsync({ name_en: nameEn.trim(), name_ar: nameAr.trim() || null, site_scoped: siteScoped, multiple_per_site: siteScoped ? multiple : true, reason }), t('custreg.created'))}>
-        <label className="block text-sm">{t('custreg.name_en')}<input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></label>
-        <label className="block text-sm">{t('custreg.name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></label>
+        <Field label={t('custreg.name_en')}><input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></Field>
+        <Field label={t('custreg.name_ar')}><input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></Field>
         <Switch label={t('custreg.site_scoped')} data-testid="custreg-site-scoped" checked={siteScoped} onChange={(e) => setSiteScoped(e.target.checked)} />
         {siteScoped && <Switch label={t('custreg.multiple')} data-testid="custreg-multiple" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />}
         <p className="text-xs text-mute">{t('custreg.key_note')}</p>
@@ -95,8 +95,8 @@ export function CustomRegisters() {
 
       <FormDialog open={dlg?.k === 'rename'} onClose={close} title={t('custreg.rename')} testid="custreg-dialog-rename" busy={update.isPending} error={err} disabled={nameEn.trim().length < 2}
         onSubmit={(reason) => dlg?.k === 'rename' && void run(() => update.mutateAsync({ key: dlg.r.register_key, version: dlg.r.version, patch: { name_en: nameEn.trim(), name_ar: nameAr.trim() || null, reason } }), t('custreg.saved'))}>
-        <label className="block text-sm">{t('custreg.name_en')}<input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></label>
-        <label className="block text-sm">{t('custreg.name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></label>
+        <Field label={t('custreg.name_en')}><input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></Field>
+        <Field label={t('custreg.name_ar')}><input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></Field>
       </FormDialog>
 
       <FormDialog open={dlg?.k === 'enable'} onClose={close} title={t('custreg.enable')} testid="custreg-dialog-enable" busy={enable.isPending} error={err}

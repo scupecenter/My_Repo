@@ -1,4 +1,6 @@
 import { AlertOctagon, Archive, DatabaseBackup, Download, ShieldCheck, X } from 'lucide-react';
+import { EmptyState } from '@/components/States';
+import { Field } from '@/components/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fmtDateTime } from '@/lib/time';
@@ -169,12 +171,8 @@ export function DataReset() {
           <ArchiveChoice value={archive} setValue={setArchive} disabled={!s.can.request} />
           <BackupChoice requireBackup={requireBackup} setRequireBackup={(v) => { setRequireBackup(v); setNoBackupTyped(''); }} typed={noBackupTyped} setTyped={setNoBackupTyped}
             phrase={noBackupPhrase} hours={s.settings.backup_max_age_hours} disabled={!s.can.request} />
-          <label className="block text-sm font-semibold">{t('dr.reason_label')}
-            <textarea className="input mt-1 min-h-16 font-normal" data-testid="dr-reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!s.can.request} />
-          </label>
-          <label className="block text-sm font-semibold">{t('dr.type_phrase', { phrase: s.confirmation_phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!s.can.request} autoComplete="off" />
-          </label>
+          <Field label={t('dr.reason_label')}><textarea className="input mt-1 min-h-16 font-normal" data-testid="dr-reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!s.can.request} /></Field>
+          <Field label={t('dr.type_phrase', { phrase: s.confirmation_phrase })}><input className="input mt-1 font-normal" dir="ltr" data-testid="dr-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!s.can.request} autoComplete="off" /></Field>
           {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="dr-form-error">{errText(ask.error, t)}</p>}
           <button className="btn btn-danger" data-testid="dr-submit" disabled={!s.can.request || !reasonOk || !phraseOk || !scopeOk || !noBackupOk || ask.isPending}
             onClick={() => ask.mutate({ reason: reason.trim(), confirm_text: typed, ...(requested ? { parts: requested } : {}), ...(nb ? { narrow: nb } : {}), archive,
@@ -219,28 +217,20 @@ export function DataReset() {
           onSubmit={() => run.mutate({ id: req.id, version: req.version, confirm_text: runTyped }, { onSuccess: () => { toast(t('dr.started_toast')); setWatch(req.id); close(); } })}>
           <p className="text-sm text-lateInk">{t('dr.run_hint', { db: s.database })}</p>
           <BackupView r={req} hours={s.settings.backup_max_age_hours} testid="dr-run-backup" />
-          <label className="block text-sm font-semibold">{t('dr.type_phrase', { phrase: s.confirmation_phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-run-phrase" value={runTyped} onChange={(e) => setRunTyped(e.target.value)} autoComplete="off" />
-          </label>
+          <Field label={t('dr.type_phrase', { phrase: s.confirmation_phrase })}><input className="input mt-1 font-normal" dir="ltr" data-testid="dr-run-phrase" value={runTyped} onChange={(e) => setRunTyped(e.target.value)} autoComplete="off" /></Field>
         </FormDialog>
       )}
       {dialog === 'settings' && cfg && (
         <FormDialog open onClose={close} testid="dr-settings-dialog" title={t('dr.settings')} busy={setCfg.isPending} error={setCfg.isError ? errText(setCfg.error, t) : null}
           onSubmit={(r) => setCfg.mutate({ version: s.settings.version, reason: r, request_expiry_minutes: Number(cfg.expiry), backup_max_age_hours: Number(cfg.hours), cooloff_minutes: coolMinutes(cfg) }, { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
-          <label className="block text-sm font-semibold">{t('dr.expiry_label')}
-            <input type="number" min={5} max={240} className="input mt-1 font-normal" data-testid="dr-expiry" value={cfg.expiry} onChange={(e) => setCfgForm({ ...cfg, expiry: e.target.value })} />
-          </label>
-          <label className="block text-sm font-semibold">{t('dr.hours_label')}
-            <input type="number" min={1} max={72} className="input mt-1 font-normal" data-testid="dr-hours" value={cfg.hours} onChange={(e) => setCfgForm({ ...cfg, hours: e.target.value })} />
-          </label>
-          <label className="block text-sm font-semibold">{t('dr.cooloff_label')}
-            <select className="input mt-1 font-normal" data-testid="dr-cooloff" value={cfg.cool} onChange={(e) => setCfgForm({ ...cfg, cool: e.target.value })}>
+          <Field label={t('dr.expiry_label')}><input type="number" min={5} max={240} className="input mt-1 font-normal" data-testid="dr-expiry" value={cfg.expiry} onChange={(e) => setCfgForm({ ...cfg, expiry: e.target.value })} /></Field>
+          <Field label={t('dr.hours_label')}><input type="number" min={1} max={72} className="input mt-1 font-normal" data-testid="dr-hours" value={cfg.hours} onChange={(e) => setCfgForm({ ...cfg, hours: e.target.value })} /></Field>
+          <Field label={t('dr.cooloff_label')}><select className="input mt-1 font-normal" data-testid="dr-cooloff" value={cfg.cool} onChange={(e) => setCfgForm({ ...cfg, cool: e.target.value })}>
               <option value="0">{t('dr.cooloff_now')}</option>
               <option value="30">{t('dr.cd_minutes', { count: 30 })}</option>
               <option value="1440">{t('dr.cd_hours', { count: 24 })}</option>
               <option value="custom">{t('dr.cooloff_custom')}</option>
-            </select>
-          </label>
+            </select></Field>
           {cfg.cool === 'custom' && (
             <div className="flex gap-2" data-testid="dr-cooloff-custom">
               <input type="number" min={1} max={cfg.coolUnit === 'days' ? 30 : 720} className="input w-28" data-testid="dr-cooloff-num" aria-label={t('dr.cooloff_custom')} value={cfg.coolNum} onChange={(e) => setCfgForm({ ...cfg, coolNum: e.target.value })} />
@@ -355,9 +345,7 @@ function ReasonDialog({ testid, title, hint, min, busy, error, onClose, onSubmit
       onSubmit={() => onSubmit(r.trim())}>
       <p className="text-sm text-mute">{hint}</p>
       {children}
-      <label className="block text-sm font-semibold">{t('dr.reason_label')}
-        <textarea className="input mt-1 min-h-16 font-normal" data-testid={`${testid}-reason`} value={r} onChange={(e) => setR(e.target.value)} />
-      </label>
+      <Field label={t('dr.reason_label')}><textarea className="input mt-1 min-h-16 font-normal" data-testid={`${testid}-reason`} value={r} onChange={(e) => setR(e.target.value)} /></Field>
     </FormDialog>
   );
 }
@@ -489,9 +477,7 @@ function BackupChoice({ requireBackup, setRequireBackup, typed, setTyped, phrase
           <p role="alert" className="flex items-start gap-2 rounded-md border border-lateInk bg-lateBg p-2 text-sm font-semibold text-lateInk" data-testid="dr-no-backup-warning">
             <AlertOctagon size={16} className="mt-0.5 shrink-0" aria-hidden />{t('dr.no_backup_warning')}
           </p>
-          <label className="block text-sm font-semibold">{t('dr.no_backup_type', { phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-no-backup-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-          </label>
+          <Field label={t('dr.no_backup_type', { phrase })}><input className="input mt-1 font-normal" dir="ltr" data-testid="dr-no-backup-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></Field>
           <p className="text-xs text-mute">{t('dr.no_backup_reason_note')}</p>
         </div>
       )}
@@ -546,7 +532,7 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
         </div>
         <div className="space-y-1 rounded-md bg-card2 p-2" data-testid="dr-narrow-batches">
           <h4 className="text-sm font-semibold">{t('dr.narrow_batches')}</h4>
-          {batches.length === 0 && <p className="text-xs text-mute">{t('dr.narrow_no_batches')}</p>}
+          {batches.length === 0 && <EmptyState title={t('dr.narrow_no_batches')} testid="dr-no-batches" />}
           <div className="max-h-40 space-y-1 overflow-y-auto">
             {batches.map((b) => (
               <label key={b.id} className="flex items-start gap-2 text-sm">
@@ -559,12 +545,8 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
         </div>
         <div className="space-y-2 rounded-md bg-card2 p-2" data-testid="dr-narrow-period">
           <h4 className="text-sm font-semibold">{t('dr.narrow_period')}</h4>
-          <label className="block text-sm">{t('dr.narrow_from')}
-            <input type="date" className="input mt-1" data-testid="dr-narrow-from" value={narrow.from ?? ''} max={narrow.to ?? undefined} onChange={(e) => setNarrow({ ...narrow, from: e.target.value || undefined })} />
-          </label>
-          <label className="block text-sm">{t('dr.narrow_to')}
-            <input type="date" className="input mt-1" data-testid="dr-narrow-to" value={narrow.to ?? ''} min={narrow.from ?? undefined} onChange={(e) => setNarrow({ ...narrow, to: e.target.value || undefined })} />
-          </label>
+          <Field label={t('dr.narrow_from')}><input type="date" className="input mt-1" data-testid="dr-narrow-from" value={narrow.from ?? ''} max={narrow.to ?? undefined} onChange={(e) => setNarrow({ ...narrow, from: e.target.value || undefined })} /></Field>
+          <Field label={t('dr.narrow_to')}><input type="date" className="input mt-1" data-testid="dr-narrow-to" value={narrow.to ?? ''} min={narrow.from ?? undefined} onChange={(e) => setNarrow({ ...narrow, to: e.target.value || undefined })} /></Field>
         </div>
       </div>
       {!narrowEmpty(narrow) && (

@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { Field } from '@/components/ui';
 import { CheckCircle2, Copy, Eye, Upload, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -116,7 +117,7 @@ export function FormTemplates() {
   };
   if (!q.data) return <QueryFallback queries={[q]} />;
   const field = (k: keyof typeof f, label: string, extra: Record<string, unknown> = {}) => (
-    <label className="block text-sm font-semibold">{label}<input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
+    <Field label={label}><input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></Field>
   );
   return (
     <div className="space-y-4" data-testid="settings-form-templates">
@@ -158,11 +159,10 @@ export function FormTemplates() {
         {field('trigger_task_code', t('ft.trigger'), { maxLength: 40 })}
         <label className="block text-sm font-semibold">{t('ft.pattern')}<input className="input mono mt-1 w-full" data-testid="ft-numbering_pattern" value={f.numbering_pattern} placeholder="SSR-{YYYY}-{SEQ:4}" onChange={(e) => set('numbering_pattern', e.target.value)} />
           <span className="text-xs font-normal text-mute">{t('ft.pattern_hint')}</span></label>
-        <label className="block text-sm font-semibold">{t('ft.reset')}
-          <select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
+        <Field label={t('ft.reset')}><select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
             <option value="yearly">{t('ft.reset_yearly')}</option><option value="never">{t('ft.reset_never')}</option>
-          </select></label>
-        <label className="block text-sm font-semibold">{t('ft.file')}<input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          </select></Field>
+        <Field label={t('ft.file')}><input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
           <textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} />
           <span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></label>

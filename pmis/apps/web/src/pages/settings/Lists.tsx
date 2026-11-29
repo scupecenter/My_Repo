@@ -17,7 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 const split = (s: string) =>
   s
@@ -710,16 +710,13 @@ function ListDialog({
     label: string,
     extra: Record<string, unknown> = {},
   ) => (
-    <label className="block text-sm font-semibold">
-      {label}
-      <input
+    <Field label={label}><input
         className="input mt-1 font-normal"
         data-testid={`lists-in-${k}`}
         value={String(f[k])}
         onChange={(e) => set(k)(e.target.value)}
         {...extra}
-      />
-    </label>
+      /></Field>
   );
   const check = (k: keyof typeof f, label: string) => (
     <Switch label={label} data-testid={`lists-in-${k}`} checked={f[k] === true} onChange={(e) => set(k)(e.target.checked)} />
@@ -766,9 +763,7 @@ function ListDialog({
             {err("/critical")}
             {check("allow_other", t("lists.allow_other_hint"))}
             {err("/allow_other")}
-            <label className="block text-sm font-semibold">
-              {t("lists.value_type")}
-              <select
+            <Field label={t("lists.value_type")}><select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-value_type"
                 value={f.value_type}
@@ -779,14 +774,11 @@ function ListDialog({
                     {t(`lists.type_${vt}`)}
                   </option>
                 ))}
-              </select>
-            </label>
+              </select></Field>
             {err("/value_type")}
             {check("multi_select", t("lists.multi_select_hint"))}
             {err("/multi_select")}
-            <label className="block text-sm font-semibold">
-              {t("lists.parent_list")}
-              <select
+            <Field label={t("lists.parent_list")}><select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-parent_catalogue"
                 value={f.parent_catalogue}
@@ -798,14 +790,11 @@ function ListDialog({
                     {c.code}
                   </option>
                 ))}
-              </select>
-            </label>
+              </select></Field>
             {err("/parent_catalogue")}
             {dlg.kind === "edit-list" && (
               <>
-                <label className="block text-sm font-semibold">
-                  {t("lists.status")}
-                  <select
+                <Field label={t("lists.status")}><select
                     className="input mt-1 font-normal"
                     data-testid="lists-in-status"
                     value={f.status}
@@ -815,8 +804,7 @@ function ListDialog({
                     <option value="confirmed">
                       {t("lists.status_confirmed")}
                     </option>
-                  </select>
-                </label>
+                  </select></Field>
                 {err("/status")}
                 {check("is_active", t("lists.active"))}
                 {err("/is_active")}
@@ -840,9 +828,7 @@ function ListDialog({
             {check("is_default", t("lists.is_default_hint"))}
             {err("/is_default")}
             {list?.parent_catalogue && (
-              <label className="block text-sm font-semibold">
-                {t("lists.parent_value")}
-                <select
+              <Field label={t("lists.parent_value")}><select
                   className="input mt-1 font-normal"
                   data-testid="lists-in-parent_code"
                   value={f.parent_code}
@@ -854,8 +840,7 @@ function ListDialog({
                       {v.code}
                     </option>
                   ))}
-                </select>
-              </label>
+                </select></Field>
             )}
             {err("/parent_code")}
             {dlg.kind === "edit-value" && (

@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
@@ -56,7 +57,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
   return (
     <div className="space-y-2" data-testid={`${prefix}-conditions`}>
       <p className="text-xs font-semibold">{t('wfe.conditions')}</p>
-      {value.length === 0 && <p className="text-xs text-mute">{t('wfe.cond.none')}</p>}
+      {value.length === 0 && <EmptyState title={t('wfe.cond.none')} testid="cond-empty" />}
       {value.map((c, i) => (
         <div key={i} className={`flex flex-wrap items-center gap-2 rounded-md border border-line p-2 ${quickAdd ? '[&_.input]:min-h-11 [&_.input]:w-auto' : ''}`} data-testid={`${prefix}-cond-${i}`}>
           <select className="input" aria-label={t('wfe.condition_type')} data-testid={`${prefix}-ctype-${i}`} value={c.type} onChange={(e) => setType(i, e.target.value)}>

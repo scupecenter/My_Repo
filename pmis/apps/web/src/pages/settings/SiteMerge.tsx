@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { lookupSiteCodes, useSiteMerge, useSiteMergePreview, type SiteMergeChoice, type SiteMergeClash, type SiteMergeMethod, type SiteMergeSite } from '@/api/siteMerge';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -37,8 +38,8 @@ export function SiteMerge() {
       <h2 className="font-bold">{t('siteMerge.title')}</h2>
       <p className="text-sm text-mute">{t('siteMerge.note')}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm font-semibold">{t('siteMerge.keep')}<input className="input mt-1 font-normal" data-testid="sm-keep" value={codes.keep} onChange={(e) => setCodes({ ...codes, keep: e.target.value })} /></label>
-        <label className="text-sm font-semibold">{t('siteMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="sm-dup" value={codes.duplicate} onChange={(e) => setCodes({ ...codes, duplicate: e.target.value })} /></label>
+        <Field label={t('siteMerge.keep')}><input className="input mt-1 font-normal" data-testid="sm-keep" value={codes.keep} onChange={(e) => setCodes({ ...codes, keep: e.target.value })} /></Field>
+        <Field label={t('siteMerge.duplicate')}><input className="input mt-1 font-normal" data-testid="sm-dup" value={codes.duplicate} onChange={(e) => setCodes({ ...codes, duplicate: e.target.value })} /></Field>
         <button className="btn" data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</button>
       </div>
       {missing.length > 0 && <p role="alert" className="text-xs text-lateInk" data-testid="sm-missing">{t('siteMerge.not_found', { ids: missing.join(', ') })}</p>}

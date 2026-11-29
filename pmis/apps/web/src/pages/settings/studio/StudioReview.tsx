@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Field } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, type SlaWeightItem, type WorkflowVersion } from '@/api/workflowEditor';
@@ -130,9 +131,9 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.confirm_title')} testid="studio-review-confirm">
-        <label className="block text-sm font-semibold">{t('common.reason')}<textarea className="input mt-1 min-h-16 font-normal" data-testid="studio-publish-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(`v${c.v.version}`) })}<input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-        {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(phrase) })}<input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-master" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
+        <Field label={t('common.reason')}><textarea className="input mt-1 min-h-16 font-normal" data-testid="studio-publish-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label={t('wfe.type_to_confirm', { text: ltr(`v${c.v.version}`) })}><input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+        {phrase && <Field label={t('wfe.type_to_confirm', { text: ltr(phrase) })}><input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-master" value={master} onChange={(e) => setMaster(e.target.value)} /></Field>}
         <p className="text-xs text-mute" data-testid="studio-stepup-note">{t('studio.stepup_note')}</p>
         {error && <p role="alert" className="text-sm text-lateInk" data-testid="studio-publish-error">{error}</p>}
       </StudioCard>
