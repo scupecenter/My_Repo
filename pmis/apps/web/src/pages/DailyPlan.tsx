@@ -1,12 +1,17 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
+import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow } from '@/api/dailyPlan';
+import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { HistoryDialog } from '@/components/HistoryDialog';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
+import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { LayoutPanel } from '@/components/LayoutPanel';
@@ -34,6 +39,7 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const admin = isAdmin(useMe(true).data);
   const [sp, setSp] = useSearchParams();
   const isWeek = sp.get('tab') === 'week';
   const tab: DailyPlanTab = sp.get('tab') === 'tomorrow' ? 'tomorrow' : 'progress';
@@ -126,6 +132,7 @@ export function DailyPlan() {
       </div>
       {isWeek ? <WeekCycle date={date} regions={scope(progress.data)} onDate={(d) => setParams({ date: d })} /> : <>
 
+      {admin && <EntityColumnLocks kind="daily_plan_row" testid="daily-plan-column-locks" options={[...OVERRIDE_KEYS, 'reason', 'remark'].map((k) => ({ code: k, label: t(`dailyPlan.col.${k}`) }))} />}
       <div role="toolbar" className="flex flex-wrap items-center gap-2" data-testid="daily-plan-toolbar">
         <SavedViews screen={SCREEN} sharedScreen value={filters} empty={{ ...EMPTY_FILTERS, region: defaultScope }} table={table}
           onApply={(v) => setParams({ region: v.region || 'all', contractor: v.contractor, aat_se: v.aat_se, sow: v.sow, q: v.q })} />
@@ -169,6 +176,7 @@ export function DailyPlan() {
                 : p.reason_missing_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</span>}
               {p.can_lock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-lock-${p.region_id}`} onClick={() => setLocking(p)}><Lock size={12} aria-hidden />{t('dailyPlan.lock')}</button>}
               {p.can_unlock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-unlock-${p.region_id}`} onClick={() => setUnlocking(p)}><LockOpen size={12} aria-hidden />{t('dailyPlan.unlock')}</button>}
+              {admin && p.plan_id && <EntityLockButton kind="daily_plan" id={p.plan_id} testid={`daily-plan-entity-lock-${p.region_id}`} />}
               <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-history-${p.region_id}`} onClick={() => setHist(p)}>{t('history.open')}</button>
               <PlanTriageChip date={shownDate} region={p.region_id} name={regionName(p)} />
             </li>
@@ -206,6 +214,7 @@ export function DailyPlan() {
                     <td className="whitespace-nowrap p-1 text-end">
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                        {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
                           onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
                       </>}
@@ -217,6 +226,10 @@ export function DailyPlan() {
           </table>
         </div>
       )}
+
+      {plans.map((p) => (
+        <DailyPlanPhotos key={p.region_id} region={p.region_id} date={shownDate} sites={rows.filter((r) => r.region_id === p.region_id).map((r) => ({ id: r.site_id, label: r.site_code }))} />
+      ))}
 
       <input ref={importInput} type="file" accept=".xlsx" className="sr-only" tabIndex={-1} data-testid="daily-plan-import-file" aria-label={t('dailyPlan.import')}
         onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); importer.reset(); e.target.value = ''; }} />
@@ -293,7 +306,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             </label>
           );
         })}
-        <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <span className="ms-1 text-lateInk">*</span>}
+        <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <RequiredMark />}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
