@@ -67,3 +67,18 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('gate_log_demand_applied', 'warehouse', NULL,
         jsonb_build_object('table', 'wh_gate_log', 'writer', 'wh_gate_log_add'),
         'ISDP gate log and demand from the plan (migration 0851, work item N-101, contract 0.15.851).');
+
+-- Data reset coverage (0152): wh_gate_log is a log of project warehouse gates, so it is deleted with the warehouse project data, before wh_movements (its parent).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_gate_log''' IN def) = 0 THEN
+    IF position('(''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']'')' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the wh_movements row was not found'; END IF;
+    def := replace(def, '(''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']'')', '(''wh_gate_log'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''), (''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, DELETE ON public.wh_gate_log TO pmis_reset_owner;
