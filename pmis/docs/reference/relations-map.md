@@ -237,3 +237,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Report Center data sources.** `register_definitions` (enabled, active, kind register) is read to build a source report `src_<register_key>` (the same list columns as a ready report); the run reads through `RegistersService.listRecords`, so the module view grant, regions and row rules apply as on the register screen. Registers that already have a ready report are not repeated.
 
 **Report Center join.** `ReportsService.joinRun` runs the right source with `runBase` (its own `RegistersService.listRecords` read: module grant, regions, row rules of the caller) and `joinRuns` matches rows in memory; no database join, no new read path. The result then takes the layout (calculated columns, colours) like any run.
+
+**Report Center canvas.** `applyCanvas` (report-layout.ts) runs after `joinRun` and `applyLayout` and only reorders, hides and sizes `ReportRun.columns` (`available_columns` keeps the full list); PDF/Word (`WIDTH_PX`), Excel (`WIDTH_CHARS`) and CSV read the placed columns. No read, grant or export-lock code is touched.

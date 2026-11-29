@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { COLOUR_CSS } from './report-layout';
+import { COLOUR_CSS, WIDTH_CHARS } from './report-layout';
 import type { ReportRun } from './reports.service';
 
 /** Cells that start with = + - @ are written as text so a spreadsheet never runs them as a formula. */
@@ -14,6 +14,7 @@ export async function reportXlsx(run: ReportRun): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const rows = wb.addWorksheet('Rows');
   rows.addRow(run.columns.map((c) => `${c.label_en} / ${c.label_ar}`)).font = { bold: true };
+  run.columns.forEach((c, i) => { if (c.width) rows.getColumn(i + 1).width = WIDTH_CHARS[c.width]; });
   const colIndex = new Map(run.columns.map((c, i) => [c.code, i + 1]));
   for (const r of run.rows) rows.addRow(run.columns.map((c) => safe(c.kind === 'number' ? Number(r[c.code]) || 0 : r[c.code])));
   for (const k of run.cell_colours ?? []) {
