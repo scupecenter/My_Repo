@@ -236,3 +236,5 @@ Access views: the user page reads `effective-access` from assignments, profile g
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+
+**Entity aliases (0930, DI-1).** `entity_aliases` (kind `site`, `contractor` or `user`, the name after `alias_norm`, the target record id) sits beside `region_aliases` and `role_aliases` and uses the same endpoint, screen, right and audit. It points at `sites`, `external_parties` or `users` by id (no foreign key: those records are hidden, never deleted). `entity_alias_resolve(kind, text)` answers `mapped` or `unknown`; an inactive alias never resolves. Nothing reads it yet except that function; the match engine (DI-2) is the first caller.
