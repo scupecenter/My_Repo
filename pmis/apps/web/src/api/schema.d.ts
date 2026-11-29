@@ -17340,6 +17340,15 @@ export interface components {
             overrides?: components["schemas"]["Override"][];
             /** @description 0.15.6: the caller is a System Admin and the task is not N/A or skipped. */
             can_override?: boolean;
+            /**
+             * Format: uuid
+             * @description Migration 1148: the task type (definition) of this task.
+             */
+            task_def_id?: string;
+            /** @description Migration 1148: the task type is repeatable (several tasks of the type inside one site). */
+            repeatable?: boolean;
+            /** @description Migration 1148: the task type is repeatable and the caller is a System Admin. `POST /workflow/task-instances` adds the next task. */
+            can_add_instance?: boolean;
             /** Format: date */
             baseline_date?: string | null;
             /** Format: date */

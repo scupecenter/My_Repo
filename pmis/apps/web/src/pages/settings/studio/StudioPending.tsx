@@ -17,6 +17,7 @@ export function runUndo(W: Writes, op: UndoOp, reason: string, cb: Cb) {
     case 'updateTask': return W.updateTask.mutate({ ...op.body, reason }, cb);
     case 'setPreds': return W.setPreds.mutate({ ...op.body, reason }, cb);
     case 'setClosing': return W.setClosing.mutate({ ...op.body, reason }, cb);
+    case 'setRepeatable': return W.setRepeatable.mutate({ ...op.body, reason }, cb);
     case 'saveSla': return W.saveSla.mutate({ ...op.body, reason }, cb);
     case 'removeSla': return W.removeSla.mutate({ ...op.body, reason }, cb);
     case 'setWeight': return W.setWeight.mutate({ ...op.body, reason }, cb);
