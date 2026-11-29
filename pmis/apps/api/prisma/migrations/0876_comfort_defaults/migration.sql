@@ -1,4 +1,4 @@
--- 0876: Admin default for the comfort switches (owner decision 2026-11-29, option 3). The small display features (copy link, skip link, row keys and peek card, table sort and pin options,
+-- 0876: Admin default for the comfort switches. The small display features (copy link, skip link, row keys and peek card, table sort and pin options,
 -- view folders, remembered scroll position) are switched on or off by each person "On this device". This adds the default an admin sets for everyone; a person who has chosen for their own device keeps their choice.
 --
 -- WHAT THIS ADDS. A guarded setting ui.comfort_defaults = {"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true} (like 0829).
