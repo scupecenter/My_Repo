@@ -374,6 +374,21 @@ export const dashboardHandlers = [
       },
     });
   }),
+  http.get(`${B}/dashboard/sparklines`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const series = (base: number) => Array.from({ length: 12 }, (_, i) => ({ date: `2026-0${1 + Math.floor(i / 4)}-${String(7 + (i % 4) * 7).padStart(2, '0')}`, actual_pct: base + i * 1.5 }));
+    return HttpResponse.json({ points: 12, project: series(20), regions: [1, 2, 3].map((r) => ({ region_id: r, points: series(10 + r * 5) })) });
+  }),
+  http.get(`${B}/dashboard/activity-calendar`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const to = new Date(); const days = [] as { date: string; deliveries: number; approvals: number; issues: number }[];
+    for (let i = 0; i < 40; i++) { const d = new Date(to.getTime() - i * 86400000 * 3); days.push({ date: d.toISOString().slice(0, 10), deliveries: i % 4, approvals: (i * 3) % 7, issues: i % 3 }); }
+    days.reverse();
+    const sum = (k: 'deliveries' | 'approvals' | 'issues') => days.reduce((s, d) => s + d[k], 0);
+    return HttpResponse.json({ from: new Date(to.getTime() - 364 * 86400000).toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), visible: { deliveries: true, approvals: true, issues: true }, days, totals: { deliveries: sum('deliveries'), approvals: sum('approvals'), issues: sum('issues') } });
+  }),
   http.get(`${B}/dashboard/site-map`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

@@ -108,6 +108,16 @@ export type SiteMapItem = S['SiteMapItem'];
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
 
+// ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
+export type ActivityCalendar = S['ActivityCalendar'];
+export const useActivityCalendar = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
+
+// ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
+export type Sparklines = S['Sparklines'];
+export const useSparklines = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
+
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
   useQuery({ queryKey: ['manual-items'], queryFn: () => api.get<ManualItemList>('/project-status/manual-items') });
