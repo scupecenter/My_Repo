@@ -215,6 +215,24 @@ export const dashboardHandlers = [
       },
     });
   }),
+  // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
+  http.get(`${B}/dashboard/issues-trend`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
+    if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
+    const today = new Date(`${tripoliToday()}T00:00:00Z`);
+    const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);
+    let open = 14;
+    const items = Array.from({ length: weeks }, (_, i) => {
+      const ws = new Date(monday.getTime() - (weeks - 1 - i) * 7 * 86_400_000);
+      const we = new Date(Math.min(ws.getTime() + 6 * 86_400_000, today.getTime()));
+      const opened = 2 + (i % 4), closed = 1 + ((i * 3) % 4);
+      open = Math.max(0, open + opened - closed);
+      return { week_start: ws.toISOString().slice(0, 10), week_end: we.toISOString().slice(0, 10), opened, closed, open_end: open };
+    });
+    return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
@@ -355,6 +373,21 @@ export const dashboardHandlers = [
         ],
       },
     });
+  }),
+  http.get(`${B}/dashboard/sparklines`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const series = (base: number) => Array.from({ length: 12 }, (_, i) => ({ date: `2026-0${1 + Math.floor(i / 4)}-${String(7 + (i % 4) * 7).padStart(2, '0')}`, actual_pct: base + i * 1.5 }));
+    return HttpResponse.json({ points: 12, project: series(20), regions: [1, 2, 3].map((r) => ({ region_id: r, points: series(10 + r * 5) })) });
+  }),
+  http.get(`${B}/dashboard/activity-calendar`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const to = new Date(); const days = [] as { date: string; deliveries: number; approvals: number; issues: number }[];
+    for (let i = 0; i < 40; i++) { const d = new Date(to.getTime() - i * 86400000 * 3); days.push({ date: d.toISOString().slice(0, 10), deliveries: i % 4, approvals: (i * 3) % 7, issues: i % 3 }); }
+    days.reverse();
+    const sum = (k: 'deliveries' | 'approvals' | 'issues') => days.reduce((s, d) => s + d[k], 0);
+    return HttpResponse.json({ from: new Date(to.getTime() - 364 * 86400000).toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), visible: { deliveries: true, approvals: true, issues: true }, days, totals: { deliveries: sum('deliveries'), approvals: sum('approvals'), issues: sum('issues') } });
   }),
   http.get(`${B}/dashboard/site-map`, () => {
     const g = guard(); if (g) return g;
