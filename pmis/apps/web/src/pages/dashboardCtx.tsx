@@ -520,4 +520,6 @@ export function useDashCtx() {
   };
   return { errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, myLayouts, rag, q, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi };
 }
-export type DashCtx = ReturnType<typeof useDashCtx>;
+type DashCtxRaw = ReturnType<typeof useDashCtx>;
+// the cards render only after the error view is handled, so the dashboard data is present there
+export type DashCtx = Omit<DashCtxRaw, "d"> & { d: NonNullable<DashCtxRaw["d"]> };
