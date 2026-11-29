@@ -13330,7 +13330,7 @@ export interface paths {
         };
         /**
          * One of my drafts with its content (0.12.12, Q115)
-         * @description 404 when there is none, it expired, or the caller can no longer read its task or record. With `optional=true` (0.15.837) a draft that is not there answers 204 instead of 404; the web form asks this way so the browser console shows no 404.
+         * @description 404 when there is none, it expired, or the caller can no longer read its task or record. With `optional=true` (0.15.867) a draft that is not there answers 204 instead of 404; the web form asks this way so the browser console shows no 404.
          */
         get: operations["getMyDraft"];
         /**
@@ -34222,9 +34222,9 @@ export interface operations {
                 "application/json": {
                     links: components["schemas"]["RegisterLinkEntry"][];
                     reason: components["schemas"]["Reason"];
-                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.836). */
+                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.866). */
                     version?: number;
-                    /** @description As returned by GET. Ignored (0.15.836). */
+                    /** @description As returned by GET. Ignored (0.15.866). */
                     can_edit?: boolean;
                 };
             };
