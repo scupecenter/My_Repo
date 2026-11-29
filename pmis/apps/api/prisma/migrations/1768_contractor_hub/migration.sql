@@ -1,10 +1,10 @@
--- 1045_contractor_hub: the contractor hub on the company page. Which cards the hub shows and which register keys each count card reads are set in Settings > Screens > Contractor hub.
+-- 1768_contractor_hub: the contractor hub on the company page. Which cards the hub shows and which register keys each count card reads are set in Settings > Screens > Contractor hub.
 -- ui.features (the guarded setting) gains one section:
 --   contractor_hub {widgets, keys} - widgets: orders, teams, score, docs, snags, issues, ncr, delay (true/false each, default all on);
 --   keys: orders, issues, ncr, delay, each a list of register keys (up to 10) read from the records linked to the company (defaults procurement, issues, ncr, delay_damages).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change: the cards read what GET /entities/company/{id}/related and the performance rows already return.
--- Mirror: apps/api/prisma/migrations/1045_contractor_hub/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/1768_contractor_hub/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -80,4 +80,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('contractor_hub_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section contractor_hub added to ui.features'),
-        'The contractor hub cards and the register keys they count are configurable in Settings (migration 1045, contract 0.15.1045).');
+        'The contractor hub cards and the register keys they count are configurable in Settings (migration 1768, contract 0.15.1768).');

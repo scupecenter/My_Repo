@@ -34,6 +34,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard default filter**: each person can save the dashboard filter they use most (for example their region) as their default; it applies when the dashboard opens without a filter, shows a label while active and can be removed. Off by default in Settings > Screens > Dashboard.
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
+- **Contractor hub**: the company page shows orders, teams, score, documents, snags, issues, NCR and delay damages as cards from one hub definition; the cards and the registers they read are set in Settings > Screens > Contractor hub.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.

@@ -1,13 +1,13 @@
 import { useUiFeatures } from './uiFeatures';
 
-/** Contract 0.15.1045 (migration 1045): the contractor hub on the company page. The cards and the register keys each count card reads (Settings > Screens > Contractor hub). */
+/** Contract 0.15.1768 (migration 1768): the contractor hub on the company page. The cards and the register keys each count card reads (Settings > Screens > Contractor hub). */
 export const CONTRACTOR_WIDGETS = ['orders', 'teams', 'score', 'docs', 'snags', 'issues', 'ncr', 'delay'] as const;
 export type ContractorWidget = (typeof CONTRACTOR_WIDGETS)[number];
 export const CONTRACTOR_KEY_CARDS = ['orders', 'issues', 'ncr', 'delay'] as const;
 export type ContractorKeyCard = (typeof CONTRACTOR_KEY_CARDS)[number];
 export interface UiContractorHub { widgets: Record<ContractorWidget, boolean>; keys: Record<ContractorKeyCard, string[]> }
 
-/** The look before anything is saved (the seed of migration 1045). */
+/** The look before anything is saved (the seed of migration 1768). */
 export const CONTRACTOR_HUB_SEED: UiContractorHub = {
   widgets: { orders: true, teams: true, score: true, docs: true, snags: true, issues: true, ncr: true, delay: true },
   keys: { orders: ['procurement'], issues: ['issues'], ncr: ['ncr'], delay: ['delay_damages'] },
