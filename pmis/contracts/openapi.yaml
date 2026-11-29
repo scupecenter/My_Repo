@@ -33,8 +33,10 @@ info:
     ## Versions
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (owner voice decisions 2026-11-28; migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications (owner voice 17:02) reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots (owner voice 17:22): `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate` (owner voice 17:27): the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (owner voice decisions 2026-11-28 17:25-17:58; migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
+    - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -359,6 +361,7 @@ info:
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
     - 0.15.368 (2026-11-27): the dashboard phase quick filter and the Project Status group-by phase (owner decision 2026-11-27, phase scope item 1; spec `docs/spec/dashboard-phase-filter-group-by.md`). Additive and read only. (1) `GET /dashboard`, `GET /dashboard/ops`, `GET /dashboard/extras`, `GET /dashboard/export` and `GET /project-status` accept `project_phase`, a comma-separated list of 1 to 24 values of `sites.project_phase` (each 1 to 60 characters, 422 otherwise): it keeps only the sites of those phases, narrowing like the filter tree and `region_id` and never widening anyone's data; a section row that belongs to no site (a global change request or meeting action) counts only when no phase filter is given. `DashboardFilters` gains `phases`, the distinct phase values of the sites the caller can see. (2) `GET /project-status` `group_by` gains `phase`: `rows` holds one entry per phase (`key` and `label` the phase value), computed by the same engine run once per phase site set; sites without a phase are in no row. No migration, no grant, role or permission change.
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
+    - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -3428,6 +3431,65 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ permissions
+  /users/{user_id}/effective-access:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUserEffectiveAccess
+      summary: What one person can open today (read-only)
+      description: |
+        N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+      responses:
+        '200':
+          description: Effective access.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, effective, assignments]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  effective: { $ref: '#/components/schemas/EffectivePermissions' }
+                  assignments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Assignment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /permissions/unopenable-modules:
+    get:
+      tags: [permissions]
+      operationId: getUnopenableModules
+      summary: Modules that no active profile gives View to (read-only warning)
+      description: |
+        N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+      responses:
+        '200':
+          description: Modules nobody but a System Admin can open.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, name_en, suggested_profile]
+                      properties:
+                        module_key: { type: string }
+                        name_en: { type: string }
+                        suggested_profile:
+                          type: [object, 'null']
+                          required: [id, code, name_en]
+                          properties:
+                            id: { type: string, format: uuid }
+                            code: { type: string }
+                            name_en: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /permissions/catalogue:
     get:
       tags: [permissions]
@@ -17485,9 +17547,9 @@ paths:
     get:
       tags: [templates]
       operationId: listImportAliases
-      summary: The values of other files that mean a region or a PMIS role (Q8, Q10)
+      summary: The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
       parameters:
-      - {name: kind, in: query, schema: {type: string, enum: [region, role], default: region}}
+      - {name: kind, in: query, schema: {type: string, enum: [region, role, site, contractor, user], default: region}}
       responses:
         '200':
           description: Aliases.
@@ -27566,10 +27628,10 @@ components:
       type: object
       required: [kind, alias, label, status, is_active]
       properties:
-        kind: { type: string, enum: [region, role] }
-        alias: { type: string, description: The value in lower case. }
+        kind: { type: string, enum: [region, role, site, contractor, user] }
+        alias: { type: string, description: 'The value in lower case (site, contractor and user, the normalised name, see `alias_norm`).' }
         label: { type: string }
-        target: { type: [string, 'null'], description: 'The region id, or the role code.' }
+        target: { type: [string, 'null'], description: 'The region id, the role code, the Site ID, the contractor name or the email of the person.' }
         target_name: { type: [string, 'null'] }
         status: { type: string, enum: [mapped, ambiguous, unmapped] }
         is_active: { type: boolean }
@@ -27580,8 +27642,8 @@ components:
       required: [kind, alias, reason]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [region, role] }
-        alias: { type: string, maxLength: 80 }
+        kind: { type: string, enum: [region, role, site, contractor, user] }
+        alias: { type: string, maxLength: 120 }
         label: { type: string, maxLength: 80 }
         target: { type: [string, 'null'] }
         status: { type: string, enum: [ambiguous, unmapped] }
