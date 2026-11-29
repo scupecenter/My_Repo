@@ -92,6 +92,7 @@ info:
     - 0.15.331 (2026-11-27): register rules in Settings and the order's PR / PO on an invoice (migration 0430, mirror `db/sql/429_invoice_rules.sql`; decisions L1 and L2 of the relations review, on top of D58 / 0407). Additive. (1) `GET /settings/register-rules` (`listRegisterRules`) and `PUT /settings/register-rules/{register_key}` (`setRegisterRules`): the editable rules of a register (invoices: `currency`, `order_required`, `supplier_required`), System Admin or a `fields.edit` delegate, reason required, audited. (2) An invoice reads `order_pr_no` and `order_po_wo_no` from its Procurement order (derived, never typed). (3) Errors `order_required`, `supplier_required`, `unknown_rule`. The order and supplier links themselves are 0407's (`supplier_party_id`, `invoices/order-options`, `invoices/supplier-options`).
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.1763 (FR-2 record links, migration 1763): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
+    - 0.15.1720 (LH-9 follow-up, migration 1720): the entity page groups carry `open`, `overdue` and `last_activity` (per kind: closed states, due date and last change from `entity_kinds`); `closed_states` is a field of an entity kind, edited with `PATCH /settings/entity-kinds/{kind}` in Settings. No permission change.
     - 0.15.1194 (LH-9, no migration): `GET /entities/{kind}/{id}/page` is the page of any kind of record in the entity catalogue: label, state, the records linked to it through the link store grouped by kind and register, and the related groups for the kinds that have them. Read only; the rules of `GET /record-links` and `GET /entities/{kind}/{id}/related` apply unchanged. Additive.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
 
@@ -33007,7 +33008,7 @@ components:
         weekday: { type: integer, minimum: 0, maximum: 6, description: 'The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday.' }
     EntityKind:
       type: object
-      required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
+      required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template, closed_states]
       properties:
         kind: {type: string}
         name_en: {type: string}
@@ -33018,6 +33019,7 @@ components:
         sort_order: {type: integer}
         version: {type: integer}
         href_template: {type: [string, 'null']}
+        closed_states: {type: array, items: {type: string}}
     EntityKindList:
       type: object
       required: [items]
@@ -33031,6 +33033,7 @@ components:
         name_ar: {type: [string, 'null'], maxLength: 100}
         is_active: {type: boolean}
         sort_order: {type: integer, minimum: 0, maximum: 99999}
+        closed_states: {type: array, maxItems: 30, items: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
     CustomWidget:
       type: object
       required: [code, name_en, register_key, measure]

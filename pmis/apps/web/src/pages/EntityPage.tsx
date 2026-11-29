@@ -1,10 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useEntityPage, type EntityPageLinkGroup } from '@/api/entityPage';
-import type { EntityRelatedGroup } from '@/api/entityRelated';
+import { useEntityPage, type EntityPageLinkGroup, type EntityPageRelatedGroup } from '@/api/entityPage';
 import { QueryFallback } from '@/components/States';
-
-const closed = new Set(['approved', 'closed', 'done', 'completed', 'voided', 'cancelled']);
 
 function Items({ items }: { items: { id: string; title: string; state: string | null; href: string | null }[] }) {
   const { t } = useTranslation();
@@ -19,7 +16,17 @@ function Items({ items }: { items: { id: string; title: string; state: string | 
     </ul>
   );
 }
-const open = (items: { state: string | null }[]) => items.filter((i) => !i.state || !closed.has(i.state)).length;
+function Counts({ open, overdue, last }: { open: number | null; overdue: number | null; last: string | null }) {
+  const { t, i18n } = useTranslation();
+  if (open === null) return null;
+  return (
+    <>
+      , {t('entityPage.open_count', { count: open })}
+      {overdue !== null && overdue > 0 && <>, <span className="text-bad" data-testid="entity-page-overdue">{t('entityPage.overdue_count', { count: overdue })}</span></>}
+      {last && <>, {t('entityPage.last_activity', { date: new Date(last).toLocaleDateString(i18n.language) })}</>}
+    </>
+  );
+}
 
 /** LH-9: the page of any kind of record in the entity catalogue (/entities/:kind/:id). Everything it shows comes from one server read that applies the rules of the link store and of the related panel. */
 export function EntityPage() {
@@ -30,7 +37,7 @@ export function EntityPage() {
   const p = q.data;
   const kindName = (i18n.language === 'ar' && p.kind_name_ar) || p.kind_name_en;
   const linkTitle = (g: EntityPageLinkGroup) => `${t(`entityPage.kind.${g.kind}`, { defaultValue: g.register_key ?? g.kind })}`;
-  const relTitle = (g: EntityRelatedGroup) => (g.group === 'register' ? t(`related.register.${g.register_key}`, { defaultValue: g.register_key ?? '' }) : t(`related.group.${g.group}`));
+  const relTitle = (g: EntityPageRelatedGroup) => (g.group === 'register' ? t(`related.register.${g.register_key}`, { defaultValue: g.register_key ?? '' }) : t(`related.group.${g.group}`));
   return (
     <section className="space-y-4" data-testid="entity-page">
       <header>
@@ -45,7 +52,7 @@ export function EntityPage() {
         <ul className="space-y-2 text-sm">
           {p.link_groups.map((g) => (
             <li key={`${g.kind}-${g.register_key ?? ''}`} data-testid={`entity-page-link-group-${g.kind}${g.register_key ? `-${g.register_key}` : ''}`}>
-              <div className="text-mute">{linkTitle(g)} ({g.count}, {t('entityPage.open_count', { count: open(g.items) })})</div>
+              <div className="text-mute">{linkTitle(g)} ({g.count}<Counts open={g.open} overdue={g.overdue} last={g.last_activity} />)</div>
               <Items items={g.items.map((i) => ({ id: `${i.link_type}-${i.direction}-${i.id}`, title: i.label, state: i.state, href: i.href }))} />
             </li>
           ))}
@@ -58,7 +65,7 @@ export function EntityPage() {
           <ul className="space-y-2">
             {p.related.map((g) => (
               <li key={`${g.group}-${g.register_key ?? ''}`}>
-                <div className="text-mute">{relTitle(g)} ({g.truncated ? `${g.count}+` : g.count}, {t('entityPage.open_count', { count: open(g.items) })})</div>
+                <div className="text-mute">{relTitle(g)} ({g.truncated ? `${g.count}+` : g.count}<Counts open={g.open} overdue={g.overdue} last={g.last_activity} />)</div>
                 <Items items={g.items} />
               </li>
             ))}

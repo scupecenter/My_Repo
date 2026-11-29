@@ -1,3 +1,4 @@
+import { OpenEntityPageLink } from '@/components/EntityRelated';
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
@@ -289,6 +290,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
           </Dialog.Description>
         </div>
+        {record?.entity_id && <OpenEntityPageLink kind="register_record" id={record.entity_id} testid="record-page-open" />}
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>

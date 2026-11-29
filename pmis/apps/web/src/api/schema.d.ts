@@ -24753,6 +24753,7 @@ export interface components {
             sort_order: number;
             version: number;
             href_template: string | null;
+            closed_states: string[];
         };
         EntityKindList: {
             items: components["schemas"]["EntityKind"][];
@@ -24762,6 +24763,7 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             sort_order?: number;
+            closed_states?: string[];
         };
         CustomWidget: {
             code: string;
