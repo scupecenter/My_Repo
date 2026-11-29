@@ -32,6 +32,14 @@ Each card shows the distance to the site and a "far" flag when it is over the li
 Filters: location (far, near, has a point, no point, not scanned yet) and kind (photo, panorama, drone). Both are in the filter catalog and saved views. A fourth layout, map, draws the points around their sites.
 
 Settings (Settings > Documents > Media): on/off, far distance in metres, flag files without a point, panorama on/off with minimum ratio and width, drone makers list, a scan button with the count still waiting. A change needs a reason and is audited (`media_geo_update`).
+## Photo fields in the Daily Plan and in Status Updates (decision 32)
+Both screens carry a photo field. The photos are document slots like any other (versions, withdraw that hides and never deletes, audit, virus scan, EXIF date), so they appear in the Media gallery by themselves.
+- Daily Plan: one photo set per site and day, shown under the table for each region of the plan. Allowed to the L1 holders of the region (or a System Admin) on an unlocked day, the same right as editing a row. The first photo stores the auto row of the site; the plan version does not change. Audit: `daily_plan.document_uploaded` and `daily_plan.document_withdrawn`.
+- Status Updates: shown on each update. A status update is per region or team, so a photo carries a site picked from the sites of the update's region (any visible site when the update has no region). Allowed to the author inside the week of the update. Audit: `status_update.*`.
+- Settings: the two seeded document types `PHOTO_DAILY_PLAN` and `PHOTO_STATUS_UPDATE` (Settings > Documents > Document types) set mandatory, minimum, maximum, formats and size, and switching one off hides the field. A missing photo only informs; nothing is blocked.
+- Reset: no new table. A slot loses its owner link when the owner row is removed by the project reset; the files stay (hide, never delete).
+- Connections: search and filters of the gallery, saved views, export of a selection, notices (new photo on a followed site), permissions of the owner screens, audit, Settings.
+
 ## Export of a selection (Library > Media)
 Photos are picked with the checkbox on each card or row ("Select loaded" picks everything on screen) and exported with the Export button: a zip with the files in a folder per site and `index.csv` (path, kind, site, type, state, upload time, size, original name, note). It is a background job on the existing job table (`document_export_jobs`, `scope.kind = media_export`, so no new table and the data-reset plan already covers it); the screen starts the download when the job is done. Rules:
 - every chosen item must be in the caller's gallery (the same conditions as the list), checked again when the job runs with the requester's own rights;
@@ -40,3 +48,11 @@ Photos are picked with the checkbox on each card or row ("Select loaded" picks e
 - audited: `document_zip_start` and `document_zip_download` with entity `media_export`, the item count and size;
 - only the person who started a job can read it and download it (7 days);
 - a file that waits for the virus scan is left out and listed in the index with a note, like the document zip.
+
+## Notices (migration 0472, contract 0.15.534)
+Three notices go through the existing notification mechanism (the bell; e-mail and the personal choices follow the notification policy). Nothing is added to the engine and no table is created.
+- New photo on a followed site: people who follow a site (the existing Follow button, table `watches`) are told when a photo is added, except the person who uploaded it, and only if they can still read it (the region scope for a site document, the register's module for a register slot). The same gallery rules apply: the document kinds, registers and excluded codes of the setting, images only. Kind `followed_change`.
+- Photos below the minimum: the hourly notification step counts photo slots (document type kind photo, mandatory) that still have fewer photos than `min_files` after `min_photos_after_hours`. The record owner (the ball in court of the task, or the creator of the register record) and the Team Leads of the region get one notice per site. The same site is told again only after `min_photos_repeat_days`. Kind `system`.
+- Export ready: the person who asked is told when a media export finishes; the link opens the gallery and downloads the finished export once. Kind `system`.
+Settings > Documents > Media > Notices: `notify_new_photo`, `notify_min_photos`, `notify_export_ready` (default on), `min_photos_after_hours` (1 to 720, default 24), `min_photos_repeat_days` (1 to 90, default 7). Saved with a reason, a step-up and audit like the other keys. Links open the gallery filtered by the site code (`?q=`).
+Connections: search and filters (the link), permissions (the recipient is checked at write time), audit (the settings change), export (the third notice), data-reset plan (no new table), Settings.
