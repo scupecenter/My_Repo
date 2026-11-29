@@ -137,27 +137,21 @@ export async function fetchBlob(path: string, query?: RequestOptions['query']): 
   return res.blob();
 }
 
-/** POST a JSON body and hand the file answered (a report PDF) to the browser as a download. Returns the file name. */
-export async function postDownload(path: string, body: unknown): Promise<string> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (csrf) headers['X-CSRF-Token'] = csrf;
-  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+/** Fetch a file with the session cookie and hand it to the browser as a download. Returns the file name. */
+/** Types the browser may show in a tab without running anything of the file: PDF and raster images. Everything else is downloaded. */
+const VIEWABLE_MIME = /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/;
+
+/** Opens a stored file in a new tab when its type is safe to show (the blob is typed from the stored type, never from the file); otherwise downloads it. */
+export async function viewFile(path: string, mime: string | null | undefined): Promise<string> {
+  if (!mime || !VIEWABLE_MIME.test(mime) || typeof URL.createObjectURL !== 'function') return downloadFile(path);
+  const res = await fetch(buildUrl(path, undefined), { credentials: 'include' });
   if (!res.ok) throw new ApiError(res.status, await toProblem(res));
-  const name = parseFilename(res.headers.get('Content-Disposition'));
-  const blob = await res.blob();
-  if (typeof URL.createObjectURL === 'function') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  }
-  return name;
+  const url = URL.createObjectURL(new Blob([await res.blob()], { type: mime }));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return parseFilename(res.headers.get('Content-Disposition'));
 }
 
-/** Fetch a file with the session cookie and hand it to the browser as a download. Returns the file name. */
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {
   const res = await fetch(buildUrl(path, query), { credentials: 'include' });
   if (!res.ok) {
