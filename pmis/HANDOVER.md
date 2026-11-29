@@ -62,6 +62,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Printable site sheet (item 13) | `apps/web`, `docs/plans/2026-11-28-site-sheet.md` | A "Print sheet" action on the site page prints a one-page site sheet EN/AR: identity, status, key dates, the people responsible and the open-work counts, read from the page's own loaded data. No migration, no contract change; a print-only stylesheet hides the app chrome. |
 | Per-user home screen (N-082) | `apps/web/src/lib/homePref.ts`, `apps/web/src/components/Home.tsx`, `apps/web/src/pages/settings/HomeScreenCard.tsx` | Settings > Screens > Interface: each person picks the page opened after sign-in from the screens in their own menu. Kept in the person's own draft store (`form.viewpref.home-screen`, like where a record opens); no migration, no endpoint. A screen the person cannot open falls back to the role default. |
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
+| Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
@@ -111,6 +112,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - **`date_approaching` alert kind (0700):** a third kind of alert rule (register, date field, days before); the daily run notifies once per record and date. Spec: `docs/plans/specs/l5-date-approaching.md`.
 - **Locks for Warehouse items and movements (0565):** `entity_locks` and `entity_column_locks` lock an item, a movement or a column with a reason; same administer right, audit and step-up as register locks; System Admins are exempt. Deleting an item now hides it (`is_active` false, audited), nothing is deleted. Plan: `docs/plans/hardening-warehouse-locks.md`.
 - **Notice for modules with registers and no permission grants (0702):** the daily job notifies System Admins once per module; read and notify only, no grant is created. Spec: `docs/plans/specs/l8-no-grants-notice.md`.
+- **Company contacts and documents (0745):** a company is a row of `external_parties`. Contacts (one primary) and documents or certificates with expiry hang on it; types and the company types each is required for (empty until set) are in Settings > Contractors. Expired, expiring and missing documents show as a chip and a once-per-stage daily alert to the contractor alert roles. Nothing is blocked and nothing is deleted. Reference: `docs/reference/relations-map.md`.
 - **Security log:** separate from the Audit Log and the System Log, readable by System Admins or the `view_security_log` grant, and every read is audited. An identifier typed at sign-in that matches nobody is never stored as typed: only a masked keyed hash is kept.
 - **Log integrity:** the Audit Log and the security log are append-only hash chains; an admin check verifies each chain and lists any break.
 - **Online now:** admins see active sessions (status, last activity, current screen) and can end a user's sessions with a reason and step-up MFA. Background polling never extends the idle timeout.
@@ -124,6 +126,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 |---|---|---|
 | Entra app registration: redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, scopes `openid profile email`; deliver tenant ID, client ID, client secret | M365 admin (IT) | Real sign-in. Develop against a mock IdP until then. |
 | Internal server, domain, TLS, backups (RPO 15 min, RTO 4 h) | IT | Deployment |
+| How access works and why not | `docs/specs/access-guide.md` | A closed panel on Assignments with a four-step diagram and a read-only explainer that names the first thing stopping a person from seeing a module |
 | Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA before the pilot |
 | Real staff registry and real Master data | Owner | Pilot (Tripoli) |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
@@ -132,16 +135,21 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 6. Working agreement
 - **Task source rules (0770):** Settings > Registers lists and edits which register record gives a task its date (the Q43 rows of `register_task_sources`), with an optional field condition such as Order Status is Delivered. Only an open task is linked or completed, an approved task is never reopened or re-dated, and nothing new fires until the owner adds a rule. Spec: `docs/plans/specs/auto-4-task-source-rules.md`.
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
+- **Duplicate record on registers (web only):** opens the new-record form filled from an existing record (row menu, bulk bar, drawer). Nothing is saved until the person saves; server-owned fields, files and child rows are not copied.
 - Each agent writes only in its own folders (`ORCHESTRATION.md`).
+- **Company onboarding and templates (0746):** the checklist items and the company types they apply to (empty until set) are in Settings > Contractors; each company has one status per item (not started, in progress, approved with approver and date). The Onboarding tab of the Companies page (`/companies?tab=onboarding`) changes one item for many companies at once. Three company templates (contacts, documents, checklist) use the shared template mechanism: blank, filled for all or for the picked companies, uploaded on the Companies page.
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
 
+- 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
+- 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
+- 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A6, no migration, contract 0.15.782): `GET /tasks/{id}/delay-periods` carries `suggestion`, a delay period computed on read (dates prefilled, party guessed from the task group C1/C2 gecol, C3/C4 hlc); the task drawer panel offers it as a fill-the-form button. Source: `delay-periods.service.ts` `suggestDelay`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
