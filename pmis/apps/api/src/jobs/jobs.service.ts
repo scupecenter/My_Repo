@@ -28,6 +28,8 @@ export interface DailyJobResult {
   slaEscalations?: number;
   /** 0166: weekly digest notifications (in-app only) written by this run; only on the week's Sunday */
   digests?: number;
+  /** 0714: daily digest notifications (in-app only) written by this run */
+  dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
@@ -192,6 +194,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
+      // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
+      const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
+      if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -205,8 +210,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (approvals > 0) result.approvalDigests = approvals;
       const digests = await this.weeklyDigest();
       if (digests > 0) result.digests = digests;
+      const daily = await this.dailyDigest();
+      if (daily > 0) result.dailyDigests = daily;
     }
     return result;
+  }
+  /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
+  private async dailyDigest(): Promise<number> {
+    const n = await this.runs.run('daily_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('daily digest failed');
+      await this.syslog.write('error', 'daily digest failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
@@ -235,7 +252,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
-        return Number(r[0]?.n ?? 0);
+        // 0745: the same alert for the documents and certificates of a company (company_documents_daily_alerts)
+        const d = await tx.$queryRaw<{ n: number }[]>`SELECT company_documents_daily_alerts() AS n`;
+        return Number(r[0]?.n ?? 0) + Number(d[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 60_000 });
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
