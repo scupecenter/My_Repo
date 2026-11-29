@@ -38,7 +38,7 @@ export function ContractorPerformance() {
             <tbody>
               {q.data.items.map((r) => (
                 <tr key={r.party_id} className="border-t border-line align-top" data-testid={`perf-${r.name}`}>
-                  <td className="p-2 font-semibold"><Link className="underline" to="/registers/contractors">{r.name}</Link></td>
+                  <td className="p-2 font-semibold"><Link className="underline" to="/companies">{r.name}</Link></td>
                   <td className="p-2"><Chip level={r.level} label={t(`contractorPerf.level_${r.level}`)} testid={`perf-level-${r.name}`} /></td>
                   <td className="p-2" data-testid={`perf-penalty-${r.name}`} data-late-days={r.penalty.late_days.total}>
                     {r.penalty.late_days.total} <span className="text-xs text-mute">{t('contractorPerf.pen_days')}</span>

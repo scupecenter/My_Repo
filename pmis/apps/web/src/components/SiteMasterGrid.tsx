@@ -3,6 +3,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
+import { useExtra } from "@/lib/uiExtras";
+import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 
 export interface SiteMasterGridRow {
   id: string;
@@ -73,7 +75,7 @@ const PINNED = [1, 2, 4];
 /** The value checklist of a filter lists at most this many distinct values. */
 const MAX_FILTER_VALUES = 200;
 
-type SortState = { ord: number; dir: "asc" | "desc" } | null;
+type SortState = SortKey[];
 type CellPos = { r: number; c: number };
 
 /** A number read from a cell (commas allowed), or null when the text is not a number. */
@@ -131,7 +133,9 @@ export function SiteMasterGrid({
   const [collapsed, setCollapsed] = useState<number[]>([]);
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [hidden, setHidden] = useState<number[]>([]);
-  const [sort, setSort] = useState<SortState>(null);
+  const tableOpts = useExtra("table_options");
+  const [sort, setSort] = useState<SortState>([]);
+  const [pinnedRows, setPinnedRows] = useState<string[]>([]);
   const [filters, setFilters] = useState<Record<number, string[]>>({});
   const [menuOrd, setMenuOrd] = useState<number | null>(null);
   const [filterSearch, setFilterSearch] = useState("");
@@ -154,6 +158,15 @@ export function SiteMasterGrid({
   const visibleSet = new Set(visibleOrds);
 
   // Drag a header edge to resize the column; the pointer listeners live only while a drag runs.
+  useEffect(() => {
+    const onPin = (e: Event) => {
+      const code = (e as CustomEvent<string>).detail;
+      if (code) setPinnedRows((p) => (p.includes(code) ? p.filter((x) => x !== code) : [...p, code]));
+    };
+    window.addEventListener("row-pin", onPin);
+    return () => window.removeEventListener("row-pin", onPin);
+  }, []);
+
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const d = dragRef.current;
@@ -243,19 +256,10 @@ export function SiteMasterGrid({
       allowed.includes(value(ord, index, row)),
     );
   }
-  if (sort) {
-    const mul = sort.dir === "asc" ? 1 : -1;
-    shown = [...shown].sort((a, b) => {
-      const va = value(sort.ord, a.index, a.row);
-      const vb = value(sort.ord, b.index, b.row);
-      if (va === vb) return 0;
-      if (va === "") return 1;
-      if (vb === "") return -1;
-      const na = numeric(va);
-      const nb = numeric(vb);
-      if (na !== null && nb !== null) return (na - nb) * mul;
-      return va.localeCompare(vb, undefined, { numeric: true }) * mul;
-    });
+  if (sort.length || pinnedRows.length) {
+    shown = [...shown].sort(
+      compareRows(sort, (ord, it: (typeof indexed)[number]) => value(ord, it.index, it.row), numeric, pinnedRows.length ? (it) => pinnedRows.includes(it.row.site_code) : undefined),
+    );
   }
 
   const distinctValues = (ord: number): string[] => {
@@ -280,7 +284,7 @@ export function SiteMasterGrid({
 
   const hideColumn = (ord: number) => {
     setHidden((h) => (h.includes(ord) ? h : [...h, ord]));
-    setSort((s) => (s?.ord === ord ? null : s));
+    setSort((s) => removeSort(s, ord));
     setMenuOrd(null);
   };
 
@@ -388,31 +392,57 @@ export function SiteMasterGrid({
             role="menuitem"
             data-testid={`${testid}-sort-asc-${letter}`}
             onClick={() => {
-              setSort({ ord, dir: "asc" });
+              setSort((k) => applySort(k, { ord, dir: "asc" }, false));
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
           >
             {t("siteMaster.sort_asc")}
           </button>
+          {tableOpts && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid={`${testid}-then-asc-${letter}`}
+              onClick={() => {
+                setSort((k) => applySort(k, { ord, dir: "asc" }, true));
+                setMenuOrd(null);
+              }}
+              className="text-start hover:underline"
+            >
+              {t("siteMaster.then_asc")}
+            </button>)}
           <button
             type="button"
             role="menuitem"
             data-testid={`${testid}-sort-desc-${letter}`}
             onClick={() => {
-              setSort({ ord, dir: "desc" });
+              setSort((k) => applySort(k, { ord, dir: "desc" }, false));
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
           >
             {t("siteMaster.sort_desc")}
           </button>
+          {tableOpts && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid={`${testid}-then-desc-${letter}`}
+              onClick={() => {
+                setSort((k) => applySort(k, { ord, dir: "desc" }, true));
+                setMenuOrd(null);
+              }}
+              className="text-start hover:underline"
+            >
+              {t("siteMaster.then_desc")}
+            </button>)}
           <button
             type="button"
             role="menuitem"
             data-testid={`${testid}-sort-clear-${letter}`}
             onClick={() => {
-              setSort(null);
+              setSort(sortRank(sort, ord) ? removeSort(sort, ord) : []);
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
@@ -492,7 +522,7 @@ export function SiteMasterGrid({
         const c = byOrd.get(ord)!;
         const pinned = PINNED.includes(ord);
         const sorted =
-          sort?.ord === ord ? (sort.dir === "asc" ? " ▲" : " ▼") : "";
+          sortRank(sort, ord) ? `${sort.find((k) => k.ord === ord)!.dir === "asc" ? " ▲" : " ▼"}${sort.length > 1 ? sortRank(sort, ord) : ""}` : "";
         return (
           <th
             key={ord}
@@ -672,6 +702,9 @@ export function SiteMasterGrid({
                 key={row.id}
                 data-testid={`${testid}-row-${row.site_code}`}
                 className="h-7 hover:bg-hover"
+                data-pinnable={tableOpts ? "" : undefined}
+                data-pinned={pinnedRows.includes(row.site_code) ? "true" : undefined}
+                data-pin-code={row.site_code}
               >
                 {visibleOrds.map((ord, c) => {
                   const col = byOrd.get(ord)!;

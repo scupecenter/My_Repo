@@ -107,6 +107,7 @@ export type TemplateChangeNotice = S['TemplateChangeNotice'];
 export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
 export type OpsLimits = S['OpsLimits'];
+export type TrainingMode = S['TrainingMode'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
@@ -122,6 +123,8 @@ export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type LoginPageInput = Omit<S['LoginPageInput'], never>;
+export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
 export type NavHeadingT = S['NavHeading'];
@@ -280,3 +283,6 @@ export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+
+export type SiteStageTimes = S['SiteStageTimes'];
+export type StageTimesReport = S['StageTimesReport'];

@@ -108,6 +108,7 @@ const G = {
   custom: { key: 'custom', label_en: 'Custom fields', label_ar: 'حقول مخصصة' },
   task: { key: 'task', label_en: 'Task', label_ar: 'المهمة' },
   record: { key: 'record', label_en: 'Record', label_ar: 'السجل' },
+  related: { key: 'related', label_en: 'Related records', label_ar: 'السجلات المرتبطة' },
   fields: { key: 'fields', label_en: 'Fields', label_ar: 'الحقول' },
   dates: { key: 'dates', label_en: 'Dates', label_ar: 'التواريخ' },
 } as const satisfies Record<string, FilterGroupInfo>;
@@ -326,6 +327,19 @@ export class FilterCatalogService {
           G.milestones,
         ),
       );
+    }
+    // N-089: fields of the records related to the site (the same rows the caller may read: row-level security applies inside the subquery)
+    const open = Prisma.sql`('entry', 'in_review', 'in_approval')`;
+    out.push(
+      field('rel_records_open', 'Open register records (all registers)', 'سجلات مفتوحة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open})::numeric`, undefined, G.related),
+      field('rel_records_approved', 'Approved register records (all registers)', 'سجلات معتمدة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state = 'approved' AND rr.is_current)::numeric`, undefined, G.related),
+      field('rel_records_returned', 'Records returned for correction', 'سجلات أُعيدت للتصحيح', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open} AND rr.return_count > 0)::numeric`, undefined, G.related),
+    );
+    const regs = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null }[]>`
+      SELECT register_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled AND site_scoped ORDER BY sort_order, register_key LIMIT 60`;
+    for (const rg of regs.filter((x) => CODE.test(`rel_open_${x.register_key}`))) {
+      out.push(field(`rel_open_${rg.register_key}`, `Open records: ${rg.name_en}`, `سجلات مفتوحة: ${rg.name_ar ?? rg.name_en}`, 'number',
+        Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.register_key = ${rg.register_key} AND rr.state IN ${open})::numeric`, undefined, G.related));
     }
     const custom = await this.db.tx.$queryRaw<
       {
