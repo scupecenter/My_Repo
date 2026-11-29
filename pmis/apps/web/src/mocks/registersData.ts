@@ -209,6 +209,26 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-3 (migration 1136): HSE Leading Indicators.
+export const hseIndicators: RegisterDefinition = {
+  register_key: 'hse_indicators', name_en: 'HSE Leading Indicators', name_ar: 'مؤشرات السلامة الاستباقية', module_key: 'hse_indicators', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('entry_kind', 'Kind', 'النوع', 'list', 'Entry', { required: true, in_list: true, options: ['SafetyWalk', 'Observation', 'ToolboxTalk'] }),
+    F('entry_date', 'Date', 'التاريخ', 'date', 'Entry', { required: true, in_list: true }),
+    F('observer', 'Observer / Lead', 'المراقب', 'user', 'Entry', { in_list: true }),
+    F('observation_cat', 'Observation Category', 'فئة الملاحظة', 'list', 'Entry', { in_list: true, options: ['UnsafeAct', 'UnsafeCondition', 'GoodPractice', 'NearMiss'] }),
+    F('description', 'Description', 'الوصف', 'text', 'Entry'),
+    F('attendees', 'Attendees', 'عدد الحضور', 'number', 'Entry'),
+    F('action_status', 'Action Status', 'حالة الإجراء', 'list', 'Action', { in_list: true, options: ['None', 'Open', 'Done'] }),
+    F('action_due', 'Action Due', 'موعد الإجراء', 'date', 'Action', { in_list: true }),
+    F('action_text', 'Action', 'الإجراء', 'text', 'Action'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('permit_record_id', 'Permit', 'التصريح', 'text', 'Links'),
+    F('incident_record_id', 'Incident', 'الحادث', 'text', 'Links'),
+    F('ncr_record_id', 'NCR', 'عدم المطابقة', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -267,7 +287,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, hseIndicators, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -283,6 +303,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  hse_indicators: 'TPL-HSE-INDICATORS',
 };
 
 export type MockRecord = {
