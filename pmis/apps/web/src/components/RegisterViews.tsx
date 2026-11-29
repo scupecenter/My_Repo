@@ -1,3 +1,4 @@
+import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
 import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,8 +30,8 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  * the board and the map are the same shared components as Site Master (WideTable, BoardGrid, SiteMap), fed by the register's own list
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
-export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot'];
+export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
+export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
@@ -69,6 +70,7 @@ export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
   ...(def.site_scoped ? (['map'] as const) : []),
   ...(dateFields(def).length ? (['calendar', 'timeline'] as const) : []),
   'chart', 'pivot',
+  ...(hasRiskMatrix(def) ? (['matrix'] as const) : []),
 ];
 
 /** A key that is safe in a test id and an id attribute, unique among the keys already given. */

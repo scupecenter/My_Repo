@@ -199,3 +199,8 @@
 .login-preview[data-device='desktop'] .auth-shell[data-layout='split']{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
 .login-preview[data-device='desktop'] .auth-shell[data-layout='split'][data-side='end']{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
 .login-preview[data-device='desktop'] .auth-shell[data-side='end'] [data-testid='auth-panel']{order:2}
+
+/* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
+table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
+table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
+.overflow-x-auto>table,.overflow-auto>table{min-width:100%}
