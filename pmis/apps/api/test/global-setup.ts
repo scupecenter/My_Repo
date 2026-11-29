@@ -5,7 +5,7 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. builds one template database (<TEST_DB_NAME>_tpl) as the superuser: prisma/migrations/0*\/migration.sql in order, then
+ *   1. builds one template database (<TEST_DB_NAME>_tpl) as the superuser: prisma/migrations/[0-9]*\/migration.sql in order, then
  *      db/sql/app_grants.sql (the deployment step that narrows pmis_app) and the region seed,
  *   2. copies it for every suite database (default pmis_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
  *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
@@ -68,7 +68,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   try {
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
     const dirs = readdirSync(migrationsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && /^0/.test(d.name))
+      .filter((d) => d.isDirectory() && /^\d/.test(d.name))
       .map((d) => d.name)
       .sort();
     for (const d of dirs) {
