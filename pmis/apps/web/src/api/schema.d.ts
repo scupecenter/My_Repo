@@ -12655,6 +12655,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/issues-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Issues opened against closed per week (0.15.869)
+         * @description 0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+         *     `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+         *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+         */
+        get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/ops": {
         parameters: {
             query?: never;
@@ -12843,6 +12865,29 @@ export interface paths {
          *     cluster, late only, search) are applied in the browser.
          */
         get: operations["getDashboardSiteMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/activity-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deliveries, approvals and issues per day of the last 12 months (0.15.803)
+         * @description Dashboard item 9. One row per day that has activity. `deliveries` counts posted warehouse receipts (`wh_movements`, kind receipt, status posted, by posted day),
+         *     `approvals` counts tasks approved (`task_instances`, state approved, by `approved_date`) and `issues` counts issues raised (`issues.raised_date`). Every count is a count of
+         *     real records. Needs `dashboard.view` (403 `module_forbidden` otherwise). The approvals are limited to the caller's `dashboard.view` regions; the issues also need `issues.view`
+         *     and the deliveries `warehouse.view` in the region (a series the caller may not see has `visible` false and is not counted). Not audited (a read).
+         */
+        get: operations["getDashboardActivityCalendar"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13330,7 +13375,7 @@ export interface paths {
         };
         /**
          * One of my drafts with its content (0.12.12, Q115)
-         * @description 404 when there is none, it expired, or the caller can no longer read its task or record.
+         * @description 404 when there is none, it expired, or the caller can no longer read its task or record. With `optional=true` (0.15.867) a draft that is not there answers 204 instead of 404; the web form asks this way so the browser console shows no 404.
          */
         get: operations["getMyDraft"];
         /**
@@ -13478,6 +13523,112 @@ export interface paths {
          * @description Stays stored, drops out of the list. Never deleted.
          */
         post: operations["archiveRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own labels (0.15.620) */
+        get: operations["listLabels"];
+        put?: never;
+        /** Make a label (0.15.620) */
+        post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's labels on records of one kind (0.15.620) */
+        get: operations["listLabelLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or recolour a label (0.15.620) */
+        patch: operations["updateLabel"];
+        trace?: never;
+    };
+    "/labels/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a label (0.15.620)
+         * @description The label and its links stay stored and drop out of every list. Never deleted.
+         */
+        post: operations["archiveLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a label on a record (0.15.620) */
+        post: operations["assignLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a label off a record (0.15.620) */
+        post: operations["unassignLabel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13718,6 +13869,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Label: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+            is_active: boolean;
+            link_count: number;
+        };
+        /** @enum {string} */
+        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
+        LabelInput: {
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+        };
+        LabelPatch: {
+            name?: string;
+            colour?: components["schemas"]["LabelColour"];
+        };
+        LabelLink: {
+            /** @enum {string} */
+            kind: "site" | "register_record";
+            /** Format: uuid */
+            ref_id: string;
+            /** @description The register key; only for a register_record. */
+            context?: string;
+        };
         SiteMergeSite: {
             /** Format: uuid */
             id: string;
@@ -19392,6 +19569,11 @@ export interface components {
             label_ar?: string;
         };
         DailyPlanRow: {
+            /**
+             * Format: uuid
+             * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
+             */
+            row_id?: string | null;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -19441,6 +19623,13 @@ export interface components {
             frozen: boolean;
         };
         DailyPlanRegion: {
+            /**
+             * Format: uuid
+             * @description The plan header (null until the first change); the target of a plan lock (0.15.409).
+             */
+            plan_id?: string | null;
+            /** @description The plan carries an open entity lock (0.15.409): a non-admin cannot edit it. */
+            entity_locked?: boolean;
             region_id: number;
             region_code?: string;
             region_name_en?: string;
@@ -22099,6 +22288,24 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        IssuesTrend: {
+            available: boolean;
+            weeks: number;
+            /** Format: date */
+            as_of?: string | null;
+            items: {
+                /** Format: date */
+                week_start: string;
+                /**
+                 * Format: date
+                 * @description The Sunday, or today for the current week.
+                 */
+                week_end: string;
+                opened: number;
+                closed: number;
+                open_end: number;
+            }[];
         };
         SnapshotScheduleInput: {
             /** @description The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday. */
@@ -25892,6 +26099,30 @@ export interface components {
             sort_order: number;
             /** @description For a milestone: its stream. */
             stream_code?: string | null;
+        };
+        /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
+        ActivityCalendar: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            visible: {
+                deliveries: boolean;
+                approvals: boolean;
+                issues: boolean;
+            };
+            days: {
+                /** Format: date */
+                date: string;
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            }[];
+            totals: {
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            };
         };
         /** @description 0.14.5: the dashboard map (OV-12, SC-10). */
         SiteMap: {
@@ -34457,6 +34688,10 @@ export interface operations {
                 "application/json": {
                     links: components["schemas"]["RegisterLinkEntry"][];
                     reason: components["schemas"]["Reason"];
+                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.866). */
+                    version?: number;
+                    /** @description As returned by GET. Ignored (0.15.866). */
+                    can_edit?: boolean;
                 };
             };
         };
@@ -48665,6 +48900,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getIssuesTrend: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDashboardOps: {
         parameters: {
             query?: {
@@ -48892,6 +49152,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardActivityCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity per day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCalendar"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -49702,7 +49984,9 @@ export interface operations {
     };
     getMyDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                optional?: boolean;
+            };
             header?: never;
             path: {
                 /** @description `task.<task id>`, `record.<register key>.<record id or new>` or `form.<name>` (dots, so the key is one safe path segment). */
@@ -49720,6 +50004,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Draft"];
                 };
+            };
+            /** @description There is no draft (only with optional=true). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -50035,6 +50326,220 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active labels of the caller, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Label"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelInput"];
+            };
+        };
+        responses: {
+            /** @description The new label. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLabelLinks: {
+        parameters: {
+            query: {
+                kind: "site" | "register_record";
+                ref_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per labelled record, active labels only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            ref_id: string;
+                            /** @description The register key of a register record, or null. */
+                            context: string | null;
+                            label_ids: string[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPatch"];
+            };
+        };
+        responses: {
+            /** @description The label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hidden label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDefaultViews: {
