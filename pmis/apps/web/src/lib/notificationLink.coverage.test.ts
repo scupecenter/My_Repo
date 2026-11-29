@@ -71,8 +71,6 @@ function routeMatches(path: string): boolean {
 /** Links passed in whole from a parameter or a column, by expression: not checkable by text. */
 const CALLER_SUPPLIED = new Set(['NEW.link', 'p_link', 'v_link', 'link', 'l.link', 'lnk', 'i.link']);
 
-/** Fixed links that point at no route today (checked 2026-11-29). Listed so CI stays green and any new one fails; each needs a fix, see the PR. */
-const KNOWN_DEAD = new Set(['/admin/security-alerts', '/admin/mail', '/sites/new/', '/notifications']);
 
 describe('every fixed link the server writes into a notification opens a page', () => {
   const seen = new Map<string, string>(); const dynamic = new Set<string>(); const bad: string[] = [];
@@ -99,7 +97,7 @@ describe('every fixed link the server writes into a notification opens a page', 
   for (const [p, dir] of seen) {
     const t = notificationTarget({ link: p });
     const path = (t ?? '').split(/[?#]/)[0]!;
-    if ((!t || !routeMatches(path)) && ![...KNOWN_DEAD].some((k) => p.startsWith(k))) bad.push(`${dir}: ${p} -> ${t ?? 'ignored'}`);
+    if ((!t || !routeMatches(path))) bad.push(`${dir}: ${p} -> ${t ?? 'ignored'}`);
   }
   it('finds the fixed links', () => { expect(seen.size).toBeGreaterThan(10); });
   it('opens a route for every fixed link', () => { expect(bad).toEqual([]); });
