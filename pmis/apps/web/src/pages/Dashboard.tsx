@@ -492,12 +492,13 @@ function F13Panel({
       <Card
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
           <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
         ) : (
           <>
+            <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -548,6 +549,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
