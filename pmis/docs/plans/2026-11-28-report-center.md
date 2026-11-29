@@ -1,6 +1,6 @@
 # Report Center (spec)
 
-Status: spec for the draft PR chain below. Approved by the owner in the chat of 2026-11-28 (13:53 to 14:25, relayed by main): the four-item Report Center, the server PDF engine option B, and the company ranking as the first ready report. Not approved and not built: a drag-and-drop designer, free calculated fields, public share links, external BI, AI.
+Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, and the company ranking as the first ready report. Outside this chain's first steps (later steps, see the PR list): a drag-and-drop designer, calculated fields. Not built: public share links, external BI, AI.
 
 ## Goal
 Management asks for a report on contractors, sites, procurement, warehouse, issues or equipment. The user picks a ready report, picks region, company and period, and gets it on screen or as a file or by mail, with one click. Everything is read from the live records, nothing is typed in.
@@ -28,18 +28,18 @@ Management asks for a report on contractors, sites, procurement, warehouse, issu
 ### Step 4a as built (send and delivery log)
 `POST /reports/:key/send` runs the report as the sender, saves the run as a snapshot (`report_deliveries`, with the as-of time and options) and one row per recipient (`report_delivery_recipients`, status queued, skipped or failed), then queues one plain text mail per recipient (kind `report_ready`) through `MailService.sendToUser`. The mail holds a link and no data, so a recipient opens the report under their own grants and regions and nothing is widened (the same rule as the scheduled export mail). Recipients are active system users, 1 to 20, no free address. The snapshot is readable by its sender and by a System Admin with Settings view. The tables are door tables with RLS, KEEP in the data reset, and the reset grant. Schedule (4b), Settings (logo, formats per role, row limit, hide, retention) and the company-contact schedule follow.
 
-## Two more approved items (relayed by main, 2026-11-28 15:34)
+## Two more items (2026-11-28 15:34)
 - **As of stamp and snapshot (extra 5).** Every run carries "as of" (date and time, Africa/Tripoli) and a data freshness note; each run is saved as a snapshot (parameters, row counts, the figures shown, the author) so a figure can be reproduced later. It reuses the delivery log table of step 4 (a run is a log row with a stored result), kept for the retention period. Lands with steps 1 and 4.
-- **Scheduled reports to saved company contacts (automation item 7).** The recipients are the contacts saved on a company (Companies work, #620), an audience outside the system users. It is built as its own PR after step 4, and its send path stays OFF and unreachable until the owner confirms the external mail path (main is asked first). Until then schedules go to system users only.
+- **Scheduled reports to saved company contacts (automation item 7).** The recipients are the contacts saved on a company (Companies work, #620), an audience outside the system users. It is built as its own PR after step 4, and its send path stays OFF and unreachable until the external mail path is confirmed. Until then schedules go to system users only.
 
 ## Rules kept
 Additive migrations only; no permission widened; a report never shows more than the screens show; no public links; recipients are system users only; hide, never delete; EN/AR RTL; tips and aria-labels; every PR has docs, tests (API and web), a Playwright EN/AR spec and an Arabic changelog entry in its body.
 
-## Decisions relayed by main
+## Decisions
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 0815)
+## Step 4b: schedule to system users (contract 0.15.602, migration 0896)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
