@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useToast } from '@/components/Toast';
-import { quickCreateItems } from '@/lib/quickCreate';
+import { quickCreateItems, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 
@@ -122,7 +122,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
-    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
+    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label })) });
     // context command that needs no right: copy the address of the page the person is on
     const copyLabel = t('palette.copy_link');

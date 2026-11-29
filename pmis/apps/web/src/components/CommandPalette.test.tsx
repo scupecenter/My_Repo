@@ -58,3 +58,21 @@ describe('CommandPalette v2 (UX-1)', () => {
     expect(screen.queryByTestId('palette-copy-link')).toBeNull();
   });
 });
+
+describe('Create with the current site (UX-1)', () => {
+  it('on a site page the New message entry carries the site, and opens the form with it as the subject', async () => {
+    const { signIn } = await import('@/test/utils');
+    const { visitRecord } = await import('@/lib/recordMemory');
+    const { siteContext, quickCreateItems } = await import('@/lib/quickCreate');
+    await signIn('pm');
+    const rec = { kind: 'site' as const, id: 'abc-1', code: 'TR101', name: 'Tripoli North', path: '/sites/abc-1' };
+    visitRecord(rec, 'sig');
+    expect(siteContext('/sites/abc-1/tasks', [rec])).toEqual({ code: 'TR101', name: 'Tripoli North' });
+    expect(siteContext('/sites/new', [rec])).toBeNull();
+    expect(siteContext('/messages', [rec])).toBeNull();
+    const t = ((k: string) => k) as never;
+    const on = quickCreateItems(undefined, new Set(['messages']), t, siteContext('/sites/abc-1', [rec]));
+    expect(on[0]!.to).toBe('/messages?new=1&subject=TR101%20Tripoli%20North');
+    expect(quickCreateItems(undefined, new Set(['messages']), t, null)[0]!.to).toBe('/messages');
+  });
+});
