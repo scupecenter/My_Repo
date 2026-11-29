@@ -62,6 +62,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Financial advances (expense, settlement) | Advance | register link | `advance_id` | checked in entry (approved advance of the same site, 0407); disbursed rule at submit; picker `advance-options` |
 | Financial advances (advance page) | Expense / settlement draft | prefilled create (D59) | `advance_id`, site, today, balance to return | web buttons on an approved, disbursed advance; the draft goes through the normal create and the 0407 check |
 | Alert rules (Settings > Security > Alerts) | Advances, invoices | notification kinds (0408) | `advance_unsettled`, `invoice_due_soon` | weekly per open advance, once per invoice and due date; days default to the Finance hub `settle_warn_days` |
+| Alert rules (Settings > Security > Alerts) | Warehouse reorder limits | notification kind (0475) | `stock_below_reorder` | weekly per active item at or under its reorder level (Warehouse > Reorder); audience system admin or the warehouse module; no region |
 | Dashboard permits section, status count (N-001 fix) | Permit records, sites | read only, computed | none | follows the dashboard permits view; no setting of its own |
 | Alert rules (Settings > Security > Alerts) | Any register with a date field: permits (`valid_to`), contractors (`contract_end`, team `safety_cert_expiry`), invoices (`due_date`), C4 calibration due when it exists | notification kind (0700) | `date_approaching` {register_key, date_field, days_before} | once per record and date for approved records from today to N days ahead; past dates do not fire; the form lists date fields from `register_fields`, so a new date field needs no code |
 | Matrix (Settings > Workflow > Matrix coverage and the Matrix screen) | every module of an active register vs the permission profiles | notice kind `module_no_grants` (0702) and `modules_without_grants` on `GET /matrix/coverage` | System Admins | one bell notice per admin and module the first time a module has no grant in any profile; a badge on both screens; grants nothing, seeds stay empty |
@@ -98,6 +99,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
 
 **Role list meaning (N-041).** No new table and no new link. The column reads `roles.description_en` and `roles.description_ar` from the existing `GET /roles` list; the people count is the existing `active_assignment_count`.
+
+**Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
 ## 4. Gaps and proposals
@@ -195,3 +198,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
 
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
+
+**Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.

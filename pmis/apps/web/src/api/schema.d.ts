@@ -12917,6 +12917,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/sparklines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 12 weekly points of progress, whole project and per region (0.15.804)
+         * @description Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+         *     limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+         *     snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+         */
+        get: operations["getDashboardSparklines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -19487,8 +19509,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -19514,7 +19536,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -26144,6 +26166,24 @@ export interface components {
             sort_order: number;
             /** @description For a milestone: its stream. */
             stream_code?: string | null;
+        };
+        /** @description 0.15.804: the sparklines of the dashboard (item 10). */
+        Sparklines: {
+            /** @description The most weekly points of a series (12). */
+            points: number;
+            project: {
+                /** Format: date */
+                date: string;
+                actual_pct: number;
+            }[] | null;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                points: {
+                    /** Format: date */
+                    date: string;
+                    actual_pct: number;
+                }[];
+            }[];
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -49245,6 +49285,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityCalendar"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardSparklines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sparkline series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sparklines"];
                 };
             };
             401: components["responses"]["Unauthorized"];
