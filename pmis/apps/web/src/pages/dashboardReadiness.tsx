@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -25,9 +26,7 @@ function UtilityPart({
   const { t } = useTranslation();
   if (!part.available) {
     return (
-      <p className="text-mute" data-testid={`${testid}-unavailable`}>
-        {t(`dash.ops.unavailable_${kind}`)}
-      </p>
+      <NoAccess testid={`${testid}-unavailable`} />
     );
   }
   return (

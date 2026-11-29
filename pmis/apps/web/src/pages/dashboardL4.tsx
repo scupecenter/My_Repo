@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -34,9 +35,7 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-invoices-unavailable">
-          {t("dash.ops.unavailable_invoices")}
-        </p>
+        <NoAccess testid="dash-invoices-unavailable" />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.inv_hint")}</p>
@@ -87,9 +86,7 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-warehouse-unavailable">
-          {t("dash.ops.unavailable_warehouse")}
-        </p>
+        <NoAccess testid="dash-warehouse-unavailable" />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.wh_hint")}</p>
@@ -136,9 +133,7 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-stale-unavailable">
-          {t("dash.ops.unavailable_risks")}
-        </p>
+        <NoAccess testid="dash-stale-unavailable" />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.stale_hint", { days: c.stale_days ?? 30 })}</p>
@@ -150,9 +145,7 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
                   <b className={`ms-1 tnum ${c[k]!.stale > 0 ? "text-waitInk" : ""}`}>{t("dash.ops.stale_of", { stale: c[k]!.stale, open: c[k]!.open })}</b>
                 </span>
               ) : (
-                <span key={k} className="text-mute" data-testid={`dash-stale-${k}-unavailable`}>
-                  {t(`dash.ops.unavailable_${k}`)}
-                </span>
+                <NoAccess key={k} inline testid={`dash-stale-${k}-unavailable`} />
               ),
             )}
           </div>

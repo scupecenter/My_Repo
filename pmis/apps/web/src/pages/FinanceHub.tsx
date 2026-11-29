@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { NoAccess } from '@/components/NoAccess';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { FINANCE_HUB_SEED, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
@@ -110,7 +111,7 @@ export function FinanceHubPage() {
           </Card>
         )}
       </div>
-      {noAccess && <EmptyState title={t('fhub.no_access')} />}
+      {noAccess && <div className="card p-6"><NoAccess testid="fh-no-access" /></div>}
     </div>
   );
 }

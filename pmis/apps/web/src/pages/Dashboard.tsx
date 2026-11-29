@@ -1,4 +1,5 @@
 import { CardToolsHost } from "@/components/CardTools";
+import { NoAccess } from "@/components/NoAccess";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -147,7 +148,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }
@@ -295,7 +296,7 @@ function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
@@ -389,7 +390,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -453,7 +454,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -493,7 +494,7 @@ function F13Panel({
         className="xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess />
         ) : (
           <>
             <table className="w-full text-sm" data-testid="dash-swap-table">

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
@@ -28,9 +29,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
         testid="dash-ops-permits"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute" data-testid="dash-permits-unavailable">
-          {t("dash.ops.unavailable_permits")}
-        </p>
+        <NoAccess testid="dash-permits-unavailable" />
       </Card>
     );
   }

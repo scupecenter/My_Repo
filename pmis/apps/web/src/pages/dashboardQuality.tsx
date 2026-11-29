@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -36,9 +37,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.quality_hint")}</p>
       {!q.available ? (
-        <p className="text-mute" data-testid="dash-quality-unavailable">
-          {t("dash.ops.unavailable_quality")}
-        </p>
+        <NoAccess testid="dash-quality-unavailable" />
       ) : (
         <div className="flex flex-wrap gap-2 text-sm" data-testid="dash-quality">
           <span className="chip border border-line" data-testid="dash-quality-snags-open">

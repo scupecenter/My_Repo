@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -35,9 +36,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.approvals_hint")}</p>
       {!a.available ? (
-        <p className="text-mute" data-testid="dash-approvals-unavailable">
-          {t("dash.ops.unavailable_approvals")}
-        </p>
+        <NoAccess testid="dash-approvals-unavailable" />
       ) : (
         <div data-testid="dash-approvals">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
