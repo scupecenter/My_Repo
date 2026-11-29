@@ -1,21 +1,25 @@
 import { useTranslation } from 'react-i18next';
 import { useCatalogue } from '@/api/admin';
+import { Chooser, type ChooserOption } from '@/components/ui/Chooser';
 
 export type Scope = 'all' | string[];
-/** "All" or a set of values (regions as numbers, modules as keys). Used by assignment dialogs. */
+/** "All" or a set of values (regions as numbers, modules as keys). Used by assignment dialogs. The values are picked in the one Chooser; what is chosen and saved is unchanged. */
 export function ScopePicker<T extends string | number>({ id, label, options, value, onChange }: { id: string; label: string; options: [T, string][]; value: Scope | T[]; onChange: (v: 'all' | T[]) => void }) {
   const { t } = useTranslation();
   const all = value === 'all', set = new Set(all ? [] : (value as T[]));
+  const opts: ChooserOption[] = options.map(([v, l]) => ({ id: String(v), label: l, disabled: all }));
+  const byId = new Map<string, T>(options.map(([v]) => [String(v), v]));
+  const toggle = (o: ChooserOption) => { const v = byId.get(o.id); if (v === undefined) return; onChange(set.has(v) ? [...set].filter((x) => x !== v) : [...set, v]); };
   return (
     <fieldset data-testid={id}>
       <legend className="text-sm font-semibold">{label}</legend>
-      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        <label className="flex items-center gap-1"><input type="checkbox" data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} />{t('common.all')}</label>
-        {options.map(([v, l]) => (
-          <label key={String(v)} className="flex items-center gap-1">
-            <input type="checkbox" data-testid={`${id}-${v}`} disabled={all} checked={all || set.has(v)} onChange={(e) => onChange(e.target.checked ? [...set, v] : [...set].filter((x) => x !== v))} />{l}
-          </label>
-        ))}
+      <label className="mt-1 flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} />{t('common.all')}</label>
+      <div className="mt-1">
+        <Chooser
+          testid={`${id}-search`} label={label} placeholder={t('picker.filter')} emptyText={t('picker.none')}
+          multiple inline options={opts} selected={opts.filter((o) => { const v = byId.get(o.id); return v !== undefined && set.has(v); })}
+          onPick={toggle} onRemove={toggle} optionTestId={(o) => `${id}-${o.id}`} chipTestId={(o) => `${id}-chip-${o.id}`}
+        />
       </div>
     </fieldset>
   );

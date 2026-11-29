@@ -997,6 +997,7 @@
     "reason": "Reason"
   },
   "picker": {
+    "filter": "Type to filter the list",
     "search": "Search by name or ID (2+ characters)",
     "results": "Search results",
     "none": "No match"
