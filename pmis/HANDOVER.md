@@ -148,6 +148,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 ## 7. Next
 | One format for numbers and dates (N-012, N-060) | `apps/web/src/lib/format.ts` | `fmtNumber`, `fmtWhen` and `localeOf` write numbers and dates for every screen; Settings > Screens > Interface (section `format`) picks Latin or native digits and the medium or short date. Defaults keep today's look. Migration 0841 (mirror `db/sql/841_format_policy.sql`). Screens move to the helper step by step. |
+| One format for numbers and dates (N-012, N-060) | `apps/web/src/lib/format.ts` | `fmtNumber`, `fmtWhen` and `localeOf` write numbers and dates for every screen; Settings > Screens > Interface (section `format`) picks Latin or native digits and the medium or short date. Defaults keep today's look. Migration 0841 (mirror `db/sql/841_format_policy.sql`). Every screen that wrote a date, a time or a number itself now uses the helper; the exceptions are machine formats (the ISO day key in `lib/today.ts` and the log timestamps in the system log). |
 | Quick-create (+) opens directly when one entry is allowed (N-119) | `apps/web/src/components/Shell.tsx` | The + of the top bar shows no menu when this person may start only one thing: it opens that page. Two or more entries keep the menu. No setting, no migration. |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |

@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 /**
  * One place for how numbers and dates are written (N-012, N-060). The policy comes from the ui.features section `format`
  * (Settings > Screens > Interface): digits latn (Latin digits, default) or native, date style medium (default) or short.
@@ -8,6 +10,8 @@ export type FormatPolicy = { digits: 'latn' | 'native'; date_style: 'medium' | '
 let policy: FormatPolicy = { digits: 'latn', date_style: 'medium' };
 
 export const setFormatPolicy = (p: Partial<FormatPolicy> | undefined): void => { policy = { digits: p?.digits ?? 'latn', date_style: p?.date_style ?? 'medium' }; };
+/** The language of the screen, for code outside a component. */
+export const uiLang = (): string => i18n.language || 'en';
 export const getFormatPolicy = (): FormatPolicy => policy;
 
 /** The locale for a screen language: Arabic with Latin or native digits by the policy, English for the rest. */
