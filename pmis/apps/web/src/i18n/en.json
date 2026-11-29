@@ -346,6 +346,8 @@
     "group_library": "Library",
     "library.forms": "Forms",
     "library.archive": "Archive",
+    "library.templates": "Document templates",
+    "library.media": "Photo gallery",
     "lessons_learned": "Lessons Learned",
     "invoices": "Invoices",
     "deliverables": "Deliverables",
