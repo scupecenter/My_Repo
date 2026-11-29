@@ -2287,6 +2287,14 @@
     "grid": "Grid"
   },
   "registers": {
+    "bulk_set": "Set a field",
+    "bulk_export": "Export selected",
+    "bulk_set_title": "Set a field on {{count}} records",
+    "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
+    "bulk_set_field": "Field",
+    "bulk_set_pick": "Choose a field",
+    "bulk_set_apply": "Apply to {{count}}",
+    "bulk_exported": "Exported {{count}} rows",
     "risk_level_low": "Low",
     "risk_level_medium": "Medium",
     "risk_level_high": "High",
@@ -9206,6 +9214,7 @@
       "unknown_site": "A site was not found."
     }
   },
+  "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet."},
   "linkOrphans": {
     "badge_clean": "No orphans",
     "badge_orphans": "{{n}} orphan(s)",
