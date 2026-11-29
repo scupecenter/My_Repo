@@ -24,6 +24,11 @@ export type Sender = (a: FieldAction) => Promise<SendOutcome>;
 
 export interface SyncResult { sent: number; attention: number; stopped: 'offline' | 'auth' | null }
 
+/** A person takes an action that needed attention back into the queue: waiting, no tries spent, the old reason cleared. */
+export async function requeue(store: FieldStore, a: FieldAction): Promise<void> {
+  await store.put({ ...a, state: 'waiting', tries: 0, reason: undefined, message: undefined });
+}
+
 export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncResult> {
   const res: SyncResult = { sent: 0, attention: 0, stopped: null };
   const all = await store.list();

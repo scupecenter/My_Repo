@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enqueue, memoryStore, type FieldAction } from './fieldOutbox';
-import { MAX_TRIES, syncOutbox, type SendOutcome } from './fieldSync';
+import { MAX_TRIES, requeue, syncOutbox, type SendOutcome } from './fieldSync';
 
 const LIM = { max_queue: 5, max_photo_mb: 1 };
 const photo = (snagId: string): Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'> => ({ kind: 'snag_photo', snagId, snagLabel: snagId, blob: new Blob(['x']), fileName: 'a.jpg' });
@@ -67,6 +67,22 @@ describe('field sync rules', () => {
     await enqueue(s, photo('a'), LIM, tick);
     for (let i = 0; i < MAX_TRIES; i++) await syncOutbox(s, async () => ({ kind: 'retry' }));
     expect((await s.list())[0]).toMatchObject({ state: 'attention', reason: 'retries_exhausted' });
+  });
+
+  it('a requeue takes an action that needs attention back to waiting with no tries spent, and a sync sends it', async () => {
+    const s = memoryStore();
+    await enqueue(s, photo('a'), LIM, tick);
+    for (let i = 0; i < MAX_TRIES; i++) await syncOutbox(s, async () => ({ kind: 'retry' }));
+    const a = (await s.list())[0]!;
+    expect(a).toMatchObject({ state: 'attention', reason: 'retries_exhausted', tries: MAX_TRIES });
+    await requeue(s, a);
+    const back = (await s.list())[0]!;
+    expect(back).toMatchObject({ id: a.id, state: 'waiting', tries: 0 });
+    expect(back.reason).toBeUndefined();
+    expect(back.message).toBeUndefined();
+    const r = await syncOutbox(s, async () => ({ kind: 'ok' }));
+    expect(r.sent).toBe(1);
+    expect((await s.list())[0]).toMatchObject({ state: 'done' });
   });
 
   it('a submit the server already has is done with a note, not an error', async () => {
