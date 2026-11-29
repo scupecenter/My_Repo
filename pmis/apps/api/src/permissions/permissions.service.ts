@@ -5,8 +5,8 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
-import { checkIfMatch } from '../common/etag';
-import { FieldError, problems } from '../common/problem';
+import { checkIfMatch, parseIfMatch } from '../common/etag';
+import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -115,6 +115,23 @@ export class PermissionsService {
     const status = typeof q.status === 'string' && ['open', 'granted', 'declined'].includes(q.status) ? q.status : null;
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM access_requests_list(${status}::text)`);
     return { items: rows };
+  }
+
+  /** GET /access-requests/texts: the notice texts (System Admin only). Empty means the built-in default. */
+  async getTexts() {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin edits these texts.' });
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT access_request_texts_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /access-requests/texts: audited save with a reason and If-Match (the setting version). */
+  async putTexts(ifMatch: string | undefined, raw: unknown) {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin edits these texts.' });
+    const version = parseIfMatch(ifMatch);
+    const b = parse(z.object({ title: z.string().max(200), body: z.string().max(300), granted: z.string().max(200), declined: z.string().max(200), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_save_access_request_texts(${b.title}::text, ${b.body}::text, ${b.granted}::text, ${b.declined}::text, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
   }
 
   /** POST /access-requests/{id}/decision: records granted or declined with a reason (step-up). It grants nothing: View is added in the profile editor. */

@@ -1531,7 +1531,14 @@
     "profile": "Profile that gets View",
     "module": "Module",
     "choose": "Choose…",
-    "decided": "Decision saved."
+    "decided": "Decision saved.",
+    "texts_title": "Access request notices",
+    "texts_note": "The title and text of the notices sent to the admins and to the requester. Leave a field blank to keep the built-in text.",
+    "texts_edit": "Edit texts",
+    "text_title": "Notice title (admins)",
+    "text_body": "Notice text (admins)",
+    "text_granted": "Notice to the requester: granted",
+    "text_declined": "Notice to the requester: declined"
   },
   "calview": {
     "title": "Calendar",

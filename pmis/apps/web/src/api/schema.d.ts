@@ -2140,6 +2140,30 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/access-requests/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notice texts of access requests
+         * @description 0.15.873 (migration 0873, `access_request_texts_json`): System Admin only. An empty text means the built-in default.
+         */
+        get: operations["getAccessRequestTexts"];
+        /**
+         * Save the notice texts of access requests
+         * @description 0.15.873 (migration 0873, `admin_save_access_request_texts`): System Admin only, a reason and If-Match (the setting version). Audited. Plain text, no markup.
+         */
+        put: operations["putAccessRequestTexts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/access-requests": {
         parameters: {
             query?: never;
@@ -25729,6 +25753,17 @@ export interface components {
          * @enum {string}
          */
         PipelineVariant: "A" | "B";
+        AccessRequestTexts: {
+            title: string;
+            body: string;
+            granted: string;
+            declined: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
         PartialCreditSettings: {
             /** @description Off by default. */
             enabled: boolean;
@@ -30156,6 +30191,65 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAccessRequestTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The texts. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequestTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putAccessRequestTexts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body: string;
+                    granted: string;
+                    declined: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequestTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listAccessRequests: {

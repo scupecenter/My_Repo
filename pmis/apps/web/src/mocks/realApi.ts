@@ -67,6 +67,8 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
   ['post', '/access-requests'],
+  ['get', '/access-requests/texts'],
+  ['put', '/access-requests/texts'],
   ['get', '/access-requests'],
   ['post', '/access-requests/:id/decision'],
   ['get', '/permission-profiles'],

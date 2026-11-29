@@ -20,6 +20,20 @@ export class PermissionsController {
     return this.permissions.listRequests(auth, query);
   }
 
+  @Get('access-requests/texts')
+  async getTexts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.permissions.getTexts();
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('access-requests/texts')
+  async putTexts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.permissions.putTexts(ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
   @Post('access-requests/:id/decision')
   @HttpCode(204)
   async decideRequest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {

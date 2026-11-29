@@ -265,3 +265,14 @@ export function useDecideAccessRequest() {
     onSettled: () => refresh(qc, 'access-requests'),
   });
 }
+
+export interface AccessRequestTexts { title: string; body: string; granted: string; declined: string; version: number }
+/** Settings texts of the access-request notices (System Admin only). Empty means the built-in default. */
+export const useAccessRequestTexts = (enabled: boolean) => useQuery({ queryKey: ['access-request-texts'], enabled, queryFn: () => api.get<AccessRequestTexts>('/access-requests/texts') });
+export function useSaveAccessRequestTexts() {
+  const qc = useQueryClient();
+  return useMutation<AccessRequestTexts, ApiError, { version: number; body: Omit<AccessRequestTexts, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/access-requests/texts', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['access-request-texts'] }),
+  });
+}

@@ -119,3 +119,40 @@ BEGIN
     GRANT EXECUTE ON FUNCTION me_request_access(text, text, text), access_requests_list(text), access_request_decide(uuid, text, uuid, text) TO pmis_app;
   END IF;
 END $$;
+
+-- Settings screen for the notice texts: a read function and an audited save (System Admin only, reason, version check). An empty text means the built-in default.
+CREATE OR REPLACE FUNCTION access_request_texts_json() RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+  SELECT jsonb_build_object('title', coalesce(s.value ->> 'title', ''), 'body', coalesce(s.value ->> 'body', ''), 'granted', coalesce(s.value ->> 'granted', ''),
+           'declined', coalesce(s.value ->> 'declined', ''), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
+  FROM (SELECT 1) d LEFT JOIN public.settings s ON s.key = 'access_request.texts'
+$$;
+
+CREATE OR REPLACE FUNCTION admin_save_access_request_texts(p_title text, p_body text, p_granted text, p_declined text, p_reason text, p_version integer) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+DECLARE cur jsonb; v int; nv jsonb;
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'access request texts: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM 1 FROM public.settings WHERE key = 'access_request.texts' FOR UPDATE;
+  SELECT value INTO cur FROM public.settings WHERE key = 'access_request.texts';
+  v := coalesce((cur ->> 'version')::int, 0);
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  nv := jsonb_build_object('version', v + 1, 'title', left(btrim(coalesce(p_title, '')), 200), 'body', left(btrim(coalesce(p_body, '')), 300),
+          'granted', left(btrim(coalesce(p_granted, '')), 200), 'declined', left(btrim(coalesce(p_declined, '')), 200));
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('access_request.texts', nv, 'Notice texts for access requests (migration 0873). Empty means the built-in default.', public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  PERFORM public.log_audit_write('access_request_texts_update', 'setting', 'access_request.texts', cur, nv, btrim(p_reason));
+  RETURN public.access_request_texts_json();
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION access_request_texts_json() OWNER TO pmis_definer;
+  ALTER FUNCTION admin_save_access_request_texts(text, text, text, text, text, integer) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION access_request_texts_json(), admin_save_access_request_texts(text, text, text, text, text, integer) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION access_request_texts_json(), admin_save_access_request_texts(text, text, text, text, text, integer) TO pmis_app;
+  END IF;
+END $$;
