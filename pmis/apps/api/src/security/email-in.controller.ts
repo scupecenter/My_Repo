@@ -9,7 +9,7 @@ import { EmailInService, EmailInSettingsDto } from './email-in.service';
 
 const PER_MINUTE = 30;
 
-/** Contract `settings` (0.15.900, migration 0900): inbound mail staged as review drafts — the gateway door, the setting and the review. */
+/** Contract `settings` (0.15.901, migration 0901): inbound mail staged as review drafts — the gateway door, the setting and the review. */
 @Controller()
 export class EmailInController {
   constructor(private readonly svc: EmailInService, private readonly limiter: RateLimiter) {}

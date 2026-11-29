@@ -67,7 +67,7 @@ export function mapWfError(message: string): ProblemException | null {
     case 'email_in_unauthorized':
     case 'email_in_sender_blocked':
     case 'email_in_auth_failed':
-      // 0900: the inbound-mail door refuses (off, wrong token, sender not allowlisted, SPF/DKIM not pass)
+      // 0901: the inbound-mail door refuses (off, wrong token, sender not allowlisted, SPF/DKIM not pass)
       return new ProblemException(403, m[1], { detail: detail ?? 'The message was not accepted.' });
     case 'not_eligible_holder':
       return new ProblemException(403, 'not_eligible_holder', { detail: detail ?? 'You are not a holder of the level the task is at.' });

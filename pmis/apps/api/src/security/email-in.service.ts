@@ -41,7 +41,7 @@ export interface EmailInSettingsDto {
 }
 
 /**
- * Inbound mail (migration 0900, N-064): a mail gateway for the workspace's dedicated inbound address POSTs each message to
+ * Inbound mail (migration 0901, N-064): a mail gateway for the workspace's dedicated inbound address POSTs each message to
  * POST /email-in with the shared token; accepted mail (enabled, allowlisted sender, SPF+DKIM pass while required) lands in
  * email_in_drafts as a review draft, never as a register record. A System Admin reviews the drafts in Settings > Security >
  * Email-in: discard, or create the issue through the ordinary new-record form and mark the draft converted. Off by default;

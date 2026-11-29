@@ -1,5 +1,5 @@
--- 0900_email_in: inbound mail staged as review drafts (Settings > Security > Email-in), disabled by default.
--- Mirror: db/sql/900_email_in.sql (kept identical to prisma/migrations/0900_email_in/migration.sql).
+-- 0901_email_in: inbound mail staged as review drafts (Settings > Security > Email-in), disabled by default.
+-- Mirror: db/sql/901_email_in.sql (kept identical to prisma/migrations/0901_email_in/migration.sql).
 --
 -- WHAT THIS ADDS. A mail gateway (the workspace's dedicated inbound address) POSTs each accepted message to the API; the
 -- message lands in email_in_drafts as a review draft, never as a register record. A System Admin reviews the drafts in
@@ -57,7 +57,7 @@ CREATE TRIGGER email_in_drafts_no_truncate BEFORE TRUNCATE ON email_in_drafts FO
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('mail.email_in', '{"enabled": false, "token": "", "allowlist": [], "require_auth_results": true}'::jsonb,
-        'N-064 (0900): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
+        'N-064 (0901): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_email_in ON settings;
@@ -122,7 +122,7 @@ BEGIN
   SELECT coalesce(array_agg(DISTINCT lower(btrim(e)) ORDER BY lower(btrim(e))), ARRAY[]::text[]) INTO list FROM unnest(p_allowlist) e WHERE btrim(e) <> '';
   INSERT INTO settings (key, value, description, updated_at)
   VALUES ('mail.email_in', '{"enabled": false, "token": "", "allowlist": [], "require_auth_results": true}'::jsonb,
-          'N-064 (0900): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
+          'N-064 (0901): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'mail.email_in' FOR UPDATE;
   cur := public.email_in_settings_state();
