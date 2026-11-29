@@ -4947,6 +4947,17 @@
     "without_plan": "{{n}} weighted items have no plan yet; Planned and the index stay not available until every measured item has one."
   },
   "stageTimes": {
+    "bd_title": "Cycle time by group",
+    "bd_tip": "Median and 90th percentile of the days of finished stages. Open stages are counted apart.",
+    "bd_note": "Finished stages only, across all sites you can view. The slowest 90th percentile is first.",
+    "bd_by": "Group by",
+    "bd_by_region": "Region",
+    "bd_by_contractor": "Contractor",
+    "bd_by_type": "Site type",
+    "bd_none_contractor": "No contractor",
+    "bd_none_type": "No type",
+    "col_median": "Median days",
+    "col_p90": "P90 days",
     "title": "Time in each stage",
     "tip": "Calendar days from the first start of a stage to the approval of its last counted task. An open stage counts up to today.",
     "note": "Slowest stage first. A stage that has not started has no days. Planned days come from the planned start and date of its tasks.",

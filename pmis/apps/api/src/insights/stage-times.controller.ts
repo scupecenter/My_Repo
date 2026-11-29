@@ -15,4 +15,9 @@ export class StageTimesController {
   report(@Query() q: Record<string, unknown>) {
     return this.svc.report(q);
   }
+
+  @Get("reports/stage-times/breakdown")
+  breakdown(@Query() q: Record<string, unknown>) {
+    return this.svc.breakdown(q);
+  }
 }

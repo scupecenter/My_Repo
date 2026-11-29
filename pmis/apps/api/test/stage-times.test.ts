@@ -40,4 +40,28 @@ describe('stage times (0623)', () => {
     await expect(db.query('SELECT stage_times_report(NULL)')).rejects.toThrow();
     await db.query('ROLLBACK');
   });
+
+  it('answers the breakdown by region, contractor and type with the closed shape, refuses a bad group and writes nothing (1161)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const before = Number((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n);
+    for (const by of ['region', 'contractor', 'type']) {
+      const r = await db.query('SELECT stage_times_breakdown($1, NULL) AS j', [by]);
+      expect(r.rows[0].j.by).toBe(by);
+      for (const x of r.rows[0].j.rows as { finished: number; median_days: number | null; p90_days: number | null }[]) {
+        if (x.finished > 0) expect(x.p90_days).toBeGreaterThanOrEqual(x.median_days as number);
+      }
+    }
+    expect(Number((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n)).toBe(before);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await expect(db.query(`SELECT stage_times_breakdown('nope', NULL)`)).rejects.toThrow();
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    const plain = await makeUser(db, { status: 'active' });
+    await beginAs(db, plain.id);
+    await expect(db.query(`SELECT stage_times_breakdown('region', NULL)`)).rejects.toThrow();
+    await db.query('ROLLBACK');
+  });
 });

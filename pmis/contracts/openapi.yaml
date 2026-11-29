@@ -58,6 +58,7 @@ info:
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
+    - 0.15.1161 (2026-11-29): cycle-time analytics (FR-15; migration 1161, mirror `db/sql/1160_stage_times_breakdown.sql`). Additive, read only, no table. `GET /reports/stage-times/breakdown` (`getStageTimesBreakdown`): median and P90 of the finished stages by region, contractor or site type, across all sites the caller may view; same right and regions as `GET /reports/stage-times`.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
@@ -20253,6 +20254,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/stage-times/breakdown:
+    get:
+      tags: [insights]
+      operationId: getStageTimesBreakdown
+      summary: Median and P90 of the finished stages by region, contractor or site type (0.15.1161)
+      description: |
+        0.15.1161 (FR-15). Read only, same right and regions as `GET /reports/stage-times` (sites view). Across all sites the caller may view, one row per
+        group and stage: finished stages, median and 90th percentile of their days (calendar days from the first start to the last approval), and the
+        open ones. `by=region` groups by the region of the site, `contractor` by the external party of the stage's latest dated task that has one
+        (no key when none), `type` by `sites.site_type` (no key when empty). Rows are ordered slowest P90 first.
+      x-db-path: stage_times_breakdown
+      parameters:
+        - {name: by, in: query, required: false, schema: {type: string, enum: [region, contractor, type], default: region}}
+        - {name: region_id, in: query, required: false, schema: {type: integer}}
+      responses:
+        '200':
+          description: The breakdown.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageTimesBreakdown'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -33726,6 +33750,30 @@ components:
               tasks: { type: integer }
               done: { type: integer }
               rank: { type: [integer, 'null'] }
+    StageTimesBreakdown:
+      type: object
+      required: [as_of, by, rows]
+      properties:
+        as_of: {type: string, format: date}
+        by: {type: string, enum: [region, contractor, type]}
+        region_id: {type: [integer, 'null']}
+        rows:
+          type: array
+          items:
+            type: object
+            required: [code, seq, name_en, finished, open]
+            properties:
+              key: {type: [string, 'null']}
+              label_en: {type: [string, 'null']}
+              label_ar: {type: [string, 'null']}
+              code: {type: string}
+              seq: {type: integer}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              finished: {type: integer}
+              median_days: {type: [number, 'null']}
+              p90_days: {type: [number, 'null']}
+              open: {type: integer}
     StageTimesReport:
       type: object
       required: [as_of, stages, slowest_sites]

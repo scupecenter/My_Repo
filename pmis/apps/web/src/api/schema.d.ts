@@ -13114,6 +13114,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/stage-times/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Median and P90 of the finished stages by region, contractor or site type (0.15.1161)
+         * @description 0.15.1161 (FR-15). Read only, same right and regions as `GET /reports/stage-times` (sites view). Across all sites the caller may view, one row per
+         *     group and stage: finished stages, median and 90th percentile of their days (calendar days from the first start to the last approval), and the
+         *     open ones. `by=region` groups by the region of the site, `contractor` by the external party of the stage's latest dated task that has one
+         *     (no key when none), `type` by `sites.site_type` (no key when empty). Rows are ordered slowest P90 first.
+         */
+        get: operations["getStageTimesBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/stage-times": {
         parameters: {
             query?: never;
@@ -26027,6 +26050,26 @@ export interface components {
                 tasks: number;
                 done: number;
                 rank?: number | null;
+            }[];
+        };
+        StageTimesBreakdown: {
+            /** Format: date */
+            as_of: string;
+            /** @enum {string} */
+            by: "region" | "contractor" | "type";
+            region_id?: number | null;
+            rows: {
+                key?: string | null;
+                label_en?: string | null;
+                label_ar?: string | null;
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                finished: number;
+                median_days?: number | null;
+                p90_days?: number | null;
+                open: number;
             }[];
         };
         StageTimesReport: {
@@ -51070,6 +51113,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getStageTimesBreakdown: {
+        parameters: {
+            query?: {
+                by?: "region" | "contractor" | "type";
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The breakdown. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageTimesBreakdown"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getStageTimesReport: {

@@ -280,6 +280,21 @@ export const xHandlers = [
       ],
       slowest_sites: [{ site_id: '00000000-0000-4000-8000-000000000001', site_code: 'TRP-0001', region_id: 1, code: 'MS3', name_en: 'Civil works', name_ar: 'الأعمال المدنية', days: 120, open: false }] });
   }),
+  http.get(`${B}/reports/stage-times/breakdown`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');
+    const q = new URL(request.url).searchParams;
+    const by = q.get('by') ?? 'region';
+    if (!['region', 'contractor', 'type'].includes(by)) return invalid('/by');
+    const groups: Record<string, { key: string | null; label_en: string | null; label_ar: string | null }[]> = {
+      region: [{ key: '1', label_en: 'Tripoli', label_ar: 'طرابلس' }, { key: '2', label_en: 'Benghazi', label_ar: 'بنغازي' }],
+      contractor: [{ key: '00000000-0000-4000-8000-0000000000c1', label_en: 'Alpha Works', label_ar: null }, { key: null, label_en: null, label_ar: null }],
+      type: [{ key: 'Rooftop', label_en: 'Rooftop', label_ar: null }, { key: 'Greenfield', label_en: 'Greenfield', label_ar: null }],
+    };
+    return HttpResponse.json({ as_of: '2026-11-28', by, region_id: null, rows: groups[by]!.map((g, i) => (
+      { ...g, code: 'MS3', seq: 3, name_en: 'Civil works', name_ar: 'الأعمال المدنية', finished: 10 - i * 4, median_days: 40 + i * 5, p90_days: 90 - i * 20, open: 2 + i }
+    )) });
+  }),
   http.get(`${B}/reports/time-in-state`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');

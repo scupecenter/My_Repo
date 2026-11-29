@@ -24,6 +24,16 @@ export class StageTimesService {
     return this.call(Prisma.sql`SELECT stage_times_report(${region}::integer) AS j`);
   }
 
+  /** FR-15 (migration 1161): median and P90 of the finished stages by region, contractor or site type. */
+  breakdown(q: Record<string, unknown>): Promise<unknown> {
+    const by = oneParam(q, "by") ?? "region";
+    if (!["region", "contractor", "type"].includes(by)) throw problems.validation([{ path: "/by", code: "invalid", message: "region, contractor or type." }]);
+    const r = oneParam(q, "region_id");
+    if (r !== undefined && r !== "" && !/^[0-9]{1,6}$/.test(r)) throw problems.validation([{ path: "/region_id", code: "invalid", message: "A region id." }]);
+    const region = r ? Number(r) : null;
+    return this.call(Prisma.sql`SELECT stage_times_breakdown(${by}::text, ${region}::integer) AS j`);
+  }
+
   private async call(sql: Prisma.Sql): Promise<unknown> {
     try {
       const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
