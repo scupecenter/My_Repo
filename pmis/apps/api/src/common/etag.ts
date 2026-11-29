@@ -31,6 +31,7 @@ export function parseIfMatch(header: string | undefined): number | null {
   }
   if (header.trim() === '*') return null;
   const first = header.split(',')[0]?.trim().replace(/^W\//, '').replace(/^"|"$/g, '') ?? '';
-  if (!/^[0-9]{1,9}$/.test(first)) throw new ProblemException(412, 'precondition_failed', { detail: 'The If-Match value does not match any version.' });
+  // A version can be the seconds of the last change (10 digits, e.g. the snapshot weekday), so 10 digits are allowed up to the int range.
+  if (!/^[0-9]{1,10}$/.test(first) || Number(first) > 2147483647) throw new ProblemException(412, 'precondition_failed', { detail: 'The If-Match value does not match any version.' });
   return Number(first);
 }
