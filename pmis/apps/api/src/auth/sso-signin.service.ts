@@ -5,7 +5,7 @@ import { RequestContext, UA_MAX, applyContext } from '../logs/context';
 import { SecurityLogService } from '../logs/security-log.service';
 import { DbService } from '../db/db.service';
 import { ProblemException, problems } from '../common/problem';
-import { authorizeUrl, exchangeCode, fetchDiscovery, newNonce, newState, stateHash, verifyIdToken } from './oidc';
+import { authorizeUrl, exchangeCode, fetchDiscovery, newNonce, newState, pkceChallenge, pkceVerifier, stateHash, verifyIdToken } from './oidc';
 import { RateLimiter } from './rate-limiter';
 import { SessionService } from './session.service';
 import { SSO_SECRET_AAD } from '../settings/sso.service';
@@ -79,6 +79,8 @@ export class SsoSigninService {
     // ADR 0002 §9b: the identifier is resolved server-side only; a hint reaches the provider only when it is email-shaped.
     const hint = identifier && /^[^@\s]{1,64}@[^@\s]{1,190}$/.test(identifier) ? identifier.toLowerCase() : undefined;
 
+    const encKey = parseEncKey(this.config.totpEncKey);
+    if (!encKey) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not available.' });
     const state = newState();
     const nonce = newNonce();
     const redirectUri = this.redirectUri(req);
@@ -86,7 +88,7 @@ export class SsoSigninService {
       SELECT oidc_state_create(${stateHash(state)}::text, ${nonce}::text, ${target}::text, ${hint ?? null}::text,
         ${ip && /^\d+\.\d+\.\d+\.\d+$|^[0-9a-fA-F:]+$/.test(ip) ? ip : null}::inet) AS until`);
     await this.syslog.write('info', 'sso_sign_in_started', { ip, registry_email_hmac: hint ? 'set' : undefined }, undefined, requestId);
-    return { url: authorizeUrl(discovery, c.client_id, redirectUri, state, nonce, c.scopes, hint) };
+    return { url: authorizeUrl(discovery, c.client_id, redirectUri, state, nonce, c.scopes, hint, pkceChallenge(pkceVerifier(encKey, state))) };
   }
 
   /** GET /auth/sso/callback: finish an attempt. Answers the session token and the path to return to. */
@@ -116,7 +118,8 @@ export class SsoSigninService {
       const key = parseEncKey(this.config.totpEncKey);
       if (!key || !c.client_secret_enc) throw new Error('sso secret not configured');
       const secret = decryptSecret(key, SSO_SECRET_AAD, c.client_secret_enc).toString('utf8');
-      const idToken = await exchangeCode(discovery.token_endpoint, c.client_id, secret, code, this.redirectUri(req));
+      const verifier = pkceVerifier(key, state);
+      const idToken = await exchangeCode(discovery.token_endpoint, c.client_id, secret, code, this.redirectUri(req), verifier);
       const who = await verifyIdToken(idToken, discovery, c.client_id, attempt.nonce);
 
       if (attempt.registry_email && attempt.registry_email.toLowerCase() !== who.email) {
@@ -125,8 +128,13 @@ export class SsoSigninService {
         throw problems.invalidCredentials();
       }
 
+      // A new account is created only for an email domain on the SSO_ALLOWED_DOMAINS list; otherwise only an existing account signs in.
+      const allowCreate = this.config.ssoAllowedDomains.includes(who.email.split('@')[1] ?? '');
       const up = await this.db.client.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
-        SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text)`);
+        SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean)`);
+      const bound = await this.db.client.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
+      if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
       const { user_id: userId, created } = up[0]!;
 
       const token = await this.db.client.$transaction(async (tx) => {

@@ -29,7 +29,8 @@ CREATE TABLE oidc_states (
   created_at  TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
   expires_at  TIMESTAMPTZ(6) NOT NULL,
   used_at     TIMESTAMPTZ(6),
-  ip          INET
+  ip          INET,
+  mfa_asserted BOOLEAN NOT NULL DEFAULT false
 );
 COMMENT ON TABLE oidc_states IS 'N-065 (0906): the server-side state of one OIDC sign-in attempt (10 minutes, single use). Only the SHA-256 of the state is stored.';
 
@@ -195,18 +196,32 @@ BEGIN
   RETURN n = 1;
 END $$;
 
+-- After the identity token is verified, the callback binds the verified email (and whether the token asserted multi-factor) to the
+-- consumed state. The session proof of auth_session_create reads exactly this row. A state that already carries an email (the
+-- sign-in form's identifier) must match it; a state is bound once.
+CREATE OR REPLACE FUNCTION oidc_state_finish(p_state_hash text, p_email text, p_mfa boolean) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n integer;
+BEGIN
+  UPDATE public.oidc_states SET registry_email = lower(btrim(p_email)), mfa_asserted = coalesce(p_mfa, false)
+   WHERE state_hash = lower(p_state_hash) AND used_at IS NOT NULL AND used_at > clock_timestamp() - interval '1 minute'
+     AND (registry_email IS NULL OR lower(registry_email) = lower(btrim(p_email))) AND NOT mfa_asserted;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n = 1;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['sso_value()', 'sso_state()', 'sso_public()', 'admin_set_sso(boolean,text,text,text,text,text,text,text,integer)',
-                           'oidc_state_create(text,text,text,text,inet)', 'oidc_state_load(text)', 'oidc_state_consume(text)'] LOOP
+                           'oidc_state_create(text,text,text,text,inet)', 'oidc_state_load(text)', 'oidc_state_consume(text)', 'oidc_state_finish(text,text,boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION sso_state(), sso_public(), admin_set_sso(boolean, text, text, text, text, text, text, text, integer),
-      oidc_state_create(text, text, text, text, inet), oidc_state_load(text), oidc_state_consume(text) TO pmis_app;
+      oidc_state_create(text, text, text, text, inet), oidc_state_load(text), oidc_state_consume(text), oidc_state_finish(text, text, boolean) TO pmis_app;
     REVOKE ALL ON FUNCTION sso_value() FROM pmis_app;
   END IF;
 END $$;
@@ -252,6 +267,14 @@ BEGIN
                    WHERE u.id = p_user AND s.used_at IS NOT NULL AND s.used_at > now() - interval '1 minute') THEN
       RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
     END IF;
+    -- S-1 (0908) binds SSO too: while two-factor for System Admins is on, a System Admin signs in with SSO only when the
+    -- identity token carried a multi-factor claim (amr), marked by oidc_state_mark_mfa. Tolerates the setting being absent.
+    IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.mfa_admins'), false)
+       AND coalesce(public.app_user_is_system_admin(p_user), false)
+       AND NOT EXISTS (SELECT 1 FROM public.oidc_states s JOIN public.users u ON lower(u.email) = lower(s.registry_email)
+                       WHERE u.id = p_user AND s.used_at IS NOT NULL AND s.used_at > now() - interval '1 minute' AND s.mfa_asserted) THEN
+      RAISE EXCEPTION 'two-factor required for System Admin' USING ERRCODE = 'insufficient_privilege';
+    END IF;
     -- The 0904 block pauses SSO sign-ins for everyone except a System Admin too. Tolerates the setting being absent.
     IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.signin_block'), false)
        AND NOT coalesce(public.app_user_is_system_admin(p_user), false) THEN
@@ -267,11 +290,11 @@ BEGIN
   RETURN sid;
 END $$;
 
--- First SSO sign-in provisions the account by email (status pending_assignment; a System Admin assigns roles later), or
--- finds the existing one. Owned by pmis_identity_owner so the users backstop (0009) passes; callable only from the API's
+-- First SSO sign-in provisions the account by email (status pending_assignment; a System Admin assigns roles later) only when the
+-- API says the email domain is on the allow-list (SSO_ALLOWED_DOMAINS), else it only finds the existing one. Owned by pmis_identity_owner so the users backstop (0009) passes; callable only from the API's
 -- SSO callback after a verified identity token. The issuer's subject (sub) is kept in m365_object_id (the historical
 -- "external subject" column); a user who already has one keeps it.
-CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text) RETURNS TABLE (user_id uuid, created boolean)
+CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text, p_allow_create boolean DEFAULT false) RETURNS TABLE (user_id uuid, created boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE u uuid;
 BEGIN
@@ -283,16 +306,19 @@ BEGIN
     UPDATE public.users SET m365_object_id = coalesce(m365_object_id, left(coalesce(p_sub, ''), 200)), last_login_at = now(), updated_at = now() WHERE id = u;
     RETURN QUERY SELECT u, false; RETURN;
   END IF;
+  IF NOT coalesce(p_allow_create, false) THEN
+    RAISE EXCEPTION 'account not provisioned' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.users (email, display_name, m365_object_id, status, updated_at)
   VALUES (lower(btrim(p_email)), left(coalesce(nullif(btrim(coalesce(p_display_name, '')), ''), split_part(lower(btrim(p_email)), '@', 1)), 120), left(coalesce(p_sub, ''), 200), 'pending_assignment', now())
   RETURNING id INTO u;
   RETURN QUERY SELECT u, true;
 END $$;
-ALTER FUNCTION oidc_user_upsert(text, text, text) OWNER TO pmis_identity_owner;
-REVOKE ALL ON FUNCTION oidc_user_upsert(text, text, text) FROM PUBLIC;
+ALTER FUNCTION oidc_user_upsert(text, text, text, boolean) OWNER TO pmis_identity_owner;
+REVOKE ALL ON FUNCTION oidc_user_upsert(text, text, text, boolean) FROM PUBLIC;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION oidc_user_upsert(text, text, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION oidc_user_upsert(text, text, text, boolean) TO pmis_app;
   END IF;
 END $$;

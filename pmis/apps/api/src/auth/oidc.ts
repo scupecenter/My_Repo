@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, createVerify, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPublicKey, createVerify, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /**
  * The OpenID Connect client of SSO sign-in (N-065, migration 0906). Hand-rolled on node crypto: discovery, the JWKS and
@@ -16,6 +16,8 @@ export interface OidcIdentity {
   sub: string;
   email: string;
   emailVerified: boolean;
+  /** The identity token asserted a multi-factor sign-in at the provider (amr). */
+  mfa: boolean;
   name: string;
 }
 
@@ -59,8 +61,12 @@ export function newState(): string { return b64url(randomBytes(32)); }
 export function newNonce(): string { return b64url(randomBytes(24)); }
 export function stateHash(state: string): string { return createHash('sha256').update(state).digest('hex'); }
 
+/** PKCE (RFC 7636, S256). The verifier is derived from the state with a server key, so no extra column is stored. */
+export function pkceVerifier(key: Buffer, state: string): string { return createHmac('sha256', key).update(`pkce:${state}`).digest('base64url'); }
+export function pkceChallenge(verifier: string): string { return createHash('sha256').update(verifier).digest('base64url'); }
+
 /** The authorize URL the sign-in button sends the browser to. */
-export function authorizeUrl(discovery: OidcDiscovery, clientId: string, redirectUri: string, state: string, nonce: string, scopes: string, loginHint?: string): string {
+export function authorizeUrl(discovery: OidcDiscovery, clientId: string, redirectUri: string, state: string, nonce: string, scopes: string, loginHint?: string, codeChallenge?: string): string {
   const u = new URL(discovery.authorization_endpoint);
   u.searchParams.set('client_id', clientId);
   u.searchParams.set('redirect_uri', redirectUri);
@@ -68,19 +74,21 @@ export function authorizeUrl(discovery: OidcDiscovery, clientId: string, redirec
   u.searchParams.set('scope', scopes.trim() || 'openid profile email');
   u.searchParams.set('state', state);
   u.searchParams.set('nonce', nonce);
+  if (codeChallenge) { u.searchParams.set('code_challenge', codeChallenge); u.searchParams.set('code_challenge_method', 'S256'); }
   // ADR 0002 §9b: a hint goes to the provider only when the caller typed an email-shaped identifier.
   if (loginHint) u.searchParams.set('login_hint', loginHint);
   return u.toString();
 }
 
 /** The code-for-token exchange (client_secret_post). */
-export async function exchangeCode(tokenEndpoint: string, clientId: string, clientSecret: string, code: string, redirectUri: string): Promise<string> {
+export async function exchangeCode(tokenEndpoint: string, clientId: string, clientSecret: string, code: string, redirectUri: string, codeVerifier?: string): Promise<string> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     client_id: clientId,
     client_secret: clientSecret,
     code,
     redirect_uri: redirectUri,
+    ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
   });
   const res = await fetch(tokenEndpoint, {
     method: 'POST',
@@ -127,10 +135,16 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   if (typeof payload.nbf === 'number' && payload.nbf > nowS + 60) throw new Error('oidc id_token: nbf');
   if (typeof payload.nonce !== 'string' || !safeEq(payload.nonce, nonce)) throw new Error('oidc id_token: nonce');
 
+  // Accounts are linked by a verified email only. A provider that states email_verified=false is refused. One that sends no claim at all is
+  // accepted only for a tenant-specific Microsoft Entra issuer (its emails are the organization's own directory); anything else must say true.
+  const entraTenant = /^https:\/\/login\.microsoftonline\.com\/(?!common\/|organizations\/|consumers\/)[0-9a-f-]{36}\/v2\.0\/?$/i.test(discovery.issuer);
+  if (payload.email_verified === false || (payload.email_verified !== true && !(entraTenant && payload.email_verified === undefined))) throw new Error('oidc id_token: email not verified');
+  const amr = Array.isArray(payload.amr) ? payload.amr.filter((x): x is string => typeof x === 'string') : [];
+  const mfa = amr.some((x) => ['mfa', 'otp', 'hwk', 'fido'].includes(x.toLowerCase()));
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase()
     : typeof payload.preferred_username === 'string' && payload.preferred_username.includes('@') ? payload.preferred_username.trim().toLowerCase() : '';
   const sub = typeof payload.sub === 'string' ? payload.sub : '';
   if (!sub || !email || email.length > 254) throw new Error('oidc id_token: identity');
   const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 120) : email.split('@')[0]!;
-  return { sub, email, emailVerified: payload.email_verified === true, name };
+  return { sub, email, emailVerified: payload.email_verified === true, mfa, name };
 }
