@@ -7360,6 +7360,9 @@
     "closing_hint": "The task that closes a milestone decides when the milestone counts as done. The change is recorded with your reason.",
     "closing_on": "Make {{code}} close its milestone",
     "closing_off": "Stop {{code}} from closing its milestone",
+    "repeatable_hint": "A repeatable task type lets one site hold several tasks of this type (an extra task is added on the site). Off by default; sites keep one task until you turn it on. The change is recorded with your reason.",
+    "repeatable_on": "Make {{code}} repeatable inside a site",
+    "repeatable_off": "Stop {{code}} from being repeatable",
     "col": {
       "milestones": "Milestones",
       "tasks": "Tasks of",
@@ -8105,7 +8108,9 @@
     "impact_forbidden": "You do not have the right to preview site migrations, so the counts are not shown.",
     "impact_retry": "Try again",
     "closing": "This task closes the milestone",
-    "closing_chip": "Closing task"
+    "closing_chip": "Closing task",
+    "repeatable": "Repeatable inside one site",
+    "repeatable_chip": "Repeatable"
   },
   "acqLocation": {
     "title": "Site location from the selected candidate",

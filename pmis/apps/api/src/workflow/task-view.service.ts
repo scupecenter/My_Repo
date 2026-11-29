@@ -125,6 +125,7 @@ export interface TaskRow {
   site_code: string;
   region_id: number;
   task_def_id: string;
+  instance_no: number;
   task_code: string;
   name_en: string;
   name_ar: string | null;
@@ -245,7 +246,7 @@ const ACTIVE_STATES = ['open', 'entry', 'in_review', 'in_approval'];
 /** The columns every task read needs. `${where}` must filter on alias t (task_instances); s, td, st and lv are joined here. */
 export function taskSelect(extraWhere: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Prisma.Sql {
   return Prisma.sql`
-    SELECT t.id::text AS id, t.site_id::text AS site_id, s.site_code, t.region_id, t.task_def_id::text AS task_def_id,
+    SELECT t.id::text AS id, t.site_id::text AS site_id, s.site_code, t.region_id, t.task_def_id::text AS task_def_id, t.instance_no,
       td.code AS task_code, td.name_en, td.name_ar, st.code AS stage_code, st.stream_code, td.is_milestone_task,
       t.state::text AS state, t.current_level, lv.n AS n_levels, (t.path_frozen_at IS NOT NULL) AS frozen,
       t.planned_date::text AS planned_date, t.actual_date::text AS actual_date, t.due_date::text AS due_date,
@@ -463,7 +464,7 @@ export class TaskViewService {
       FROM task_instances t
       JOIN task_predecessors tp ON tp.task_def_id = t.task_def_id
       JOIN task_definitions pd ON pd.id = tp.predecessor_id
-      JOIN task_instances pi ON pi.site_id = t.site_id AND pi.task_def_id = tp.predecessor_id
+      JOIN task_instances pi ON pi.site_id = t.site_id AND pi.task_def_id = tp.predecessor_id AND pi.instance_no = 1
       WHERE t.id = ANY(${taskIds}::uuid[]) AND t.state = 'locked' AND pi.state NOT IN ('approved', 'na', 'skipped')
       ORDER BY pd.code`);
     for (const r of rows) {
