@@ -21,7 +21,6 @@ const EXCLUDED: Record<string, string> = {
   'components/SiteMasterGrid.tsx': 'single cell edit, commits on blur or Enter',
   'pages/Register.tsx': 'single cell edit, commits on blur or Enter',
   // view or display state, not data
-  'pages/Dashboard.tsx': 'export format picker',
   'components/Sidebar.tsx': 'menu edit mode toggle; its layout editor is the Profile menu section, which is guarded',
   'components/TaskRegisterFields.tsx': 'edit mode toggle; each field commits on change',
   'components/SitesBulkEdit.tsx': 'the bulk edit runs inside a FormDialog',
