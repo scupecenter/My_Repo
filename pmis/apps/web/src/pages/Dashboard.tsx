@@ -23,6 +23,7 @@ import { useDashCtx } from "./dashboardCtx";
 export function Dashboard() {
   const ctx = useDashCtx();
   const { gate, t, i18n, ar, sp, today, userId, tabsAllowed, tab, dashSettings, myLayouts, q, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis } = ctx;
+  if (ctx.errorView) return ctx.errorView;
 
   return (
     <div className="space-y-4" data-testid="page-dashboard">

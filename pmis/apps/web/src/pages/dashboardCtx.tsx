@@ -419,8 +419,7 @@ export function useDashCtx() {
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
 
-  if (dash.isError && !d) {
-    return (
+  const errorView = dash.isError && !d ? (
       <div data-testid="page-dashboard">
         <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
         <EmptyState
@@ -442,8 +441,7 @@ export function useDashCtx() {
           }
         />
       </div>
-    );
-  }
+  ) : null;
 
   const nodes: PipelineNode[] = (d?.pipeline.nodes ?? []).map((m) => ({
     code: m.code,
@@ -520,6 +518,6 @@ export function useDashCtx() {
       />
     );
   };
-  return { gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, myLayouts, rag, q, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi };
+  return { errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, myLayouts, rag, q, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi };
 }
 export type DashCtx = ReturnType<typeof useDashCtx>;
