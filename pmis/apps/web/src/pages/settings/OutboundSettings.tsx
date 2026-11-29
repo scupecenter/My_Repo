@@ -35,6 +35,7 @@ export function OutboundSettings() {
   const [target, setTarget] = useState("");
   const [secret, setSecret] = useState("");
   const [events, setEvents] = useState<string[]>([]);
+  const [registers, setRegisters] = useState<string[]>([]);
   const [active, setActive] = useState(true);
   if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" />;
   const s = q.data;
@@ -49,9 +50,12 @@ export function OutboundSettings() {
     setTarget(d?.target ?? "");
     setSecret("");
     setEvents(d?.events ?? []);
+    setRegisters(d?.registers ?? []);
     setActive(d?.active ?? true);
     setDlg({ t: "dest", dest: d });
   };
+  const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
+  const hasRecordKind = events.some((e) => e.startsWith("record_"));
   const toggle = (e: string) => setEvents((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   return (
     <div className="space-y-4" data-testid="outbound-settings">
@@ -187,7 +191,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, active, reason } },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
               { onSuccess: done },
             )
           }
@@ -226,6 +230,20 @@ export function OutboundSettings() {
                 ))}
               </div>
             </div>
+            {hasRecordKind && (
+              <div className="text-sm" title={t("outbound.registers_hint")}>
+                {t("outbound.registers")}
+                <p className="text-xs text-mute">{t("outbound.registers_hint")}</p>
+                <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
+                  {s.register_keys.map((k) => (
+                    <label key={k} className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" data-testid={`outbound-register-${k}`} checked={registers.includes(k)} onChange={() => toggleReg(k)} />
+                      <span dir="ltr">{k}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
               {t("outbound.active")}
