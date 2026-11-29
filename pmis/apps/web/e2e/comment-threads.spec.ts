@@ -5,7 +5,7 @@ import { login } from './helpers';
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`comment threads settings: on by default, a change enables Save (${c.locale})`, async ({ page }) => {
     await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
-    await login(page, 'admin');
+    await login(page, 'pm');
     await page.goto('/admin/settings/alerts/threads');
     await expect(page.getByTestId('page-comment-threads')).toBeVisible();
     await expect(page.getByTestId('threads-enabled')).toBeChecked();
