@@ -150,6 +150,18 @@ describe('a currency code', () => {
   });
 });
 
+describe('a scan column', () => {
+  it('is a text column that tells the form to show the scan button', async () => {
+    const r = await add({ code: 'sc_serial', label_en: 'Serial', field_type: 'scan' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('sc_serial')).toMatchObject({ type: 'scan' });
+    const made = await rec({ pr_no: `GC-SC-${Date.now()}`, request_date: '2026-01-05', sc_serial: 'SN-12345' });
+    expect(made.data.sc_serial).toBe('SN-12345');
+    const ch = await admin.api.call('patch', `${F}/sc_serial`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
 describe('a list column', () => {
   it('picks an existing catalogue', async () => {
     expect((await admin.api.call('post', '/list-catalogues', { code: 'ExistingProbe', name_en: 'Existing probe', reason: REASON })).status).toBe(201);
