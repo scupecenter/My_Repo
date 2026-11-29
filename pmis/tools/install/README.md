@@ -48,6 +48,19 @@ Only the certificate question is skipped. Every other question is still asked.
 
 `TLS_MODE` takes `0` to `4` or `le-existing`. `TLS_LE_NAME` is required for option 4. For `update.sh` the saved answers are used.
 
+### Fully unattended first install
+
+`--unattended` (or `GSDN_UNATTENDED=1`) asks nothing. Each answer is read from the environment variable of the same name; a missing optional one
+takes its default, and a missing secret is generated and saved in `/etc/gsdn-pmis/pmis.env`. Required: `SERVER_NAME` (or a default from the
+machine address), `TLS_MODE`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Optional: `HTTPS_PORT`, `HTTP_PORT`, `DB_NAME`, `DB_PORT`,
+`DB_APP_PASSWORD`, `API_PORT`, `STORAGE_DIR`, `ADMIN_EMP`, `ADMIN_PHONE`, `PMIS_VIRUS_SCAN=off`. The firewall, the file backup and the database
+backup are not set up in this mode (run their scripts afterwards).
+
+    sudo --preserve-env env GSDN_UNATTENDED=1 TLS_MODE=3 SERVER_NAME=203.0.113.10 ADMIN_NAME='Admin' \
+      ADMIN_EMAIL=admin@example.org ADMIN_PASSWORD='a long password' bash pmis/tools/install/install-ubuntu.sh --unattended
+
+`check-install.sh [https-port]` checks the result: services running, API and web app answer through nginx, every migration applied.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
@@ -68,6 +81,10 @@ valid, expired, mismatched key, empty directory, IP certificate, path-traversal 
 update) and the renewal hook (created, idempotent, foreign hooks left alone). It needs only `openssl`:
 
     bash pmis/tools/install/test-le-existing.sh
+
+CI job "Fresh install" runs the unattended installer on a clean Ubuntu 24.04 runner, then `check-install.sh`, then the installer again with `--update`.
+CI job "Migrations" runs `tools/check-migrations.py`: unique migration numbers, a byte-identical `db/sql` mirror for each migration (the 12 older
+exceptions are listed in `tools/check-migrations.exceptions` and the list only shrinks).
 
 CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Installer scripts (syntax and shellcheck)").
 
