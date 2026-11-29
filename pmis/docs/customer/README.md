@@ -48,3 +48,4 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |

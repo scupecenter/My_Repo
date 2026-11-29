@@ -33,6 +33,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
   records: { recent_max: 6 },
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
+  triage: { keys: true, later: 'tomorrow', group: 'none' },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

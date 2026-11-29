@@ -4,7 +4,7 @@
 export function rowsOf(row: HTMLElement): HTMLElement[] {
   const parent = row.parentElement;
   if (!parent) return [row];
-  return Array.from(parent.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains('gx-row'));
+  return Array.from(parent.children).filter((c): c is HTMLElement => c instanceof HTMLElement && (c.classList.contains('gx-row') || c.hasAttribute('data-kbrow')));
 }
 
 /** The row to focus after `from` in direction `dir` (1 next, -1 previous). Stops at the ends, no wrap. With no current row: first for J, last for K. */

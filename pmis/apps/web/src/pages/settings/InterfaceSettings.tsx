@@ -153,6 +153,24 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-triage">
+        <div>
+          <h2 className="font-bold">{t('ui.triage_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.triage_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-triage-keys" checked={v.triage?.keys !== false} onChange={(e) => set('triage', { ...v.triage, keys: e.target.checked })} />{t('ui.triage_keys')}</label>
+        <label className="block text-sm font-semibold">{t('ui.triage_later')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-later" value={v.triage?.later ?? 'tomorrow'} onChange={(e) => set('triage', { ...v.triage, later: e.target.value as 'tomorrow' | 'next_sunday' | 'in_a_week' })}>
+            {(['tomorrow', 'next_sunday', 'in_a_week'] as const).map((w) => <option key={w} value={w}>{t(`inbox.snooze_${w}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.triage_group')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-group" value={v.triage?.group ?? 'none'} onChange={(e) => set('triage', { ...v.triage, group: e.target.value as 'none' | 'record' | 'kind' })}>
+            {(['none', 'record', 'kind'] as const).map((w) => <option key={w} value={w}>{t(`inbox.group_${w}`)}</option>)}
+          </select>
+        </label>
+        <FieldErr errs={errs} path="/sections/triage" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>

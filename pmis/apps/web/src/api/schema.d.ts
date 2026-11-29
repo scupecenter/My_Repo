@@ -17468,6 +17468,21 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
+        UiTriage: {
+            /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
+            keys?: boolean;
+            /**
+             * @description What Later snoozes to.
+             * @enum {string}
+             */
+            later?: "tomorrow" | "next_sunday" | "in_a_week";
+            /**
+             * @description The default grouping of the Inbox.
+             * @enum {string}
+             */
+            group?: "none" | "record" | "kind";
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -22468,6 +22483,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            triage: components["schemas"]["UiTriage"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22490,6 +22506,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            triage?: components["schemas"]["UiTriage"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
