@@ -1366,6 +1366,7 @@
     "section_alerts_policy": "Notification policy",
     "section_alerts_push": "Web push",
     "section_alerts_mail": "Mail kinds",
+    "section_alerts_access-requests": "Access request notices",
     "section_alerts_outbound": "Outbound",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
