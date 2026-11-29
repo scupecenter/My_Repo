@@ -6642,6 +6642,8 @@
       "not_contains": "does not contain",
       "empty": "is empty",
       "not_empty": "is not empty",
+      "linked": "is linked",
+      "not_linked": "is not linked",
       "eq": "=",
       "ne": "≠",
       "lt": "<",

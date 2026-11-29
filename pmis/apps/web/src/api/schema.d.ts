@@ -26969,9 +26969,9 @@ export interface components {
             value?: components["schemas"]["FilterValue"] | components["schemas"]["FilterValue"][] | null;
         };
         /** @enum {string} */
-        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days";
+        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days" | "linked" | "not_linked";
         /** @enum {string} */
-        FilterFieldType: "text" | "enum" | "number" | "date" | "bool";
+        FilterFieldType: "text" | "enum" | "number" | "date" | "bool" | "link";
         FilterField: {
             /** @description Built-in key, `f:<code>` (register field), `c:<code>` (site custom field), `ms:<STAGE>` (approved milestone date) or, on `site360-<menu>` (0.15.45), `m:<ord>` (a Master column of the menu). */
             key: string;
