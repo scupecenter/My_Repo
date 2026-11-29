@@ -18,6 +18,16 @@ export const isHideable = (key: string) => !NEVER_HIDDEN.includes(key);
 export const PALETTE_HIDDEN_KEY = 'pmis.palette.include_hidden';
 
 const KEY = /^[a-z0-9_.]{1,60}$/;
+/** 0926 (SL-8): a Settings page key, `tab` or `tab/section`. */
+export const SETTINGS_PAGE_KEY = /^[a-z0-9_-]{1,40}(\/[a-z0-9_-]{1,40})?$/;
+export const SETTINGS_FAVS_MAX = 30;
+export const SETTINGS_RECENT_MAX = 8;
+const cleanPages = (v: unknown, max: number): string[] | undefined => {
+  if (!Array.isArray(v)) return undefined;
+  const out: string[] = [];
+  for (const x of v) if (typeof x === 'string' && SETTINGS_PAGE_KEY.test(x) && !out.includes(x)) out.push(x);
+  return out.slice(0, max);
+};
 const cleanList = (v: unknown, max: number): string[] | undefined => {
   if (!Array.isArray(v)) return undefined;
   const seen = new Set<string>();
@@ -39,6 +49,8 @@ export function sanitizeUiNav(raw: unknown): UiNav {
   const hidden = cleanList(r.hidden, 200)?.filter(isHideable); if (hidden) out.hidden = hidden;
   const order = cleanList(r.order, 200); if (order) out.order = order;
   const pins = cleanList(r.pins, 20); if (pins) out.pins = pins;
+  const favs = cleanPages(r.settings_favs, SETTINGS_FAVS_MAX); if (favs) out.settings_favs = favs;
+  const rec = cleanPages(r.settings_recent, SETTINGS_RECENT_MAX); if (rec) out.settings_recent = rec;
   return out;
 }
 

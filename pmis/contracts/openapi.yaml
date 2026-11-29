@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.926 (2026-11-29): Settings favourites and recent pages (SL-8; migration 0926, mirror `db/sql/926_settings_nav.sql`). Additive. `UiNav` (the personal `ui_prefs.sidebar` object) gains `settings_favs` (at most 30) and `settings_recent` (at most 8), lists of `tab` or `tab/section` keys. The same audited self-service door and the same rights as the other sidebar keys; no new endpoint, table or permission.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -29653,6 +29654,8 @@ components:
         badge_style: { type: string, enum: [full, dot, none] }
         pins: { type: array, maxItems: 20, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
         mode: { type: string, enum: [pinned, autohide], description: '0.15.370 (0527): pinned (the menu stays open, the default) or autohide (a rail that opens on hover, focus or Ctrl+B).' }
+        settings_favs: { type: array, maxItems: 30, items: { type: string, pattern: '^[a-z0-9_-]{1,40}(/[a-z0-9_-]{1,40})?$' }, description: '0.15.926 (0926): the Settings pages the person starred, as `tab` or `tab/section` keys.' }
+        settings_recent: { type: array, maxItems: 8, items: { type: string, pattern: '^[a-z0-9_-]{1,40}(/[a-z0-9_-]{1,40})?$' }, description: '0.15.926 (0926): the Settings pages opened lately, newest first.' }
     UiPrefsSelf:
       allOf:
         - $ref: '#/components/schemas/UiPrefs'

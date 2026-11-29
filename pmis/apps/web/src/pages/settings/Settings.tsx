@@ -75,6 +75,7 @@ import { MapSettings } from './MapSettings';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { FavouriteStar, SettingsQuickLinks } from './SettingsFavourites';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -162,6 +163,8 @@ function Layout() {
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
+      <SettingsQuickLinks />
+      <div className="mb-2 flex justify-end"><FavouriteStar /></div>
       <Outlet />
     </div>
   );
