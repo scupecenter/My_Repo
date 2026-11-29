@@ -66,6 +66,8 @@ const EXACT: Record<string, string> = {
   "Your phone change was rejected": "t_your_phone_change_was_rejected",
   "A team safety certificate has expired": "t_a_team_safety_certificate_has_expired",
   "A team safety certificate expires soon": "t_a_team_safety_certificate_expires_soon",
+  "A company document has expired": "t_a_company_document_has_expired",
+  "A company document expires soon": "t_a_company_document_expires_soon",
   "Holiday dates are tentative": "t_holiday_dates_are_tentative",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready"
@@ -79,6 +81,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
+  [/^Daily digest for (.+)$/, 'p_daily_digest'],
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],

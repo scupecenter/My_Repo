@@ -4932,6 +4932,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/task-source-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task source rules of the registers, with the registers, their fields and the tasks to pick from
+         * @description 0.15.646 (migration 0770, automation item 4). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+         */
+        get: operations["getTaskSourceRules"];
+        /**
+         * Save task source rules (reason, If-Match, audited)
+         * @description 0.15.646. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+         *     "a record of this register that matches these conditions is the source of this task and gives it the date of this field". The workflow is unchanged: the record is linked to
+         *     the task at its submission only while the task is open, and the final approval gives the task its date and approves it. An approved task is never reopened or re-dated.
+         *     Field errors: `unknown_register`, `unknown_task`, `not_a_date_field`, `unknown_field`, `duplicate`, `invalid`.
+         */
+        put: operations["setTaskSourceRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-rules": {
         parameters: {
             query?: never;
@@ -6193,6 +6220,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/company-document-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document types of the companies (label EN/AR, required for company types, alert lead days)
+         * @description 0.15.625 (migration 0745, Companies K3). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole list.
+         */
+        get: operations["getCompanyDocumentTypes"];
+        /**
+         * Save the document types (reason, If-Match, audited)
+         * @description 0.15.625. System Admin, or a delegation of `admin.settings` edit for all regions. A type is added or changed, hidden with `is_active` false, and never deleted (a type missing from the list stays as it is).
+         *     `required_for` lists company types (`cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, `other`); it is empty until the owner sets it. Audited as `company_doc_types_update`.
+         *     Field errors: `invalid`, `duplicate`, `out_of_range`, `unknown_type`.
+         */
+        put: operations["setCompanyDocumentTypes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document status of every active company (the red chip of the company list)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `missing`, `expiring` or `ok`; information only, nothing is blocked.
+         */
+        get: operations["listCompanyCompliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document status of one company
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+         */
+        get: operations["getCompanyCompliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contacts of a company (hidden ones included)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+         */
+        get: operations["listCompanyContacts"];
+        put?: never;
+        /**
+         * Add a contact to a company
+         * @description 0.15.625. Needs an edit right on Contractors or Procurement. One contact is primary; setting a new primary clears the old one. Audited as `company_contact_save`.
+         *     Field errors: `required`, `invalid`, `too_long`, `unknown_key`.
+         */
+        post: operations["createCompanyContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or hide a contact (If-Match)
+         * @description 0.15.625. A contact is hidden with `is_active` false, never deleted. Audited as `company_contact_save` with before and after.
+         */
+        patch: operations["updateCompanyContact"];
+        trace?: never;
+    };
+    "/companies/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents and certificates of a company (hidden ones included)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `expiring` (inside the lead days of its type), `valid` or `no_expiry`.
+         */
+        get: operations["listCompanyDocuments"];
+        put?: never;
+        /**
+         * Add a document or certificate (multipart, the file is optional)
+         * @description 0.15.625. Needs an edit right on Contractors or Procurement. The file goes through the same type check, size cap (25 MB), virus scan and encryption as every document.
+         *     A renewed certificate is a new row; the older one stays as history. Audited as `company_document_save`. Field errors: `unknown_type`, `before_issue`, `invalid`, `too_long`, `unknown_key`; file errors `file_rejected`, `file_too_large`.
+         */
+        post: operations["createCompanyDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/documents/{doc_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or hide a document (If-Match; a new file replaces the file of this row)
+         * @description 0.15.625. A document is hidden with `is_active` false, never deleted. Audited as `company_document_save` with before and after.
+         */
+        patch: operations["updateCompanyDocument"];
+        trace?: never;
+    };
+    "/companies/{id}/documents/{doc_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the file of a company document (audited, covered by the uploaded files download lock)
+         * @description 0.15.625. Needs the Contractors or Procurement view. `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`. The audit row `company_document_download` is written first.
+         */
+        get: operations["downloadCompanyDocumentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/team-scope-mismatch": {
         parameters: {
             query?: never;
@@ -7148,6 +7351,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/geo/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The geotag settings of the Media gallery (0.15.539)
+         * @description Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getMediaGeoSettings"];
+        /**
+         * Set the geotag settings (reason, step-up, If-Match, audited) (0.15.539)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_geo_update` with before and after.
+         */
+        put: operations["setMediaGeoSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/geo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many images have been scanned for a location (0.15.539)
+         * @description Needs `settings` view. `pending` counts the current images without a row yet.
+         */
+        get: operations["getMediaGeoStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/geo/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the location of older images (0.15.539)
+         * @description A System Admin or an all-regions delegate of `settings` edit. Reads up to `limit` (1 to 200, default 50) images that have no row yet, oldest first, and writes one row each. Nothing in the file or its record changes. Audited in the system log as `media_geo_scan`. Does nothing while the setting is off.
+         */
+        post: operations["scanMediaGeo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/data-quality": {
         parameters: {
             query?: never;
@@ -7834,6 +8101,32 @@ export interface paths {
          *     Audited `ops_limits_update` with the stored values before and after.
          */
         put: operations["setOpsLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/training-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training mode banner state (0.15.829)
+         * @description Every signed-in user may read it (the banner). `can_edit` is true for a System Admin only. It is off until an admin turns it on.
+         */
+        get: operations["getTrainingMode"];
+        /**
+         * Turn the training mode banner on or off (System Admin, reason, step-up, If-Match, audited) (0.15.829)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     The two texts are optional (200 characters at most); an empty text shows the built-in wording. 422 for a text that is too long. Saving what is already in force is 409 `invalid_transition`.
+         *     Audited `training_mode_update` with the value before and after. The mode shows a banner only: no data, mail or permission changes.
+         */
+        put: operations["setTrainingMode"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9030,6 +9323,27 @@ export interface paths {
          *     One audit row with before and after values and the reason. Nothing stored is rewritten: the colour is worked out when the figure is drawn.
          */
         put: operations["setProgressRag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/change-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Change log of the Dashboard settings or the Goals settings (0.15.433)
+         * @description 0.15.433. Read only. The audit rows the saves of those settings already write, newest first: who, when, the reason and the fields that changed (before and after).
+         *     Needs `admin.settings` view (403 `module_forbidden` otherwise). 422 `validation_failed` (`invalid`) for a `scope` other than dashboard or goals.
+         */
+        get: operations["getSettingsChangeLog"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12873,6 +13187,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/activity-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deliveries, approvals and issues per day of the last 12 months (0.15.803)
+         * @description Dashboard item 9. One row per day that has activity. `deliveries` counts posted warehouse receipts (`wh_movements`, kind receipt, status posted, by posted day),
+         *     `approvals` counts tasks approved (`task_instances`, state approved, by `approved_date`) and `issues` counts issues raised (`issues.raised_date`). Every count is a count of
+         *     real records. Needs `dashboard.view` (403 `module_forbidden` otherwise). The approvals are limited to the caller's `dashboard.view` regions; the issues also need `issues.view`
+         *     and the deliveries `warehouse.view` in the region (a series the caller may not see has `visible` false and is not counted). Not audited (a read).
+         */
+        get: operations["getDashboardActivityCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/sparklines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 12 weekly points of progress, whole project and per region (0.15.804)
+         * @description Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+         *     limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+         *     snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+         */
+        get: operations["getDashboardSparklines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -13352,7 +13711,7 @@ export interface paths {
         };
         /**
          * One of my drafts with its content (0.12.12, Q115)
-         * @description 404 when there is none, it expired, or the caller can no longer read its task or record.
+         * @description 404 when there is none, it expired, or the caller can no longer read its task or record. With `optional=true` (0.15.867) a draft that is not there answers 204 instead of 404; the web form asks this way so the browser console shows no 404.
          */
         get: operations["getMyDraft"];
         /**
@@ -13500,6 +13859,112 @@ export interface paths {
          * @description Stays stored, drops out of the list. Never deleted.
          */
         post: operations["archiveRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own labels (0.15.620) */
+        get: operations["listLabels"];
+        put?: never;
+        /** Make a label (0.15.620) */
+        post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's labels on records of one kind (0.15.620) */
+        get: operations["listLabelLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or recolour a label (0.15.620) */
+        patch: operations["updateLabel"];
+        trace?: never;
+    };
+    "/labels/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a label (0.15.620)
+         * @description The label and its links stay stored and drop out of every list. Never deleted.
+         */
+        post: operations["archiveLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a label on a record (0.15.620) */
+        post: operations["assignLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a label off a record (0.15.620) */
+        post: operations["unassignLabel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13740,6 +14205,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Label: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+            is_active: boolean;
+            link_count: number;
+        };
+        /** @enum {string} */
+        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
+        LabelInput: {
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+        };
+        LabelPatch: {
+            name?: string;
+            colour?: components["schemas"]["LabelColour"];
+        };
+        LabelLink: {
+            /** @enum {string} */
+            kind: "site" | "register_record";
+            /** Format: uuid */
+            ref_id: string;
+            /** @description The register key; only for a register_record. */
+            context?: string;
+        };
         SiteMergeSite: {
             /** Format: uuid */
             id: string;
@@ -18868,6 +19359,105 @@ export interface components {
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
         };
+        CompanyDocumentType: {
+            code: string;
+            label_en: string;
+            label_ar: string | null;
+            required_for: string[];
+            lead_days: number;
+            has_expiry: boolean;
+            is_active: boolean;
+        };
+        CompanyDocumentTypes: {
+            types: components["schemas"]["CompanyDocumentType"][];
+            party_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
+        CompanyDocumentTypesInput: {
+            reason: string;
+            types: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                required_for?: string[];
+                lead_days?: number;
+                has_expiry?: boolean;
+                is_active?: boolean;
+            }[];
+        };
+        CompanyCompliance: {
+            /** Format: uuid */
+            party_id: string;
+            /** @enum {string} */
+            status: "expired" | "missing" | "expiring" | "ok";
+            expired: number;
+            expiring: number;
+            missing: number;
+            valid: number;
+        };
+        CompanyContact: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            party_id: string;
+            name: string;
+            role: string | null;
+            phone: string | null;
+            email: string | null;
+            is_primary: boolean;
+            is_active: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CompanyContactInput: {
+            name?: string;
+            role?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            is_primary?: boolean;
+            is_active?: boolean;
+        };
+        CompanyDocument: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            party_id: string;
+            type_code: string;
+            type_label_en?: string | null;
+            type_label_ar?: string | null;
+            title: string | null;
+            doc_number: string | null;
+            /** Format: date */
+            issued_on: string | null;
+            /** Format: date */
+            expires_on: string | null;
+            notes: string | null;
+            has_file: boolean;
+            original_name: string | null;
+            mime_type: string | null;
+            size_bytes: number | null;
+            /** @enum {string} */
+            status: "expired" | "expiring" | "valid" | "no_expiry";
+            is_active: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CompanyDocumentInput: {
+            type_code?: string;
+            title?: string | null;
+            doc_number?: string | null;
+            /** Format: date */
+            issued_on?: string | null;
+            /** Format: date */
+            expires_on?: string | null;
+            notes?: string | null;
+            is_active?: boolean;
+            /** Format: binary */
+            file?: string;
+        };
         ContractorRules: components["schemas"]["ContractorRulesInput"] & {
             version: number;
             /** Format: date-time */
@@ -19254,6 +19844,13 @@ export interface components {
             max_queue: number;
             max_photo_mb: number;
             sync_seconds: number;
+            /** @description 0.15.846. Optional (default true). Field mode shows the distance to each site and offers Nearest first. */
+            show_distance?: boolean;
+            /**
+             * @description 0.15.846. Optional (default km). The unit of the distance in Field mode.
+             * @enum {string}
+             */
+            distance_unit?: "km" | "mi";
         };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
         UiMap: {
@@ -19311,8 +19908,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -19338,7 +19935,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -21231,6 +21828,67 @@ export interface components {
             link: Record<string, never>;
             has_thumbnail: boolean;
             download_url: string;
+            /**
+             * @description 0.15.539.
+             * @enum {string}
+             */
+            media_kind?: "photo" | "panorama" | "drone";
+            /** @description 0.15.539. null until the image is scanned (or when the setting is off). */
+            geo?: {
+                lat: number | null;
+                lon: number | null;
+                altitude_m: number | null;
+                /** Format: date-time */
+                taken_at: string | null;
+                /** @enum {string} */
+                source: "exif" | "device" | "none";
+                make: string | null;
+                model: string | null;
+                width_px: number | null;
+                height_px: number | null;
+                /** @description Metres from the photo to the site. */
+                distance_m: number | null;
+                /** @description distance_m over the setting max_distance_m; null without a distance. */
+                far: boolean | null;
+            } | null;
+        };
+        MediaGeoSettingsInput: {
+            enabled: boolean;
+            max_distance_m: number;
+            flag_missing: boolean;
+            panorama: boolean;
+            panorama_min_ratio: number;
+            panorama_min_width_px: number;
+            drone_makes: string[];
+            reason: string;
+        };
+        /** @description 0.15.539. Setting `media.geotag` (migration 0477). */
+        MediaGeoSettings: {
+            enabled: boolean;
+            max_distance_m: number;
+            flag_missing: boolean;
+            panorama: boolean;
+            panorama_min_ratio: number;
+            panorama_min_width_px: number;
+            drone_makes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        MediaGeoStatus: {
+            scanned: number;
+            with_location: number;
+            panorama: number;
+            drone: number;
+            pending: number;
+            /** Format: date-time */
+            last_scanned_at?: string | null;
+        };
+        MediaGeoScanResult: components["schemas"]["MediaGeoStatus"] & {
+            /** @description Images read by this call. */
+            done: number;
         };
         MediaItemPage: {
             enabled: boolean;
@@ -21252,6 +21910,17 @@ export interface components {
             /** @description The language of the signed-out pages until the visitor chooses one; null: the browser default (English). */
             default_locale: ("en" | "ar") | null;
             support_links: components["schemas"]["SupportLink"][];
+            /** @description Render only (0658): the remember-my-id box of the card. */
+            show_remember: boolean;
+            show_language_switch: boolean;
+            show_theme_switch: boolean;
+            /** @description The help line under the card. */
+            show_help: boolean;
+            /** @description Empty: the built-in title. */
+            welcome_title_en: string;
+            welcome_title_ar: string;
+            welcome_subtitle_en: string;
+            welcome_subtitle_ar: string;
             /** @description The system version, shown to signed-in users only (the post-login splash and this screen). */
             server_version: string;
             /** Format: date-time */
@@ -21270,6 +21939,17 @@ export interface components {
             animation: boolean;
             default_locale: ("en" | "ar") | null;
             support_links: components["schemas"]["SupportLink"][];
+            /** @description Render only (0658): the remember-my-id box of the card. */
+            show_remember?: boolean;
+            show_language_switch?: boolean;
+            show_theme_switch?: boolean;
+            /** @description The help line under the card. */
+            show_help?: boolean;
+            /** @description Empty: the built-in title. */
+            welcome_title_en?: string;
+            welcome_title_ar?: string;
+            welcome_subtitle_en?: string;
+            welcome_subtitle_ar?: string;
         };
         /** @description 0.15.97. The public sign-in page config: ONLY what the signed-out pages render. No version, no audit data, nothing about users. */
         LoginPagePublic: {
@@ -21282,6 +21962,17 @@ export interface components {
             animation: boolean;
             default_locale: ("en" | "ar") | null;
             support_links: components["schemas"]["SupportLink"][];
+            /** @description Render only (0658): the remember-my-id box of the card. */
+            show_remember: boolean;
+            show_language_switch: boolean;
+            show_theme_switch: boolean;
+            /** @description The help line under the card. */
+            show_help: boolean;
+            /** @description Empty: the built-in title. */
+            welcome_title_en: string;
+            welcome_title_ar: string;
+            welcome_subtitle_en: string;
+            welcome_subtitle_ar: string;
         };
         /** @description 0.15.193. The download lock categories (setting `security.download_locks`, migration 0293). */
         DownloadLocks: {
@@ -21449,6 +22140,24 @@ export interface components {
             values: {
                 [key: string]: number;
             };
+        };
+        /** @description 0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829). */
+        TrainingMode: {
+            on: boolean;
+            text_en: string;
+            text_ar: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        TrainingModeInput: components["schemas"]["WithReason"] & {
+            on: boolean;
+            text_en?: string;
+            text_ar?: string;
         };
         /** @description 0.15.1. The shared order of the side menu (setting `nav.layout`). */
         NavLayout: {
@@ -22222,6 +22931,30 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.433. The change log of the Dashboard settings or the Goals settings. */
+        SettingsChangeLog: {
+            /** @enum {string} */
+            scope: "dashboard" | "goals";
+            items: {
+                id: number;
+                /** Format: date-time */
+                at: string;
+                action: string;
+                setting: string;
+                reason?: string | null;
+                actor?: {
+                    /** Format: uuid */
+                    id: string;
+                    display_name: string;
+                    employee_id?: string | null;
+                } | null;
+                changes: {
+                    field: string;
+                    before?: unknown;
+                    after?: unknown;
+                }[];
+            }[];
         };
         /** @description 0.15.24 (F20). Seed: no targets; thresholds are the defaults of the catalogue (owner to confirm); every card shown in its default order. */
         DashboardSettings: components["schemas"]["DashboardSettingsInput"] & {
@@ -25945,6 +26678,48 @@ export interface components {
             /** @description For a milestone: its stream. */
             stream_code?: string | null;
         };
+        /** @description 0.15.804: the sparklines of the dashboard (item 10). */
+        Sparklines: {
+            /** @description The most weekly points of a series (12). */
+            points: number;
+            project: {
+                /** Format: date */
+                date: string;
+                actual_pct: number;
+            }[] | null;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                points: {
+                    /** Format: date */
+                    date: string;
+                    actual_pct: number;
+                }[];
+            }[];
+        };
+        /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
+        ActivityCalendar: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            visible: {
+                deliveries: boolean;
+                approvals: boolean;
+                issues: boolean;
+            };
+            days: {
+                /** Format: date */
+                date: string;
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            }[];
+            totals: {
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            };
+        };
         /** @description 0.14.5: the dashboard map (OV-12, SC-10). */
         SiteMap: {
             /** Format: date-time */
@@ -25986,6 +26761,57 @@ export interface components {
             regions: {
                 items: components["schemas"]["DashboardRegion"][];
             };
+        };
+        TaskSourceRule: {
+            register_key: string;
+            task_code: string;
+            date_field: string;
+            data_eq: {
+                [key: string]: string;
+            };
+            data_in: {
+                [key: string]: string[];
+            };
+            sort_order: number;
+            is_active: boolean;
+        };
+        TaskSourceRules: {
+            rows: components["schemas"]["TaskSourceRule"][];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                    field_type: string;
+                    options?: string[] | null;
+                }[];
+            }[];
+            tasks: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            version: number;
+            can_edit: boolean;
+        };
+        TaskSourceRulesInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                task_code: string;
+                date_field: string;
+                data_eq?: {
+                    [key: string]: string;
+                };
+                data_in?: {
+                    [key: string]: string[];
+                };
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
         };
     };
     responses: {
@@ -34509,6 +35335,10 @@ export interface operations {
                 "application/json": {
                     links: components["schemas"]["RegisterLinkEntry"][];
                     reason: components["schemas"]["Reason"];
+                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.866). */
+                    version?: number;
+                    /** @description As returned by GET. Ignored (0.15.866). */
+                    can_edit?: boolean;
                 };
             };
         };
@@ -34526,6 +35356,62 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTaskSourceRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSourceRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setTaskSourceRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskSourceRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSourceRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listRegisterRules: {
@@ -37011,6 +37897,342 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getCompanyDocumentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentTypes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyDocumentTypes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyDocumentTypesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentTypes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listCompanyCompliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per active company. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyCompliance"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyCompliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyCompliance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompanyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contacts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyContact"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCompanyContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyContactInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyContact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCompanyContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyContactInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyContact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCompanyDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCompanyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CompanyDocumentInput"];
+                "application/json": components["schemas"]["CompanyDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCompanyDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CompanyDocumentInput"];
+                "application/json": components["schemas"]["CompanyDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadCompanyDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getTeamScopeMismatchReport: {
         parameters: {
             query?: never;
@@ -38708,6 +39930,112 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getMediaGeoSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaGeoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMediaGeoSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaGeoSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaGeoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMediaGeoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaGeoStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    scanMediaGeo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description What was done and what is left. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaGeoScanResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getDataQualitySettings: {
         parameters: {
             query?: never;
@@ -38803,6 +40131,10 @@ export interface operations {
                 uploaded_by?: string;
                 uploaded_from?: string;
                 uploaded_to?: string;
+                /** @description 0.15.539. far and near compare the distance to the site with the setting `max_distance_m`; has has a point; missing was scanned and has none; unscanned has no row yet. */
+                geo?: "far" | "near" | "has" | "missing" | "unscanned";
+                /** @description 0.15.539. */
+                media_kind?: "photo" | "panorama" | "drone";
                 q?: string;
                 cursor?: string;
                 limit?: number;
@@ -39874,6 +41206,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrainingMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingMode"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingMode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingModeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingMode"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -41776,6 +43164,32 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsChangeLog: {
+        parameters: {
+            query: {
+                scope: "dashboard" | "goals";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsChangeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getGoals: {
@@ -48975,6 +50389,50 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getDashboardActivityCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity per day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCalendar"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardSparklines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sparkline series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sparklines"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getDashboardExtras: {
         parameters: {
             query?: {
@@ -49779,7 +51237,9 @@ export interface operations {
     };
     getMyDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                optional?: boolean;
+            };
             header?: never;
             path: {
                 /** @description `task.<task id>`, `record.<register key>.<record id or new>` or `form.<name>` (dots, so the key is one safe path segment). */
@@ -49797,6 +51257,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Draft"];
                 };
+            };
+            /** @description There is no draft (only with optional=true). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -50112,6 +51579,220 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active labels of the caller, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Label"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelInput"];
+            };
+        };
+        responses: {
+            /** @description The new label. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLabelLinks: {
+        parameters: {
+            query: {
+                kind: "site" | "register_record";
+                ref_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per labelled record, active labels only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            ref_id: string;
+                            /** @description The register key of a register record, or null. */
+                            context: string | null;
+                            label_ids: string[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPatch"];
+            };
+        };
+        responses: {
+            /** @description The label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hidden label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDefaultViews: {

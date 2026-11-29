@@ -14,6 +14,7 @@ import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { StatusUpdates } from '@/pages/StatusUpdates';
+import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -51,6 +52,7 @@ import { Announcements } from '@/pages/Announcements';
 import { Messages } from '@/pages/Messages';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
+import { MyLabels } from '@/pages/MyLabels';
 import { Assignments } from '@/pages/Assignments';
 import { Profiles } from '@/pages/Profiles';
 import { Roles } from '@/pages/Roles';
@@ -123,6 +125,7 @@ function gated(session: Session) {
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="companies" element={<Companies />} />
+        <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
@@ -167,6 +170,7 @@ function gated(session: Session) {
           <Route path="admin/delegation" element={<Delegation />} />
           <Route path="admin/matrix" element={<MatrixPage />} />
         </Route>
+        <Route path="my-labels" element={<MyLabels />} />
         <Route path="admin/settings/*" element={<SettingsRoutes />} />
         <Route path="admin/security-log" element={<SecurityLog />} />
         <Route path="audit" element={<AuditLog />} />
