@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useDocumentSearchIndex } from '@/api/documentSearchIndex';
 import { QueryFallback } from '@/components/States';
-import { fmtDateTime } from '@/lib/time';
+import { fmtMoment } from '@/lib/format';
 
 const KEYS = ['indexed', 'pending', 'empty', 'unsupported', 'too_large', 'failed'] as const;
 
@@ -24,7 +24,7 @@ export function DocumentSearchIndex() {
             <dd className="text-xl font-bold">{d[k]}</dd>
           </div>))}
       </dl>
-      <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: fmtDateTime(d.last_extracted_at, i18n.language) }) : t('dsi.never')}</p>
+      <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: fmtMoment(d.last_extracted_at, i18n.language) }) : t('dsi.never')}</p>
     </div>
   );
 }
