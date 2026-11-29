@@ -2369,6 +2369,9 @@
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
     "bulk_exported": "Exported {{count}} rows",
+    "history_title": "Change history",
+    "history_empty": "No saved changes on this screen yet.",
+    "history_undone": "Reverted",
     "risk_level_low": "Low",
     "risk_level_medium": "Medium",
     "risk_level_high": "High",
@@ -8492,6 +8495,10 @@
     "today": "Today",
     "conflicts": "{{count}} order conflict(s)",
     "dep_ok": "Waits for the stage before it",
+    "view": "Layout",
+    "view_timeline": "Timeline",
+    "view_network": "Network",
+    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {
@@ -9795,5 +9802,19 @@
     "reason": "Reason",
     "no_values": "No values were recorded for this change.",
     "more": "Show older changes"
+  },
+  "roadmap": {
+    "title": "Roadmap",
+    "note": "The rollout phases above the sites. Read only: the phases and the numbers come from the sites.",
+    "empty": "No phase with sites to show, or the dashboard is not available to you.",
+    "planned_end": "Planned end of the rollout:",
+    "no_phase": "No phase recorded",
+    "on_air": "{{on}} of {{total}} on air",
+    "bar": "{{done}} completed, {{active}} in progress, {{hold}} on hold, {{todo}} not started",
+    "completed": "Completed",
+    "in_progress": "In progress",
+    "on_hold": "On hold",
+    "not_started": "Not started",
+    "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   }
 }
