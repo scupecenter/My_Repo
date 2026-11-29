@@ -6010,6 +6010,18 @@
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
   },
   "customWidgets": {
+    "kind_label": "Widget kind (library)",
+    "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
+    "kind": {
+      "count": "Number: records matching",
+      "share": "Number: share of all records",
+      "avg_days": "Number: average days between two dates",
+      "by_state_bar": "Bar chart: records by state",
+      "by_state_donut": "Donut chart: records by state"
+    },
+    "view_label": "Fill the filter from a saved view",
+    "view_hint": "Copies the filter of one of your saved views of this register into the widget. The widget keeps its own copy.",
+    "view_pick": "Pick a saved view",
     "title": "Custom metric widgets",
     "note": "A widget counts the records of one register that match a filter. Each one is a dashboard card that you show, hide and order above.",
     "empty": "No custom widgets yet. Use Add widget, then Custom metric.",
