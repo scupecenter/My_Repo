@@ -12917,6 +12917,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/sparklines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 12 weekly points of progress, whole project and per region (0.15.804)
+         * @description Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+         *     limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+         *     snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+         */
+        get: operations["getDashboardSparklines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -26144,6 +26166,24 @@ export interface components {
             sort_order: number;
             /** @description For a milestone: its stream. */
             stream_code?: string | null;
+        };
+        /** @description 0.15.804: the sparklines of the dashboard (item 10). */
+        Sparklines: {
+            /** @description The most weekly points of a series (12). */
+            points: number;
+            project: {
+                /** Format: date */
+                date: string;
+                actual_pct: number;
+            }[] | null;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                points: {
+                    /** Format: date */
+                    date: string;
+                    actual_pct: number;
+                }[];
+            }[];
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -49245,6 +49285,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityCalendar"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardSparklines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sparkline series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sparklines"];
                 };
             };
             401: components["responses"]["Unauthorized"];

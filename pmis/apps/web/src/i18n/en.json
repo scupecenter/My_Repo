@@ -3485,6 +3485,9 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "spark": {
+      "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
+    },
     "activity": {
       "title": "Activity per day",
       "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",

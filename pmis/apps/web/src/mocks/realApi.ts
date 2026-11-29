@@ -458,6 +458,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/site-map'],
   // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
   ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
+  ['get', '/dashboard/sparklines'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
