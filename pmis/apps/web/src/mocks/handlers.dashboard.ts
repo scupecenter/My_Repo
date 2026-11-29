@@ -220,6 +220,8 @@ export const dashboardHandlers = [
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
+    const rg = new URL(request.url).searchParams.get('region_id');
+    if (rg && !/^[1-7]$/.test(rg)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/region_id', code: 'invalid' }] });
     if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
     const today = new Date(`${tripoliToday()}T00:00:00Z`);
     const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);

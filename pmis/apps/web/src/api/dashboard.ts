@@ -81,12 +81,12 @@ export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
 export type ProjectStatusSnapshot = S['ProjectStatusSnapshot'];
 type PageEnvelope = { page?: { limit: number; next_cursor: string | null; total?: number } };
 /** Read only. The frozen weekly values (actual %, planned %, plan index), never recomputed; needs `dashboard.view`. */
-export const useProjectStatusSnapshots = (enabled = true) =>
+export const useProjectStatusSnapshots = (enabled = true, regionId = '') =>
   useQuery({
-    queryKey: ['project-status-snapshots'],
+    queryKey: ['project-status-snapshots', regionId],
     staleTime: 60_000,
     enabled,
-    queryFn: () => api.get<PageEnvelope & { items?: ProjectStatusSnapshot[] }>('/project-status/snapshots'),
+    queryFn: () => api.get<PageEnvelope & { items?: ProjectStatusSnapshot[] }>('/project-status/snapshots', { query: regionId ? { region_id: regionId } : undefined }),
   });
 
 // ---------------------------------------------------------------- 0.15.368: Project Status grouped by phase (the phase quick filter and tree still apply)
@@ -200,10 +200,10 @@ export function useDecideDelayPeriod(taskId: string) {
 // ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
 export type IssuesTrend = S['IssuesTrend'];
 /** Read only; the caller's issues regions apply on the server. */
-export const useIssuesTrend = (weeks = 12, enabled = true) =>
+export const useIssuesTrend = (weeks = 12, enabled = true, regionId = '') =>
   useQuery({
-    queryKey: ['dashboard-issues-trend', weeks],
+    queryKey: ['dashboard-issues-trend', weeks, regionId],
     staleTime: 60_000,
     enabled,
-    queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+    queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: regionId ? { weeks, region_id: regionId } : { weeks } }),
   });
