@@ -226,6 +226,22 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
   });
 });
 
+describe("fields of the records related to the site (N-089)", () => {
+  it("offers record counts as number fields in the Related records group, on the sites screen", async () => {
+    const a = await actor(app, db, { regions: null, grants: SITES_VIEW });
+    const cat = await catalogue(a, "sites");
+    for (const k of ["rel_records_open", "rel_records_approved", "rel_records_returned"]) {
+      const f = cat.get(k);
+      expect(f, k).toBeDefined();
+      expect(f?.type).toBe("number");
+      expect(f?.group?.key).toBe("related");
+      expect(f?.operators).toContain("gt");
+    }
+    const res = await a.api.call("get", `/sites?${q(mine(cond("rel_records_open", "gte", 0)))}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+});
+
 describe("screens site360-<menu> and dashboard", () => {
   it("site-master-master offers the sites fields and the Master columns as m:<ord>, typed like the grid, with the phase band as group", async () => {
     const a = await actor(app, db, { regions: null, grants: SITES_VIEW });
