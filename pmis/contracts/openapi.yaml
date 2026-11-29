@@ -32,6 +32,7 @@ info:
 
     ## Versions
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
+    - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -40,6 +41,7 @@ info:
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.895 (2026-11-29): the template upload dialog shows the file size and row limits before a file is chosen (N-038, part 2). Additive and read only. `GET /import-batches/limits` answers `max_bytes` and `max_rows`, the same values the upload is checked against (the row limit is the setting `import.max_rows`). No migration.
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
@@ -349,6 +351,7 @@ info:
     - 0.15.366 (2026-11-27): the dashboard card "Project Status detail", a compact table of the activities A1..A8 whose items open and close (approved by Ahmed 2026-11-27 20:22; migration 0523, mirror `db/sql/522_dash_ps_detail.sql`). Additive. One card code, `ps_detail`, in the dashboard settings catalogue (show, hide, order per tab). No new route or field: the card reads `activities[].items[]` (code, names, weight, progress_pct, done, applicable), which `GET /dashboard` (`DashboardProjectStatusActivity`) and `GET /project-status` (`ProjectStatusActivity`) already declare and return. No permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -13721,6 +13724,52 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/related:
+    get:
+      tags: [registers]
+      operationId: listEntityRelated
+      summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+      description: |
+        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+        group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+        `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, groups]
+                properties:
+                  kind: { type: string }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, register_key, count, truncated, items]
+                      properties:
+                        group: { type: string, enum: [register, task, snag, document, warehouse_movement] }
+                        register_key: { type: [string, 'null'] }
+                        count: { type: integer }
+                        truncated: { type: boolean }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title, state, href]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              state: { type: [string, 'null'] }
+                              href: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/car_dispatcher/records/{record_id}/extend:
     post:
       tags: [registers]
@@ -16813,6 +16862,24 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-batches/limits:
+    get:
+      tags: [templates]
+      operationId: getImportLimits
+      summary: The size and row limits a template upload is checked against
+      description: '0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.'
+      responses:
+        '200':
+          description: Limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [max_bytes, max_rows]
+                properties:
+                  max_bytes: {type: integer}
+                  max_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /import-batches/{batch_id}:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -28080,6 +28147,7 @@ components:
         wrap: { type: boolean }
         zebra: { type: boolean }
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -33475,6 +33543,7 @@ components:
             wrap: { type: boolean }
             zebra: { type: boolean }
             groupbar: { type: boolean }
+            rangeedit: { type: boolean }
         rules:
           type: array
           maxItems: 20
