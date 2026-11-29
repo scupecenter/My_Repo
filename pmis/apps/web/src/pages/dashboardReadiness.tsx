@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
-import { Card } from "./dashboardBits";
+import { Card, MiniShare } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 
 type Ops = DashboardOps | undefined;
@@ -13,7 +13,7 @@ type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
  * the in-scope sites with no record, and the headline waits (civilly ready but not electrified; installed but not in
  * service). Read only; each part links to its register and answers unavailable without its view right.
  */
-function UtilityPart({
+export function UtilityPart({
   part,
   kind,
   testid,
@@ -81,33 +81,65 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
       </p>
     );
   const g = ops.gecol_hlc;
+  // HLC Fiber has its own card (OpsHlcFiberCard); this card is the GECOL power readiness
   return (
     <Card
       title={t("dash.ops.readiness_title")}
       testid="dash-ops-readiness"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <span className="flex gap-3">
-          <Link to="/registers/gecol" className="text-sm text-accent underline">
-            {t("dash.ops.open_gecol")}
-          </Link>
-          <Link to="/registers/hlc" className="text-sm text-accent underline">
-            {t("dash.ops.open_hlc")}
-          </Link>
-        </span>
+        <Link to="/registers/gecol" className="text-sm text-accent underline">
+          {t("dash.ops.open_gecol")}
+        </Link>
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.readiness_hint")}</p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">{t("dash.ops.gecol_title")}</h3>
-          <UtilityPart part={g.gecol} kind="gecol" testid="dash-gecol" />
+      <h3 className="mb-2 text-sm font-semibold">{t("dash.ops.gecol_title")}</h3>
+      <UtilityPart part={g.gecol} kind="gecol" testid="dash-gecol" />
+    </Card>
+  );
+}
+
+/**
+ * HLC Fiber as its own card (owner request 2026-11-29): the same data as the HLC part of the follow-up sections (no new endpoint), shown like the other KPI
+ * cards: sites in service out of the sites in scope with the percentage, then the waiting sites by age since the request (the HLC request date, else the
+ * PR date of the linked procurement order), the sites with no record and the installed ones not yet in service. Read only; needs the HLC register view.
+ */
+export function OpsHlcFiberCard({ ops }: { ops: Ops }) {
+  const { t } = useTranslation();
+  if (!ops)
+    return (
+      <p className="text-mute" role="status" data-testid="dash-fiber-loading">
+        {t("common.loading")}
+      </p>
+    );
+  const h = ops.gecol_hlc.hlc;
+  const total = h.in_scope ?? 0;
+  const done = h.in_service ?? 0;
+  const pct = total > 0 ? Math.round((done / total) * 100) : null;
+  return (
+    <Card
+      title={t("dash.ops.fiber_title")}
+      testid="dash-ops-fiber"
+      className="print:break-inside-avoid"
+      aside={
+        <Link to="/registers/hlc" className="text-sm text-accent underline">
+          {t("dash.ops.open_hlc")}
+        </Link>
+      }
+    >
+      <p className="mb-3 text-sm text-mute">{t("dash.ops.fiber_hint")}</p>
+      {h.available && (
+        <div className="mb-3" data-testid="dash-fiber-kpi">
+          <div className="text-3xl font-bold tnum" title={t("dash.ops.fiber_done_hint")}>
+            {done} <span className="text-lg font-normal text-mute">/ {total}</span>{" "}
+            <span data-testid="dash-fiber-pct">{pct === null ? "–" : `${pct}%`}</span>
+          </div>
+          <div className="text-sm text-mute">{t("dash.ops.fiber_done_of")}</div>
+          <MiniShare part={done} total={total} tone="bg-doneInk" />
         </div>
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">{t("dash.ops.hlc_title")}</h3>
-          <UtilityPart part={g.hlc} kind="hlc" testid="dash-hlc" />
-        </div>
-      </div>
+      )}
+      <UtilityPart part={h} kind="hlc" testid="dash-hlc" />
     </Card>
   );
 }
