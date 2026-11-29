@@ -580,7 +580,7 @@ const timeCfg: { enabled: boolean; edit_days: number; max_day_minutes: number; v
   { enabled: false, edit_days: 14, max_day_minutes: 960, version: 1, updated_at: null, updated_by: null };
 type TimeRow = { id: string; task_id: string; work_date: string; started_at: string | null; ended_at: string | null; minutes: number | null; note: string; source: 'timer' | 'manual'; running: boolean; hidden: boolean };
 const timeRows: TimeRow[] = [];
-const timeView = (r: TimeRow) => { const { hidden: _h, ...x } = r; return x; };
+const timeView = (r: TimeRow) => { const x: Partial<TimeRow> = { ...r }; delete x.hidden; return x; };
 const timeCfgView = () => ({ ...timeCfg, can_edit: isAdmin() });
 const dayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
 const timeRunning = () => timeRows.find((r) => r.running && !r.hidden);
