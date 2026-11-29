@@ -10,7 +10,7 @@ import { uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { regionAllows, type Regions } from "./entity-related.rules";
 
-/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag, the order and the three link guards (self, duplicate, loop; LH-11). The types, their kinds and their source are code. */
+/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag, the order and the three link guards (self, duplicate, loop; LH-11) and the task-source warning switch. The types, their kinds and their source are code. */
 export const linkTypePatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
@@ -21,6 +21,7 @@ export const linkTypePatch = z
     block_self: z.boolean().optional(),
     block_duplicate: z.boolean().optional(),
     block_loop: z.boolean().optional(),
+    warn_task_source: z.boolean().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length >= 2, { message: "Change at least one field.", path: [] });
@@ -58,7 +59,7 @@ export class LinkTypesService {
    * entity_ref); on top of that each other end is dropped unless the caller holds the view right of its module for its region, the same rule as the related
    * panel. A hidden end is counted, never described.
    */
-  async ofRecord(_auth: AuthContext, kind: string, id: string): Promise<{ kind: string; id: string; items: Record<string, unknown>[]; hidden: number }> {
+  async ofRecord(_auth: AuthContext, kind: string, id: string): Promise<{ kind: string; id: string; items: Record<string, unknown>[]; hidden: number; source_warnings: { task_code: string; count: number }[] }> {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
     const k = await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT module_key FROM entity_kinds WHERE kind = ${kind} AND is_active`;
@@ -79,6 +80,10 @@ export class LinkTypesService {
         items.push(pub);
       } else hidden += 1;
     }
-    return { kind, id, items, hidden };
+    // LH-11 (1197): a warning, never a block: linked records of this site that are also a source of the same open task. Row security applies (invoker read); only a task code and a count leave.
+    const types = await this.db.tx.$queryRaw<{ j: { code: string; is_active: boolean; warn_task_source: boolean }[] }[]>`SELECT link_types_json() AS j`;
+    const on = (types[0]?.j ?? []).filter((t) => t.is_active && t.warn_task_source).map((t) => t.code);
+    const w = on.length ? await this.db.tx.$queryRaw<{ j: { task_code: string; count: number }[] }[]>`SELECT link_source_warnings(${kind}::text, ${id}::uuid, ${on}::text[]) AS j` : [];
+    return { kind, id, items, hidden, source_warnings: w[0]?.j ?? [] };
   }
 }

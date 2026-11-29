@@ -9,4 +9,11 @@ Design (migration 1190, additive, no permission change):
 - The mirror `record_links` keeps its UNIQUE (type, from, to, source), so a repeat of one field is already impossible.
 
 Rollout: applies to every register with a declared link (the guard reads `register_links`, so a new link gets it with no code). Not applicable: links that are not register fields (no other source exists yet; each new source is a `link_types` row and gets the same switches). Imports reach the same trigger.
-Follow-up named: a warning when a link conflicts with `task_source_rules`, and a bulk-link and import-column check (LH-18/LH-19 rows) reuse this guard.
+Follow-up named: (built, see below) a warning when a link conflicts with `task_source_rules`, and a bulk-link and import-column check (LH-18/LH-19 rows) reuse this guard.
+
+## Follow-up: task-source warning (migration 1197)
+Interpretation (please correct): "conflict with task_source_rules" = two current records of one site that are linked to each other and both match a `register_task_sources` row of the same task code while that task is open. Warning only, the link is never refused.
+- `link_types.warn_task_source` (default on), edited in Settings > Registers > Link types.
+- `link_source_warnings(kind, id, types)`: SECURITY INVOKER read, row security applies; returns task code and a count only, no other record is named. `GET /record-links` carries `source_warnings`.
+- Web: `LinkSourceWarning` in the register drawer, above Related.
+Rollout: every register with a task source row and a declared link; nothing per register. Not applicable: kinds other than `register_record` (no task source rows exist for them).

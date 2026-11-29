@@ -23476,6 +23476,8 @@ export interface components {
             block_duplicate: boolean;
             /** @description Refuse a link that makes a loop through declared links. */
             block_loop: boolean;
+            /** @description Warn (never refuse) when a link makes a second record a source of the same open task of the site (0.15.1197). */
+            warn_task_source: boolean;
             sort_order: number;
             version: number;
             link_count: number;
@@ -23491,6 +23493,7 @@ export interface components {
             block_self?: boolean;
             block_duplicate?: boolean;
             block_loop?: boolean;
+            warn_task_source?: boolean;
         };
         RecordLink: {
             link_type: string;
@@ -23518,6 +23521,11 @@ export interface components {
             id: string;
             items: components["schemas"]["RecordLink"][];
             hidden: number;
+            /** @description 0.15.1197 (LH-11). A warning, never a block; no record is named. */
+            source_warnings: {
+                task_code: string;
+                count: number;
+            }[];
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
