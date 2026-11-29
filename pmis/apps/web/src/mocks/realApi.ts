@@ -66,6 +66,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
   ['get', '/permission-profiles/:id'],
@@ -128,6 +129,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
   ['get', '/import-batches'],
+  ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   // Migration 0592: custom registers (apps/api: custom-registers)
@@ -455,6 +457,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.2 (settings screens, migration 0072; apps/api: calendar, settings): the official calendar confirmation (Q440) and the mail notification kinds (Q441).
   ['get', '/settings/calendar-confirmation'],
   ['put', '/settings/calendar-confirmation'],
+  ['get', '/settings/calendar/reminder-days'],
+  ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   ['get', '/settings/mail-notification-kinds'],
@@ -604,6 +608,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/risks/:entity_id/issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
+  ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -848,6 +853,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
+  ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
   ['post', '/users/:id/mfa-exemption/revoke'],

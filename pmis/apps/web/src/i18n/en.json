@@ -70,6 +70,9 @@
     "show_hidden_other": "{{count}} hidden columns: show all",
     "resize": "Drag to resize; double-click to fit the text",
     "selection": "{{count}} cells selected, {{numbers}} numeric, sum {{sum}}",
+    "fill_down": "Fill down",
+    "fill_down_tip": "Copy the top cell of each selected column into the cells below it (Ctrl+D). Cells you cannot edit are skipped.",
+    "range_done": "{{done}} cells saved, {{skipped}} skipped (not editable)",
     "template_upload": "Template upload",
     "not_tracked": "Not tracked",
     "not_tracked_hint": "No source in the system for this column yet",
@@ -112,7 +115,7 @@
       }
     }
   },
-  "field": {"nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
+  "field": {"photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.","nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
   "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "tileMap": {"cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
   "route": {"title": "Route for a visit day", "hint": "Pick sites for a visit day: use the + button in the list or on a site card.", "summary": "{{n}} stops, about {{km}} km in a straight line", "nearest": "Nearest next", "nearest_hint": "Keeps the first stop and always goes to the nearest stop next. A simple order, not an optimiser.", "open": "Open map link", "open_hint": "Opens the route in your own map app or website (Settings, Screens, Map).", "copy": "Copy link", "copied": "Link copied", "clear": "Clear route", "need_two": "Two stops with coordinates are needed", "up": "Move up", "down": "Move down", "remove": "Remove from route", "add": "Add to route", "add_site": "Add {{code}} to the route", "in_route": "In the route", "no_coords": "Stops without coordinates are left out of the link: {{count}}", "max": "The link takes the first {{n}} stops.", "no_coords_site": "This site has no coordinates"},
@@ -131,6 +134,8 @@
     "aging_days": "Invoice aging bounds (days)"
   },
   "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
     "title": "Data hub settings",
     "widgets_title": "Landing page widgets",
     "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
@@ -633,6 +638,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
     "date_hint": "Date as YYYY-MM-DD",
@@ -1030,6 +1036,20 @@
     "issues": "Issue Log",
     "risks": "Risk Register",
     "reports": "Reports"
+  },
+  "effAccess": {
+    "title": "What this person can open",
+    "hint": "The final result of their roles, profiles, regions, modules and delegations today. Read only.",
+    "none": "Nothing yet: no active assignment or delegation.",
+    "module": "Module",
+    "rights": "Rights",
+    "regions": "Regions",
+    "everything": "Everything (System Admin)"
+  },
+  "unopenable": {
+    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
+    "suggest": "profile \"{{name}}\" already has other rights here.",
+    "open": "Open profiles"
   },
   "users": {
     "title": "Users & Roles",
@@ -1605,6 +1625,11 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "reminder_title": "Tentative holiday reminder",
+    "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
+    "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
+    "reminder_edit": "Change the reminder",
+    "reminder_days": "Days before the holiday",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a date, name or kind to edit it. Each change is saved and audited with this reason.",
     "inline_need_reason": "Write the reason first (3+ characters).",
@@ -3279,6 +3304,7 @@
     "rule_same": "Use the file you downloaded for this register, with its header row unchanged.",
     "rule_version": "A file from an older version is refused: download the template again when it changes.",
     "rule_xlsx": "Only .xlsx files up to 5 MB, with values (no formulas, no macros).",
+    "rule_xlsx_limits": "Only .xlsx files up to {{mb}} MB and {{rows}} data rows, with values (no formulas, no macros).",
     "rule_flow": "Nothing is saved to the register until the rows go through the approval levels.",
     "up_step_1": "File",
     "up_step_2": "Check",
@@ -7840,6 +7866,7 @@
     "display_wrap": "Wrap long text",
     "display_zebra": "Zebra rows",
     "display_groupbar": "Group summary: count and status bar on each group header",
+    "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells",
     "display_colors": "Value colours",
     "display_card": "Card size",
     "display_reset": "Back to the defaults",
@@ -8688,7 +8715,7 @@
   "slaTasks": {
     "title": "Tasks and their SLA",
     "note": "Every active task of the workflow in force and of the open draft is listed here. A task has an SLA, or it was explicitly marked as having none, or it is not decided yet. Nothing is decided for you.",
-    "banner_undecided": "{{n}} tasks are not decided yet: set an SLA for them or mark them as having no SLA.",
+    "banner_undecided": "{{n}} tasks are waiting for an SLA choice. You can set one below, or mark a task as having no SLA, whenever you are ready.",
     "banner_ok": "Every task has an SLA or an explicit \"no SLA\".",
     "filter": "Show",
     "f_all": "All tasks",
@@ -9106,6 +9133,14 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "behaviour_title": "Refresh and display",
+    "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
+    "poll_menu_seconds": "Menu counts and threads (seconds)",
+    "poll_presence_seconds": "Who is online (seconds)",
+    "poll_data_hub_seconds": "Data hub badge (seconds)",
+    "records_recent_max": "Recent records remembered per screen",
+    "charts_tones": "Chart and timeline colours",
+    "charts_tone_n": "Colour {{n}}",
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
@@ -9188,6 +9223,15 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "open": "Related",
+    "empty": "Nothing is linked to this record.",
+    "error": "Related records could not be loaded.",
+    "group": {
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_movement": "Warehouse movements"
+    },
     "change_pending": "Change pending",
     "title": "Related records",
     "to": "Points to:",
@@ -9412,6 +9456,7 @@
     "progress": "Progress"
   },
   "media": {
+    "download_failed": "The download failed. Try again.",
     "compare": "Compare",
     "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
     "compare_title": "Before and after",
@@ -10036,7 +10081,9 @@
   },
   "training": {
     "label": "Training mode",
-    "default": "This is a training session. Nothing here is a real decision.",
+    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
+    "turn_off": "Turn off in Settings",
+    "pill": "Training",
     "title": "Training mode",
     "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
     "on": "Show the training mode banner",
