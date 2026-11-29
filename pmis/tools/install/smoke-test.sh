@@ -8,6 +8,9 @@
 #   3. the security headers of the index (nosniff, frame options, referrer policy);
 #   4. GET /api/v1/health answers 200 and a status that is not "down";
 #   5. the core API routes exist and are guarded: without a session each answers 401 (404 means the route is missing, 5xx means it is broken).
+#   6. when SMOKE_IDENTIFIER and SMOKE_PASSWORD are set (environment only, never arguments): sign in with that local account, then every core
+#      route answers 200 with the session (me, session, sites, regions, notifications, users, groups, roles, registers, dashboard), then sign out.
+#      Use a System Admin without two-factor, such as the account the installer just created. Without them this part is skipped, and said so.
 # Exit status 0: all passed. 1: something failed (every failure is printed).
 set -uo pipefail
 BASE=${1:-https://127.0.0.1}
@@ -54,6 +57,30 @@ for r in me sites regions notifications dashboard users groups roles registers s
   code=$(cu -o /dev/null -w '%{http_code}' "$BASE/api/v1/$r" 2>/dev/null || true)
   if [[ $code == 401 ]]; then ok "API /$r needs a session (401)"; else bad "API /$r answered ${code:-none} without a session (expected 401)"; fi
 done
+
+# 6. signed in
+if [[ -n ${SMOKE_IDENTIFIER:-} && -n ${SMOKE_PASSWORD:-} ]]; then
+  JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT
+  login=$(python3 -c 'import json,os; print(json.dumps({"identifier": os.environ["SMOKE_IDENTIFIER"], "password": os.environ["SMOKE_PASSWORD"]}))' \
+    | cu -c "$JAR" -H 'Content-Type: application/json' --data-binary @- -o /dev/null -w '%{http_code}' "$BASE/api/v1/auth/local/login" 2>/dev/null || true)
+  if [[ $login != 200 ]]; then
+    bad "sign-in answered ${login:-none} (the account must exist, be a local account and have no two-factor)"
+  else
+    sess=$(cu -b "$JAR" "$BASE/api/v1/auth/session" 2>/dev/null || true)
+    auth=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("yes" if d.get("authenticated") else "no")' "$sess" 2>/dev/null || echo no)
+    if [[ $auth == yes ]]; then ok "signed in"; else bad "the sign-in did not give a session (two-factor or a forced password change?)"; fi
+    if [[ $auth == yes ]]; then
+      for r in me auth/session sites regions notifications users groups roles registers dashboard; do
+        code=$(cu -b "$JAR" -o /dev/null -w '%{http_code}' "$BASE/api/v1/$r" 2>/dev/null || true)
+        if [[ $code == 200 ]]; then ok "signed in: /$r (200)"; else bad "signed in: /$r answered ${code:-none} (expected 200)"; fi
+      done
+      csrf=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("csrf_token",""))' "$sess" 2>/dev/null || true)
+      cu -b "$JAR" -X POST -H "X-CSRF-Token: $csrf" -o /dev/null "$BASE/api/v1/auth/logout" 2>/dev/null || true
+    fi
+  fi
+else
+  echo "skip signed-in checks (set SMOKE_IDENTIFIER and SMOKE_PASSWORD to run them)"
+fi
 
 (( fail == 0 )) && echo "smoke test: all checks passed" || echo "smoke test: FAILED" >&2
 exit $fail

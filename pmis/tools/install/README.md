@@ -64,7 +64,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Smoke test
 
 The installer ends with `smoke-test.sh`: from outside, through nginx, it loads the main screens, the script and style files the index names, the
-security headers, `/api/v1/health`, and checks that the core API routes answer 401 without a session. It only reads. Run it again any time:
+security headers, `/api/v1/health`, and checks that the core API routes answer 401 without a session. It only reads. When the installer has just created the first System Admin, it also signs in with that account (the password stays in the installer process) and checks that the core routes answer 200 with a session, then signs out. For other runs set `SMOKE_IDENTIFIER` and `SMOKE_PASSWORD` in the environment (a System Admin without two-factor); without them the signed-in part is skipped and says so. Run it again any time:
 `bash pmis/tools/install/smoke-test.sh [https://host[:port]]`. `test-smoke.sh` tests it against a small local server.
 
 ## Tests
