@@ -8584,6 +8584,14 @@
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
   },
+  "dnd": {
+    "instructions": "Press M to pick up, the arrow keys to choose where, Enter to drop, Escape to cancel.",
+    "picked": "Picked up {{item}}.",
+    "over": "Over {{zone}}.",
+    "over_none": "Not over a drop place.",
+    "dropped": "Dropped on {{zone}}.",
+    "cancelled": "Move cancelled."
+  },
   "tstd": {
     "empty": "Nothing to show.",
     "search_table": "Search this table",

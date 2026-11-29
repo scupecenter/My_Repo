@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type DragEvent } from 'react';
+import { useState } from 'react';
+import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { useTasksBoard, type TaskBoardColumn, type TasksBoard as Board } from '@/api/boards';
@@ -30,8 +31,7 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
   const { t, i18n } = useTranslation();
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   return (
-    <li draggable data-ctx data-swipe data-testid={`board-task-${task.id}`} data-column={column}
-      onDragStart={(e) => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; }}
+    <DragItem as="li" id={task.id} label={`${task.site_code} ${task.task_code}`} data-ctx data-swipe data-testid={`board-task-${task.id}`} data-column={column}
       className="rounded-md border border-line bg-card p-2 text-sm">
       <button type="button" data-ctx-open data-swipe-action className="block w-full text-start" data-testid={`board-task-open-${task.id}`} onClick={() => onOpen(task.id)}>
         <b className="mono" dir="ltr">{task.site_code}</b> {task.task_code} · {name}
@@ -49,7 +49,7 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
           {BOARD_COLUMNS.filter((c) => c !== column).map((c) => <option key={c} value={c}>{t(`board.col_${c}`)}</option>)}
         </select>
       </label>
-    </li>
+    </DragItem>
   );
 }
 
@@ -60,7 +60,6 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
   const q = useTasksBoard(query);
   const b: Board | undefined = q.data;
   const [open, setOpen] = useState<{ id: string; intent?: DrawerIntent } | null>(null);
-  const [over, setOver] = useState<TaskBoardColumn | null>(null);
 
   const colOf = (id: string) => b?.columns.find((c) => c.items.some((x) => x.id === id))?.key;
   const move = async (task: TaskSummary, to: TaskBoardColumn) => {
@@ -75,12 +74,10 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
       toast(t('common.error'), 'err');
     }
   };
-  const onDrop = (to: TaskBoardColumn) => (e: DragEvent) => {
-    e.preventDefault();
-    setOver(null);
-    const id = e.dataTransfer.getData('text/plain');
+  // MO-4: a card dropped on a column goes through the same move() as before (the server decides what the caller may do)
+  const onDrop = (id: string, to: string) => {
     const task = b?.columns.flatMap((c) => c.items).find((x) => x.id === id);
-    if (task) void move(task, to);
+    if (task) void move(task, to as TaskBoardColumn);
   };
 
   return (
@@ -88,20 +85,21 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
       <p className="text-xs text-mute" data-testid="tasks-board-note">{t('board.drop_note')}</p>
       {q.isError && <p role="alert" className="text-sm text-lateInk">{t('common.error')}</p>}
       {b && (
+        <DndRoot onDrop={onDrop}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {b.columns.map((c) => (
-            <section key={c.key} data-testid={`board-tcol-${c.key}`} aria-labelledby={`board-tcol-h-${c.key}`} data-drop-target={over === c.key || undefined}
-              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(c.key); }} onDragLeave={() => setOver(null)} onDrop={onDrop(c.key)}
-              className={`card p-2 ${over === c.key ? 'outline outline-2 outline-accent' : ''}`}>
+            <DropZone as="section" key={c.key} id={c.key} label={t(`board.col_${c.key}`)} data-testid={`board-tcol-${c.key}`} aria-labelledby={`board-tcol-h-${c.key}`}
+              className="card p-2 data-[over=true]:outline data-[over=true]:outline-2 data-[over=true]:outline-accent">
               <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<span className="chip ms-auto border border-line" data-testid={`board-tcol-count-${c.key}`}>{c.count}</span></h3>
               <ul className="space-y-2">
                 {c.items.map((x) => <Card key={x.id} task={x} column={c.key} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
                 {!c.items.length && <li className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</li>}
               </ul>
               {c.more && <p className="mt-1 text-xs text-mute" data-testid={`board-tcol-more-${c.key}`}>{t('board.more', { count: c.count - c.items.length })}</p>}
-            </section>
+            </DropZone>
           ))}
         </div>
+        </DndRoot>
       )}
       {/* after the drawer closes the board is read again (an action may have run through its usual endpoint) */}
       <TaskDrawer taskId={open?.id ?? null} intent={open?.intent} onClose={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['boards', 'tasks'] }); }} />
