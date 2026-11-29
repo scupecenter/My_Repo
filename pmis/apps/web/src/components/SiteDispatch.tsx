@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
+import { fmtNumber } from '@/lib/format';
 
 /** D6 (migration 0053): the two values are shown side by side and never merged. */
 export const NEED_TONE: Record<string, string> = {
@@ -37,7 +38,7 @@ export function SiteDispatchPanel({ siteId }: { siteId: string }) {
   if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const d = q.data;
-  const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString(i18n.language));
+  const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : fmtNumber(v, i18n.language));
   type Line = NonNullable<Dispatch['lines']>[number];
   const cols: StdCol<Line>[] = [
     { id: 'need_unit', label: t('wh.need_unit'), w: 160, pinned: true, text: (l) => l.need_unit, cell: (l) => l.need_unit },

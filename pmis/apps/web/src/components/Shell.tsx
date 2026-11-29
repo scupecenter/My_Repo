@@ -37,6 +37,8 @@ import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { setFormatPolicy } from '@/lib/format';
 
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
@@ -47,6 +49,8 @@ const AUTO_KEY = 'pmis.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
+  // N-012/N-060: the number and date format policy of Settings reaches every screen through lib/format.ts
+  setFormatPolicy(useUiFeatures().format);
   return <UnsavedGuardProvider><ShellFrame /></UnsavedGuardProvider>;
 }
 

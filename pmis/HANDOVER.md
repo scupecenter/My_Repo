@@ -142,6 +142,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| One format for numbers and dates (N-012, N-060) | `apps/web/src/lib/format.ts` | `fmtNumber`, `fmtWhen` and `localeOf` write numbers and dates for every screen; Settings > Screens > Interface (section `format`) picks Latin or native digits and the medium or short date. Defaults keep today's look. Migration 0841 (mirror `db/sql/841_format_policy.sql`). Screens move to the helper step by step. |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
