@@ -20241,6 +20241,8 @@ export interface components {
             aging_days: number[];
             /** @description 0.15.1065 (GR-7): the tolerance of the 3-way match, in percent. */
             match_tolerance_pct?: number;
+            /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
+            block_payment?: boolean;
         };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
         FinanceControls: {

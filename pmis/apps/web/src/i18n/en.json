@@ -120,6 +120,8 @@
   "fhs": {
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
+    "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
+    "block_payment_hint": "Off by default: the match only warns. When on, an invoice cannot be saved as Paid while the match flags its order.",
     "title": "Finance hub settings",
     "widgets_title": "Cards of the page",
     "widgets_note": "Which cards the Finance hub shows. A card is also hidden when its register is not open to the person.",

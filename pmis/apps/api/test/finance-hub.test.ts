@@ -86,4 +86,18 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
+
+  it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: 'yes' } }, reason: 'Bad switch' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toContain('/sections/finance_hub/block_payment:invalid');
+    const on = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: true } }, reason: 'Block payment on a mismatch' }, tag);
+    expect(on.status).toBe(200);
+    expect(on.body.sections.finance_hub.block_payment).toBe(true);
+    const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
+    expect(off.body.sections.finance_hub.block_payment).toBe(false);
+  });
 });

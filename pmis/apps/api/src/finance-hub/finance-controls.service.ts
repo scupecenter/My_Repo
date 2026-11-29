@@ -1,3 +1,4 @@
+import { problems } from '../common/problem';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
@@ -18,7 +19,7 @@ export interface FinanceControls {
 const MAX_ROWS = 200;
 
 /**
- * GR-7, finance controls over the existing registers. Derived and read only: no table, no flag stored, nothing refused. Every part reads its registers with
+ * GR-7, finance controls over the existing registers. Derived: no table and no flag stored. The match warns; refusing a Paid invoice is a separate switch, off by default (assertPaymentAllowed). Every part reads its registers with
  * the region visibility of their own screens and is null when the caller cannot view the register. (a) The 3-way match compares, per order, the quantity
  * of its Contract Quantities lines with the quantity of its posted warehouse receipts and the invoiced amount with the received and ordered values, beyond a
  * tolerance percent (finance_hub.match_tolerance_pct of ui.features). (b) The duplicate check groups invoices (not Cancelled) by supplier and invoice number.
@@ -34,8 +35,23 @@ export class FinanceControlsService {
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
     const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
     const grace = typeof s?.settle_warn_days === 'number' && s.settle_warn_days >= 1 ? s.settle_warn_days : 30;
-    const [match, duplicates, custody] = await Promise.all([this.match(tol), this.duplicates(), this.custody(grace)]);
+    const [match, duplicates, custody] = await Promise.all([this.match(tol, null), this.duplicates(), this.custody(grace)]);
     return { tolerance_pct: tol, grace_days: grace, currency: 'LYD', match, duplicates, custody };
+  }
+
+  /**
+   * The payment switch (finance_hub.block_payment of ui.features, default OFF). When it is on and the 3-way match flags the order an invoice bills, saving
+   * that invoice as Paid is refused with a reason. Off, or no order on the invoice, or the match not readable by the caller: nothing is refused.
+   */
+  async assertPaymentAllowed(order: string | null | undefined): Promise<void> {
+    if (!order) return;
+    const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number; block_payment?: boolean } | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+    if (s?.block_payment !== true) return;
+    const tol = typeof s.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
+    const m = await this.match(tol, order);
+    const row = m?.rows.find((r) => r.order_id === order);
+    if (row) throw problems.validation([{ path: '/data/invoice_state', code: 'payment_blocked', message: `The 3-way match flags this order (${row.flags.join(', ')}). Fix the quantities or amounts, or ask an admin to switch the payment block off.` }]);
   }
 
   private async vis(key: string, alias: string): Promise<Prisma.Sql | null> {
@@ -44,7 +60,8 @@ export class FinanceControlsService {
     return regs === null ? Prisma.sql`true` : Prisma.sql`(${Prisma.raw(alias)}.is_global OR ${Prisma.raw(alias)}.region_id = ANY(${regs}::int[]))`;
   }
 
-  private async match(tol: number): Promise<FinanceControls['match']> {
+  private async match(tol: number, only: string | null): Promise<FinanceControls['match']> {
+    const one = (col: string) => (only === null ? Prisma.sql`true` : Prisma.sql`${Prisma.raw(col)} = ${only}`);
     const bv = await this.vis('contract_boq', 'r');
     const iv = await this.vis('invoices', 'r');
     const wv = await this.vis('warehouse', 'r');
@@ -53,19 +70,19 @@ export class FinanceControlsService {
       SELECT r.data ->> 'procurement_record_id' AS po, nullif(r.data ->> 'warehouse_item_id', '') AS item,
              coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0) AS qty, nullif(r.data ->> 'unit_price', '') AS price
       FROM public.register_records r
-      WHERE r.register_key = 'contract_boq' AND ${bv} AND nullif(r.data ->> 'procurement_record_id', '') IS NOT NULL
+      WHERE r.register_key = 'contract_boq' AND ${bv} AND nullif(r.data ->> 'procurement_record_id', '') IS NOT NULL AND ${one("r.data ->> 'procurement_record_id'")}
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
     const recv = wv === null ? [] : await this.db.tx.$queryRaw<{ po: string; item: string; qty: string }[]>(Prisma.sql`
       SELECT r.data ->> 'procurement_order_id' AS po, wl.item_id::text AS item, sum(wl.qty) AS qty
       FROM public.register_records r JOIN public.wh_movements m ON m.entity_id = r.entity_id AND m.status = 'posted' AND m.kind = 'receipt'
         JOIN public.wh_movement_lines wl ON wl.movement_id = m.id
       WHERE r.register_key = 'warehouse' AND ${wv} AND r.is_current AND r.state <> 'voided' AND r.record_type IN ('pl', 'open')
-        AND nullif(r.data ->> 'procurement_order_id', '') IS NOT NULL
+        AND nullif(r.data ->> 'procurement_order_id', '') IS NOT NULL AND ${one("r.data ->> 'procurement_order_id'")}
       GROUP BY 1, 2`);
     const invs = await this.db.tx.$queryRaw<{ po: string; amount: string }[]>(Prisma.sql`
       SELECT r.data ->> 'procurement_record_id' AS po, sum(coalesce(nullif(r.data ->> 'amount', '')::numeric, 0)) AS amount
       FROM public.register_records r
-      WHERE r.register_key = 'invoices' AND ${iv} AND nullif(r.data ->> 'procurement_record_id', '') IS NOT NULL AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+      WHERE r.register_key = 'invoices' AND ${iv} AND nullif(r.data ->> 'procurement_record_id', '') IS NOT NULL AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled' AND ${one("r.data ->> 'procurement_record_id'")}
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
       GROUP BY 1`);
     const k = 1 + tol / 100;
