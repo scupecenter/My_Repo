@@ -108,5 +108,5 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
-
+- 2026-11-29 (N-102, migration 0874, contract 0.15.874): the plan-freeze variance report also splits by contractor - the Site Master column AJ Contractor Name (the party of the site's first active CW order, the civil works contractor normally); the report names the field it used (contractor_source; the rule is read on the source tables because the report is SECURITY DEFINER and the Site Master view is not, so no Settings switch fits). Source: `plan_freeze_report`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.

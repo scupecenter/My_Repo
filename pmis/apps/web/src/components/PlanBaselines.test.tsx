@@ -20,6 +20,8 @@ const rep = {
   totals: { rows: 4, done: 3, done_late: 1, open_overdue: 1, avg_days: 2.5 },
   stages: [{ code: 'MS1', name_en: 'Acquired', rows: 2, done: 2, done_late: 1, open_overdue: 0, avg_days: -1.5, worst_days: 5 }],
   regions: [{ region_id: 1, rows: 4, done: 3, done_late: 1, open_overdue: 1, avg_days: 2.5 }],
+  contractors: [{ contractor: 'Civil Co', rows: 3, done: 2, done_late: 1, open_overdue: 1, avg_days: 4, worst_days: 9 }, { contractor: null, rows: 1, done: 1, done_late: 0, open_overdue: 0, avg_days: -1, worst_days: -1 }],
+  contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
   worst: [{ site_id: 's1', site_code: 'TRP-1', region_id: 1, code: 'MS1', base: '2026-10-01', actual: null, days: 58, open: true }],
 };
 
@@ -33,6 +35,9 @@ describe('PlanBaselines (0.15.480)', () => {
     expect(screen.getByTestId('planfreeze-stage-MS1').textContent).toContain('-1.5');
     expect(screen.getByTestId('planfreeze-regions').textContent).toContain('West');
     expect(screen.getByTestId('planfreeze-worst').textContent).toContain('TRP-1');
+    expect(screen.getByTestId('planfreeze-contractor-Civil Co').textContent).toContain('4');
+    expect(screen.getByTestId('planfreeze-contractor-none').textContent).toContain('No contractor');
+    expect(screen.getByTestId('planfreeze-contractor-source').textContent).toContain('Contractor Name');
     expect((screen.getByTestId('planfreeze-create') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByTestId('planfreeze-label'), { target: { value: ' Q1 plan ' } });
     fireEvent.click(screen.getByTestId('planfreeze-create'));

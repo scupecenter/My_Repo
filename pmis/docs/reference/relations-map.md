@@ -170,6 +170,8 @@ SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS 
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
+**Plan-freeze variance by contractor (N-102, 0874).** `plan_freeze_report` derives each site's contractor from `procurement_records` + `external_parties` (the Site Master AJ "Contractor Name" rule: the party of the first active CW order) and adds a `contractors` aggregate plus `contractor_source`; no new table, endpoint or permission.
+
 ```
 
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.

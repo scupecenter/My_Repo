@@ -16146,6 +16146,14 @@ export interface components {
             regions: (components["schemas"]["PlanFreezeCounts"] & {
                 region_id: number;
             })[];
+            contractors: (components["schemas"]["PlanFreezeCounts"] & {
+                contractor: string | null;
+                worst_days?: number | null;
+            })[];
+            contractor_source: {
+                field: string;
+                source: string;
+            };
             worst: {
                 /** Format: uuid */
                 site_id: string;

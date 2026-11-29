@@ -23730,7 +23730,7 @@ components:
         avg_days: { type: [number, 'null'] }
     PlanFreezeReport:
       type: object
-      required: [freeze, as_of, totals, stages, regions, worst]
+      required: [freeze, as_of, totals, stages, regions, contractors, contractor_source, worst]
       properties:
         freeze:
           type: object
@@ -23763,6 +23763,22 @@ components:
                 required: [region_id]
                 properties:
                   region_id: { type: integer }
+        contractors:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PlanFreezeCounts'
+              - type: object
+                required: [contractor]
+                properties:
+                  contractor: { type: [string, 'null'] }
+                  worst_days: { type: [integer, 'null'] }
+        contractor_source:
+          type: object
+          required: [field, source]
+          properties:
+            field: { type: string }
+            source: { type: string }
         worst:
           type: array
           items:
