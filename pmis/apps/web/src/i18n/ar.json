@@ -345,6 +345,7 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "contract_boq": "كميات العقد (BOQ)",
     "incidents": "الحوادث والأمن"
   },
   "toast": {

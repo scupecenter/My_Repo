@@ -345,6 +345,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "contract_boq": "Contract Quantities (BOQ)",
     "incidents": "Incidents & Security"
   },
   "toast": {
