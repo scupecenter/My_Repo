@@ -3505,13 +3505,13 @@ paths:
                         user_id: {type: string, format: uuid}
                         user_name: {type: string}
                         area: {type: string}
-                        module_key: {type: string, nullable: true}
-                        note: {type: string, nullable: true}
+                        module_key: {type: [string, 'null']}
+                        note: {type: [string, 'null']}
                         status: {type: string, enum: [open, granted, declined]}
                         created_at: {type: string, format: date-time}
-                        decided_at: {type: string, format: date-time, nullable: true}
-                        decision_reason: {type: string, nullable: true}
-                        profile_id: {type: string, format: uuid, nullable: true}
+                        decided_at: {type: [string, 'null'], format: date-time}
+                        decision_reason: {type: [string, 'null']}
+                        profile_id: {type: [string, 'null'], format: uuid}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /access-requests/{request_id}/decision:
