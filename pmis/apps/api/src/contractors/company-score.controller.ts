@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -35,6 +35,7 @@ export class CompanyScoreController {
   }
 
   @Post('companies/:party_id/score/adjustment')
+  @HttpCode(200)
   setAdjustment(@Param('party_id') party: string, @Body() body: unknown) {
     return this.svc.setAdjustment(party, body);
   }
