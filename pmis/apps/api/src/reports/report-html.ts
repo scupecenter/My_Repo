@@ -1,4 +1,5 @@
 import { escapeHtml } from '../pdf/pdf.service';
+import { COLOUR_CSS } from './report-layout';
 import type { ReportRun } from './reports.service';
 
 /**
@@ -11,8 +12,9 @@ export function reportHtml(run: ReportRun, logo?: string | null): string {
   const groups = `<table><thead><tr><th>Group / المجموعة</th><th>Count / العدد</th>${num.map((c) => `<th>${escapeHtml(c.label_en)} / ${escapeHtml(c.label_ar)}</th>`).join('')}</tr></thead><tbody>`
     + run.groups.map((g) => `<tr><td>${escapeHtml(g.label)}</td><td>${g.count}</td>${num.map((c) => `<td>${g.sums[c.code] ?? 0}</td>`).join('')}</tr>`).join('')
     + `<tr style="font-weight:bold"><td>Total / المجموع</td><td>${run.totals.count}</td>${num.map((c) => `<td>${run.totals.sums[c.code] ?? 0}</td>`).join('')}</tr></tbody></table>`;
+  const paint = new Map((run.cell_colours ?? []).map((k) => [`${k.row}|${k.column}`, k.colour]));
   const rows = `<table><thead><tr>${run.columns.map((c) => `<th>${escapeHtml(c.label_en)}<br>${escapeHtml(c.label_ar)}</th>`).join('')}</tr></thead><tbody>`
-    + run.rows.map((r) => `<tr>${run.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+    + run.rows.map((r, i) => `<tr>${run.columns.map((c) => { const k = paint.get(`${i}|${c.code}`); return `<td${k ? ` style="background:${COLOUR_CSS[k]}"` : ''}>${escapeHtml(r[c.code])}</td>`; }).join('')}</tr>`).join('') + '</tbody></table>';
   const head = [run.brand.header_en, run.brand.header_ar].filter((h) => h).map((h) => escapeHtml(h)).join(' | ');
   return `${logo ? `<img src="${logo}" alt="" style="max-height:48px">` : ''}<div style="font-weight:bold">Telecom Site Delivery Workspace</div>${head ? `<div>${head}</div>` : ''}<h1>${escapeHtml(run.title_en)} | <span dir="rtl">${escapeHtml(run.title_ar)}</span></h1>`
     + `<p>${escapeHtml(filters)}<br>As of / كما في: ${escapeHtml(run.as_of)}${run.truncated ? ` | first ${run.rows.length} rows only` : ''}</p>`

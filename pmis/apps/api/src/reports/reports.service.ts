@@ -10,6 +10,7 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
+import { applyLayout, layoutShape } from './report-layout';
 import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -35,6 +36,7 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
@@ -50,6 +52,8 @@ export interface ReportRun {
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
+  /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
   brand: { logo: boolean; header_en: string; header_ar: string };
 }
 
@@ -189,6 +193,11 @@ export class ReportsService {
   }
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const p = parse(runBody, raw ?? {});
+    return applyLayout(await this.runBase(auth, key, raw), p.calc, p.colours);
+  }
+
+  private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const def = reportByKey(key);
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
