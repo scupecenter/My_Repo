@@ -337,4 +337,138 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
         spi: { enabled: false, green: 0.95, amber: 0.85 }, progress_gap: { enabled: false, green: -2, amber: -5 }, velocity: { enabled: false, green: 1.5, amber: 0.75 } } }), { "If-Match": now.headers.etag as string });
     }
   });
+
+  it("settings change log (contract 0.15.433): read only, scope rule, rights, shows the audited saves", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    expect((await g.entry.api.call("get", "/settings/change-log?scope=dashboard")).status).toBe(403);
+    const bad = await admin.api.call("get", "/settings/change-log?scope=sites");
+    expect(bad.status).toBe(422);
+    const save = async () => {
+      const cur = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      return admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 2, reason: "Change log test" }, { "If-Match": cur.headers.etag as string });
+    };
+    let saved = await save();
+    // the version is the update time in seconds: a write in the same second as an earlier one gets a 412, so wait out the second and retry (up to 4 times)
+    for (let i = 0; i < 4 && saved.status === 412; i++) { await new Promise((r) => setTimeout(r, 1100)); saved = await save(); }
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    try {
+      const r = await admin.api.call("get", "/settings/change-log?scope=dashboard");
+      expect(r.status).toBe(200);
+      const hit = r.body.items.find((i: { reason: string }) => i.reason === "Change log test");
+      expect(hit.setting).toBe("dashboard.snapshot_weekday");
+      expect(hit.changes.some((c: { field: string }) => c.field === "weekday")).toBe(true);
+      const goals = await admin.api.call("get", "/settings/change-log?scope=goals");
+      expect(goals.body.items.some((i: { reason: string }) => i.reason === "Change log test")).toBe(false);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      await admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 4, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("forecast window (contract 0.15.431): reads the default 4, admin-only write, range rule, audit, stored snapshots untouched", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/forecast-window");
+    expect(cur.status).toBe(200);
+    expect(cur.body.weeks).toBe(4);
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/forecast-window", b, h);
+    const ok = { weeks: 8, reason: "Owner widened the forecast window" };
+
+    expect((await g.entry.api.call("put", "/settings/dashboard/forecast-window", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/forecast-window", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    const bad = await put({ weeks: 13, reason: "Range test" });
+    expect(bad.status).toBe(422);
+    expect(codesOf(bad.body).some((c) => c.startsWith("/weeks:"))).toBe(true);
+    expect((await put({ weeks: 1, reason: "Range test" })).status).toBe(422);
+    expect((await put({ weeks: 4.5, reason: "Range test" })).status).toBe(422);
+    expect((await put({ weeks: 8, reason: "Extra key", other: 3 })).status).toBe(422);
+    expect((await put({ weeks: 8, reason: "" })).status).toBe(422);
+
+    const snapBefore = await q(db, `SELECT count(*)::int AS n FROM site_snapshots`);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.weeks).toBe(8);
+      expect(saved.body.version).toBeGreaterThan(0);
+      // the job reads the same setting
+      const v = await q<{ v: unknown }>(db, `SELECT value AS v FROM settings WHERE key = 'dashboard.forecast_window_weeks'`);
+      expect(v[0]!.v).toBe(8);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'forecast_window_update' AND entity_id = 'dashboard.forecast_window_weeks'`);
+      expect(au.length).toBeGreaterThan(0);
+      const snapAfter = await q(db, `SELECT count(*)::int AS n FROM site_snapshots`);
+      expect(snapAfter[0]!.n).toBe(snapBefore[0]!.n);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/forecast-window");
+      await admin.api.call("put", "/settings/dashboard/forecast-window", { weeks: 4, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("forecast method (contract 0.15.474): reads the default mean, admin-only write, value rule, audit, stored snapshots untouched", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/forecast-method");
+    expect(cur.status).toBe(200);
+    expect(cur.body.method).toBe("mean");
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/forecast-method", b, h);
+    const ok = { method: "linear", reason: "Owner chose the straight line fit" };
+
+    expect((await g.entry.api.call("put", "/settings/dashboard/forecast-method", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/forecast-method", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ method: "median", reason: "Value test" })).status).toBe(422);
+    expect((await put({ method: "linear", reason: "Extra key", other: 3 })).status).toBe(422);
+    expect((await put({ method: "linear", reason: "" })).status).toBe(422);
+
+    const snapBefore = await q(db, `SELECT count(*)::int AS n FROM site_snapshots`);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.method).toBe("linear");
+      expect(saved.body.version).toBeGreaterThan(0);
+      const v = await q<{ v: unknown }>(db, `SELECT value AS v FROM settings WHERE key = 'dashboard.forecast_method'`);
+      expect(v[0]!.v).toBe("linear");
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'forecast_method_update' AND entity_id = 'dashboard.forecast_method'`);
+      expect(au.length).toBeGreaterThan(0);
+      const snapAfter = await q(db, `SELECT count(*)::int AS n FROM site_snapshots`);
+      expect(snapAfter[0]!.n).toBe(snapBefore[0]!.n);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/forecast-method");
+      await admin.api.call("put", "/settings/dashboard/forecast-method", { method: "mean", reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("outbound notifications (contract 0.15.475): off by default, admin-only, https and secret rules, audit without the secret, no delivery while off", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/integrations/outbound");
+    expect(cur.status).toBe(200);
+    expect(cur.body.enabled).toBe(false);
+    expect((await g.entry.api.call("get", "/settings/integrations/outbound")).status).toBe(403);
+    const dest = { kind: "email", label: "Ops mailbox", target: "ops@example.test", events: ["task_assigned"], active: true, reason: "Test destination" };
+    expect((await g.entry.api.call("post", "/settings/integrations/outbound/destinations", dest)).status).toBe(403);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "http://example.test/h", secret: "s".repeat(20) })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "https://127.0.0.1/h", secret: "s".repeat(20) })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, events: ["not_a_kind"] })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, target: "not-an-address" })).status).toBe(422);
+    const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", dest);
+    expect(added.status).toBe(201);
+    const id = (added.body.destinations as { id: string; label: string }[]).find((d) => d.label === "Ops mailbox")!.id;
+    try {
+      const before = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      await q(db, `INSERT INTO notifications (user_id, channel, kind, title) SELECT id, 'in_app', 'task_assigned', 'Outbound test' FROM users LIMIT 1`);
+      const off = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      expect(off[0]!.n).toBe(before[0]!.n);
+      const au = await q<{ a: unknown }>(db, `SELECT after AS a FROM audit_log WHERE action = 'outbound_destination_save' AND entity_id = '${id}'`);
+      expect(au.length).toBeGreaterThan(0);
+      expect(JSON.stringify(au[0]!.a)).not.toContain("secret_enc");
+    } finally {
+      await admin.api.call("post", `/settings/integrations/outbound/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
 });
