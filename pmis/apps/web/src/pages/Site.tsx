@@ -41,6 +41,7 @@ import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { TaskRow } from '@/components/TaskRow';
 import { displayAttrs, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { useTablePrefs } from '@/components/TableKit';
+import { TabList } from '@/components/TabList';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
@@ -144,12 +145,12 @@ export function Site() {
           <SiteAdminEdit site={s} />
           <SiteFields site={s} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
-          <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1" data-testid="site-section-tabs">
+          <TabList aria-label={t('site.sections')} className="mt-3 flex gap-1 border-b border-line" data-testid="site-section-tabs">
             {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
               <button key={k || 'tasks'} role="tab" aria-selected={k === section} data-testid={`site-section-${k || 'tasks'}`} onClick={() => setParam('tab', k || null)}
-                className={`rounded-md px-3 py-1 text-sm font-semibold ${k === section ? 'bg-accentSoft text-accentText' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
+                className={`px-3 py-2 text-sm font-semibold ${k === section ? 'border-b-2 border-accent text-accent' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
             ))}
-          </div>
+          </TabList>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
           {section === 'documents' && <div className="mt-3"><SiteDocuments siteId={siteId} stages={s.pipeline ?? []} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}

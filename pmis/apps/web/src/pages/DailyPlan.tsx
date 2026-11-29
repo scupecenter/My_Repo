@@ -25,6 +25,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { TabList } from '@/components/TabList';
 import { RecordLink } from '../components/RecordLink';
 
 const SCREEN = 'daily-plan';
@@ -118,12 +119,12 @@ export function DailyPlan() {
       <PageHeader title={t('dailyPlan.title')} subtitle={t('dailyPlan.subtitle')} testid="daily-plan-header" />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label={t('dailyPlan.title')} className="inline-flex gap-1" data-testid="daily-plan-tabs">
+        <TabList aria-label={t('dailyPlan.title')} className="inline-flex gap-1 border-b border-line" data-testid="daily-plan-tabs">
           {(['progress', 'tomorrow', 'week'] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={k === 'week' ? isWeek : !isWeek && tab === k} data-testid={`daily-plan-tab-${k}`} className={`btn ${(k === 'week' ? isWeek : !isWeek && tab === k) ? 'btn-accent' : ''}`}
+            <button key={k} type="button" role="tab" aria-selected={k === 'week' ? isWeek : !isWeek && tab === k} data-testid={`daily-plan-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${(k === 'week' ? isWeek : !isWeek && tab === k) ? 'border-b-2 border-accent text-accent' : 'text-mute'}`}
               onClick={() => setParams({ tab: k === 'progress' ? '' : k })}>{t(`dailyPlan.tab_${k}`)}</button>
           ))}
-        </div>
+        </TabList>
         <span className="inline-flex items-center gap-1">
           <button type="button" className="btn px-2" aria-label={t('dailyPlan.previous_day')} onClick={() => shift(-1)}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
           <DateInput className="input w-auto" aria-label={t('dailyPlan.date')} data-testid="daily-plan-date" value={date} onChange={(e) => e.target.value && setParams({ date: e.target.value })} />
