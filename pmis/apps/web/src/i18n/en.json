@@ -2968,6 +2968,10 @@
     "back": "Back to the register"
   },
   "states": {
+    "request_access": "Request access",
+    "request_sent": "Request sent to the administrators.",
+    "request_wait": "A request was sent a moment ago. Please wait before asking again.",
+    "request_failed": "The request could not be sent. Try again later.",
     "no_results": "No results match these filters",
     "clear_filters": "Clear filters",
     "no_permission": "You do not have access to this",
