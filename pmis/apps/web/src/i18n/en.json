@@ -5845,7 +5845,7 @@
   },
   "outbound": {
     "channels_title": "WhatsApp, SMS and Telegram",
-    "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings.",
+    "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
     "channel_whatsapp": "WhatsApp: through a webhook to your gateway",
     "channel_sms": "SMS: through a webhook to your gateway",
     "channel_telegram": "Telegram: through a webhook to your gateway",
