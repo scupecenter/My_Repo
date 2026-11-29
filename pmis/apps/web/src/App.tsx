@@ -15,9 +15,10 @@ import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
-import { ContractorsReports } from '@/pages/ContractorsReports';
+import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
+import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
@@ -30,6 +31,7 @@ import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
+import { Companies } from '@/pages/Companies';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
 import { FinanceHubPage } from '@/pages/FinanceHub';
@@ -52,6 +54,7 @@ import { Announcements } from '@/pages/Announcements';
 import { Messages } from '@/pages/Messages';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
+import { MyLabels } from '@/pages/MyLabels';
 import { Assignments } from '@/pages/Assignments';
 import { Profiles } from '@/pages/Profiles';
 import { Roles } from '@/pages/Roles';
@@ -59,6 +62,8 @@ import { UserDetailPage } from '@/pages/UserDetail';
 import { Users } from '@/pages/Users';
 import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
+import { WhatsNew } from '@/pages/WhatsNew';
+import { Guide } from '@/pages/Guide';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
@@ -117,6 +122,8 @@ function gated(session: Session) {
         <Route index element={<Home />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="whats-new" element={<WhatsNew />} />
+        <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="approvals" element={<Approvals />} />
@@ -124,9 +131,12 @@ function gated(session: Session) {
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
-        <Route path="reports/contractors" element={<ContractorsReports />} />
+        <Route path="companies" element={<Companies />} />
+        <Route path="companies/:id" element={<CompanyRecords />} />
+        <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
@@ -168,6 +178,7 @@ function gated(session: Session) {
           <Route path="admin/delegation" element={<Delegation />} />
           <Route path="admin/matrix" element={<MatrixPage />} />
         </Route>
+        <Route path="my-labels" element={<MyLabels />} />
         <Route path="admin/settings/*" element={<SettingsRoutes />} />
         <Route path="admin/security-log" element={<SecurityLog />} />
         <Route path="audit" element={<AuditLog />} />
