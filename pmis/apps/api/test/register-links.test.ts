@@ -92,7 +92,7 @@ describe('register links (migration 0409)', () => {
   });
 });
 
-describe('auto-fill rules of the links (migration 0834)', () => {
+describe('auto-fill rules of the links (migration 0857)', () => {
   it('saves a rule with a reason, refuses a bad one, and returns the values of the picked record', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
@@ -114,7 +114,7 @@ describe('auto-fill rules of the links (migration 0834)', () => {
   });
 });
 
-describe('link suggestions (migration 0833)', () => {
+describe('link suggestions (migration 0856)', () => {
   it('ranks the exact number first, then the same site, and returns at most three', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
@@ -132,7 +132,7 @@ describe('link suggestions (migration 0833)', () => {
   });
 });
 
-describe('link health (migration 0832)', () => {
+describe('link health (migration 0855)', () => {
   it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
     await db.query('BEGIN');
     let none: unknown = null;
@@ -196,7 +196,7 @@ describe('extra register links (migration 0596, L10)', () => {
   });
 });
 
-describe('save warnings (migration 0835, L7)', () => {
+describe('save warnings (migration 0858, L7)', () => {
   it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

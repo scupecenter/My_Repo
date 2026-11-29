@@ -94,7 +94,7 @@ export class P4cService {
     return { items: r.items ?? [] };
   }
 
-  /** GET /registers/links/health (L3, 0832): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
+  /** GET /registers/links/health (L3, 0855): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
   async registerLinkHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
     const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_health(20) AS r`);
     return { items: r.items ?? [] };

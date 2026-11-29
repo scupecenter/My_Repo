@@ -284,7 +284,7 @@ DashboardController, DashboardSettingsController, GoalsController, PmSchedulesCo
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
-      LinkDeriveController, // 0.15.834 (own line)
+      LinkDeriveController, // 0.15.857 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -329,7 +329,7 @@ DashboardService, DashboardSettingsService, GoalsService, PmSchedulesService, Si
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
-      LinkDeriveService, // 0.15.834 (own line)
+      LinkDeriveService, // 0.15.857 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
