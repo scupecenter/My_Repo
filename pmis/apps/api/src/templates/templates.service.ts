@@ -167,13 +167,10 @@ export class TemplatesService {
       }
       return false;
     }
-    // 0746 (Companies K4): the company templates, for those who see the Contractors or Procurement screens (the database decides what a row may change)
+    // 0746 (Companies K4): the company templates, for those who see the Contractors screen (the database decides what a row may change)
     if (t.kind === 'company_contacts' || t.kind === 'company_documents' || t.kind === 'company_onboarding') {
-      for (const m of ['contractors', 'procurement']) {
-        const regs = await this.access.regions(m, 'view');
-        if (regs === null || regs.length > 0) return true;
-      }
-      return false;
+      const regs = await this.access.regions('contractors', 'view');
+      return regs === null || regs.length > 0;
     }
     // 0145 (B12): the holidays, only for those who may change the calendar
     if (t.kind === 'holidays') return this.access.isAdmin('calendars', 'edit');

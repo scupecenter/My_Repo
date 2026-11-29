@@ -355,7 +355,7 @@ CREATE OR REPLACE FUNCTION company_import_rows(p_kind text, p_rows jsonb, p_meta
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   r jsonb; ln integer; pid uuid; nn integer; c public.company_contacts%ROWTYPE; d public.company_documents%ROWTYPE; ty public.company_document_types%ROWTYPE; it public.company_onboarding_items%ROWTYPE;
-  v text; body jsonb; errs jsonb := '[]'::jsonb; e jsonb; msg text; code text; extra jsonb; import_id uuid := gen_random_uuid(); res jsonb; found boolean; st text; seen text[] := ARRAY[]::text[]; dk text;
+  v text; body jsonb; errs jsonb := '[]'::jsonb; e jsonb; msg text; code text; extra jsonb; import_id uuid := gen_random_uuid(); res jsonb; fnd boolean; st text; seen text[] := ARRAY[]::text[]; dk text;
   n_add integer := 0; n_upd integer := 0; n_same integer := 0; yes boolean;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'company import: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -381,9 +381,9 @@ BEGIN
         IF dk = ANY (seen) THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/name', 'duplicate', 'This contact appears twice in the file.'))); END IF;
         seen := seen || dk;
         SELECT * INTO c FROM public.company_contacts x WHERE x.party_id = pid AND lower(btrim(x.name)) = lower(v) ORDER BY x.is_active DESC, x.created_at LIMIT 1;
-        found := FOUND;
+        fnd := FOUND;
         FOREACH code IN ARRAY ARRAY['role', 'phone', 'email'] LOOP
-          IF btrim(coalesce(r ->> code, '')) <> '' AND (NOT found OR btrim(r ->> code) IS DISTINCT FROM (to_jsonb(c) ->> code)) THEN body := body || jsonb_build_object(code, btrim(r ->> code)); END IF;
+          IF btrim(coalesce(r ->> code, '')) <> '' AND (NOT fnd OR btrim(r ->> code) IS DISTINCT FROM (to_jsonb(c) ->> code)) THEN body := body || jsonb_build_object(code, btrim(r ->> code)); END IF;
         END LOOP;
         FOREACH code IN ARRAY ARRAY['is_primary', 'is_active'] LOOP
           v := lower(btrim(coalesce(r ->> code, '')));
@@ -392,10 +392,10 @@ BEGIN
             PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || code, 'invalid', 'yes or no.')));
           END IF;
           yes := v IN ('yes', 'y', 'true', '1');
-          IF NOT found OR yes IS DISTINCT FROM (to_jsonb(c) ->> code)::boolean THEN body := body || jsonb_build_object(code, yes); END IF;
+          IF NOT fnd OR yes IS DISTINCT FROM (to_jsonb(c) ->> code)::boolean THEN body := body || jsonb_build_object(code, yes); END IF;
         END LOOP;
-        IF found AND body = '{}'::jsonb THEN n_same := n_same + 1;
-        ELSIF found THEN PERFORM public.company_contact_save(pid, c.id, body, NULL); n_upd := n_upd + 1;
+        IF fnd AND body = '{}'::jsonb THEN n_same := n_same + 1;
+        ELSIF fnd THEN PERFORM public.company_contact_save(pid, c.id, body, NULL); n_upd := n_upd + 1;
         ELSE PERFORM public.company_contact_save(pid, NULL, body || jsonb_build_object('name', btrim(r ->> 'name')), NULL); n_add := n_add + 1;
         END IF;
       ELSIF p_kind = 'company_documents' THEN
@@ -416,18 +416,18 @@ BEGIN
           AND CASE WHEN btrim(coalesce(r ->> 'doc_number', '')) <> '' THEN lower(btrim(coalesce(x.doc_number, ''))) = lower(btrim(r ->> 'doc_number'))
                    ELSE x.expires_on IS NOT DISTINCT FROM nullif(btrim(coalesce(r ->> 'expires_on', '')), '')::date END
           ORDER BY x.created_at DESC LIMIT 1;
-        found := FOUND;
+        fnd := FOUND;
         FOREACH code IN ARRAY ARRAY['title', 'doc_number', 'issued_on', 'expires_on', 'notes'] LOOP
-          IF btrim(coalesce(r ->> code, '')) <> '' AND (NOT found OR btrim(r ->> code) IS DISTINCT FROM (to_jsonb(d) ->> code)) THEN body := body || jsonb_build_object(code, btrim(r ->> code)); END IF;
+          IF btrim(coalesce(r ->> code, '')) <> '' AND (NOT fnd OR btrim(r ->> code) IS DISTINCT FROM (to_jsonb(d) ->> code)) THEN body := body || jsonb_build_object(code, btrim(r ->> code)); END IF;
         END LOOP;
         v := lower(btrim(coalesce(r ->> 'is_active', '')));
         IF v <> '' THEN
           IF v NOT IN ('yes', 'y', 'true', '1', 'no', 'n', 'false', '0') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/is_active', 'invalid', 'yes or no.'))); END IF;
           yes := v IN ('yes', 'y', 'true', '1');
-          IF NOT found OR yes IS DISTINCT FROM d.is_active THEN body := body || jsonb_build_object('is_active', yes); END IF;
+          IF NOT fnd OR yes IS DISTINCT FROM d.is_active THEN body := body || jsonb_build_object('is_active', yes); END IF;
         END IF;
-        IF found AND body = '{}'::jsonb THEN n_same := n_same + 1;
-        ELSIF found THEN PERFORM public.company_document_save(pid, d.id, body, NULL); n_upd := n_upd + 1;
+        IF fnd AND body = '{}'::jsonb THEN n_same := n_same + 1;
+        ELSIF fnd THEN PERFORM public.company_document_save(pid, d.id, body, NULL); n_upd := n_upd + 1;
         ELSE PERFORM public.company_document_save(pid, NULL, body || jsonb_build_object('type_code', ty.code), NULL); n_add := n_add + 1;
         END IF;
       ELSE

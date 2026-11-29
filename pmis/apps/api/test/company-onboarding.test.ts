@@ -100,7 +100,9 @@ describe('company templates', () => {
     expect(ws.getRow(2).getCell(2).text).toBe('Sara');
     expect((await downloadTemplate(admin.api, 'TPL-COMPANY-CONTACTS', '?party_ids=not-a-uuid')).status).toBe(422);
     const plain = await actor(app, db, { grants: [['sites', 'view']] });
-    expect((await downloadTemplate(plain.api, 'TPL-COMPANY-CONTACTS')).status).toBe(403);
+    expect((await downloadTemplate(plain.api, 'TPL-COMPANY-CONTACTS')).status).toBe(404);
+    const seeOnly = await actor(app, db, { grants: [['contractors', 'view']] });
+    expect((await downloadTemplate(seeOnly.api, 'TPL-COMPANY-CONTACTS')).status).toBe(403);
   });
 
   it('contacts: a file adds and updates, a blank cell changes nothing, a bad row refuses the whole file', async () => {
