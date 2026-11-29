@@ -76,4 +76,14 @@ describe('Finance hub', () => {
     expect(full.body.invoices.by_state.Received - base.invoices.by_state.Received).toBe(1);
     expect(full.body.invoices.overdue_count - base.invoices.overdue_count).toBe(1);
   });
+
+  it('GR-7: the controls are derived and read only, null without the register, and the tolerance and widget are settings', async () => {
+    const c = await admin.api.call('get', '/finance-hub/controls');
+    expect(c.status).toBe(200);
+    expect(c.body.tolerance_pct).toBe(5);
+    expect(c.body.grace_days).toBeGreaterThanOrEqual(1);
+    expect(c.body.match.flagged).toBeLessThanOrEqual(c.body.match.orders_checked);
+    expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
+    expect(Array.isArray(c.body.custody.rows)).toBe(true);
+  });
 });

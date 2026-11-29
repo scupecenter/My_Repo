@@ -4709,6 +4709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finance controls over the existing registers (0.15.1065)
+         * @description 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
+         */
+        get: operations["getFinanceControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -20214,9 +20234,56 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
+                /** @description 0.15.1065 (GR-7): the finance controls card. */
+                controls?: boolean;
             };
             settle_warn_days: number;
             aging_days: number[];
+            /** @description 0.15.1065 (GR-7): the tolerance of the 3-way match, in percent. */
+            match_tolerance_pct?: number;
+        };
+        /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
+        FinanceControls: {
+            tolerance_pct: number;
+            /** @description The settle_warn_days of the Finance hub setting. */
+            grace_days: number;
+            currency: string;
+            match: null | {
+                orders_checked: number;
+                flagged: number;
+                truncated: boolean;
+                rows: {
+                    order_id: string;
+                    po_wo_no: string | null;
+                    ordered_qty: number;
+                    received_qty: number | null;
+                    ordered_value: number;
+                    received_value: number | null;
+                    invoiced: number | null;
+                    flags: ("over_received" | "invoiced_over_received" | "invoiced_over_ordered")[];
+                }[];
+            };
+            duplicates: null | {
+                groups: number;
+                truncated: boolean;
+                rows: {
+                    supplier: string | null;
+                    invoice_no: string;
+                    count: number;
+                    invoice_ids: string[];
+                }[];
+            };
+            custody: null | {
+                people: number;
+                rows: {
+                    custodian_user_id: string;
+                    name: string | null;
+                    open_advances: number;
+                    overdue_advances: number;
+                    oldest_days: number | null;
+                    open_balance: number | null;
+                }[];
+            };
         };
         FinanceHubSummary: {
             /** @description Null when the caller cannot view the financial_advances module. */
@@ -35574,6 +35641,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFinanceControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceControls"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFinanceHubSummary: {

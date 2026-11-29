@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -7361,6 +7362,20 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/DataHubSummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /finance-hub/controls:
+    get:
+      tags: [finance]
+      operationId: getFinanceControls
+      summary: Finance controls over the existing registers (0.15.1065)
+      description: 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
+      responses:
+        '200':
+          description: The controls.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceControls'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
     get:
       tags: [templates]
@@ -28095,8 +28110,81 @@ components:
             invoices: { type: boolean }
             quick_links: { type: boolean }
             templates: { type: boolean }
+            controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
+        match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
+    FinanceControls:
+      type: object
+      description: 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register.
+      required: [tolerance_pct, grace_days, currency, match, duplicates, custody]
+      properties:
+        tolerance_pct: { type: number }
+        grace_days: { type: integer, description: The settle_warn_days of the Finance hub setting. }
+        currency: { type: string }
+        match:
+          oneOf:
+          - type: 'null'
+          - type: object
+            description: 3-way match per order (Contract Quantities lines, posted warehouse receipts of the order, invoices not Cancelled), beyond the tolerance.
+            required: [orders_checked, flagged, rows, truncated]
+            properties:
+              orders_checked: { type: integer }
+              flagged: { type: integer }
+              truncated: { type: boolean }
+              rows:
+                type: array
+                items:
+                  type: object
+                  required: [order_id, po_wo_no, ordered_qty, received_qty, ordered_value, received_value, invoiced, flags]
+                  properties:
+                    order_id: { type: string }
+                    po_wo_no: { type: [string, 'null'] }
+                    ordered_qty: { type: number }
+                    received_qty: { type: [number, 'null'] }
+                    ordered_value: { type: number }
+                    received_value: { type: [number, 'null'] }
+                    invoiced: { type: [number, 'null'] }
+                    flags: { type: array, items: { type: string, enum: [over_received, invoiced_over_received, invoiced_over_ordered] } }
+        duplicates:
+          oneOf:
+          - type: 'null'
+          - type: object
+            description: Invoices (not Cancelled) with the same supplier and invoice number.
+            required: [groups, rows, truncated]
+            properties:
+              groups: { type: integer }
+              truncated: { type: boolean }
+              rows:
+                type: array
+                items:
+                  type: object
+                  required: [supplier, invoice_no, count, invoice_ids]
+                  properties:
+                    supplier: { type: [string, 'null'] }
+                    invoice_no: { type: string }
+                    count: { type: integer }
+                    invoice_ids: { type: array, items: { type: string } }
+        custody:
+          oneOf:
+          - type: 'null'
+          - type: object
+            description: Open advances per custodian. The balance follows the amounts rule of the advances screen (null where it hides amounts).
+            required: [people, rows]
+            properties:
+              people: { type: integer }
+              rows:
+                type: array
+                items:
+                  type: object
+                  required: [custodian_user_id, name, open_advances, overdue_advances, oldest_days, open_balance]
+                  properties:
+                    custodian_user_id: { type: string }
+                    name: { type: [string, 'null'] }
+                    open_advances: { type: integer }
+                    overdue_advances: { type: integer }
+                    oldest_days: { type: [integer, 'null'] }
+                    open_balance: { type: [number, 'null'] }
     FinanceHubSummary:
       type: object
       required: [advances, invoices]
