@@ -11,7 +11,8 @@
 --      active user other than the caller, reason of 3+ characters; one audit row viewas_start with the target and the reason.
 --      While the column is set, the API begins each request transaction with the target as the acting user, so every read
 --      follows the target's own rights and regions, and refuses every write with 403 view_as_read_only. The step-up is
---      enforced by the API (POST /settings/view-as/start).
+--      enforced by the API (POST /settings/view-as/start). The API keeps the admin as the acting user for the two
+--      view-as routes themselves, so start and end always name the admin.
 --   2. viewas_end(p_session_id): the caller's own session with a view-as in force; clears the columns; one audit row
 --      viewas_end. Ending when none is in force is 409 invalid_transition.
 -- Attribution: the start and end rows name the admin; every audit row in between carries the session id (0.10.0), which
@@ -46,8 +47,13 @@ BEGIN
   IF p_target IS NULL OR p_target = actor THEN PERFORM public.wfe_err1('/user_id', 'invalid', 'Choose another user to view as.'); END IF;
   SELECT * INTO t FROM public.users WHERE id = p_target;
   IF NOT FOUND OR t.deleted_at IS NOT NULL OR t.status <> 'active' THEN PERFORM public.wfe_err1('/user_id', 'not_active', 'Only an active user can be viewed as.'); END IF;
-  PERFORM 1 FROM public.user_sessions WHERE id = p_session_id AND user_id = actor AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only your own live session can view as someone.')); END IF;
+  PERFORM 1 FROM public.user_sessions WHERE id = p_session_id AND user_id = actor AND revoked_at IS NULL AND expires_at > clock_timestamp() AND view_as_user_id IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    IF EXISTS (SELECT 1 FROM public.user_sessions WHERE id = p_session_id AND user_id = actor AND view_as_user_id IS NOT NULL) THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A view-as is already in force on this session; end it first.'));
+    END IF;
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only your own live session can view as someone.'));
+  END IF;
   PERFORM set_config('app.viewas_write', '1', true);
   UPDATE public.user_sessions SET view_as_user_id = p_target, view_as_started_at = clock_timestamp() WHERE id = p_session_id;
   GET DIAGNOSTICS n = ROW_COUNT;
