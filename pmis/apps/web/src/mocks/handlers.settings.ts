@@ -1341,7 +1341,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['name', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     const n = typeof b.name === 'string' ? b.name.trim() : '';
     if (typeof b.name !== 'string') errs.push({ path: '/name', code: 'required' });
-    else if (n.length < 2 || n.length > 60 || /[\u0000-\u001f]/.test(n)) errs.push({ path: '/name', code: 'invalid' });
+    else if (n.length < 2 || n.length > 60 || [...n].some((c) => c.charCodeAt(0) < 32)) errs.push({ path: '/name', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
