@@ -358,6 +358,7 @@ info:
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
+    - 0.15.1191 (2026-11-29): the progress curve can read the Site Daily Reports (stacked on the daily reports register). Additive. `GET /dashboard/progress-curve` with the setting `dashboard.curve_source` at `tasks_reports`: the latest approved report of a site replaces its task-derived progress when it is newer than the site's last approved task date; each point carries `source` and `report_sites`. No new table, no migration.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -20562,7 +20563,7 @@ paths:
       operationId: getProgressCurve
       summary: The progress curve computed from task data (0.15.1190)
       description: |
-        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. With `tasks_reports` the latest approved Site Daily Report of a site (field `actual_progress`) up to the week date replaces that site's task-derived progress when the report is dated after the site's last approved task date; the project figure moves by the mean difference over the sites in scope. Each point carries `source` and `report_sites`. `reports_applied` is true when the register is present. Needs `dashboard.view`. Nothing is stored.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
       - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26}}
@@ -31582,9 +31583,11 @@ components:
           type: array
           items:
             type: object
-            required: [date, progress_pct, planned_pct]
+            required: [date, progress_pct, planned_pct, source, report_sites]
             properties:
               date: { type: string, format: date }
+              source: { type: string, enum: [tasks, tasks_reports], description: 'Which source fed this week: tasks, or tasks_reports when at least one site was fed by a daily report.' }
+              report_sites: { type: integer, minimum: 0, description: 'The number of sites whose progress for this week came from a daily report.' }
               progress_pct: { type: number }
               planned_pct: { type: [number, 'null'] }
     ForecastMethod:

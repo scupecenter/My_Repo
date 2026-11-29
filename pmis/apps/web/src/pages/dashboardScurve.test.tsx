@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
+import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 import { DashboardSettings } from './settings/DashboardSettings';
@@ -43,4 +44,13 @@ describe('Dashboard progress curve card (dashboard proposals item 2)', () => {
     const keys = (d: unknown) => Object.keys((d as Record<string, Record<string, Record<string, unknown>>>).dash.scurve).sort();
     expect(keys(ar)).toEqual(keys(en));
   });
+  it('with the source at tasks plus daily reports it draws the computed weeks and says which source fed the latest week (0.15.1191)', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ version: number }>('/settings/dashboard/curve-source');
+    await api.put('/settings/dashboard/curve-source', { version: cur.version, body: { source: 'tasks_reports', reason: 'Curve reads the daily reports' } });
+    dashPage();
+    await screen.findByTestId('dash-scurve', {}, { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId('dash-scurve-source')).toHaveTextContent('2 site(s) taken from a daily report'), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId('dash-scurve-actual')).toHaveTextContent('19%'), { timeout: 8000 });
+  }, 30_000);
 });
