@@ -164,7 +164,7 @@ export function WideTable<R extends WideTableRow>({
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${display?.density === 'compact' ? 'py-0.5' : display?.density === 'normal' ? 'py-1' : 'py-1.5'} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${display?.density === 'compact' ? 'py-0.5' : display?.density === 'normal' ? 'py-1' : 'py-1.5'} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
