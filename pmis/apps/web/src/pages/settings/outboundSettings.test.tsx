@@ -31,4 +31,12 @@ describe('outbound notifications', () => {
     expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...base, target: 'https://example.test/hook', events: [] } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/integrations/outbound/enabled', { version: cur.version + 5, body: { enabled: true, reason: 'Stale test' } }))).toBe('412:precondition_failed');
   });
+
+  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
+    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
+  });
 });
