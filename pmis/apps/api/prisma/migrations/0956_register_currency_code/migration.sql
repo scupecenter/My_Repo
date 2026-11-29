@@ -4,18 +4,18 @@
 --   A currency column (a number with the format `currency`) can name its currency as a three-letter ISO code (USD, LYD, EUR), kept in its options as `currency`.
 --   The code is a label the API returns for screens and exports: values stay plain numbers, nothing is converted. No code = as before. Settable on create and on edit; null clears it.
 --   Additive: no new table, no permission or grant change. admin_reg_field_save (the 0955 wrapper) takes the new key `currency` and hands the rest on unchanged;
---   rcol_json returns `currency` for a currency column that has one.
+--   rcol_json (patched in place) returns `currency` for a currency column that has one.
 
-CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('code', f.code, 'label_en', f.label_en, 'label_ar', f.label_ar, 'type', public.rcol_eff_type(f.field_type, f.options), 'required', f.required,
-    'list_catalogue', f.list_catalogue, 'section', f.section, 'sort_order', f.sort_order, 'in_list', f.in_list, 'in_filter', f.in_filter, 'in_template', f.in_template,
-    'in_export', f.in_export, 'is_active', f.is_active, 'is_system', f.is_system, 'default_value', f.default_value, 'version', f.version)
-    || CASE WHEN f.field_type = 'text' AND jsonb_typeof(f.options) = 'object' AND f.options ->> 'format' = 'auto_number'
-            THEN jsonb_build_object('auto_number', f.options - 'format') ELSE '{}'::jsonb END
-    || CASE WHEN f.field_type = 'number' AND jsonb_typeof(f.options) = 'object' AND f.options ->> 'format' = 'currency' AND f.options ->> 'currency' IS NOT NULL
-            THEN jsonb_build_object('currency', f.options ->> 'currency') ELSE '{}'::jsonb END
-$$;
+-- rcol_json is patched in place (never a whole redefinition), anchored on a marker and idempotent.
+DO $$
+DECLARE def text; marker text := '''version'', f.version)';
+BEGIN
+  def := pg_get_functiondef('public.rcol_json(public.register_fields)'::regprocedure);
+  IF position('''currency''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_json() has no version key to patch'; END IF;
+    EXECUTE replace(def, marker, marker || E'\n    || CASE WHEN f.field_type = ''number'' AND jsonb_typeof(f.options) = ''object'' AND f.options ->> ''format'' = ''currency'' AND f.options ->> ''currency'' IS NOT NULL\n            THEN jsonb_build_object(''currency'', f.options ->> ''currency'') ELSE ''{}''::jsonb END');
+  END IF;
+END $$;
 
 -- The 0955 wrapper keeps its body under a new name; the new door handles `currency` and hands everything else on.
 ALTER FUNCTION admin_reg_field_save(text, text, boolean, jsonb, text, integer, boolean) RENAME TO admin_reg_field_save_auto;

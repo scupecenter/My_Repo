@@ -6,18 +6,16 @@
 --   Additive: no new table, no permission or grant change. admin_reg_field_save (the 0956 door) is wrapped again: the 0956 body is renamed, not edited.
 --   A scan column keeps its type, like a computed or auto-number column.
 
-CREATE OR REPLACE FUNCTION rcol_eff_type(p_type text, p_options jsonb) RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
-  SELECT CASE
-    WHEN p_type = 'number' AND jsonb_typeof(p_options) = 'object' AND p_options ? 'formula' THEN 'computed'
-    WHEN p_type = 'list_code' THEN CASE WHEN coalesce((p_options ->> 'multiple')::boolean, false) THEN 'multi_list' ELSE 'list' END
-    WHEN p_type = 'external_team' THEN 'external_party'
-    WHEN p_type = 'file' THEN 'document'
-    WHEN p_type = 'text' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' IN ('long_text', 'email', 'phone', 'link', 'datetime', 'auto_number', 'scan') THEN p_options ->> 'format'
-    WHEN p_type = 'number' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' IN ('currency', 'percentage') THEN p_options ->> 'format'
-    WHEN p_type = 'multi_site' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' = 'single' THEN 'site'
-    ELSE p_type END
-$$;
+-- rcol_eff_type is patched in place (never a whole redefinition), anchored on a marker and idempotent.
+DO $$
+DECLARE def text; marker text := '''auto_number'')';
+BEGIN
+  def := pg_get_functiondef('public.rcol_eff_type(text,jsonb)'::regprocedure);
+  IF position('''scan''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_eff_type() has no text format list to patch'; END IF;
+    EXECUTE replace(def, marker, '''auto_number'', ''scan'')');
+  END IF;
+END $$;
 
 ALTER FUNCTION admin_reg_field_save(text, text, boolean, jsonb, text, integer, boolean) RENAME TO admin_reg_field_save_cur;
 CREATE OR REPLACE FUNCTION admin_reg_field_save(p_register text, p_code text, p_create boolean, p_patch jsonb, p_reason text, p_version integer DEFAULT NULL,
