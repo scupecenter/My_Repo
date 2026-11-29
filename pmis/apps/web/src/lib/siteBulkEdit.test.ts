@@ -5,7 +5,7 @@ import { anyMissingParent, columnKind, columnOptions, editableOrds, optionsOf, p
 
 const city: SiteMasterCellTarget = {
   task_id: 't', version: 1, editable: true, values: 'city', input_type: 'list', parent_ord: 40,
-  options: [{ value: 'TIP', label_en: 'Tripoli', label_ar: null, parent: 'WEST' }, { value: 'MSR', label_en: 'Misrata', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'Benghazi', label_ar: null, parent: 'EAST' }],
+  options: [{ value: 'TIP', label_en: 'City One', label_ar: null, parent: 'WEST' }, { value: 'MSR', label_en: 'City Two', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'City Three', label_ar: null, parent: 'EAST' }],
 };
 const row = (code: string, values: Record<string, string | null>, cells: Record<string, SiteMasterCellTarget>): BulkRow => ({ site_id: `id-${code}`, site_code: code, values, cells });
 

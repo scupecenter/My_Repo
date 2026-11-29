@@ -220,7 +220,7 @@ function uploadDto(u: MockUpload): ImportBatch {
 /** 0.15.88: the companies a record can name as its Contractor (GET /registers/contractor-companies). */
 export const MOCK_COMPANIES = [
   { id: '5b0c1d4e-0000-4000-8000-000000000001', name: 'Al-Nahda Contracting', type: 'cw_contractor', scopes: ['Tower RT', 'Tower GF', 'Fiber'] },
-  { id: '5b0c1d4e-0000-4000-8000-000000000002', name: 'Libya Telecom Vendor', type: 'te_vendor', scopes: null as string[] | null },
+  { id: '5b0c1d4e-0000-4000-8000-000000000002', name: 'Telecom Vendor', type: 'te_vendor', scopes: null as string[] | null },
 ];
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
