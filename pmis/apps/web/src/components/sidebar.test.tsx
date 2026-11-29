@@ -18,6 +18,19 @@ const app = (route = '/my-work', locale: 'en' | 'ar' = 'en') =>
 describe('Sidebar tree (N1-N12)', () => {
   beforeEach(async () => { await signIn('pm'); });
 
+  it('collapse all and expand all close and open every heading at once, and remember it (N-113)', async () => {
+    const u = userEvent.setup();
+    app();
+    await screen.findByTestId('nav-warehouse');
+    await u.click(screen.getByTestId('nav-collapse-all'));
+    expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-expanded', 'false');
+    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toContain('registers');
+    await u.click(screen.getByTestId('nav-expand-all'));
+    expect(await screen.findByTestId('nav-warehouse')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual([]);
+  });
+
   it('collapses a group and remembers it after a reload', async () => {
     const u = userEvent.setup();
     app();
