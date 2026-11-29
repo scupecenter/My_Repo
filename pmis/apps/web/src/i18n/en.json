@@ -2287,6 +2287,14 @@
     "grid": "Grid"
   },
   "registers": {
+    "bulk_set": "Set a field",
+    "bulk_export": "Export selected",
+    "bulk_set_title": "Set a field on {{count}} records",
+    "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
+    "bulk_set_field": "Field",
+    "bulk_set_pick": "Choose a field",
+    "bulk_set_apply": "Apply to {{count}}",
+    "bulk_exported": "Exported {{count}} rows",
     "risk_level_low": "Low",
     "risk_level_medium": "Medium",
     "risk_level_high": "High",
@@ -3397,6 +3405,13 @@
     "empty": "No open tasks in your scope.",
     "reassign_hint": "Reassign opens the lead decision for the person: the SLA and the stage progress do not change.",
     "no_reassign_hint": "Reassigning needs the reassign right for the region."
+  },
+  "photoField": {
+    "title": "Photos",
+    "none": "No photos yet.",
+    "site": "Site",
+    "add": "Add photo",
+    "added": "Photo added to {{site}}."
   },
   "weekly": {
     "title": "Weekly status",
@@ -4738,6 +4753,12 @@
     "tab": "Stage times"
   },
   "delayp": {
+    "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
+    "suggest_sla": "The SLA is red. Suggested delay period: {{from}} to {{to}}.",
+    "suggest_planned_date_and_sla": "The planned date has passed and the SLA is red. Suggested delay period: {{from}} to {{to}}.",
+    "suggest_party": "Party guessed from the task group: {{party}}.",
+    "suggest_only": "This is only a suggestion. Nothing is saved until you fill in the reason and add the period.",
+    "suggest_use": "Fill the form with the suggestion",
     "tab": "Delay",
     "title": "Delay attribution periods",
     "hint": "A proposed period has no effect. Once approved, the working days after the due date that fall in it go to its party. Days under a suspension are left out.",
@@ -9195,6 +9216,7 @@
       "unknown_site": "A site was not found."
     }
   },
+  "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet."},
   "linkOrphans": {
     "badge_clean": "No orphans",
     "badge_orphans": "{{n}} orphan(s)",
