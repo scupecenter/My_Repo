@@ -42254,7 +42254,7 @@ export interface operations {
         parameters: {
             query?: {
                 site_id?: string;
-                /** @description The draft data as a JSON object */
+                /** @description The draft data as a JSON object, up to 4000 characters. */
                 data?: string;
             };
             header?: never;
