@@ -26,3 +26,10 @@ describe('DS-4 stage 2 primitives', () => {
     expect(screen.getByText('3').className).toContain('rounded-full');
   });
 });
+
+describe('Switch in a table cell', () => {
+  it('takes its name from aria-label when there is no visible label', () => {
+    render(<Switch aria-label="Active" data-testid="cell" checked readOnly />);
+    expect(screen.getByLabelText('Active')).toHaveAttribute('role', 'switch');
+  });
+});

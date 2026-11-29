@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
  *  keyboard and test hooks stay exactly those of the checkbox it replaces; only the look changes. An optional description line sits under the label,
  *  and `saved` shows a small "Saved" confirmation after the caller's save went through. Checkboxes stay for selecting rows and for approvals. */
 export interface SwitchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'children'> {
-  label: ReactNode;
+  /** Omit only in a table cell whose column header names the option; then pass `aria-label`. */
+  label?: ReactNode;
   description?: ReactNode;
   saved?: boolean;
 }
@@ -18,11 +19,13 @@ export function Switch({ label, description, saved = false, className = '', id, 
     <label className={['flex items-start gap-3 text-sm', rest.disabled ? 'opacity-60' : 'cursor-pointer', className].filter(Boolean).join(' ')}>
       <input {...rest} id={id} type="checkbox" role="switch" aria-describedby={descId} className="peer sr-only" />
       <span aria-hidden="true" className="relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-hover transition-colors peer-checked:border-transparent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent after:absolute after:start-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-card after:shadow after:transition-all peer-checked:after:start-[1.125rem] rtl:peer-checked:after:start-[1.125rem]" />
-      <span className="min-w-0">
-        <span className="font-semibold">{label}</span>
-        {saved && <span role="status" className="ms-2 text-xs font-normal text-doneInk">{t('ui.saved')}</span>}
-        {description && <span id={descId} className="block text-xs text-muted">{description}</span>}
-      </span>
+      {(label !== undefined || saved || description) && (
+        <span className="min-w-0">
+          {label !== undefined && <span className="font-semibold">{label}</span>}
+          {saved && <span role="status" className="ms-2 text-xs font-normal text-doneInk">{t('ui.saved')}</span>}
+          {description && <span id={descId} className="block text-xs text-muted">{description}</span>}
+        </span>
+      )}
     </label>
   );
 }
