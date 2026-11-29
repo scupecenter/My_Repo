@@ -112,6 +112,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - **`date_approaching` alert kind (0700):** a third kind of alert rule (register, date field, days before); the daily run notifies once per record and date. Spec: `docs/plans/specs/l5-date-approaching.md`.
 - **Locks for Warehouse items and movements (0565):** `entity_locks` and `entity_column_locks` lock an item, a movement or a column with a reason; same administer right, audit and step-up as register locks; System Admins are exempt. Deleting an item now hides it (`is_active` false, audited), nothing is deleted. Plan: `docs/plans/hardening-warehouse-locks.md`.
 - **Notice for modules with registers and no permission grants (0702):** the daily job notifies System Admins once per module; read and notify only, no grant is created. Spec: `docs/plans/specs/l8-no-grants-notice.md`.
+- **Company contacts and documents (0745):** a company is a row of `external_parties`. Contacts (one primary) and documents or certificates with expiry hang on it; types and the company types each is required for (empty until set) are in Settings > Contractors. Expired, expiring and missing documents show as a chip and a once-per-stage daily alert to the contractor alert roles. Nothing is blocked and nothing is deleted. Reference: `docs/reference/relations-map.md`.
 - **Security log:** separate from the Audit Log and the System Log, readable by System Admins or the `view_security_log` grant, and every read is audited. An identifier typed at sign-in that matches nobody is never stored as typed: only a masked keyed hash is kept.
 - **Log integrity:** the Audit Log and the security log are append-only hash chains; an admin check verifies each chain and lists any break.
 - **Online now:** admins see active sessions (status, last activity, current screen) and can end a user's sessions with a reason and step-up MFA. Background polling never extends the idle timeout.
@@ -136,6 +137,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
 - **Duplicate record on registers (web only):** opens the new-record form filled from an existing record (row menu, bulk bar, drawer). Nothing is saved until the person saves; server-owned fields, files and child rows are not copied.
 - Each agent writes only in its own folders (`ORCHESTRATION.md`).
+- **Company onboarding and templates (0746):** the checklist items and the company types they apply to (empty until set) are in Settings > Contractors; each company has one status per item (not started, in progress, approved with approver and date). The Onboarding tab of the Companies page (`/companies?tab=onboarding`) changes one item for many companies at once. Three company templates (contacts, documents, checklist) use the shared template mechanism: blank, filled for all or for the picked companies, uploaded on the Companies page.
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
