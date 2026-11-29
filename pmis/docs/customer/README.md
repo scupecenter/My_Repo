@@ -33,3 +33,4 @@
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [system-health.md](system-health.md) | See the health of the system at a glance |
