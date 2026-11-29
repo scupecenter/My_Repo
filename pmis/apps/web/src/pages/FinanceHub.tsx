@@ -57,7 +57,7 @@ function BudgetCard() {
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
                 <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
                 <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum" title={t('fhub.budget_actual_split', { invoiced: fmtAmount(l.invoiced, i18n.language), advances: fmtAmount(l.advances, i18n.language) })} data-testid={`fh-budget-actual-${l.scope}-${l.ref}`}>{fmtAmount(l.actual, i18n.language)}</td>
                 <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>

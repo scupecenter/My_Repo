@@ -168,6 +168,7 @@
   "fhub": {
     "ev_progress": "Progress",
     "ev_ev": "Earned",
+    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
     "ev_cpi": "CPI",
     "ev_eac": "EAC",
     "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",

@@ -18399,6 +18399,10 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
+            invoiced: number;
+            /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
+            advances: number;
             /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
             progress_pct: number | null;
             /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
@@ -18430,6 +18434,8 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
+            advances_included: boolean;
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
