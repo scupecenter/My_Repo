@@ -121,6 +121,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Real staff registry and real Master data | Owner | Pilot (Tripoli) |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
 
+- **Company contacts and documents (0745):** a company is a row of `external_parties`. Contacts (one primary) and documents or certificates with expiry hang on it; types and the company types each is required for (empty until set) are in Settings > Contractors. Expired, expiring and missing documents show as a chip and a once-per-stage daily alert to the contractor alert roles. Nothing is blocked and nothing is deleted. Reference: `docs/reference/relations-map.md`.
 ## 6. Working agreement
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
 - Each agent writes only in its own folders (`ORCHESTRATION.md`).

@@ -254,6 +254,8 @@ import { MasterImportController, TemplateMappingController } from './master-impo
 import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
 import { ContractorsService } from './contractors/contractors.service';
+import { CompanyRecordsController } from './contractors/company-records.controller';
+import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
@@ -306,6 +308,7 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
+      CompanyRecordsController,
       PresenceController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
@@ -352,6 +355,7 @@ DashboardService, DashboardActivityService, DashboardSparklinesService, Dashboar
       { provide: MailPort, useClass: OutboxMail },
       MasterImportService, MappingService,
       ContractorsService,
+      CompanyRecordsService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
