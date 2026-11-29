@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -127,9 +128,7 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <Select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => setF({ ...f, item_id: e.target.value })}>
-              <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </Select></label>
+            <ChooserSelect testid="wh-rma-item" label={t('wh.code')} value={f.item_id} onChange={(v) => setF({ ...f, item_id: v })} placeholder="—" noneLabel="—" options={items.map((s) => ({ id: s.item_id, label: `${s.item_code} (${s.quarantine})` }))} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}

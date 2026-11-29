@@ -32,9 +32,8 @@ describe('Warehouse logistics depth', () => {
     await screen.findByTestId('wh-rma-empty');
     await u.click(screen.getByTestId('wh-rma-new'));
     const dlg = await screen.findByTestId('wh-rma-dialog');
-    const sel = within(dlg).getByTestId('wh-rma-item');
-    await waitFor(() => expect(within(sel).getByRole('option', { name: /ANT-900/ })).toBeInTheDocument());
-    await u.selectOptions(sel, within(sel).getByRole('option', { name: /ANT-900/ }));
+    await u.click(within(dlg).getByTestId('wh-rma-item'));
+    await u.click(await within(await screen.findByTestId('wh-rma-item-panel')).findByRole('option', { name: /ANT-900/ }));
     await u.type(within(dlg).getByTestId('wh-rma-qty'), '1');
     await u.type(within(dlg).getByTestId('wh-rma-supplier'), 'Vendor A');
     await fill(u, dlg, 'Faulty on arrival');
