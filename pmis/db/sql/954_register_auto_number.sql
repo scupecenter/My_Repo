@@ -8,27 +8,23 @@
 --   Additive: no new table, no counter row, no permission or grant change. admin_reg_field_save is wrapped (the 0095 body is renamed, not edited) the way 0095 wrapped tpl_columns.
 --   An auto-number column keeps its type (like a computed one) and is never required.
 
-CREATE OR REPLACE FUNCTION rcol_eff_type(p_type text, p_options jsonb) RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
-  SELECT CASE
-    WHEN p_type = 'number' AND jsonb_typeof(p_options) = 'object' AND p_options ? 'formula' THEN 'computed'
-    WHEN p_type = 'list_code' THEN CASE WHEN coalesce((p_options ->> 'multiple')::boolean, false) THEN 'multi_list' ELSE 'list' END
-    WHEN p_type = 'external_team' THEN 'external_party'
-    WHEN p_type = 'file' THEN 'document'
-    WHEN p_type = 'text' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' IN ('long_text', 'email', 'phone', 'link', 'datetime', 'auto_number') THEN p_options ->> 'format'
-    WHEN p_type = 'number' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' IN ('currency', 'percentage') THEN p_options ->> 'format'
-    WHEN p_type = 'multi_site' AND jsonb_typeof(p_options) = 'object' AND p_options ->> 'format' = 'single' THEN 'site'
-    ELSE p_type END
-$$;
-
-CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('code', f.code, 'label_en', f.label_en, 'label_ar', f.label_ar, 'type', public.rcol_eff_type(f.field_type, f.options), 'required', f.required,
-    'list_catalogue', f.list_catalogue, 'section', f.section, 'sort_order', f.sort_order, 'in_list', f.in_list, 'in_filter', f.in_filter, 'in_template', f.in_template,
-    'in_export', f.in_export, 'is_active', f.is_active, 'is_system', f.is_system, 'default_value', f.default_value, 'version', f.version)
-    || CASE WHEN f.field_type = 'text' AND jsonb_typeof(f.options) = 'object' AND f.options ->> 'format' = 'auto_number'
-            THEN jsonb_build_object('auto_number', f.options - 'format') ELSE '{}'::jsonb END
-$$;
+-- rcol_eff_type and rcol_json are patched in place (never a whole redefinition), anchored on a marker and idempotent.
+DO $$
+DECLARE def text; marker text;
+BEGIN
+  def := pg_get_functiondef('public.rcol_eff_type(text,jsonb)'::regprocedure);
+  IF position('auto_number' IN def) = 0 THEN
+    marker := '''datetime'')';
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_eff_type() has no text format list to patch'; END IF;
+    EXECUTE replace(def, marker, '''datetime'', ''auto_number'')');
+  END IF;
+  def := pg_get_functiondef('public.rcol_json(public.register_fields)'::regprocedure);
+  IF position('auto_number' IN def) = 0 THEN
+    marker := '''version'', f.version)';
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_json() has no version key to patch'; END IF;
+    EXECUTE replace(def, marker, marker || E'\n    || CASE WHEN f.field_type = ''text'' AND jsonb_typeof(f.options) = ''object'' AND f.options ->> ''format'' = ''auto_number''\n            THEN jsonb_build_object(''auto_number'', f.options - ''format'') ELSE ''{}''::jsonb END');
+  END IF;
+END $$;
 
 -- The next value of an auto-number column of a register, for the year of today.
 CREATE OR REPLACE FUNCTION reg_autonum_next(p_register text, p_code text, p_opts jsonb) RETURNS text
