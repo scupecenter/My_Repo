@@ -13,7 +13,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   new_badge: { enabled: true, days: 14 },
   data_hub: {
     widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true,
-    default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' },
+    default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45,
   },
   finance_hub: { widgets: { advances: true, invoices: true, quick_links: true, templates: true }, settle_warn_days: 30, aging_days: [30, 60] },
   inbox: { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] },
@@ -21,10 +21,21 @@ export const UI_FEATURES_SEED: UiFeatures = {
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
+  my_day: { enabled: true, change_days: 3 },
+  // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
+  polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
+  records: { recent_max: 6 },
+  charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>
   useQuery({ queryKey: ['ui-features'], enabled, staleTime: 300_000, retry: false, queryFn: () => api.get<UiFeaturesSetting>('/settings/ui-features') });
+
+/** 0.15.849 (B-025): the polling intervals in ms (the setting ui.features, section polling; the seed until the setting loads). */
+export function usePollMs(): { menu: number; presence: number; dataHub: number } {
+  const p = useUiFeatures().polling;
+  return { menu: (p?.menu_seconds ?? 60) * 1000, presence: (p?.presence_seconds ?? 30) * 1000, dataHub: (p?.data_hub_seconds ?? 60) * 1000 };
+}
 
 /** Every section, each one complete; the seed fills what the server did not send. */
 export function useUiFeatures(): UiFeatures {
