@@ -8859,7 +8859,12 @@ export interface paths {
         trace?: never;
     };
     "/settings/rollups": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
          * The stored roll-up definitions, the declared links that can feed one and the counts
          * @description 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise).
@@ -8874,11 +8879,16 @@ export interface paths {
         trace?: never;
     };
     "/settings/rollups/{code}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         /**
          * Create or change a stored roll-up (reason, If-Match on a change, audited)
-         * @description 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` edit for all regions. The host register follows from the declared link.
+         * @description 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` edit for all regions. The host register follows from the declared link (`source_register` + `link_field`). The stored values of the roll-up are recomputed after a save. Field errors (422 `validation_failed`): `invalid`, `unknown_field`, `unknown_link`. 412 when the version is stale.
          */
         put: operations["putRollup"];
         post?: never;
@@ -21453,10 +21463,25 @@ export interface components {
             /** @description Base fields plus active custom fields visible to the caller. */
             fields: components["schemas"]["RegisterField"][];
             record_count?: number;
+            /** @description 0.15.1198 (LH-7). The stored roll-ups of this register the caller may read, usable as a list column (`rollup:<code>`) to sort, filter and export. A roll-up the caller may not read (no view right of its source register for all regions) is left out. */
+            rollups?: components["schemas"]["RegisterRollupColumn"][];
             /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope HLC is entered by the HLC Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
             entry_scopes?: string[];
             /** @description 0.12.2 (Q222). Permits & HSE only: the permit types the caller may enter (by their Matrix L1 rows and regions), in the order of the type list; a type the caller may not enter is left out. The server decides again on every write. */
             entry_permit_types?: components["schemas"]["PermitEntryType"][];
+        };
+        RegisterRollupColumn: {
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @enum {string} */
+            agg: "count" | "sum" | "min" | "max" | "latest" | "percent_done";
+            /**
+             * @description number for count, sum and percent_done; text for min, max and latest.
+             * @enum {string}
+             */
+            type: "number" | "text";
+            source_register: string;
         };
         PermitEntryType: {
             /** @description The permit type (the values of the `permit_type` list). */
@@ -43112,13 +43137,22 @@ export interface operations {
         };
     };
     listRollups: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
             /** @description The definitions. */
             200: {
-                headers: { [name: string]: unknown; };
-                content: { "application/json": components["schemas"]["RollupList"]; };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupList"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -43131,15 +43165,26 @@ export interface operations {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
             };
-            path: { code: string; };
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
-        requestBody: { content: { "application/json": components["schemas"]["RollupBody"]; }; };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollupBody"];
+            };
+        };
         responses: {
             /** @description Saved. */
             200: {
-                headers: { ETag: components["headers"]["ETag"]; [name: string]: unknown; };
-                content: { "application/json": components["schemas"]["RollupDef"]; };
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupDef"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -45537,6 +45582,8 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description 0.15.1198 (LH-7). `rollup:<code>` or `-rollup:<code>`: order by a stored roll-up of this register the caller may read (422 `invalid` otherwise). Records with no value come last. The page then follows an offset cursor. Without `sort` the order is newest first. */
+                sort?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

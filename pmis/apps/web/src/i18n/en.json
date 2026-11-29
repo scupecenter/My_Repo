@@ -2452,6 +2452,8 @@
     "bulk_set_field": "Field",
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
+    "rollup_sort": "Sort by roll-up",
+    "rollup_sort_none": "No roll-up sort",
     "bulk_exported": "Exported {{count}} rows",
     "history_title": "Change history",
     "history_empty": "No saved changes on this screen yet.",

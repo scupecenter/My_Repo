@@ -12,3 +12,11 @@ Design (migration 1192, additive, no change to any permission, policy or grant o
 
 Rollout: applies to every register that has a declared link (any register can host a roll-up; a roll-up is configured, none is seeded). Does not apply to: links that are not register link fields (other link sources get roll-ups when they have a declared field), and sensitive values, which stay view-only (see LH-14).
 Follow-ups named: show a roll-up as a list column, sort and filter on it, and export it (the values are stored for this); a roll-up over several links at once.
+
+## List column, sort, filter, export (migration 1198)
+- Column `r:<code>` in the register list (hidden by default). Value from `derived[code].value`; empty when there is none or it is withheld.
+- Sort `sort=rollup:<code>` / `-rollup:<code>`: the queue is drained first, hosts with no value come last, the cursor is an offset.
+- Filter field `rollup:<code>`: number (count, sum, percent_done) or text (min, max, latest). Offered only when the roll-up is not withheld for the caller.
+- Export: view export column `rollup:<code>` and the selected-rows CSV. A withheld value is written empty.
+- Rule unchanged: no view right of the source register for all regions, no value, no field, no column.
+
