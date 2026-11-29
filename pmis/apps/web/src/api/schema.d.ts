@@ -20063,6 +20063,12 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.844. Board options. `collapse_columns` (default true): a column can be folded; `column_totals` (default false): the total of the first listed number field in each column header; `quick_add` (default false): a + in each column header opens a new record with that status. */
+        UiBoard: {
+            collapse_columns: boolean;
+            column_totals: boolean;
+            quick_add: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20074,12 +20080,6 @@ export interface components {
             navigation: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
-        /** @description 0.15.844. Board options. `collapse_columns` (default true): a column can be folded; `column_totals` (default false): the total of the first listed number field in each column header; `quick_add` (default false): a + in each column header opens a new record with that status. */
-        UiBoard: {
-            collapse_columns: boolean;
-            column_totals: boolean;
-            quick_add: boolean;
-        };
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
             new_badge: components["schemas"]["UiNewBadge"];
