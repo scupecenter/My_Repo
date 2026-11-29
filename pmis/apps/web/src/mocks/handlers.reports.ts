@@ -27,6 +27,10 @@ const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en:
 // 0.15.613: the switch "send to company contacts" is OFF until a System Admin turns it ON
 const SW = { enabled: false, version: 1, updated_at: null as string | null };
 const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true });
+// 1022: public report links, OFF until a System Admin turns them ON
+const PS = { enabled: false, days: 3, version: 1, updated_at: null as string | null };
+const psBody = () => ({ enabled: PS.enabled, days: PS.days, updated_at: PS.updated_at, updated_by: null, version: PS.version, can_edit: true });
+const SHARES: { id: string; report_key: string; as_of: string; row_count: number; created_by: string; created_by_name: string; created_at: string; expires_at: string; revoked_at: string | null; open_count: number; last_opened_at: string | null; state: 'live' | 'expired' | 'revoked' }[] = [];
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
 export const reportsHandlers = [
@@ -101,6 +105,33 @@ export const reportsHandlers = [
       columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }], rows: [{ site_code: 'T-101' }], truncated: false,
       groups: [{ key: 'entry', label: 'entry', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [{ label: 'entry', value: 1 }] },
     } satisfies ReportRun);
+  }),
+  http.get(`${B}/settings/reports/public-share`, () => { const g = guard(); if (g) return g; return HttpResponse.json(psBody(), { headers: { ETag: `"${PS.version}"` } }); }),
+  http.put(`${B}/settings/reports/public-share`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('If-Match') !== `"${PS.version}"`) return problem(412, 'precondition_failed', 'Stale');
+    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; days?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || !b.reason || b.reason.trim().length < 3 || !b.days || b.days < 1 || b.days > 14) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    Object.assign(PS, { enabled: b.enabled, days: b.days, version: PS.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(psBody(), { headers: { ETag: `"${PS.version}"` } });
+  }),
+  http.get(`${B}/reports/shares`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SHARES }); }),
+  http.delete(`${B}/reports/shares/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const x = SHARES.find((r) => r.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    x.state = 'revoked'; x.revoked_at = new Date().toISOString();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/reports/:key/share`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!PS.enabled) return problem(403, 'action_forbidden', 'Public report links are switched OFF in Settings > Data > Reports.');
+    const def = ITEMS.find((i) => i.key === params.key);
+    if (!def) return problem(404, 'not_found', 'Not found');
+    const now = new Date(), exp = new Date(now.getTime() + PS.days * 86_400_000).toISOString();
+    const id = `00000000-0000-4000-8000-${String(SHARES.length + 101).padStart(12, '0')}`;
+    SHARES.unshift({ id, report_key: def.key, as_of: now.toISOString(), row_count: 4, created_by: '00000000-0000-4000-8000-0000000000aa', created_by_name: 'Demo', created_at: now.toISOString(), expires_at: exp, revoked_at: null, open_count: 0, last_opened_at: null, state: 'live' });
+    return HttpResponse.json({ id, expires_at: exp, as_of: now.toISOString(), path: `/public/reports/${'a'.repeat(43)}` }, { status: 201 });
   }),
   http.get(`${B}/settings/reports/company-contacts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(swBody(), { headers: { ETag: `"${SW.version}"` } }); }),
   http.put(`${B}/settings/reports/company-contacts`, async ({ request }) => {
