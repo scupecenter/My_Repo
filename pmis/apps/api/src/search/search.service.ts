@@ -9,7 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { matchRanges } from './search-text';
 
 export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
@@ -59,7 +59,7 @@ export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
   async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
-    const perMinute = limit('rate.search_per_minute'); // 0913 (S-3)
+    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
@@ -107,7 +107,7 @@ export class SearchService {
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
-    const perMinute = limit('rate.search_per_minute'); // 0913 (S-3)
+    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
