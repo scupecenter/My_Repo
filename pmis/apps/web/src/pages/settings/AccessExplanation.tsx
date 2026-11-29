@@ -6,6 +6,9 @@ import { useMe } from '@/api/hooks';
 import { useAccessExplanation } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 
+/** One source row of the answer (the contract types the rows loosely: the database lists them by `source`). */
+interface ExplanationSource { source: string; role?: string; role_name?: string; regions?: string[] | '*'; grantor?: { display_name?: string } | null }
+
 /**
  * Settings > Security > Access explanation (N-092, read-only part; migration 0899, contract 0.15.899). Ask why a user holds a
  * (module, action) grant: the database lists every source (System Admin membership, assignments with role, profiles and
@@ -25,7 +28,7 @@ export function AccessExplanationSettings() {
   const q = useAccessExplanation(asked?.uid ?? null, asked?.mod ?? '', asked?.act ?? '');
   if (!me.data || !catalogue.data || (isAdmin && !users.data)) return <QueryFallback queries={[me, catalogue]} testid="accexplain-loading" />;
   const picked = asked ? q.data : null;
-  const ask = () => setAsked({ uid: isAdmin ? uid ?? '' : me.data.id, mod, act });
+  const ask = () => setAsked({ uid: isAdmin ? uid ?? '' : me.data.user.id, mod, act });
   return (
     <section className="card space-y-4 p-4" data-testid="page-access-explanation">
       <div>
@@ -60,7 +63,7 @@ export function AccessExplanationSettings() {
           {picked.sources.length === 0
             ? <p className="text-sm text-mute" data-testid="accex-none">{t('accex.no_sources')}</p>
             : <ul className="space-y-2">
-                {picked.sources.map((s, i) => (
+                {(picked.sources as unknown as ExplanationSource[]).map((s, i) => (
                   <li key={i} className="rounded-lg border border-line p-3 text-sm" data-testid={`accex-source-${i}`}>
                     {s.source === 'system_admin' && <span className="font-semibold">{t('accex.src_admin')}</span>}
                     {s.source === 'assignment' && <span><span className="font-semibold">{t('accex.src_assignment', { role: s.role_name ?? s.role })}</span>{' '}{t('accex.src_regions', { regions: s.regions === '*' ? t('accex.all_regions') : (s.regions ?? []).join(', ') })}</span>}
