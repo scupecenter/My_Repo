@@ -23,9 +23,9 @@ describe('Maintenance window', () => {
   });
 
   it('a System Admin sets the window and asks for the announcement; the save carries the announce flag', async () => {
-    let put: { announce?: boolean } | null = null;
+    const puts: { announce?: boolean }[] = [];
     server.use(http.put(`${API_BASE}/settings/maintenance-window`, async ({ request }) => {
-      put = (await request.json()) as { announce?: boolean };
+      puts.push((await request.json()) as { announce?: boolean });
       const j = { starts_at: '2027-01-10T08:00:00.000Z', ends_at: '2027-01-10T12:00:00.000Z', text_en: 'Database upgrade', text_ar: 'ترقية قاعدة البيانات', show: true,
         updated_at: new Date().toISOString(), updated_by: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, version: 2, can_edit: true };
       return HttpResponse.json(j, { headers: { ETag: 'W/"v-2"' } });
@@ -48,7 +48,7 @@ describe('Maintenance window', () => {
     await u.type(screen.getByTestId('maint-dialog-reason'), 'Planned upgrade');
     await u.click(screen.getByTestId('maint-dialog-submit'));
     await screen.findByTestId('toast');
-    expect(put?.announce).toBe(true);
+    expect(puts[0]?.announce).toBe(true);
   });
 
   it('is listed under the Data tab for a System Admin', async () => {
