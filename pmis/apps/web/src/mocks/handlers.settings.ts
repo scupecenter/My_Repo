@@ -22,7 +22,7 @@ const B = API_BASE;
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
-const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true }, version: 0 } as TableDisplaySetting);
+const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
@@ -44,6 +44,19 @@ const ALERT_RULES: AlertRuleRow[] = [
   },
 ];
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
+let scoreAdj: { points: number; reason: string } | null = null;
+const scoreOf = () => {
+  const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
+  const used = Object.entries(values).filter(([, x]) => x !== null);
+  const sum = used.reduce((a, [k]) => a + (scoreCfg.weights[k] ?? 0), 0);
+  const base = Math.round(used.reduce((a, [k, x]) => a + (x as number) * (scoreCfg.weights[k] ?? 0), 0) / sum);
+  return {
+    party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', total: Math.max(0, Math.min(100, base + (scoreAdj?.points ?? 0))), base, manual: !!scoreAdj, adjustment: scoreAdj,
+    factors: Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 })),
+    flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
+  };
+};
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
     snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
@@ -109,6 +122,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
+let reminderDays = 14;
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -842,6 +856,18 @@ export const settingsHandlers = [
     return changed(h);
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
+  // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['reminder_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    reminderDays = b.reminder_days as number;
+    return HttpResponse.json({ reminder_days: reminderDays });
+  }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1707,13 +1733,14 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
+    if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
@@ -1755,8 +1782,12 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: o[k] === undefined ? 'required' : 'invalid' });
       } else if (name === 'data_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.badge !== 'boolean') errs.push({ path: `${path}/badge`, code: 'invalid' });
+        if (o.change_days !== undefined) {
+          if (typeof o.change_days !== 'number' || !Number.isInteger(o.change_days)) errs.push({ path: `${path}/change_days`, code: 'invalid' });
+          else if ((o.change_days as number) < 7 || (o.change_days as number) > 365) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
+        }
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
@@ -1804,6 +1835,27 @@ export const settingsHandlers = [
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
         if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+      } else if (name === 'polling') {
+        for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
+          const n = o[k];
+          if (n === undefined) continue;
+          if (typeof n !== 'number' || !Number.isInteger(n)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if (n < 5 || n > 600) errs.push({ path: `${path}/${k}`, code: 'out_of_range' });
+        }
+      } else if (name === 'records') {
+        for (const k of Object.keys(o)) if (k !== 'recent_max') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.recent_max !== undefined) {
+          if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
+          else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
+        }
+      } else if (name === 'charts') {
+        for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const tn = o.tones;
+        if (tn !== undefined) {
+          if (!Array.isArray(tn) || tn.some((x) => typeof x !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(x))) errs.push({ path: `${path}/tones`, code: 'invalid' });
+          else if (tn.length < 4 || tn.length > 12) errs.push({ path: `${path}/tones`, code: 'out_of_range' });
+        }
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -1886,6 +1938,29 @@ export const settingsHandlers = [
     perf = { thresholds: b.thresholds, version: perf.version + 1 };
     return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
   }),
+  // ------------------------------------------------------------------ company score (K5, migration 0878)
+  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
+  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: scoreCfg.adjust_bound }); }),
+  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version)); }),
+  http.put(`${B}/settings/company-score`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, scoreCfg.version); if (p) return p;
+    const b = await body<{ reason?: string; weights: Record<string, number>; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (Object.values(b.weights).reduce((a, x) => a + x, 0) !== 100) return fields({ path: '/weights', code: 'sum_not_100' });
+    scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
+    return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
+  }),
+  http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ points: number; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (Math.abs(b.points) > scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
+    scoreAdj = b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() };
+    return HttpResponse.json({ ok: true });
+  }),
+
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
 
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
