@@ -158,10 +158,7 @@ export function AlertRules() {
               </Select></label>
             {v.audience === 'module' && (
               <label className="text-sm font-semibold">{t('alertRules.module')}
-                <Select className="input mt-1 font-normal" data-testid="ar-module" value={v.module} onChange={(e) => setF({ ...v, module: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
-                </Select></label>
+                <ChooserSelect testid="ar-module" label={t('alertRules.module')} value={v.module} onChange={(x) => setF({ ...v, module: x })} placeholder={t('alertRules.module')} noneLabel={t('registers.choose')} options={catalogue.modules.map((m) => ({ id: m.key, label: m.name_en }))} /></label>
             )}
           </div>
           {v.kind === 'record_idle' && (
