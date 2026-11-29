@@ -95,6 +95,11 @@
 /* F6/F13 (owner decisions 2026-11-15): the dashboard sheet prints on A4 landscape */
 @page { size: A4 landscape; margin: 10mm; }
 @media print {
+  /* N-088: one Dashboard card printed alone (the card carries data-print-card while the Print dialog is open) */
+  html[data-printing-card] body * { visibility: hidden !important; }
+  html[data-printing-card] [data-print-card], html[data-printing-card] [data-print-card] * { visibility: visible !important; }
+  html[data-printing-card] [data-print-card] { position: absolute; inset-inline-start: 0; top: 0; width: 100%; box-shadow: none; }
+  [data-print-note] { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid #999; font-size: 10pt; white-space: pre-wrap; }
   body { background: #fff !important; }
   [data-testid="page-dashboard"] { font-size: 10pt; }
   /* item 13 (0.15.733): the site page prints as its one-page site sheet — the sheet shows, everything else hides */
@@ -156,6 +161,27 @@
 @keyframes auth-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes postlogin-fill{from{inset-inline-start:-40%}to{inset-inline-start:110%}}
 
+/* Report Center, item 1: the shared A4 report layout (components/PrintSheet.tsx). Named pages let one sheet be portrait and another landscape. */
+.print-only{display:none}
+@page rpt-portrait { size: A4 portrait; margin: 12mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; } }
+@page rpt-landscape { size: A4 landscape; margin: 10mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; } }
+@media print {
+  [data-testid='sidebar'], header.sticky, [data-testid='hybrid-banner'] { display: none !important; }
+  main { padding: 0 !important; }
+  .print-sheet[data-orientation='portrait'] { page: rpt-portrait; }
+  .print-sheet[data-orientation='landscape'] { page: rpt-landscape; }
+  .print-only { display: block; }
+  .print-head { border-bottom: 1.5pt solid #000; margin-bottom: 6mm; padding-bottom: 3mm; }
+  .print-brand { font-size: 9pt; color: #444; }
+  .print-title { font-size: 16pt; font-weight: 700; }
+  .print-filters, .print-meta { font-size: 9pt; color: #333; }
+  .print-foot { margin-top: 6mm; border-top: .5pt solid #888; padding-top: 2mm; font-size: 8pt; color: #555; }
+  .print-sheet table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .print-sheet thead { display: table-header-group; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet th, .print-sheet td { border: .5pt solid #999; padding: 1mm 2mm; }
+  .print-sheet .btn, .print-sheet button { display: none !important; }
+}
 /* QR sheet of a site: when its dialog is open, printing shows only the sheet */
 @media print {
   body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
@@ -163,3 +189,23 @@
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
+/* 0828: the background images of the sign-in page */
+.auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease,transform .9s ease}
+.auth-bg-img[data-active='1']{opacity:1}
+.auth-bg-slide{transform:translateX(6%)}
+.auth-bg-slide[data-active='1']{transform:none}
+.auth-bg-zoom{transform:scale(1.08)}
+.auth-bg-zoom[data-active='1']{transform:none}
+@media (prefers-reduced-motion:reduce){.auth-bg-img{transition:none;transform:none}}
+/* 0828: the preview of the sign-in shell in Settings draws it in a box, so the width rules follow the box (desktop or mobile) and not the browser window */
+.login-preview .auth-shell{min-height:520px}
+.login-preview[data-device='mobile'] [data-testid='auth-panel']{display:none}
+.login-preview[data-device='desktop'] [data-testid='auth-panel']{display:flex}
+.login-preview[data-device='desktop'] .auth-shell[data-layout='split']{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.login-preview[data-device='desktop'] .auth-shell[data-layout='split'][data-side='end']{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+.login-preview[data-device='desktop'] .auth-shell[data-side='end'] [data-testid='auth-panel']{order:2}
+
+/* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
+table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
+table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
+.overflow-x-auto>table,.overflow-auto>table{min-width:100%}

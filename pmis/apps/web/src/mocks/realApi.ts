@@ -66,6 +66,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
   ['get', '/permission-profiles/:id'],
@@ -129,6 +130,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
   ['get', '/import-batches'],
+  ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   // Migration 0592: custom registers (apps/api: custom-registers)
@@ -184,6 +186,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
+  // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
+  ['get', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links'],
+  ['post', '/dashboard/share-links/:id/revoke'],
+  ['get', '/dashboard/shared/:token'],
   // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
   ['get', '/dashboard/export'],
@@ -226,6 +233,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
+  ['get', '/settings/company-score'],
+  ['put', '/settings/company-score'],
+  ['get', '/reports/company-score'],
+  ['get', '/companies/:id/score'],
+  ['post', '/companies/:id/score/adjustment'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
   // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
@@ -400,6 +412,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/presence/editing'],
   ['post', '/presence/editing/stop'],
   ['get', '/presence/editing'],
+  // Contract 0.15.585 (0717): per-user dashboard widgets (own card order, hidden cards, layout templates).
+  ['get', '/me/dashboard-layout'],
+  ['put', '/me/dashboard-layout/:tab'],
+  ['delete', '/me/dashboard-layout/:tab'],
+  ['get', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates/:id/apply'],
+  ['delete', '/me/dashboard-templates/:id'],
   // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
@@ -408,6 +428,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],
   ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.620 (0740): personal coloured labels on records.
+  ['get', '/labels'],
+  ['post', '/labels'],
+  ['get', '/labels/links'],
+  ['patch', '/labels/:id'],
+  ['post', '/labels/:id/archive'],
+  ['post', '/labels/:id/assign'],
+  ['post', '/labels/:id/unassign'],
   // Contract 0.15.621 (0741): personal record templates.
   ['get', '/record-templates'],
   ['post', '/record-templates'],
@@ -430,6 +458,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.2 (settings screens, migration 0072; apps/api: calendar, settings): the official calendar confirmation (Q440) and the mail notification kinds (Q441).
   ['get', '/settings/calendar-confirmation'],
   ['put', '/settings/calendar-confirmation'],
+  ['get', '/settings/calendar/reminder-days'],
+  ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   ['get', '/settings/mail-notification-kinds'],
@@ -441,6 +471,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
   // the paths above.
   ['get', '/dashboard/site-map'],
+  // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
+  ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
+  ['get', '/dashboard/sparklines'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -463,8 +497,20 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
+  ['get', '/settings/training-mode'],
+  ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
+  ['get', '/settings/login-page/background/:slot'],
+  ['put', '/settings/login-page/background/:slot'],
+  ['patch', '/settings/login-page/background/:slot'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
+  // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
+  ['get', '/photo-slots/daily-plan'],
+  ['post', '/photo-slots/daily-plan/files'],
+  ['delete', '/photo-slots/daily-plan/:id/files/:fid'],
+  ['get', '/photo-slots/status-update'],
+  ['post', '/photo-slots/status-update/files'],
+  ['delete', '/photo-slots/status-update/:id/files/:fid'],
   // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
@@ -474,6 +520,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  ['get', '/media/geo/settings'],
+  ['put', '/media/geo/settings'],
+  ['get', '/media/geo/status'],
+  ['post', '/media/geo/scan'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
@@ -540,6 +590,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/site-relations/:site_id'],
+  ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
@@ -547,6 +599,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
   ['put', '/settings/register-rules/:key'],
+  // Contract 0.15.646 (migration 0770, automation item 4): the task source rules of the registers.
+  ['get', '/settings/task-source-rules'],
+  ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
   ['put', '/settings/register-links'],
   ['get', '/settings/register-state'],
@@ -555,6 +610,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/risks/:entity_id/issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
+  ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -675,6 +731,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
@@ -683,6 +740,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
+  ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
@@ -731,7 +789,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/overrides'],
   ['post', '/overrides/:override_id/revert'],
   ['get', '/me/tasks'],
+  ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
@@ -793,6 +854,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
+  ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
   ['post', '/users/:id/mfa-exemption/revoke'],
@@ -840,6 +902,26 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/structure-proposals/:id/differences'],
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
+  // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/company-document-types'],
+  ['put', '/settings/company-document-types'],
+  ['get', '/companies/compliance'],
+  ['get', '/companies/:id/compliance'],
+  ['get', '/companies/:id/contacts'],
+  ['post', '/companies/:id/contacts'],
+  ['patch', '/companies/:id/contacts/:contact_id'],
+  ['get', '/companies/:id/documents'],
+  ['post', '/companies/:id/documents'],
+  ['patch', '/companies/:id/documents/:doc_id'],
+  ['get', '/companies/:id/documents/:doc_id/file'],
+  // Contract 0.15.626 (migration 0746, Companies K4): the onboarding checklist, the bulk change and the import of the company templates.
+  ['get', '/settings/company-onboarding-items'],
+  ['put', '/settings/company-onboarding-items'],
+  ['get', '/companies/onboarding'],
+  ['post', '/companies/onboarding-bulk'],
+  ['post', '/companies/import'],
+  ['get', '/companies/:id/onboarding'],
+  ['put', '/companies/:id/onboarding/:item'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

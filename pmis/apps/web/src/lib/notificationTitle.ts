@@ -18,6 +18,7 @@ const EXACT: Record<string, string> = {
   "No holder for a snag level": "t_no_holder_for_a_snag_level",
   "No holder for a permit draft": "t_no_holder_for_a_permit_draft",
   "You were mentioned": "t_you_were_mentioned",
+  "Reply to your comment": "t_reply_to_your_comment",
   "A task is ready to start": "t_a_task_is_ready_to_start",
   "A followed site changed": "t_a_followed_site_changed",
   "A followed record changed": "t_a_followed_record_changed",
@@ -66,16 +67,22 @@ const EXACT: Record<string, string> = {
   "Your phone change was rejected": "t_your_phone_change_was_rejected",
   "A team safety certificate has expired": "t_a_team_safety_certificate_has_expired",
   "A team safety certificate expires soon": "t_a_team_safety_certificate_expires_soon",
-  "Holiday dates are tentative": "t_holiday_dates_are_tentative"
+  "A company document has expired": "t_a_company_document_has_expired",
+  "A company document expires soon": "t_a_company_document_expires_soon",
+  "Holiday dates are tentative": "t_holiday_dates_are_tentative",
+  "New photo on a followed site": "t_new_photo_on_a_followed_site",
+  "Your photo export is ready": "t_your_photo_export_is_ready"
 };
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
+  [/^Daily digest for (.+)$/, 'p_daily_digest'],
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
