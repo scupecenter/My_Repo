@@ -11,6 +11,7 @@ CREATE OR REPLACE FUNCTION site_new_coords_required(p_res jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE errs jsonb := coalesce(p_res -> 'errors', '[]'::jsonb);
 BEGIN
+  IF jsonb_array_length(errs) > 0 THEN RETURN p_res; END IF; -- other errors come first: a refused row has no clean values yet; the coordinates are checked once they are fixed
   IF (p_res -> 'clean') ? 'latitude' AND (p_res -> 'clean') ? 'longitude' THEN RETURN p_res; END IF;
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(errs) e WHERE e ->> 'field' IN ('latitude', 'longitude')) THEN RETURN p_res; END IF;
   RETURN jsonb_set(p_res, '{errors}', errs || public.site_new_err('latitude', 'required', 'The coordinates (latitude and longitude) are required for a new site.'));
