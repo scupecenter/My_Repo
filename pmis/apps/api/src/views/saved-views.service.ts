@@ -345,9 +345,10 @@ export class SavedViewsService {
     return { items, retention_days: days };
   }
 
-  async getDraft(auth: AuthContext, key: string): Promise<unknown> {
+  async getDraft(auth: AuthContext, key: string, optional = false): Promise<unknown> {
     await this.checkDraftTarget(auth, key);
     const d = await this.run<unknown>(Prisma.sql`SELECT dr_get(${key}::text) AS r`);
+    if (!d && optional) return null;
     if (!d) throw problems.notFound('There is no draft.');
     return d;
   }
