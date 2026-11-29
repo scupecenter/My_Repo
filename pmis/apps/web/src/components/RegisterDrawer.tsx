@@ -15,6 +15,7 @@ import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
 import { defaultFromOf, defaultsAfter } from '@/lib/showIf';
+import { useUniqueHints } from '@/api/fieldUnique';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
@@ -206,7 +207,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const untypedRecord = !!record && !rtype;
   const base = editable ? forEntry(rawDef, data) : rawDef;
   const def = untypedRecord ? base : forType(base, rtype);
-  const issues: Record<string, FieldIssue> = { ...validateRecord(def, data, site?.id ?? null, tripoliToday()), ...(typeMissing ? { record_type: { code: 'required' } } : {}), ...server };
+  const uniqueDup = useUniqueHints(rawDef.register_key, rawDef.fields, data, record?.id, editable);
+  const issues: Record<string, FieldIssue> = { ...validateRecord(def, data, site?.id ?? null, tripoliToday()), ...Object.fromEntries(Object.keys(uniqueDup).map((c) => [c, { code: 'not_unique' }])), ...(typeMissing ? { record_type: { code: 'required' } } : {}), ...server };
   const issueList = Object.keys(issues);
   const typeLabel = (x: string) => t(`regTypes.${key}.${x}`, { defaultValue: x.toUpperCase() });
   const labelOf = (code: string) => { if (code === 'record_type') return t('registers.record_type'); const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };

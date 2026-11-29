@@ -89,3 +89,11 @@ export function useSetColumnLogic(key: string) {
     mutationFn: ({ code, version, required_if, default_from, reason }) => api.put(`/registers/${key}/fields/${code}/logic`, { version, body: { required_if, default_from, reason } }), onSettled: settle,
   });
 }
+
+/** 0.15.971 (E8): the min, max, pattern and unique rules of a column (null clears them); the database enforces them on every save and upload. */
+export function useSetColumnRules(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; rules?: unknown }, ApiError, { code: string; version?: number; rules: { min?: number; max?: number; pattern?: string; unique?: boolean } | null; reason: string }>({
+    mutationFn: ({ code, version, rules, reason }) => api.put(`/registers/${key}/fields/${code}/rules`, { version, body: { rules, reason } }), onSettled: settle,
+  });
+}

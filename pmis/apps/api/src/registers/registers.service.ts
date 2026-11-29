@@ -164,6 +164,7 @@ interface FieldRow {
   show_if?: unknown;
   required_if?: unknown;
   default_from?: unknown;
+  rules?: unknown;
   register_key: string;
   code: string;
   label_en: string;
@@ -308,7 +309,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.show_if, rf.required_if, rf.default_from
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.show_if, rf.required_if, rf.default_from, rf.rules
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -355,6 +356,7 @@ export class RegistersService {
         ...(f.show_if ? { show_if: f.show_if } : {}),
         ...(f.required_if ? { required_if: f.required_if } : {}),
         ...(f.default_from ? { default_from: f.default_from } : {}),
+        ...(f.rules ? { rules: f.rules } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -457,6 +459,12 @@ export class RegistersService {
     }
     const rtype = oneParam(q, 'record_type');
     if (rtype !== undefined) conds.push(Prisma.sql`r.record_type = ${rtype}`);
+    // 0.15.971 (E8): the live "unique" hint of the form asks whether a visible record already has this value in a column (the same visibility as the list)
+    const vf = oneParam(q, 'field'), vv = oneParam(q, 'value');
+    if (vf !== undefined || vv !== undefined) {
+      if (vf === undefined || vv === undefined || !/^[a-z][a-z0-9_]{0,59}$/.test(vf) || vv.length > 200) throw problems.validation([{ path: '/field', code: 'invalid', message: 'field is a column code and value is a text of up to 200 characters.' }]);
+      conds.push(Prisma.sql`(r.data ->> ${vf}::text) = ${vv}::text`);
+    }
     const triage = oneParam(q, 'triage');
     if (triage !== undefined) {
       if (!TRIAGE_STATES.includes(triage)) throw problems.validation([{ path: '/triage', code: 'invalid', message: `triage is one of ${TRIAGE_STATES.join(', ')}.` }]);

@@ -281,6 +281,26 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/rules`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const st = state(String(params.key));
+    const c = st?.fields.find((f) => f.code === params.code);
+    if (!st || !c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { rules?: { min?: number; max?: number; pattern?: string; unique?: boolean } | null; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const r = b.rules ?? null;
+    if (r) {
+      if (r.min !== undefined && r.max !== undefined && r.min > r.max) return invalid("/rules/min", "invalid");
+      if (r.pattern !== undefined) { try { new RegExp(r.pattern); } catch { return invalid("/rules/pattern", "invalid"); } }
+    }
+    Object.assign(c, { rules: r });
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) Object.assign(rf, { rules: r ?? undefined });
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, rules: r });
+  }),
   http.put(`${B}/registers/:key/fields/:code/logic`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;

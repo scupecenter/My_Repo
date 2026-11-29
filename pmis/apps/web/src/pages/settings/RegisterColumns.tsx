@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, ListChecks, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, ListChecks, SlidersHorizontal, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnLogic, useSetColumnShowIf, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnLogic, useSetColumnRules, useSetColumnShowIf, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -21,7 +21,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'showif'; c: RegisterColumn } | { k: 'logic'; c: RegisterColumn };
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'showif'; c: RegisterColumn } | { k: 'logic'; c: RegisterColumn } | { k: 'rules'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -123,6 +123,8 @@ function RegisterColumnsOf() {
   const [dval, setDval] = useState<unknown>('');
   const setShowIf = useSetColumnShowIf(key);
   const setLogic = useSetColumnLogic(key);
+  const setRules = useSetColumnRules(key);
+  const [rl, setRl] = useState<{ min: string; max: string; pattern: string; unique: boolean }>({ min: '', max: '', pattern: '', unique: false });
   const [lg, setLg] = useState<{ field: string; op: string; value: string; from: string }>({ field: '', op: 'eq', value: '', from: '' });
   const [sif, setSif] = useState<{ field: string; op: string; value: string }>({ field: '', op: 'eq', value: '' });
   const [dlg, setDlg] = useState<Dlg | null>(null);
@@ -253,6 +255,14 @@ function RegisterColumnsOf() {
                           <span className={rq || df ? 'text-xs' : 'text-mute'}>{rq || df ? [rq ? `${t('regcols.required_if_short')} ${rq.field} ${t(`regcols.op_${rq.op}`)} ${Array.isArray(rq.value) ? rq.value.join(', ') : (rq.value ?? '')}`.trim() : '', df ? `${t('regcols.default_from_short')} ${df.field}` : ''].filter(Boolean).join('; ') : '—'}</span>
                           {c.is_active ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-logic-edit-${c.code}`} aria-label={t('regcols.logic_edit', { code: c.code })} title={t('regcols.logic_edit', { code: c.code })}
                             onClick={() => { setLg({ field: rq?.field ?? '', op: rq?.op ?? 'eq', value: Array.isArray(rq?.value) ? rq.value.join(', ') : (rq?.value ?? ''), from: df?.field ?? '' }); setDlg({ k: 'logic', c }); }}><ListChecks size={14} /></button> : null}
+                          {(() => { const rr = (c as { rules?: { min?: number; max?: number; pattern?: string; unique?: boolean } | null }).rules;
+                            return (
+                              <>
+                                {rr ? <span className="text-xs" data-testid={`regcols-rules-${c.code}`}>{[rr.min !== undefined ? `≥ ${rr.min}` : '', rr.max !== undefined ? `≤ ${rr.max}` : '', rr.pattern ? `/${rr.pattern}/` : '', rr.unique ? t('regcols.rules_unique_short') : ''].filter(Boolean).join(' ')}</span> : null}
+                                {c.is_active ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-rules-edit-${c.code}`} aria-label={t('regcols.rules_edit', { code: c.code })} title={t('regcols.rules_edit', { code: c.code })}
+                                  onClick={() => { setRl({ min: rr?.min !== undefined ? String(rr.min) : '', max: rr?.max !== undefined ? String(rr.max) : '', pattern: rr?.pattern ?? '', unique: !!rr?.unique }); setDlg({ k: 'rules', c }); }}><SlidersHorizontal size={14} /></button> : null}
+                              </>
+                            ); })()}
                         </span>
                       ); })()}
                   </td>
@@ -283,6 +293,19 @@ function RegisterColumnsOf() {
         onSubmit={(reason) => dlg?.k === 'delete' && void run(async () => { const r = await del.mutateAsync({ code: dlg.c.code, reason }); toast(r.mode === 'deleted' ? t('regcols.deleted') : t('regcols.deactivated')); }, '')}>
         {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {impact.data && <p data-testid="column-delete-mode">{impact.data.delete_mode === 'hard' ? t('regcols.delete_hard') : t('regcols.delete_deactivate', { count: impact.data.usage.records_with_value ?? 0 })}</p>}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'rules'} onClose={close} testid="column-rules" title={dlg?.k === 'rules' ? t('regcols.rules_title', { code: dlg.c.code }) : ''} error={err} busy={setRules.isPending}
+        onSubmit={(reason) => dlg?.k === 'rules' && void run(() => setRules.mutateAsync({ code: dlg.c.code, version: dlg.c.version, rules: (rl.min !== '' || rl.max !== '' || rl.pattern !== '' || rl.unique) ? { ...(rl.min !== '' ? { min: Number(rl.min) } : {}), ...(rl.max !== '' ? { max: Number(rl.max) } : {}), ...(rl.pattern !== '' ? { pattern: rl.pattern } : {}), ...(rl.unique ? { unique: true } : {}) } : null, reason }), t('regcols.saved'))}>
+        <div className="space-y-2">
+          <p className="text-sm text-mute">{t('regcols.rules_note')}</p>
+          <div className="flex gap-2">
+            <input className="input" type="number" step="any" data-testid="column-rules-min" aria-label={t('regcols.rules_min')} placeholder={t('regcols.rules_min')} value={rl.min} onChange={(e) => setRl({ ...rl, min: e.target.value })} />
+            <input className="input" type="number" step="any" data-testid="column-rules-max" aria-label={t('regcols.rules_max')} placeholder={t('regcols.rules_max')} value={rl.max} onChange={(e) => setRl({ ...rl, max: e.target.value })} />
+          </div>
+          <input className="input" data-testid="column-rules-pattern" aria-label={t('regcols.rules_pattern')} placeholder={t('regcols.rules_pattern_hint')} value={rl.pattern} onChange={(e) => setRl({ ...rl, pattern: e.target.value })} />
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="column-rules-unique" checked={rl.unique} onChange={(e) => setRl({ ...rl, unique: e.target.checked })} />{t('regcols.rules_unique')}</label>
+        </div>
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'logic'} onClose={close} testid="column-logic" title={dlg?.k === 'logic' ? t('regcols.logic_title', { code: dlg.c.code }) : ''} error={err} busy={setLogic.isPending}

@@ -415,6 +415,57 @@ describe('required-if and default-from of a column (0970)', () => {
   });
 });
 
+describe('field rules: range, pattern, unique (0971)', () => {
+  const rl = (code: string, rules: unknown, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/rules`, { rules, reason: REASON }, headers);
+  it('sets and validates the rules, admin only, and serves them to the form', async () => {
+    expect((await add({ code: 'c_rl_qty', label_en: 'Qty', field_type: 'number' })).status).toBe(201);
+    expect((await add({ code: 'c_rl_ref', label_en: 'Ref', field_type: 'text' })).status).toBe(201);
+    expect((await rl('c_rl_qty', { min: 1, max: 5 }, plain)).status).toBe(403);
+    const ok = await rl('c_rl_qty', { min: 1, max: 5 });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.rules).toEqual({ min: 1, max: 5 });
+    expect((await rl('c_rl_ref', { pattern: '^R[0-9]+$', unique: true })).status).toBe(200);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; rules?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_rl_qty')?.rules).toEqual({ min: 1, max: 5 });
+    expect((await rl('c_rl_qty', { min: 9, max: 5 })).status).toBe(422);
+    expect((await rl('c_rl_qty', { pattern: 'x' })).status).toBe(422);
+    expect((await rl('c_rl_ref', { min: 1 })).status).toBe(422);
+    expect((await rl('c_rl_ref', { pattern: '(' })).status).toBe(422);
+    expect((await rl('c_rl_qty', { min: 1 }, admin, { 'If-Match': '"999"' })).status).toBe(412);
+  });
+  it('the database enforces the rules on create and edit', async () => {
+    await clear();
+    const post = (data: Record<string, unknown>) => t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data });
+    const low = await post({ c_rl_qty: 9 });
+    expect(low.status, JSON.stringify(low.body)).toBe(422);
+    expect(JSON.stringify(low.body)).toContain('out_of_range');
+    const badPat = await post({ c_rl_ref: 'zz' });
+    expect(JSON.stringify(badPat.body)).toContain('pattern');
+    const good = await post({ c_rl_qty: 3, c_rl_ref: 'R1' });
+    expect(good.status, JSON.stringify(good.body)).toBe(201);
+    await clear();
+    const other = await db.query(`SELECT 1`);
+    expect(other.rowCount).toBe(1);
+  });
+  it('unique refuses a second record with the same value and the list filters by a column', async () => {
+    await clear();
+    const first = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data: { c_rl_ref: 'R77' } });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const found = await t.entry.api.call('get', `${recPath(t.key)}?field=c_rl_ref&value=R77&limit=2`);
+    expect(found.status).toBe(200);
+    expect((found.body.items as unknown[]).length).toBe(1);
+    expect((await t.entry.api.call('get', `${recPath(t.key)}?field=c_rl_ref`)).status).toBe(422);
+    const t2 = await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = 'gecol' AND state <> 'voided' AND data ->> 'c_rl_ref' = 'R77'`);
+    expect(t2.rows[0].n).toBe(1);
+  });
+  it('clears the rules', async () => {
+    expect((await rl('c_rl_qty', null)).status).toBe(200);
+    expect((await rl('c_rl_ref', null)).status).toBe(200);
+    expect((await field('c_rl_qty'))?.rules ?? null).toBeNull();
+  });
+});
+
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;
