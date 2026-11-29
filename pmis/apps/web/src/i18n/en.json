@@ -19,6 +19,23 @@
       "settlement": "Settlement"
     }
   },
+  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "taskSrc": {
+    "title": "Task source rules",
+    "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
+    "register": "Register",
+    "task": "Task",
+    "when": "When",
+    "date_field": "Date taken from",
+    "always": "Always",
+    "add_title": "Add a rule",
+    "add": "Add",
+    "active": "Active",
+    "pick": "Choose",
+    "cond_field": "Only when this field",
+    "no_condition": "No condition",
+    "values": "Is one of (comma separated)"
+  },
   "app": {
     "name": "GSDN Workspace"
   },
@@ -1047,6 +1064,22 @@
     "deleted_at": "Deleted on",
     "deleted_empty": "No deleted accounts.",
     "department": "Department"
+  },
+  "access_guide": {
+    "title": "How access works",
+    "step_role": "Role", "step_role_note": "What the person does. Gives the starting profile.",
+    "step_profile": "Profile", "step_profile_note": "Which module and action boxes are ticked.",
+    "step_scope": "Regions and modules", "step_scope_note": "Where and on what the assignment applies, and for which dates.",
+    "step_result": "What the person sees", "step_result_note": "Only what all three allow. The server decides.",
+    "why_title": "Why can't this person see this?",
+    "pick_person": "Person", "pick_module": "Module", "any_region": "Any region",
+    "v_no_assignment": "This person has no assignment, so nothing opens.",
+    "v_ended": "All of this person's assignments have ended.",
+    "v_module_not_in_assignment": "The active assignments do not include this module.",
+    "v_region_not_in_assignment": "The active assignments do not cover this region.",
+    "v_profile_lacks_grant": "The profile on the assignment does not tick View for this module.",
+    "v_profile_unknown": "The assignment uses the role's default profile. Open the role to see its ticked boxes.",
+    "v_ok": "Nothing here stops access: an active assignment covers this module and region and its profile ticks View."
   },
   "assign": {
     "title": "Assign roles",
@@ -2320,6 +2353,10 @@
     "grid": "Grid"
   },
   "registers": {
+    "duplicate": "Duplicate",
+    "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
+    "dup_banner": "Copy of {{code}}: the values are copied, nothing is saved yet. Check them, then save or submit.",
+    "dup_note": "Created as a copy of {{code}}.",
     "bulk_set": "Set a field",
     "bulk_export": "Export selected",
     "bulk_set_title": "Set a field on {{count}} records",
@@ -3512,6 +3549,7 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -6152,6 +6190,11 @@
     "imported_other": "{{count}} views from this browser moved to your account",
     "stripped_one": "{{count}} hidden column left out",
     "stripped_other": "{{count}} hidden columns left out",
+    "folder": "Folder",
+    "folder_hint": "Show only the views of one folder. Type a folder name when you save a view.",
+    "all_folders": "All folders",
+    "recent": "Recent filters",
+    "recent_hint": "The filters you used lately on this screen (kept in this browser)",
     "stripped_hint": "This view has columns you may not see; they are not shown to you.",
     "owner_left": "Owner left",
     "share_title": "Share “{{name}}”",
@@ -7602,6 +7645,11 @@
     "saved": "Template saved",
     "exists": "You already have a template with this name."
   },
+  "homeScreen": {
+    "title": "Home screen",
+    "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
+    "default": "Default for my role"
+  },
   "openrec": {
     "title": "Opening a record",
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",
@@ -7674,6 +7722,15 @@
     "export_view": "Export current view",
     "noun_documents": "documents",
     "display_pin": "Freeze the first columns"
+  },
+  "riskmx": {
+    "title": "Risk matrix",
+    "label": "Risk matrix of {{name}}",
+    "chip": "Risk {{label}}",
+    "drag_note": "Drag a risk to another cell to re-rate it, or press Alt and an arrow key. The edit rules of the register apply.",
+    "read_only": "You can look at the matrix but not re-rate from it.",
+    "unrated": "Not rated yet ({{count}}): drop one in a cell to rate it",
+    "moved": "Re-rated: probability {{probability}}, impact {{impact}}"
   },
   "regviews": {
     "pivot_title": "Pivot table",
@@ -8290,6 +8347,7 @@
     "feed_hint": "Latest changes first, one line per record",
     "map": "Map",
     "map_hint": "Items on the map",
+    "matrix_hint": "Risks in a probability by impact grid; drag one to re-rate it.",
     "pivot_hint": "Summarise the rows by two fields, for example sites per region and status.",
     "chart_hint": "The rows as bars or a ring, by a field you choose",
     "calendar_hint": "On a month grid, by a date you choose",
@@ -8761,6 +8819,7 @@
     "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields."
   },
   "rowActions": {
+    "duplicate": "Duplicate record",
     "label": "Row actions",
     "open": "Open",
     "open_tab": "Open in a new tab",
@@ -8806,6 +8865,17 @@
     "kind_info": "Information",
     "kind_maintenance": "Maintenance",
     "animation": "Background animation",
+    "card": "Login card",
+    "card_note": "What the card draws. Hiding a part changes only the screen: sign-in, limits and sessions stay as they are.",
+    "card_remember": "Show the remember-my-ID box (hidden: the ID is not remembered)",
+    "card_lang": "Show the language switch",
+    "card_theme": "Show the light/dark switch",
+    "card_help": "Show the help line under the card",
+    "title_en": "Welcome title (English)",
+    "title_ar": "Welcome title (Arabic)",
+    "sub_en": "Welcome subtitle (English)",
+    "sub_ar": "Welcome subtitle (Arabic)",
+    "card_empty": "A title or subtitle left empty uses the built-in text.",
     "animation_note": "A calm telecom network behind the sign-in pages. A visitor who prefers reduced motion never sees it.",
     "locale": "Default language",
     "locale_browser": "Browser (English)",
@@ -8835,6 +8905,8 @@
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_filter_folders": "View folders and recent filters",
+    "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "guard_title": "Unsaved changes",
@@ -9120,6 +9192,16 @@
     "progress": "Progress"
   },
   "media": {
+    "compare": "Compare",
+    "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
+    "compare_title": "Before and after",
+    "compare_hint": "The older photo is before, the newer one is after. Your choice of view is remembered on this device.",
+    "compare_slider": "Slider",
+    "compare_side": "Side by side",
+    "compare_slide": "Move to reveal the later photo",
+    "compare_before": "Before",
+    "compare_after": "After",
+    "compare_no_preview": "No preview for this photo. Thumbnails are off or the file is too large.",
     "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
     "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
     "pick": "Select",

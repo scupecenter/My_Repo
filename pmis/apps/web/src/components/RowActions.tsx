@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DUPLICATE_EVENT } from '@/lib/registerDuplicate';
 import { isTyping } from '@/lib/shortcuts';
 import { getExtra } from '@/lib/uiExtras';
 import { cellOf, ctxControls, linkOf, newControl, rowControl, rowFrom, rowKeyOf, rowPeek, rowsOf, rowText, stepRow, valueOf, CTX_ACTIONS } from '@/lib/rowNav';
@@ -119,6 +120,9 @@ export function RowActions() {
       if (!el || name === 'delete') continue;
       items.push({ key: name, label: t(`rowActions.act_${name}`), run: () => el.click() });
     }
+    const dup = row.dataset.rowDuplicate;
+    // a register row names its record: the register page starts the copy (the server still decides who may create)
+    if (dup) items.push({ key: 'duplicate', label: t('rowActions.duplicate'), run: () => window.dispatchEvent(new CustomEvent(DUPLICATE_EVENT, { detail: { id: dup } })) });
     if (href) items.push({ key: 'link', label: t('rowActions.copy_link'), run: () => copy(href, t('rowActions.link_copied')) });
     if (cell) items.push({ key: 'value', label: t('rowActions.copy_value'), run: () => copy(valueOf(cell), t('rowActions.value_copied')) });
     items.push({ key: 'copy', label: t('rowActions.copy'), run: () => copy(rowText(row) || valueOf(row), t('rowActions.copied')) });
