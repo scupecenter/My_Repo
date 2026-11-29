@@ -1,6 +1,4 @@
 import { CardToolsHost } from "@/components/CardTools";
-import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
-import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
