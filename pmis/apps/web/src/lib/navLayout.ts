@@ -16,6 +16,12 @@ export interface Layout { headings: NavHead[] }
 /** The default headings, in order (the groups of navItems.ts). */
 /** The names the Site Register heading had before it was called Site Master (stored in layouts saved at the time). */
 const LEGACY_SITE_NAME = /^\s*(site\s?360|سايت\s?360|الموقع\s?360|ماستر المواقع)\s*$/i;
+/** The former default names of the headings that were renamed (display only; ids do not change). */
+const LEGACY_NAMES: Record<string, { en: RegExp; ar: RegExp }> = {
+  registers: { en: /^\s*registers\s*&\s*logs\s*$/i, ar: /^\s*السجلات والقيود\s*$/ },
+  logs: { en: /^\s*logs\s*&\s*monitoring\s*$/i, ar: /^\s*السجلات والمراقبة\s*$/ },
+  work: { en: /^\s*work\s*$/i, ar: /^\s*العمل\s*$/ },
+};
 export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring (Ahmed's decision 2026-11-27). */
 export const NO_PAGE_GROUPS: readonly string[] = ['site_register', 'registers', 'logs'];
@@ -38,12 +44,48 @@ function dataChildren(nav: readonly NavItem[]): (string | NavSub)[] {
   return admin.length ? [...main, { id: 'data_admin', name_en: 'For admins', name_ar: 'للمسؤولين', icon: null, children: admin }] : main;
 }
 
-/** The layout of the code: the six groups with their screens in NAV order. */
+/**
+ * Default sub-headings (Ahmed, 2026-11-29): Register (Delivery, QC & HSE, Governance, Resource, Custom), Monitoring (Activity, Security, System), My Work (Team).
+ * Only display grouping: keys, routes and rights are those of NAV. A screen not listed stays directly under its heading, after the sub-headings.
+ */
+const SUBS: Record<string, [string, string[]][]> = {
+  registers: [
+    ['delivery', ['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition']],
+    ['qc', ['quality', 'permits_hse', 'incidents', 'lessons_learned']],
+    ['governance', ['risks', 'issues', 'change_control', 'meetings']],
+    ['resource', ['warehouse', 'tools_equipment', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'invoices']],
+    ['custom', ['registers.custom']],
+  ],
+  logs: [
+    ['activity', ['audit', 'logs.field_changes', 'logs.activity_report']],
+    ['security', ['admin.security_log', 'logs.alerts', 'logs.online']],
+    ['system', ['logs.system', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']],
+  ],
+  work: [['team', ['workload', 'status_updates', 'absence']]],
+};
+function groupChildren(g: string, nav: readonly NavItem[]): (string | NavSub)[] {
+  const keys = nav.filter((n) => n.group === g).map((n) => n.key);
+  const subs = SUBS[g];
+  if (!subs) return keys;
+  const placed = new Set<string>();
+  const out: (string | NavSub)[] = [];
+  const loose = (): string[] => keys.filter((k) => !subs.some(([, ks]) => ks.includes(k)));
+  if (g === 'work') out.push(...loose()); // the personal screens first, the team sub-heading after them
+  for (const [id, ks] of subs) {
+    const children = ks.filter((k) => keys.includes(k));
+    children.forEach((k) => placed.add(k));
+    if (children.length) out.push({ id: `${g}_${id}`, name_en: groupName(`${g}_${id}`, en), name_ar: groupName(`${g}_${id}`, ar), icon: null, children });
+  }
+  if (g !== 'work') out.push(...loose());
+  return out;
+}
+
+/** The layout of the code: the groups with their screens in NAV order (sub-headings where SUBS names them). */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   return {
     headings: DEFAULT_GROUPS.map((g) => ({
       id: g, name_en: groupName(g, en), name_ar: groupName(g, ar), icon: null,
-      children: g === 'data' ? dataChildren(nav) : nav.filter((n) => n.group === g).map((n) => n.key),
+      children: g === 'data' ? dataChildren(nav) : groupChildren(g, nav),
     })),
   };
 }
@@ -72,6 +114,12 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
     if (id === 'site_register') {
       if (LEGACY_SITE_NAME.test(name_en)) name_en = groupName(id, en);
       if (LEGACY_SITE_NAME.test(name_ar)) name_ar = groupName(id, ar);
+    }
+    // the sidebar rename (2026-11-29): a layout saved with the former default name of a heading shows the new one; a name the person chose stays
+    const former = LEGACY_NAMES[id];
+    if (former) {
+      if (former.en.test(name_en)) name_en = groupName(id, en);
+      if (former.ar.test(name_ar)) name_ar = groupName(id, ar);
     }
     return { id, name_en, name_ar, icon: iconOrNull(h.icon) };
   };

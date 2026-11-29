@@ -238,15 +238,15 @@ describe('Sidebar tree (N1-N12)', () => {
   it('has the two main menus with their sub-menus, and Dismantle sits under the Site Register', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Register');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
-    expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
+    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition', 'quality', 'permits_hse', 'incidents', 'lessons_learned', 'risks', 'issues', 'change_control', 'meetings', 'warehouse', 'tools_equipment', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'invoices'].map((k) => `nav-${k}`));
+    expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control');
   });
 
   it('shows one "Site Master" entry with exactly the 6 sub-menus (no Dismantle), and no older stream or view links', async () => {
@@ -287,7 +287,7 @@ describe('Sidebar tree (N1-N12)', () => {
     app();
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-gecol')).toHaveTextContent('GECOL Power');
-    expect(screen.getByTestId('nav-quality')).toHaveTextContent('Quality Control');
+    expect(screen.getByTestId('nav-quality')).toHaveTextContent('QC');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('RF & Design');
   });
 
@@ -391,7 +391,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');
   });
 });
 

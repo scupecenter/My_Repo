@@ -27,7 +27,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings.map((h) => h.id)).toEqual(['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs']);
     expect(d.headings[0]!.children).toEqual(['dashboard']); // Dashboard is the first main entry on its own (owner, 2026-11-25)
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'absence', 'field']);
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'messages', 'field', { id: 'work_team', name_en: 'Team', name_ar: 'الفريق', icon: null, children: ['workload', 'status_updates', 'absence'] }]);
     expect(resolveLayout(null)).toEqual(d);
   });
 
