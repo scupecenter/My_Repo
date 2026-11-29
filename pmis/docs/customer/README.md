@@ -38,3 +38,4 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [contractor-hub.md](contractor-hub.md) | See a contractor's orders, teams, score, documents, snags and issues on its company page |
+| [hse-quality-hub.md](hse-quality-hub.md) | See a contractor's quality failures, snags, NCR, incidents, permits and inspections on its company page |

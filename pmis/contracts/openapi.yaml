@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1046 (2026-11-29): HSE and quality hub on the company page (migration 1046, mirror `db/sql/1046_hse_hub.sql`). Additive. `ui.features` gains the section `hse_hub` {widgets, keys, fail_warn_pct} (default all cards, keys ncr/incidents/permits/inspections, warning level 10). No endpoint change, no permission change.
     - 0.15.1045 (2026-11-29): Contractor hub on the company page (migration 1045, mirror `db/sql/1045_contractor_hub.sql`). Additive. `ui.features` gains the section `contractor_hub` {widgets, keys} (default all cards, keys procurement/issues/ncr/delay_damages). No endpoint change, no permission change: the cards read the performance row and GET /entities/company/{id}/related.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -27889,6 +27890,30 @@ components:
         mode: { type: string, enum: [popover, side_panel] }
         width: { type: string, enum: [narrow, medium, wide] }
         show_tabs: { type: boolean }
+    UiHseHub:
+      type: object
+      description: '0.15.1046: the HSE and quality hub on the company page (Settings > Screens > HSE and quality hub). Cards shown, the register keys each count card reads and the quality failure level that flags the quality card.'
+      additionalProperties: false
+      properties:
+        widgets:
+          type: object
+          additionalProperties: false
+          properties:
+            quality: { type: boolean }
+            snags: { type: boolean }
+            ncr: { type: boolean }
+            incidents: { type: boolean }
+            permits: { type: boolean }
+            inspections: { type: boolean }
+        keys:
+          type: object
+          additionalProperties: false
+          properties:
+            ncr: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            incidents: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            permits: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+            inspections: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+        fail_warn_pct: { type: integer, minimum: 0, maximum: 100 }
     UiContractorHub:
       type: object
       description: '0.15.1045: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads.'
@@ -27957,7 +27982,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, contractor_hub, map, unsaved_guard, finance_hub]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, contractor_hub, hse_hub, map, unsaved_guard, finance_hub]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -27965,6 +27990,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
+        hse_hub: { $ref: '#/components/schemas/UiHseHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -27979,6 +28005,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         contractor_hub: { $ref: '#/components/schemas/UiContractorHub' }
+        hse_hub: { $ref: '#/components/schemas/UiHseHub' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }

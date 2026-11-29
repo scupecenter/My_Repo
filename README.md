@@ -29,6 +29,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
 - **Contractor hub**: the company page shows orders, teams, score, documents, snags, issues, NCR and delay damages as cards from one hub definition; the cards and the registers they read are set in Settings > Screens > Contractor hub.
+- **HSE and quality hub**: the company page also shows quality failures, snags, NCR, incidents, permits and inspections from the same hub shell; cards, register keys and the quality warning level are set in Settings > Screens > HSE and quality hub.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
