@@ -14976,6 +14976,8 @@ export interface components {
         };
         PmSchedulesInput: {
             schedules: components["schemas"]["PmScheduleInput"][];
+            /** @description 0.15.1164. Switch the daily "schedule due" notice on or off. Omitted keeps the stored value (default off). */
+            notify_due?: boolean;
         };
         PmSchedule: components["schemas"]["PmScheduleInput"] & {
             /** Format: date-time */
@@ -14986,6 +14988,8 @@ export interface components {
         PmSchedules: {
             version: number;
             schedules: components["schemas"]["PmSchedule"][];
+            /** @description 0.15.1164. When true the daily job notices the people of the register module of each due schedule (never creates a record). Default false. */
+            notify_due?: boolean;
             /** Format: date */
             today: string;
             catalogue: {

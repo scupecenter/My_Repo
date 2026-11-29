@@ -109,6 +109,7 @@ info:
     - 0.15.222 (2026-11-27): additive (migration 0322; CHANGELOG IssueRiskLink). An Issue can name the Risk it realises: new optional field `risk_entity_id` on `issues` (the entity id of a Risks record the caller may see; needs the Risks view right in the risk's region; field errors `risk_not_available`, `invalid`). `GET /registers/issues/risk-options` lists the risks; `GET /registers/risks/{entity_id}/issues` lists the issues that realise a risk (needs the Risks and Issues modules; only the regions of the Issues view right).
     - 0.15.160 (2026-11-27): goals with automatic progress (migration 0260; CHANGELOG Goals). Additive. `GET`/`PUT /settings/goals` (`getGoals`, `setGoals`) and `GET /goals/progress` (`getGoalsProgress`). Progress is counted from approved milestone tasks, as the On-Air counter does; no permission is widened.
     - 0.15.224 (2026-11-27): related records of a register record (migration 0324; CHANGELOG RelatedRecords). Additive and read only. New `GET /registers/{register_key}/{entity_id}/related` (`listRelatedRecords`): the current records linked to this record in both directions (`direction` `to`: the record this one names; `from`: records that name this one), grouped by register and link field (procurement order, Procurement request, risk, closing receipt). A group is listed only when the caller holds the view right of that register in that record's region (the responsibility matrix decides); nothing is stored and no permission changes.
+    - 0.15.1164 (2026-11-29): optional automatic notice for recurring records (R2-8; migration 1164, mirror `db/sql/1163_pm_due_notice.sql`). Additive. `PmSchedules` and `PmSchedulesInput` gain `notify_due` (default false). Manual "Create draft" stays the default. When on, the daily job writes one in-app notice per person of the register module per due schedule; it never creates a record and acts as nobody.
     - 0.15.161 (2026-11-27): recurring preventive-maintenance schedules that create drafts only (migration 0261; CHANGELOG PmSchedules). Additive. `GET`/`PUT /settings/pm-schedules` (`getPmSchedules`, `setPmSchedules`) and `POST /pm-schedules/{schedule_id}/generate` (`generatePmScheduleDraft`). A schedule never creates anything by itself: a person presses Create draft on a due schedule and the draft is saved through the register's own create path as that person; no permission is widened.
     - 0.15.221 (2026-11-27): additive (migration 0321; CHANGELOG DismantleClosingRnLink). A Dismantle part closes by naming its signed Warehouse RN: new optional field `closing_rn_id` (entity id of a received RN of the part, cw_rn / te_rn, same site; needs the Warehouse view right in the RN's region). When set, `closing_rn_ref` is read from the RN's Doc No. and cannot be typed; without a link the typed reference still works. Field errors `rn_not_available`, `rn_other_site`, `invalid`. `GET /registers/dismantle/rn-options` lists the RNs. Also corrects the descriptions of the Issue log and Quality order-options paths.
     - 0.15.220 (2026-11-27): additive in shape, looser in rule (migration 0320; CHANGELOG WarehouseDocOrderLink). A warehouse delivery note (`cw_dn`, `te_dn`) and a return note (`cw_rn`, `te_rn`) can name a Procurement order with `procurement_order_id`, like a receipt (PL / OPEN); the same derived fields and rules apply. Only a stock adjustment (`adj`) still answers 422 `receipt_only`. `GET /registers/procurement/{entity_id}/receipts` lists the documents of every type except adjustments.
@@ -23054,6 +23055,9 @@ components:
           type: array
           maxItems: 100
           items: {$ref: '#/components/schemas/PmScheduleInput'}
+        notify_due:
+          type: boolean
+          description: 0.15.1164. Switch the daily "schedule due" notice on or off. Omitted keeps the stored value (default off).
     PmSchedule:
       allOf:
       - {$ref: '#/components/schemas/PmScheduleInput'}
@@ -23069,6 +23073,7 @@ components:
         schedules:
           type: array
           items: {$ref: '#/components/schemas/PmSchedule'}
+        notify_due: { type: boolean, description: '0.15.1164. When true the daily job notices the people of the register module of each due schedule (never creates a record). Default false.' }
         today: { type: string, format: date }
         catalogue:
           type: object

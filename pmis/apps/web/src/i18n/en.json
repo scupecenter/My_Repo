@@ -7642,6 +7642,8 @@
   "pm": {
     "due_title": "Maintenance due",
     "manage": "Manage schedules",
+    "notify_due": "Send a notice when a recurring record is due",
+    "notify_due_note": "Off by default: records are created by hand with Create draft. When on, people of the register module get one notice per due schedule. Nothing is created by the timer.",
     "create_draft": "Create draft",
     "created": "Draft created. It goes through the normal review and approval.",
     "settings_title": "Preventive maintenance",
