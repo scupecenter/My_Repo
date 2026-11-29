@@ -4,6 +4,8 @@ Status: reference. The tables and the foreign-key appendix were generated from t
 Where a link is missing or typed by hand, section 4 lists it as a proposal (the owner principle: registers feed each other, settings are editable, a value is typed once).
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
 
+2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
+
 ## 1. Two kinds of link
 
 1. **Foreign keys.** A real `REFERENCES` constraint (appendix, section 5: 300 of them). The database refuses a dangling id.
@@ -46,6 +48,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | From | To | Kind | Field | Typed or derived |
 |---|---|---|---|---|
 | HLC record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
+| Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
@@ -57,6 +60,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Financial advances (expense, settlement) | Advance | register link | `advance_id` | checked in entry (approved advance of the same site, 0407); disbursed rule at submit; picker `advance-options` |
 | Financial advances (advance page) | Expense / settlement draft | prefilled create (D59) | `advance_id`, site, today, balance to return | web buttons on an approved, disbursed advance; the draft goes through the normal create and the 0407 check |
 | Alert rules (Settings > Security > Alerts) | Advances, invoices | notification kinds (0408) | `advance_unsettled`, `invoice_due_soon` | weekly per open advance, once per invoice and due date; days default to the Finance hub `settle_warn_days` |
+| Dashboard permits section, status count (N-001 fix) | Permit records, sites | read only, computed | none | follows the dashboard permits view; no setting of its own |
 | Alert rules (Settings > Security > Alerts) | Any register with a date field: permits (`valid_to`), contractors (`contract_end`, team `safety_cert_expiry`), invoices (`due_date`), C4 calibration due when it exists | notification kind (0700) | `date_approaching` {register_key, date_field, days_before} | once per record and date for approved records from today to N days ahead; past dates do not fire; the form lists date fields from `register_fields`, so a new date field needs no code |
 | Matrix (Settings > Workflow > Matrix coverage and the Matrix screen) | every module of an active register vs the permission profiles | notice kind `module_no_grants` (0702) and `modules_without_grants` on `GET /matrix/coverage` | System Admins | one bell notice per admin and module the first time a module has no grant in any profile; a badge on both screens; grants nothing, seeds stay empty |
 | Data quality report (Settings > Data > Quality) | Sites, tasks, document slots, the orphan report of 4.5 | read-only report, setting `data_quality.report` (0476) | five closed checks | writes nothing; the regions of the person; names what is wrong, never a value |
@@ -82,6 +86,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Orphans alert (0650, D60 follow-up).** `register_link_orphans()` (0409) counts, per declared link, the current rows whose id is no current record of the target. The alert kind `link_orphans` of the generic alert rules (`Settings > Alerts > Rules`; params `register_key`, `field_code`, `min_rows`) sends one in-app notification per link at or above `min_rows`, once per working week while it keeps dangling, to the rule's audience. `GET /settings/alert-rules/link-orphans` (System Admin) returns the same counts with up to 20 example record ids per link. Nothing is changed or cleared by the alert (hide, never delete), and no `enforce` value moves: the report is what the owner checks before switching a link on. The Settings editor of the links (#359) is not on main yet, so the per-link badge and the warning when switching `enforce` on are for that editor to add.
 
+**On-Air celebration.** No table and no link. It listens to the site status the page already loads.
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
