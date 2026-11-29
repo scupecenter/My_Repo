@@ -6,6 +6,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
+import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { TS_TEXT, oneParam } from '../common/query';
@@ -151,12 +152,23 @@ export class WorkflowService {
     return this.result(auth, taskId, r);
   }
 
+  /** N-100: a document type with the "blocking" photo option stops the send while its photo minimum is not met (off by default; historical tasks exempt). */
+  private async requirePhotos(taskId: string): Promise<void> {
+    const gaps = await blockingPhotoGaps(this.db.tx, taskId);
+    if (gaps.length === 0) return;
+    throw new ProblemException(422, 'mandatory_slots_missing', {
+      detail: `Required photos are missing: ${photoGapLabels(gaps).join(', ')}.`,
+      errors: gaps.map((g) => ({ path: `/slots/${g.doc_code}`, code: 'mandatory_slots_missing', message: `${g.doc_code}: ${g.missing} more photo(s) needed (minimum ${g.min_count}).` })),
+    });
+  }
+
   /** The database call alone (also used one by one by the bulk endpoint). */
   async transitionRaw(auth: AuthContext, taskId: string, action: TransitionAction, version: number | null, note: string | null): Promise<WfResult> {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     // conditional documents that apply now are slots before the engine counts the missing ones; Q226: before a review or an approval the
     // "pending determination" flag of a rule is refreshed too (an approved Procurement order may have decided it since)
     await this.documents.syncTaskById(taskId);
+    if (action === 'submit') await this.requirePhotos(taskId);
     const fn = action === 'submit' ? Prisma.sql`wf_submit` : action === 'review' ? Prisma.sql`wf_review` : Prisma.sql`wf_approve`;
     return this.call(auth, Prisma.sql`SELECT ${fn}(${taskId}::uuid, ${version}::int, ${note}::text, ${stepOk}::boolean) AS r`);
   }
@@ -177,6 +189,7 @@ export class WorkflowService {
     if (body.action === 'approve') await this.stepUp.require(auth);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     if (body.action !== 'reject') await this.documents.syncTaskById(taskId);
+    if (body.action === 'submit') await this.requirePhotos(taskId);
     const r = await this.call(auth, Prisma.sql`SELECT ops_act_on_behalf(${taskId}::uuid, ${version}::int, ${body.action}::text, ${body.level}::int,
       ${body.reason}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`);
     return this.result(auth, taskId, r);
