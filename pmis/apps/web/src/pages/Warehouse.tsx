@@ -468,7 +468,7 @@ function Gaps() {
   );
 }
 
-/** N-101 (0.15.829): the material gate log: one row each time a posted delivery or return note passes the gate of its site. */
+/** N-101 (0.15.851): the material gate log: one row each time a posted delivery or return note passes the gate of its site. */
 function GateLog() {
   const { t } = useTranslation();
   const list = useGateLog('');
@@ -524,7 +524,7 @@ function GateLog() {
   );
 }
 
-/** N-101 (0.15.829): the material demand of the plan: the confirmed need of the sites with open planned tasks in the window. */
+/** N-101 (0.15.851): the material demand of the plan: the confirmed need of the sites with open planned tasks in the window. */
 function Demand() {
   const { t } = useTranslation();
   const [days, setDays] = useState(90);

@@ -11578,13 +11578,13 @@ export interface paths {
         };
         /**
          * The material gate log
-         * @description 0.15.829 (N-101). The gate passes of the sites in the caller's warehouse regions, newest first, keyset paged. Filters: site_id, direction.
+         * @description 0.15.851 (N-101). The gate passes of the sites in the caller's warehouse regions, newest first, keyset paged. Filters: site_id, direction.
          */
         get: operations["listGateLog"];
         put?: never;
         /**
          * Log one gate pass
-         * @description 0.15.829 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).
+         * @description 0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).
          */
         post: operations["addGateLog"];
         delete?: never;
@@ -11602,7 +11602,7 @@ export interface paths {
         };
         /**
          * The material demand of the plan
-         * @description 0.15.829 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.
+         * @description 0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.
          */
         get: operations["warehouseDemand"];
         put?: never;
@@ -14678,7 +14678,7 @@ export interface components {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description 0.15.829 (N-101): one pass of a posted warehouse document through the gate of its site. */
+        /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
             id: string;

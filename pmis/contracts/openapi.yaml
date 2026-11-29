@@ -318,7 +318,7 @@ info:
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
     - 0.15.368 (2026-11-27): the dashboard phase quick filter and the Project Status group-by phase (owner decision 2026-11-27, phase scope item 1; spec `docs/spec/dashboard-phase-filter-group-by.md`). Additive and read only. (1) `GET /dashboard`, `GET /dashboard/ops`, `GET /dashboard/extras`, `GET /dashboard/export` and `GET /project-status` accept `project_phase`, a comma-separated list of 1 to 24 values of `sites.project_phase` (each 1 to 60 characters, 422 otherwise): it keeps only the sites of those phases, narrowing like the filter tree and `region_id` and never widening anyone's data; a section row that belongs to no site (a global change request or meeting action) counts only when no phase filter is given. `DashboardFilters` gains `phases`, the distinct phase values of the sites the caller can see. (2) `GET /project-status` `group_by` gains `phase`: `rows` holds one entry per phase (`key` and `label` the phase value), computed by the same engine run once per phase site set; sites without a phase are in no row. No migration, no grant, role or permission change.
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
-    - 0.15.829 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0826, mirror `db/sql/825_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
+    - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/850_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -18013,7 +18013,7 @@ paths:
       tags: [warehouse]
       operationId: listGateLog
       summary: The material gate log
-      description: '0.15.829 (N-101). The gate passes of the sites in the caller''s warehouse regions, newest first, keyset paged. Filters: site_id, direction.'
+      description: '0.15.851 (N-101). The gate passes of the sites in the caller''s warehouse regions, newest first, keyset paged. Filters: site_id, direction.'
       parameters:
         - name: site_id
           in: query
@@ -18035,7 +18035,7 @@ paths:
       tags: [warehouse]
       operationId: addGateLog
       summary: Log one gate pass
-      description: '0.15.829 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).'
+      description: '0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).'
       requestBody:
         required: true
         content:
@@ -18055,7 +18055,7 @@ paths:
       tags: [warehouse]
       operationId: warehouseDemand
       summary: The material demand of the plan
-      description: '0.15.829 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.'
+      description: '0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.'
       parameters:
         - name: days
           in: query
@@ -22411,7 +22411,7 @@ components:
         page: { $ref: '#/components/schemas/PageInfo' }
     GateLogEntry:
       type: object
-      description: '0.15.829 (N-101): one pass of a posted warehouse document through the gate of its site.'
+      description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
       required: [id, movement_id, direction, site_id, region_id, passed_at]
       properties:
         id: { type: string, format: uuid }

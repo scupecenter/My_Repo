@@ -186,7 +186,7 @@ export class WarehouseController {
     return this.wh.stock(auth, q);
   }
 
-  // N-101 (migration 0826): the gate log and the demand forecast of the plan.
+  // N-101 (migration 0851): the gate log and the demand forecast of the plan.
   @Get("gate-log")
   gateLog(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.wh.listGateLog(auth, q);

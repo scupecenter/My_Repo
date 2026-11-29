@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { G } from "./reg-helpers";
 import { Actor, actor, plainAdmin } from "./wf-helpers";
 
-/** Migration 0826, contract 0.15.829 (N-101): the ISDP gate log (one row per gate pass of a posted site document,
+/** Migration 0851, contract 0.15.851 (N-101): the ISDP gate log (one row per gate pass of a posted site document,
  * warehouse create grant of its region, audited) and the read-only material demand of the plan. */
 let app: NestExpressApplication;
 let db: PgClient;

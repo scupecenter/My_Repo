@@ -75,7 +75,7 @@ export function useDeleteItem() {
   });
 }
 
-/** 0.15.829 (N-101): the material gate log and the demand of the plan. */
+/** 0.15.851 (N-101): the material gate log and the demand of the plan. */
 export type GateLogEntry = { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type?: string; doc_no?: string | null; site_code?: string };
 export type DemandGroup = { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean };
 export const useGateLog = (siteId: string) =>

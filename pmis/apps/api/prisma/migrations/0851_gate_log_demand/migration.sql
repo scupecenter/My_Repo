@@ -1,9 +1,9 @@
--- 0826_gate_log_demand (work item N-101, ISDP): the material gate log of a site, and nothing else new in the database.
+-- 0851_gate_log_demand (work item N-101, ISDP): the material gate log of a site, and nothing else new in the database.
 --   wh_gate_log: one row each time a posted warehouse document (a delivery or return note) passes the gate of its site, in or out,
 --   with the vehicle, the driver and a note. Written only by wh_gate_log_add (the warehouse create grant in the movement's region,
 --   audited); read under the same region rule as wh_movements. The demand forecast (GET /warehouse/demand) is computed from the
 --   existing wh_site_need_lines() over the sites with planned tasks, so it needs no table.
--- Mirror: db/sql/825_gate_log_demand.sql (kept byte-identical).
+-- Mirror: db/sql/850_gate_log_demand.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -66,4 +66,4 @@ END IF; END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('gate_log_demand_applied', 'warehouse', NULL,
         jsonb_build_object('table', 'wh_gate_log', 'writer', 'wh_gate_log_add'),
-        'ISDP gate log and demand from the plan (migration 0826, work item N-101, contract 0.15.829).');
+        'ISDP gate log and demand from the plan (migration 0851, work item N-101, contract 0.15.851).');

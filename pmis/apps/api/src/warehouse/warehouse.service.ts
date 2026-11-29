@@ -43,7 +43,7 @@ const appliesWhen = z
     region_ids: z.array(z.number().int().min(1).max(9999)).max(20).optional(),
   })
   .strict();
-/** N-101 (0826): one gate pass of a posted warehouse document. */
+/** N-101 (0851): one gate pass of a posted warehouse document. */
 const gateLogInput = z
   .object({
     movement_id: z.guid(),
@@ -613,7 +613,7 @@ export class WarehouseService {
   }
 
   /**
-   * N-101 (migration 0826, contract 0.15.829): GET /warehouse/gate-log - the gate passes of the sites in the caller's warehouse
+   * N-101 (migration 0851, contract 0.15.851): GET /warehouse/gate-log - the gate passes of the sites in the caller's warehouse
    * regions, newest first, keyset paged. Optional filters: site_id, direction, from/to on passed_at.
    */
   async listGateLog(auth: AuthContext, q: Query): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
@@ -646,7 +646,7 @@ export class WarehouseService {
     return { items, page: { limit, next_cursor: next } };
   }
 
-  /** N-101 (0826): POST /warehouse/gate-log - log one gate pass of a posted delivery or return note (wh_gate_log_add: grant + audit in the database). */
+  /** N-101 (0851): POST /warehouse/gate-log - log one gate pass of a posted delivery or return note (wh_gate_log_add: grant + audit in the database). */
   async addGateLog(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.access.requireModuleView(auth, "warehouse");
     const b = parse(gateLogInput, raw);
@@ -654,7 +654,7 @@ export class WarehouseService {
   }
 
   /**
-   * N-101 (0826): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
+   * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
    * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
