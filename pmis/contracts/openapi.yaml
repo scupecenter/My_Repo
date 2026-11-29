@@ -19853,8 +19853,7 @@ paths:
                         date: {type: string, format: date}
                         late: {type: boolean}
                         holder:
-                          nullable: true
-                          allOf: [{$ref: '#/components/schemas/UserRef'}]
+                          oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
