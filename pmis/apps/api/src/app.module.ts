@@ -264,6 +264,8 @@ import { MappingService } from './master-import/mapping.service';
 import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
 import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
+import { CompanyScoreController } from './contractors/company-score.controller';
+import { CompanyScoreService } from './contractors/company-score.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -322,6 +324,7 @@ StartChecklistController, TrainingModeController, DashboardController, Dashboard
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
+      CompanyScoreController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -372,6 +375,7 @@ StartChecklistService, TrainingModeService, DashboardService, DashboardSharesSer
       ContractorsService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
+      CompanyScoreService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
