@@ -62,7 +62,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         {m.today !== null && (
           <div className="pointer-events-none absolute inset-y-0 end-0 start-[10.5rem]" aria-hidden="true">
             <span data-testid="gantt-today" title={t('gantt.today')} className="absolute inset-y-0 w-px bg-late" style={{ left: `${pos(m, m.today)}%` }}>
-              <span className="absolute -top-4 -translate-x-1/2 rounded bg-late px-1 text-[10px] leading-4 text-white">{t('gantt.today')}</span>
+              <span className="absolute -top-4 -translate-x-1/2 rounded bg-late px-1 text-[0.625rem] leading-4 text-white">{t('gantt.today')}</span>
             </span>
           </div>
         )}

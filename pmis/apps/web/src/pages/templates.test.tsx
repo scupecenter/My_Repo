@@ -31,7 +31,7 @@ describe('Templates page', () => {
     await u.click(screen.getByTestId('tpl-tab-exports'));
     expect(await screen.findByTestId('export-log')).toBeInTheDocument();
     expect(screen.queryByTestId('tpl-row-TPL-GECOL')).not.toBeInTheDocument();
-    const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('tbody tr'); expect(r).not.toBeNull(); return r as HTMLElement; });
+    const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('[data-testid^="exlog-row-"]'); expect(r).not.toBeNull(); return r as HTMLElement; });
     expect(row).toHaveTextContent('Parts');
     expect(screen.getByTestId('exlog-schedule-link')).toHaveAttribute('href', '/admin/settings/data/export');
     await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull());

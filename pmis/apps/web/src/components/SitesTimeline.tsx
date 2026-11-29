@@ -65,7 +65,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
       {!model ? <EmptyState testid="timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
           <div className="min-w-[640px]">
-            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-[11px] text-mute" aria-hidden>
+            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-[0.6875rem] text-mute" aria-hidden>
               {model.months.map((m) => <span key={m.day} className="absolute -translate-x-1/2" style={{ left: `${posPct(model, m.day)}%` }}>{m.label}</span>)}
             </div>
             <div className="relative">

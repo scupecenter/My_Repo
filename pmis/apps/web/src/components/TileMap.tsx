@@ -97,7 +97,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
         <button type="button" className="btn px-2 py-1" aria-label={t('tileMap.zoom_out')} data-testid="tile-zoom-out" disabled={view.zoom <= cfg.min_zoom} onClick={() => zoom(-1)}><Minus size={14} /></button>
       </div>
       {failed > 0 && tiles.length > 0 && failed >= tiles.length && <p role="status" data-testid="tile-missing" className="absolute start-2 top-2 rounded bg-waitBg px-2 py-1 text-xs text-waitInk">{t('tileMap.missing')}</p>}
-      {cfg.attribution && <p className="absolute bottom-0 end-0 rounded-ss bg-white/80 px-1.5 py-0.5 text-[10px] text-ink" data-testid="tile-attribution">{cfg.attribution}</p>}
+      {cfg.attribution && <p className="absolute bottom-0 end-0 rounded-ss bg-white/80 px-1.5 py-0.5 text-[0.625rem] text-ink" data-testid="tile-attribution">{cfg.attribution}</p>}
     </div>
   );
 }
