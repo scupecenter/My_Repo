@@ -1,3 +1,4 @@
+import { ScoreReading } from "@/components/ScoreReading";
 import { IndexReading } from "./dashboardIndexReading";
 import { CardToolsHost } from "@/components/CardTools";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
@@ -2767,6 +2768,7 @@ export function Dashboard() {
                                 {r.health_score == null
                                   ? "–"
                                   : Number(r.health_score.toFixed(0))}
+                                {r.health_score != null && <ScoreReading score={r.health_score} compact testid={`dash-region-health-${r.region_id}`} className="ms-1" />}
                               </td>
                             </tr>
                           ))}
