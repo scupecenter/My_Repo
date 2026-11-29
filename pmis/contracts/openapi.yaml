@@ -32,13 +32,16 @@ info:
 
     ## Versions
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
+    - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
+    - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.895 (2026-11-29): the template upload dialog shows the file size and row limits before a file is chosen (N-038, part 2). Additive and read only. `GET /import-batches/limits` answers `max_bytes` and `max_rows`, the same values the upload is checked against (the row limit is the setting `import.max_rows`). No migration.
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
@@ -10850,6 +10853,42 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/calendar/reminder-days:
+    get:
+      tags: [calendar]
+      operationId: getCalendarReminderDays
+      summary: Days before a tentative holiday that the daily job reminds (B-025)
+      description: |
+        0.15.849. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
+      responses:
+        '200':
+          description: The days.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarReminderDays'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [calendar]
+      operationId: setCalendarReminderDays
+      summary: Set the tentative-holiday reminder days (reason, audited)
+      description: |
+        0.15.849. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
+        with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
+      x-db-path: admin_set_cal_reminder_days
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalendarReminderDaysInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarReminderDays'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/calendar-confirmation:
     get:
       tags: [calendar]
@@ -16731,6 +16770,24 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-batches/limits:
+    get:
+      tags: [templates]
+      operationId: getImportLimits
+      summary: The size and row limits a template upload is checked against
+      description: '0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.'
+      responses:
+        '200':
+          description: Limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [max_bytes, max_rows]
+                properties:
+                  max_bytes: {type: integer}
+                  max_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /import-batches/{batch_id}:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -27976,6 +28033,7 @@ components:
         wrap: { type: boolean }
         zebra: { type: boolean }
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -28039,6 +28097,44 @@ components:
             uploads: { type: string, enum: [cards, rows, table, compact] }
             exports: { type: string, enum: [cards, rows, table, compact] }
             master_import: { type: string, enum: [cards, rows, table, compact] }
+        change_days: { type: integer, minimum: 7, maximum: 365, description: '0.15.849 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45.' }
+    CalendarReminderDays:
+      type: object
+      required: [reminder_days]
+      additionalProperties: false
+      properties:
+        reminder_days: { type: integer, minimum: 1, maximum: 90, description: '0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days).' }
+    CalendarReminderDaysInput:
+      type: object
+      required: [reminder_days, reason]
+      additionalProperties: false
+      properties:
+        reminder_days: { type: integer, minimum: 1, maximum: 90 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    UiPolling:
+      type: object
+      description: '0.15.849 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge.'
+      additionalProperties: false
+      properties:
+        menu_seconds: { type: integer, minimum: 5, maximum: 600 }
+        presence_seconds: { type: integer, minimum: 5, maximum: 600 }
+        data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+    UiRecords:
+      type: object
+      description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
+      additionalProperties: false
+      properties:
+        recent_max: { type: integer, minimum: 1, maximum: 50 }
+    UiCharts:
+      type: object
+      description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'
+      additionalProperties: false
+      properties:
+        tones:
+          type: array
+          minItems: 4
+          maxItems: 12
+          items: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     DataHubBatch:
       type: object
       required: [id, file_name, action, status, template_id, template_version, counts]
@@ -28192,7 +28288,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28203,6 +28299,9 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        polling: { $ref: '#/components/schemas/UiPolling' }
+        records: { $ref: '#/components/schemas/UiRecords' }
+        charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesPatch:
       type: object
@@ -28217,6 +28316,9 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        polling: { $ref: '#/components/schemas/UiPolling' }
+        records: { $ref: '#/components/schemas/UiRecords' }
+        charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesSetting:
       type: object
@@ -33327,6 +33429,7 @@ components:
             wrap: { type: boolean }
             zebra: { type: boolean }
             groupbar: { type: boolean }
+            rangeedit: { type: boolean }
         rules:
           type: array
           maxItems: 20
