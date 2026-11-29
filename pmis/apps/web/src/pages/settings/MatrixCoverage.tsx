@@ -6,6 +6,7 @@ import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
 import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
