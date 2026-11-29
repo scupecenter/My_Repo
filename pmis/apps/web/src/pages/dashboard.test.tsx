@@ -219,4 +219,21 @@ describe('Dashboard', () => {
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('dashboard_status=in_progress'));
     void calls;
   }, 30_000);
+
+  it('shows "vs plan" only where a plan exists (N-004) and "No sites yet" when there are no sites (N-034)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({
+      ...base,
+      headline: { ...base.headline, on_air: { ...base.headline.on_air!, plan: 0, vs_plan: -3 } },
+    })));
+    page();
+    const k = await screen.findByTestId('dash-kpi-onair');
+    expect(k).not.toHaveTextContent('vs plan');
+    expect(screen.queryByText('No sites yet.')).toBeNull();
+    server.use(http.get(`${API_BASE}/dashboard`, () => HttpResponse.json({ ...base, headline: { ...base.headline, sites_total: 0 } })));
+    page();
+    expect((await screen.findAllByText('No sites yet.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No site matches these filters.')).toBeNull();
+  }, 30_000);
 });
