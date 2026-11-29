@@ -464,6 +464,9 @@
     "ics": "Calendar file (.ics)"
   },
   "approvals": {
+    "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
+    "standin_open": "Name a stand-in",
+    "standin_dismiss": "Not today",
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",
     "tab_all": "All",
@@ -1169,6 +1172,10 @@
     "saved": "MFA exemption saved."
   },
   "roles": {
+    "copy_of": "Copy of",
+    "duplicate": "Duplicate",
+    "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
+    "duplicate_title": "Duplicate: {{name}}",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
@@ -1382,6 +1389,9 @@
     "6": "Saturday"
   },
   "settings": {
+    "mode_show_advanced": "Show advanced tabs",
+    "mode_hide_advanced": "Hide advanced tabs",
+    "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
@@ -1569,6 +1579,12 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "calview": {
+    "views": "View",
+    "view_month": "Month",
+    "view_week": "Week",
+    "view_day": "Day",
+    "view_agenda": "Agenda",
+    "agenda_empty": "Nothing dated in this month.",
     "title": "Calendar",
     "prev": "Previous month",
     "next": "Next month",
@@ -4502,7 +4518,8 @@
       "contrast": "Contrast",
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
-      "more_menu": "More menu"
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode"
     },
     "opt": {
       "density": {
@@ -4562,6 +4579,10 @@
       "more_menu": {
         "list": "List (default)",
         "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
       }
     }
   },
@@ -5916,7 +5937,13 @@
     "event_site_draft_approved": "Draft site approved",
     "event_site_draft_returned": "Draft site returned",
     "event_absence_alert": "Absence alert",
-    "event_import_batch": "Import batch"
+    "event_import_batch": "Import batch",
+    "event_record_created": "Record created",
+    "event_record_status_changed": "Record status changed",
+    "event_record_approved": "Record approved",
+    "event_record_deleted": "Record deleted (voided)",
+    "registers": "Registers (empty means all)",
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
   "forecastMethod": {
     "title": "Forecast method",
@@ -8477,6 +8504,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "search_focus": "Focus the search box of the screen's list",
     "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
@@ -8998,7 +9026,7 @@
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
-    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",

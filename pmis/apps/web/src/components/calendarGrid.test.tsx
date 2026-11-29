@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -46,5 +46,42 @@ describe('CalendarGrid', () => {
     } finally {
       await i18n.changeLanguage('en');
     }
+  });
+});
+
+/** N-061: week, day and agenda views of the same items, and a drag to another day only when the screen gives onMove. */
+describe('CalendarGrid views', () => {
+  const today = new Date();
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const its = [{ id: 'w1', label: 'WEEK-ITEM', date: ymd(today), late: false }];
+
+  it('the day and agenda views show the item, the week view has seven days', async () => {
+    const u = userEvent.setup();
+    render(<MemoryRouter><CalendarGrid testid="calv" items={its} onOpen={() => {}} /></MemoryRouter>);
+    await u.click(screen.getByTestId('calv-view-week'));
+    expect(within(screen.getByRole('grid')).getAllByRole('gridcell')).toHaveLength(7);
+    await u.click(screen.getByTestId('calv-view-day'));
+    expect(within(screen.getByRole('grid')).getAllByRole('gridcell')).toHaveLength(1);
+    expect(screen.getByTestId('calv-item')).toHaveTextContent('WEEK-ITEM');
+    await u.click(screen.getByTestId('calv-view-agenda'));
+    expect(screen.getByTestId('calv-agenda')).toHaveTextContent('WEEK-ITEM');
+  });
+
+  it('dropping an item on another day calls onMove; without onMove nothing is draggable', async () => {
+    const moved: [string, string][] = [];
+    const { unmount } = render(<MemoryRouter><CalendarGrid testid="calm" items={its} onOpen={() => {}} onMove={(id, d) => moved.push([id, d])} /></MemoryRouter>);
+    const chipEl = screen.getByTestId('calm-item');
+    expect(chipEl).toHaveAttribute('draggable', 'true');
+    const target = within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === ymd(tomorrow));
+    if (target) {
+      const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
+      fireEvent.dragStart(chipEl, { dataTransfer: dt });
+      fireEvent.drop(target, { dataTransfer: dt });
+      expect(moved).toEqual([['w1', ymd(tomorrow)]]);
+    }
+    unmount();
+    render(<MemoryRouter><CalendarGrid testid="calp" items={its} onOpen={() => {}} /></MemoryRouter>);
+    expect(screen.getByTestId('calp-item')).toHaveAttribute('draggable', 'false');
   });
 });
