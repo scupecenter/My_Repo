@@ -20,6 +20,12 @@ export class DailyPlanController {
     return this.svc.day(q);
   }
 
+  /** R2-9 (0950): the sites of the day against the capacity limits. */
+  @Get('capacity')
+  capacity(@Query() q: Record<string, unknown>) {
+    return this.svc.capacity(q);
+  }
+
   @ExportAction()
   @Get('export')
   async export(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
@@ -112,6 +118,21 @@ export class DailyPlanSettingsController {
   @Put('daily-plan')
   async set(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.setSettings(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** R2-9 (0950): capacity limits of the Daily Plan. */
+  @Get('daily-plan/capacity')
+  async getCapacity(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.capacitySettings();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('daily-plan/capacity')
+  async setCapacity(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.setCapacitySettings(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

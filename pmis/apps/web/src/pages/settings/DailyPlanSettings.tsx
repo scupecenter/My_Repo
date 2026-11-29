@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { DailyPlanCapacitySettings } from './DailyPlanCapacitySettings';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string }
@@ -101,6 +102,7 @@ export function DailyPlanSettings() {
           onSubmit={(reason) => set.mutate({ version: q.data.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope,
             auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour) }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
       )}
+      <DailyPlanCapacitySettings />
     </section>
   );
 }

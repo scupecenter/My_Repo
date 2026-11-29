@@ -9181,6 +9181,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/capacity:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanCapacity
+      summary: The sites of one day against the capacity limits
+      description: |
+        R2-9 (migration 0950). Per region the caller may open on the Daily Plan (the rule of `getDailyPlans`; regions the caller may not open are left out): the number of sites of the plan, the limit that applies (the region's own, else the default; null = no limit), `over_region`, and the contractors with more sites than their limit. Information only: the limit never blocks an entry and never changes a row.
+      x-db-path: dp_capacity_json
+      parameters:
+      - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: query, required: false, schema: {type: array, items: {type: integer}}, style: form, explode: true}
+      responses:
+        '200':
+          description: The day against the limits.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacityDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /daily-plans/import:
     post:
       tags: [daily-plan]
@@ -9545,6 +9564,51 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/daily-plan/capacity:
+    get:
+      tags: [settings, daily-plan]
+      operationId: getDailyPlanCapacitySettings
+      summary: Settings > My Work > Daily Plan > capacity limits
+      description: Every signed-in user.
+      x-db-path: dp_capacity_settings_json
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacitySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings, daily-plan]
+      operationId: setDailyPlanCapacitySettings
+      summary: Set the Daily Plan capacity limits
+      description: |
+        R2-9 (migration 0950). System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`): the two defaults are a whole number 1 to 500 or null (`invalid`); `regions` is keyed by region id (`unknown_region`) with `max_sites` and `max_sites_per_contractor`, each a whole number 1 to 500 or null to use the default. Audited (`daily_plan_capacity_update`, before and after).
+      x-db-path: admin_set_daily_plan_capacity
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCapacitySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacitySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/scenario-rules:
     get:
       tags: [settings]
@@ -28348,6 +28412,60 @@ components:
         default_region_scope: {type: string, enum: [mine, all]}
         auto_lock_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         reminder_hour: {type: [integer, 'null'], minimum: 0, maximum: 23}
+    DailyPlanCapacityLimit:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 500
+    DailyPlanCapacitySettingsInput:
+      type: object
+      required: [max_sites_per_region, max_sites_per_contractor, regions]
+      properties:
+        max_sites_per_region: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        max_sites_per_contractor: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        regions:
+          type: object
+          description: 'Per region id: its own limits; null (or a missing key) uses the default.'
+          additionalProperties:
+            type: object
+            properties:
+              max_sites: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+              max_sites_per_contractor: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+    DailyPlanCapacitySettings:
+      allOf:
+      - {$ref: '#/components/schemas/DailyPlanCapacitySettingsInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer}
+          updated_at: {type: string, format: date-time}
+          updated_by: {$ref: '#/components/schemas/UserRef'}
+    DailyPlanCapacityPlan:
+      type: object
+      required: [region_id, plan_date, sites, limit, over_region, contractor_limit, contractors]
+      properties:
+        region_id: {type: integer}
+        plan_date: {type: string, format: date}
+        sites: {type: integer}
+        limit: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        over_region: {type: boolean}
+        contractor_limit: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        contractors:
+          type: array
+          description: Only the contractors over their limit.
+          items:
+            type: object
+            required: [contractor, sites, limit, over]
+            properties:
+              contractor: {type: string}
+              sites: {type: integer}
+              limit: {type: integer}
+              over: {type: boolean}
+    DailyPlanCapacityDay:
+      type: object
+      required: [date, plans]
+      properties:
+        date: {type: string, format: date}
+        plans: {type: array, items: {$ref: '#/components/schemas/DailyPlanCapacityPlan'}}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}
