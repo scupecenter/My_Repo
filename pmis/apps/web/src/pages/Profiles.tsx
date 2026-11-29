@@ -1,3 +1,4 @@
+import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
@@ -110,6 +111,7 @@ export function Profiles() {
   const [dlg, setDlg] = useState<null | 'new' | PermissionProfile>(null);
   return (
     <div data-testid="page-profiles">
+      <UnopenableModulesNote />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('profiles.title')}</h2><p className="text-mute">{t('profiles.subtitle')}</p></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
