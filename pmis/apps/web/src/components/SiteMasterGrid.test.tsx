@@ -1,3 +1,4 @@
+import { setExtra } from "@/lib/uiExtras";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/utils";
@@ -245,6 +246,21 @@ describe("Site Master grid", () => {
     expect(screen.queryByTestId("site-master-grid-field-C")).toBeNull();
     fireEvent.click(screen.getByTestId("site-master-grid-show-hidden"));
     expect(screen.getByTestId("site-master-grid-field-C")).toBeInTheDocument();
+  });
+
+  it("with the switch table_options off, the column menu has no then-sort and rows are not pinnable", () => {
+    const rows = [{ id: "a", site_code: "S-A", values: { "3": "2026-03-10", "4": "Synthetic A" } }];
+    setExtra("table_options", false);
+    try {
+      renderApp(<SiteMasterGrid menu={cw} rows={rows} />);
+      fireEvent.click(screen.getByTestId("site-master-grid-menu-C"));
+      expect(screen.getByTestId("site-master-grid-sort-asc-C")).toBeInTheDocument();
+      expect(screen.queryByTestId("site-master-grid-then-asc-C")).toBeNull();
+      expect(screen.queryByTestId("site-master-grid-then-desc-C")).toBeNull();
+      expect(screen.getByTestId("site-master-grid-row-S-A")).not.toHaveAttribute("data-pinnable");
+    } finally {
+      setExtra("table_options", true);
+    }
   });
 
   it("selects a rectangle of cells and sums its numbers in the footer", () => {
