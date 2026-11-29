@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.997 (2026-11-29): the Site Hub (migration 0997, mirror `db/sql/997_site_hub_defaults.sql`). Additive. `ui.features` gains the section `site_hub` `{pinned: 0 to 6 (default 2), scopes: [Site Master menu keys, at most 12], default_scopes: [keys, at most 12], hidden_cols: [Master column numbers, at most 400]}` (Settings > Screens > Interface). The Hub reads the existing `GET /site-master/master/rows`; no new path and no permission change.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -28123,6 +28124,24 @@ components:
       additionalProperties: false
       properties:
         recent_max: { type: integer, minimum: 1, maximum: 50 }
+    UiSiteHub:
+      type: object
+      description: '0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all) and the Master column numbers hidden in the Hub. Presentation only.'
+      additionalProperties: false
+      properties:
+        pinned: { type: integer, minimum: 0, maximum: 6 }
+        scopes:
+          type: array
+          maxItems: 12
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        default_scopes:
+          type: array
+          maxItems: 12
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        hidden_cols:
+          type: array
+          maxItems: 400
+          items: { type: integer, minimum: 0, maximum: 9999 }
     UiCharts:
       type: object
       description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'
@@ -28300,6 +28319,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesPatch:
       type: object
@@ -28317,6 +28337,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
     UiFeaturesSetting:
       type: object
