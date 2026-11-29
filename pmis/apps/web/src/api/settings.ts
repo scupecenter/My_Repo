@@ -797,3 +797,12 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+/** 0.15.3994 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
+export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
+export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
+export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
+export const useSetImportsMerge = () => {
+  return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
+export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });

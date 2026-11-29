@@ -542,6 +542,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.3994 (migration 3994): who may merge duplicate sites, and the merge log.
+  ['get', '/settings/imports/merge'],
+  ['put', '/settings/imports/merge'],
+  ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
