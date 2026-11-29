@@ -16,6 +16,6 @@ Crews and skills per region against the planned tasks, week by week. Settings > 
 ## Checked connections
 Region scope (`reportRegions` pattern), settings guard triggers, nav catalogue (`nav_item_catalogue` row, `NAV_KEYS`, derived like the workload), screen-settings gear, mock API, real API list, Arabic RTL and English.
 
-## Resource levelling suggestions (C-093, contract 0.15.838, no migration)
+## Resource levelling suggestions (C-093, contract 0.15.868, no migration)
 
 Design to confirm with the owner. `GET /capacity/levelling` (optional `region_id`) is read only. It uses the same crews, skills, efforts, days per week and utilization as the plan. For each region and skill with a week above capacity it lists open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week (`apps/api/src/capacity/capacity-levelling.ts`, a pure function with its own test). Tasks with the most slack move first. Nothing is changed: the person sets the plan date on the task. The Capacity screen shows the list under the grid. No new setting, no new table, so the reset plan is untouched; rights are those of `GET /capacity/plan`.

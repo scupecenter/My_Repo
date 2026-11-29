@@ -7158,7 +7158,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Suggested moves of open tasks out of over-capacity weeks (0.15.838)
+         * Suggested moves of open tasks out of over-capacity weeks (0.15.868)
          * @description Read only. For each region and skill with a week above its capacity, the open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week. Nothing is changed; the person applies a move through the task plan date. Uses the same crews, skills and efforts as the plan.
          */
         get: operations["getCapacityLevelling"];

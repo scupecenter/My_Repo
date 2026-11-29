@@ -163,7 +163,7 @@ export class CapacityService {
   }
 
   /**
-   * GET /capacity/levelling?region_id= (C-093, contract 0.15.838): suggestions only. For each region and skill with an over-capacity week, open tasks that
+   * GET /capacity/levelling?region_id= (C-093, contract 0.15.868): suggestions only. For each region and skill with an over-capacity week, open tasks that
    * could move to a later week with room (never past their due date). Nothing is changed; the person applies a move through the task's plan date.
    */
   async levelling(q: Record<string, unknown>): Promise<CapacityLevellingDto> {
