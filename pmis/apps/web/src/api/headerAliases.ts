@@ -3,6 +3,7 @@ import { api, type ApiError } from './client';
 import type { components } from './schema';
 
 /** Contract 0.15.1621 (migration 1621): the column names a register import also accepts (Settings > Imports). */
+/** Contract 0.15.3999 (migration 3999): the column names a register import also accepts (Settings > Imports). */
 export type ImportHeaderAlias = components['schemas']['ImportHeaderAlias'];
 export type ImportHeaderAliasInput = components['schemas']['ImportHeaderAliasInput'];
 

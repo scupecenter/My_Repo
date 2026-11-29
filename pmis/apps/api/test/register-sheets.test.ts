@@ -40,6 +40,7 @@ describe('register sheets of the legacy Master (0093)', () => {
   });
 
   it('adds the written column names of Settings after the file\'s own names and changes nothing else (1621)', () => {
+  it('adds the written column names of Settings after the file\'s own names and changes nothing else (3999)', () => {
     const maps = loadRegisterMaps();
     const acq = maps.find((m) => m.register === 'acquisition')!;
     const col = acq.columns.find((c) => c.master_header && !isPersonal(c))!;
