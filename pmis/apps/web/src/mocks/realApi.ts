@@ -790,6 +790,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
