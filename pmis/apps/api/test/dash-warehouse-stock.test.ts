@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { G } from "./reg-helpers";
 import { actor, plainAdmin } from "./wf-helpers";
 
-/** Dashboard warehouse stock card (contract 0.15.593, migration 0716): per item group received, issued, returned (period) and on hand, available (today). */
+/** Dashboard warehouse stock card (contract 0.15.593, migration 0885): per item group received, issued, returned (period) and on hand, available (today). */
 let app: NestExpressApplication;
 let db: PgClient;
 

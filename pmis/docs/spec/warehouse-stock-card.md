@@ -1,8 +1,8 @@
-# feat(dashboard): warehouse stock card (StockCard-1, 0716, 0.15.593)
+# feat(dashboard): warehouse stock card (StockCard-1, 0885, 0.15.593)
 
 Status: BUILT in PR #605. Product: Telecom Site Delivery Workspace.
 
-Warehouse stock card on the dashboard (StockCard-1). Migration 0716, db/sql 715, contract label 0.15.593.
+Warehouse stock card on the dashboard (StockCard-1). Migration 0885, db/sql 885, contract label 0.15.593.
 
 What it adds
 - Card `warehouse_stock` (configurable in Settings > Dashboard): per item group, received, issued, returned, on hand, available. Period filter 7/30/90 days. Click a group for the region split. Link to Warehouse > Stock (`/warehouse?tab=stock`).
