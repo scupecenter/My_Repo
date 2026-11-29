@@ -406,7 +406,7 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
-  // 0950 (MO-6): motion level, speed and depth are three more dimensions of the same framework.
+  // 0990 (MO-6): motion level, speed and depth are three more dimensions of the same framework.
   it('motion_level, motion_speed and depth: in the options, standard by default, chosen personally, validated', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);

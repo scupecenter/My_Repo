@@ -17,9 +17,9 @@ export const APPEARANCE_OPTIONS = {
   contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
-  motion_level: ['off', 'reduced', 'standard', 'expressive'], // 0950 (MO-6)
-  motion_speed: ['fast', 'normal'], // 0950
-  depth: ['flat', 'standard', 'raised'], // 0950
+  motion_level: ['off', 'reduced', 'standard', 'expressive'], // 0990 (MO-6)
+  motion_speed: ['fast', 'normal'], // 0990
+  depth: ['flat', 'standard', 'raised'], // 0990
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;

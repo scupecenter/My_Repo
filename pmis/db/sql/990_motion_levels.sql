@@ -1,5 +1,5 @@
--- 0950: the appearance dimensions gain `motion_level`, `motion_speed` and `depth` (MO-6, Motion levels and look; approved by the master list rows MO-6).
--- Mirror of this file: apps/api/prisma/migrations/0950_motion_levels/migration.sql (kept byte-identical).
+-- 0990: the appearance dimensions gain `motion_level`, `motion_speed` and `depth` (MO-6, Motion levels and look; approved by the master list rows MO-6).
+-- Mirror of this file: apps/api/prisma/migrations/0990_motion_levels/migration.sql (kept byte-identical).
 --
 -- WHY. The personal appearance framework (users.ui_prefs, organization defaults, the admin personal-choice lock, the audited
 -- idm_update_own_profile door, the Settings > Identity editors) already carries each per-user look choice (density, radius, accent, menu rail).
