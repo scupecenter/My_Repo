@@ -9,6 +9,8 @@ export interface OutboundDestination {
   target: string;
   has_secret: boolean;
   events: string[];
+  /** Registers a record event applies to; empty means every register. */
+  registers: string[];
   active: boolean;
   archived_at: string | null;
   updated_at: string;
@@ -20,6 +22,7 @@ export interface OutboundOverview {
   locked: boolean;
   version: number;
   event_kinds: string[];
+  register_keys: string[];
   destinations: OutboundDestination[];
 }
 export interface OutboundDelivery {
@@ -40,6 +43,7 @@ export interface OutboundDestinationInput {
   target: string;
   secret?: string;
   events: string[];
+  registers: string[];
   active: boolean;
   reason: string;
 }
