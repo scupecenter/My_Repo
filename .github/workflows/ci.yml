@@ -25,6 +25,23 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  docker-install:
+    name: Docker option (compose up on a clean runner, checks, second start)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scripts parse, compose file is valid
+        working-directory: pmis
+        run: |
+          bash -n infra/docker/setup.sh infra/docker/migrate.sh infra/docker/web-entrypoint.sh infra/docker/test-docker.sh tools/install/lib-migrate.sh tools/install/lib-csp.sh
+          SERVER_NAME=127.0.0.1 HTTPS_PORT=8443 HTTP_PORT=8080 bash infra/docker/setup.sh
+          docker compose -f infra/docker/docker-compose.yml config --quiet
+          rm -f infra/docker/.env
+      - name: Docker option end to end
+        working-directory: pmis
+        run: bash infra/docker/test-docker.sh
+
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     runs-on: ubuntu-24.04
@@ -187,7 +204,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/install-ubuntu.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/update.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: bash -n tools/install/install-ubuntu.sh tools/install/lib-render.sh tools/install/lib-migrate.sh tools/install/lib-csp.sh tools/install/test-templates.sh tools/install/update.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -199,7 +216,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/install-ubuntu.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/update.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: shellcheck --severity=error tools/install/install-ubuntu.sh tools/install/lib-render.sh tools/install/lib-migrate.sh tools/install/lib-csp.sh tools/install/test-templates.sh tools/install/update.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: Neutral names in live docs
         working-directory: pmis

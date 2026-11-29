@@ -360,7 +360,6 @@ esac
 say "5/6 First System Admin"
 psql_su() { sudo -u postgres env PGOPTIONS="-c client_min_messages=warning" psql -p "$DB_PORT" -v ON_ERROR_STOP=1 -qAt "$@"; }
 # SQL string literal for a value sent on stdin (standard_conforming_strings is on: only ' needs doubling).
-sql_lit() { local v=${1//\'/\'\'}; printf "'%s'" "$v"; }
 ADMINS=0
 if [[ -n $PG16_PORT && $PG16_PORT == "$DB_PORT" ]] && systemctl is-active -q postgresql@16-main 2>/dev/null; then
   ADMINS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM group_members gm JOIN groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active" 2>/dev/null || echo 0)
@@ -455,31 +454,9 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 
 fi
 
 say "Applying migrations"
-# Applied migrations are recorded in pmis_admin.migrations (outside the public schema, so the app role cannot see it).
-psql_su -d "$DB_NAME" -c "CREATE SCHEMA IF NOT EXISTS pmis_admin" \
-  -c "CREATE TABLE IF NOT EXISTS pmis_admin.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations")
-HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
-if (( RECORDED == 0 && HAS_USERS == 1 )); then
-  echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/0*/; do
-    n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
-  done
-fi
-APPLIED=0
-APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/0*/; do
-  n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
-  echo "   $n"
-  # Each migration and its record commit together, or neither does.
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');"; echo "COMMIT;"; } \
-    | psql_su -d "$DB_NAME" >/dev/null
-  APPLIED=$((APPLIED + 1))
-  APPLIED_NAMES+=("$n")
-done
-(( APPLIED )) || echo "   Nothing new."
+# shellcheck source=lib-migrate.sh
+. "$SCRIPT_DIR/lib-migrate.sh"
+pmis_apply_migrations
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -748,12 +725,9 @@ say "Configuring nginx"
 # enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
 CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
-case $CSP_MODE in
-  report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
-  enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
-  off)         CSP_DIRECTIVE='' ;;
-esac
+# shellcheck source=lib-csp.sh
+. "$SCRIPT_DIR/lib-csp.sh"
+CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # Map tiles (contract 0.15.341, off unless TILES_DIR is set): the site map can draw real map tiles, served from this server only (same address as the app, so the
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
@@ -765,7 +739,7 @@ fi
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
-  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
 rm -f /etc/nginx/sites-enabled/default
