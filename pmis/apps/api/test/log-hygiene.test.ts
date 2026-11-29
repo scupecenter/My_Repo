@@ -62,8 +62,8 @@ describe('redact (S-6)', () => {
     expect(out.password).toBe(REDACTED);
     const nested = out.nested as Record<string, unknown>;
     expect(nested.token).toBe(REDACTED);
-    expect((nested.list as Record<string, unknown>[])[0].otp).toBe(REDACTED);
-    expect((nested.list as Record<string, unknown>[])[0].ok).toBe(1);
+    expect((nested.list as Record<string, unknown>[])[0]!.otp).toBe(REDACTED);
+    expect((nested.list as Record<string, unknown>[])[0]!.ok).toBe(1);
     const text = JSON.stringify(out);
     expect(text).not.toContain('hunter2-hunter2');
     expect(text).not.toContain('123456');

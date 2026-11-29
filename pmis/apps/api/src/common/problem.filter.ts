@@ -82,7 +82,7 @@ export class ProblemFilter implements ExceptionFilter {
     const name = e instanceof Error ? e.name : typeof e;
     const message = e instanceof Error ? e.message.split('\n')[0] : String(e);
     const prismaCode = e instanceof Prisma.PrismaClientKnownRequestError ? ` prisma=${e.code}` : '';
-    this.log.error(`${req.method} ${req.originalUrl.split('?')[0]} request_id=${requestId} ${name}${prismaCode}: ${redactString(message)}`);
+    this.log.error(`${req.method} ${req.originalUrl.split('?')[0]} request_id=${requestId} ${name}${prismaCode}: ${redactString(message ?? '')}`);
     // The System Log row names the cause an administrator can act on without the service journal (owner request 2026-11-10): for an operating-system
     // error its code, call and path (for example EACCES, mkdir, a folder of the document store), for a database error its Prisma code. The free text
     // of other errors is not stored, as before: it can quote values.
