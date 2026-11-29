@@ -5543,6 +5543,8 @@
     "file_missing": "A file that is not uploaded to this record",
     "person": "Person",
     "task_hint": "Task id",
+    "issue_hint": "Issue id",
+    "risk_hint": "Risk id",
     "remove_row": "Remove the row",
     "no_rows": "No row yet.",
     "add_row": "Add a row",
