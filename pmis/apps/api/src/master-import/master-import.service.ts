@@ -1,4 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
+import { FilterCatalogService } from '../views/filter-catalog.service';
 import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
@@ -90,6 +91,7 @@ export class MasterImportService {
     private readonly view: TaskViewService,
     private readonly jobs: ImportJobsService,
     private readonly locks: SiteLocksService,
+    private readonly filters: FilterCatalogService,
   ) {}
 
   /** The upload policy in force (imports.upload_policy, migration 0492): enforce or accept_incomplete; anything else reads as enforce. */
@@ -323,6 +325,12 @@ export class MasterImportService {
     return Prisma.join(conds, ' AND ');
   }
 
+  /** The + Filter tree of the screen master-diffs, ANDed with the run id and the simple filters of diffWhere (it only narrows). */
+  private async diffAdv(q: Record<string, unknown>): Promise<Prisma.Sql> {
+    const adv = await this.filters.fromQuery('master-diffs', q);
+    return adv ? Prisma.sql`AND (${adv})` : Prisma.empty;
+  }
+
   async listDiffs(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.getRun(auth, id);
     const limit = parseLimit(oneParam(q, 'limit'));
@@ -331,7 +339,7 @@ export class MasterImportService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${await this.diffAdv(q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
       ORDER BY d.ord LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
@@ -486,7 +494,7 @@ export class MasterImportService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${await this.diffAdv(q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = new ExcelJS.Workbook();

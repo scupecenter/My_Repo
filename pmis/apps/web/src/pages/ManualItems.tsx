@@ -1,4 +1,6 @@
 import { ArrowLeft, History, Plus } from 'lucide-react';
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter } from '@/api/views';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -115,7 +117,8 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
 export function ManualItems() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
-  const q = useManualItems();
+  const [adv, setAdv] = useState('');
+  const q = useManualItems(adv);
   const [open, setOpen] = useState<string | null>(null);
   const [hist, setHist] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState<string | null>(null);
@@ -137,6 +140,7 @@ export function ManualItems() {
             {(q.data.without_plan ?? 0) > 0 && <span className="chip bg-lockBg text-lockInk" data-testid="manual-without-plan">{t('manual.without_plan', { n: q.data.without_plan })}</span>}
             {!q.data.can_edit && <span className="chip bg-lockBg text-lockInk" data-testid="manual-readonly">{t('manual.readonly')}</span>}
           </div>
+          <UnifiedFilter screen="manual-items" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm" data-testid="manual-table">
               <thead>

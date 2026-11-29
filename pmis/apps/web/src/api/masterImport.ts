@@ -15,7 +15,7 @@ export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
-export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
+export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string; filter?: string };
 
 /** Q1 / Q211 (contract 0.12.8): the legacy Master import runs (System Admin or a delegate of templates administer). */
 export const useMasterRuns = () => useQuery({ queryKey: ['master-runs'], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50 } }) });

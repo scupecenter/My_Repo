@@ -120,8 +120,8 @@ export const useSparklines = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
-export const useManualItems = () =>
-  useQuery({ queryKey: ['manual-items'], queryFn: () => api.get<ManualItemList>('/project-status/manual-items') });
+export const useManualItems = (filter?: string) =>
+  useQuery({ queryKey: ['manual-items', filter ?? ''], queryFn: () => api.get<ManualItemList>('/project-status/manual-items', { query: { filter: filter || undefined } }) });
 
 export function useAddManualValue() {
   const qc = useQueryClient();

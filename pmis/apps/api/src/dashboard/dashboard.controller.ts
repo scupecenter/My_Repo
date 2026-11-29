@@ -82,8 +82,8 @@ export class DashboardController {
   }
 
   @Get('project-status/manual-items')
-  manualItems() {
-    return this.ps.manualItems();
+  manualItems(@Query() q: Record<string, unknown>) {
+    return this.ps.manualItems(q);
   }
 
   @Post('project-status/manual-items/:item_code/values')

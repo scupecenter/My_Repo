@@ -209,7 +209,7 @@ function typed(text: Prisma.Sql, t: FilterFieldType): Prisma.Sql {
   return text;
 }
 
-export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
+export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'master-diffs' | 'manual-items' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
 
 @Injectable()
 export class FilterCatalogService {
@@ -220,7 +220,7 @@ export class FilterCatalogService {
 
   /** The screens with a filter builder. Other saved-view screens (the logs) keep their simple filters. */
   static supports(screen: string): boolean {
-    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
+    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'master-diffs' || screen === 'manual-items' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
   }
 
   /**
@@ -229,7 +229,8 @@ export class FilterCatalogService {
    */
   static modulesOf(screen: string): string[] | null {
     if (screen === 'dashboard') return ['dashboard', 'sites'];
-    if (screen === 'warehouse-movements') return ['warehouse']; // the region scope of the list itself applies beside the compiled tree
+    if (screen === 'warehouse-movements') return ['warehouse'];
+    if (screen === 'manual-items') return ['dashboard']; // the Project Status manual items: the dashboard view right, like their list // the region scope of the list itself applies beside the compiled tree
     if (screen === 'library-media') return ['sites.documents']; // Library > Media: the Documents view right, like the gallery list itself (saved views only, no filter builder)
     return siteMasterMenu(screen) ? ['sites'] : null;
   }
@@ -248,7 +249,9 @@ export class FilterCatalogService {
    */
   async requireLogReader(screen: string): Promise<void> {
     const r =
-      screen === 'audit-log'
+      screen === 'master-diffs'
+        ? await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT mi_can_use() AS ok`
+        : screen === 'audit-log'
         ? await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT jsonb_array_length(log_audit_scope_json()) > 0 AS ok`
         : await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT sec_can_read() AS ok`;
     if (!r[0]?.ok) throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot read this log.' });
@@ -530,6 +533,42 @@ export class FilterCatalogService {
         field('client_type', 'Client', 'العميل', 'text', Prisma.sql`s.client_type`, undefined, g),
         field('ip', 'IP address', 'عنوان IP', 'text', Prisma.sql`s.ip`, undefined, g),
         field('person', 'Person', 'الشخص', 'text', Prisma.sql`(SELECT u.display_name FROM users u WHERE u.id = s.user_id)`, undefined, g),
+      ],
+    };
+  }
+
+  /** Master import > Reconciliation, the differences of one run (alias `d` = master_reconciliation_diffs; the list keeps the run id and its simple filters beside the tree). */
+  private async masterDiffs(): Promise<Built> {
+    const g = { key: 'diff', label_en: 'Difference', label_ar: 'الفرق' };
+    return {
+      wants: new Map(),
+      fields: [
+        field('site_code', 'Site ID', 'رمز الموقع', 'text', Prisma.sql`d.site_code`, undefined, g),
+        field('sheet', 'Sheet', 'الورقة', 'text', Prisma.sql`d.sheet`, undefined, g),
+        field('master_col', 'Master column', 'عمود الماستر', 'text', Prisma.sql`d.master_col`, undefined, g),
+        field('header', 'Field', 'الحقل', 'text', Prisma.sql`coalesce(d.header, d.field)`, undefined, g),
+        field('master_value', 'Master value', 'قيمة الماستر', 'text', Prisma.sql`d.master_value`, undefined, g),
+        field('pmis_value', 'Workspace value', 'قيمة النظام', 'text', Prisma.sql`d.pmis_value`, undefined, g),
+        field('kind', 'Kind', 'النوع', 'enum', Prisma.sql`d.kind`, opts(['diff', 'missing_in_pmis', 'missing_in_master', 'exception']), g),
+        field('reason', 'Reason', 'السبب', 'text', Prisma.sql`d.reason`, undefined, g),
+        field('resolution', 'Resolution', 'القرار', 'enum', Prisma.sql`d.resolution`, opts(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']), g),
+        field('applicable', 'Can be applied', 'قابل للتطبيق', 'bool', Prisma.sql`d.applicable`, undefined, g),
+      ],
+    };
+  }
+
+  /** Dashboard > Project Status manual items (alias `c` = ps_central_items(today), as ProjectStatusService.manualItems reads it). */
+  private async manualItems(): Promise<Built> {
+    const g = { key: 'item', label_en: 'Item', label_ar: 'البند' };
+    return {
+      wants: new Map(),
+      fields: [
+        field('item_code', 'Item code', 'رمز البند', 'text', Prisma.sql`c.item_code`, undefined, g),
+        field('name_en', 'Name', 'الاسم', 'text', Prisma.sql`c.name_en`, undefined, g),
+        field('activity_code', 'Activity', 'النشاط', 'text', Prisma.sql`c.activity_code`, undefined, g),
+        field('weight', 'Weight', 'الوزن', 'number', Prisma.sql`c.weight::numeric`, undefined, g),
+        field('has_value', 'Has a manual value', 'له قيمة يدوية', 'bool', Prisma.sql`EXISTS (SELECT 1 FROM ps_manual_values v WHERE v.item_code = c.item_code)`, undefined, g),
+        field('has_plan', 'Has a plan', 'له خطة', 'bool', Prisma.sql`EXISTS (SELECT 1 FROM ps_manual_plans p WHERE p.item_code = c.item_code)`, undefined, g),
       ],
     };
   }
@@ -849,6 +888,10 @@ export class FilterCatalogService {
                   ? await this.auditLog()
                   : screen === 'security-log'
                     ? await this.securityLog()
+                    : screen === 'master-diffs'
+                    ? await this.masterDiffs()
+                    : screen === 'manual-items'
+                    ? await this.manualItems()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
                       : await this.register(screen.slice('register-'.length));
