@@ -1,5 +1,5 @@
 import { badgeCount } from '@/lib/badgeCount';
-import { ChevronDown, ChevronRight, ChevronUp, Pencil, Star, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Star, X } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -114,6 +114,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   }
 
   const toggleGroup = (g: string) => setCollapsed((c) => { const n = c.includes(g) ? c.filter((x) => x !== g) : [...c, g]; savePref(K.collapsed, n); return n; });
+  // N-113: collapse or expand every heading and sub-heading at once, through the same saved list the single toggles use
+  const allHeadingIds = useMemo(() => layout.headings.flatMap((h) => [h.id, ...h.children.flatMap((c) => (typeof c === 'string' ? [] : [c.id]))]).filter((id) => id !== 'home'), [layout]);
+  const setAllGroups = (open: boolean) => { const n = open ? [] : allHeadingIds; setCollapsed(n); savePref(K.collapsed, n); };
   const toggleSites = () => setSitesOpen((o) => { savePref(K.sites, !o); return !o; });
   // the pinned shortcuts live in the profile (0197); the local list is the boot cache, the server list wins when it arrives
   // (state adjusted while rendering, like the recent items below)
@@ -247,8 +250,10 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!compact && (
-        <div className="px-3 pb-2">
-          <input type="search" className="input py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex items-center gap-1 px-3 pb-2">
+          <input type="search" className="input min-w-0 flex-1 py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="button" data-testid="nav-collapse-all" title={t('nav.collapse_all_hint')} aria-label={t('nav.collapse_all')} onClick={() => setAllGroups(false)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsDownUp size={16} aria-hidden /></button>
+          <button type="button" data-testid="nav-expand-all" title={t('nav.expand_all_hint')} aria-label={t('nav.expand_all')} onClick={() => setAllGroups(true)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsUpDown size={16} aria-hidden /></button>
         </div>
       )}
       <nav aria-label={t('nav.sidebar_label')} className="flex-1 overflow-y-auto px-2">
