@@ -5,7 +5,7 @@ import { loadPref, savePref } from './localPref';
  * Small display features. A System Admin sets the default for everyone and a person can still choose for their own device (Settings > Screens > Interface > "On this device"). The personal choice is stored on the device like the other view prefs,
  * so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
  */
-export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options'] as const;
+export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll'] as const;
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
