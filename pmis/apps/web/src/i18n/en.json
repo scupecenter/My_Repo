@@ -398,7 +398,7 @@
     "too_many": "Only the first {{max}} IDs are checked"
   },
   "login": {
-    "title": "Sign in to GSDN Workspace",
+    "title": "Sign in to {{name}}",
     "subtitle": "Enter your 4-digit employee ID, company email or registered phone, and your password.",
     "label": "Email, employee ID or phone",
     "placeholder": "name@company.com · 1234 · +218…",

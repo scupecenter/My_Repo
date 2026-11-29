@@ -4,14 +4,16 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { DocumentTitle } from '@/components/DocumentTitle';
+import { useProductNameText } from '@/lib/useProductName';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Migration 0920 (contract 0.15.920): the product name in Settings > Identity, the browser tab title and the manifest. */
 type Name = { name: string; is_default: boolean; version: number };
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const settings = () => renderApp(<><DocumentTitle /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route: '/admin/settings/identity' });
+const settings = () => renderApp(<><DocumentTitle /><Wordmark /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route: '/admin/settings/identity' });
 const T = 20_000;
+const Wordmark = () => <b data-testid="wordmark">{useProductNameText()}</b>;
 
 describe('product name', () => {
   it('the public read starts at the default name; the manifest carries it with a short name', async () => {
@@ -28,6 +30,7 @@ describe('product name', () => {
     settings();
     const input = await screen.findByTestId('identity-product-name');
     expect(input).toHaveValue('Telecom Site Delivery Workspace');
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Telecom Site Delivery Workspace');
     expect(screen.getByTestId('identity-product-save')).toBeDisabled();
     await u.clear(input);
     await u.type(input, 'A');
@@ -39,6 +42,8 @@ describe('product name', () => {
     await u.type(screen.getByTestId('identity-product-dialog-reason'), 'Rename for the pilot');
     await u.click(screen.getByTestId('identity-product-dialog-submit'));
     await waitFor(() => expect(document.title).toMatch(/\| Acme Delivery$/), { timeout: 10_000 });
+    // the wordmarks (sidebar, sign-in pages, print header) read the same setting
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Acme Delivery');
     expect(await api.get<Name>('/ui/public/product-name')).toMatchObject({ name: 'Acme Delivery', is_default: false });
     expect((await api.get<{ name: string; short_name: string }>('/ui/public/manifest')).short_name).toBe('Acme Delivery');
     // the same name again is a no-op conflict; a short name or a missing reason is refused

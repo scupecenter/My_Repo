@@ -11,6 +11,7 @@ import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
+import { useProductNameText } from '@/lib/useProductName';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
@@ -25,11 +26,12 @@ export function loginUrl(identifier: string, returnTo = '/my-work') {
 
 export function Login() {
   const { t, i18n } = useTranslation();
+  const product = useProductNameText();
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
   const showRemember = card?.show_remember ?? true, showHelp = card?.show_help ?? true;
   const arLang = i18n.language === 'ar';
-  const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title');
+  const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title', { name: product });
   const welcomeSub = (arLang ? card?.welcome_subtitle_ar : card?.welcome_subtitle_en)?.trim() || (arLang ? card?.welcome_subtitle_en : card?.welcome_subtitle_ar)?.trim() || t('login.subtitle');
   const saved = readRememberedId();
   const [id, setId] = useState(saved);
