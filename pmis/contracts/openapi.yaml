@@ -14422,6 +14422,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/progress-groups:
+    get:
+      tags: [settings]
+      operationId: getProgressGroupsSetting
+      summary: The default grouping and the milestone weights of the progress cards (0.15.952)
+      description: |
+        0.15.952 (R2-3 follow-up). The setting `dashboard.progress_groups`: `group` (`region` or `contractor`, the grouping `GET /dashboard/progress-groups` and `GET /dashboard/baseline-variance` use when the request names none)
+        and `weights` (milestone code to weight; an empty object means equal weights). `milestones` lists the active milestone codes with their names so a screen can offer a weight per milestone. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressGroupsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setProgressGroupsSetting
+      summary: Save the default grouping and milestone weights (reason, If-Match, audited)
+      description: |
+        0.15.952. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `/group` `invalid`;
+        `/weights` `invalid`; `/weights/<code>` `unknown_milestone` (not a milestone code) or `invalid` (a number above 0 and at most 100). One audit row `progress_groups_update` with before and after and the reason.
+        Nothing stored is recomputed: the curves are drawn from baseline and actual dates when the card opens.
+      x-db-path: admin_save_progress_groups
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/ProgressGroupsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressGroupsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/integrations/outbound:
     get:
       tags: [settings]
@@ -20412,7 +20462,7 @@ paths:
         Read only; not audited (a read, like `GET /dashboard`). Needs `dashboard.view` (403 `module_forbidden` otherwise); the tab rule of 0.15.80 applies. The caller's `dashboard.view`
         regions limit every figure, and `region_id`, `project_phase` and `ref_date` (default today) narrow it like the other dashboard reads.
         **Unit.** One milestone of one site with an approved baseline date (the latest approved baseline version, as the site pipeline). It is *planned* by its baseline date and
-        *earned* by the date of its approved milestone task. Every unit weighs the same (the arithmetic accepts per-milestone weights; their setting is a follow-up).
+        *earned* by the date of its approved milestone task. Every unit weighs the weight of its milestone from the setting `dashboard.progress_groups` (0.15.952; equal weights when none is set, `weighted` says which).
         `planned_pct` is the share of units whose baseline date is on or before `ref_date`, `earned_pct` the share whose actual date is, both over all baselined units of the group;
         `spi` is earned over planned (null when planned is 0). Units without a baseline are not counted (`unbaselined`). `points` is the weekly curve up to `ref_date`.
         **Groups.** `region`: the site's region. `contractor`: the party of the site's newest Procurement record that names one; sites with none are one group with an empty `group_key` and `name`.
@@ -20420,7 +20470,8 @@ paths:
       parameters:
       - name: group
         in: query
-        schema: {type: string, enum: [region, contractor], default: region}
+        description: 'Default: the setting `dashboard.progress_groups` (0.15.952; region when never saved).'
+        schema: {type: string, enum: [region, contractor]}
       - name: region_id
         in: query
         schema: {$ref: '#/components/schemas/RegionId'}
@@ -20452,7 +20503,8 @@ paths:
       parameters:
       - name: group
         in: query
-        schema: {type: string, enum: [region, contractor], default: region}
+        description: 'Default: the setting `dashboard.progress_groups` (0.15.952; region when never saved).'
+        schema: {type: string, enum: [region, contractor]}
       - name: region_id
         in: query
         schema: {$ref: '#/components/schemas/RegionId'}
@@ -30585,11 +30637,12 @@ components:
     DashboardProgressGroups:
       type: object
       description: '0.15.950 (R2-3): planned against earned progress per region or contractor.'
-      required: [as_of, ref_date, group, scope_regions, groups]
+      required: [as_of, ref_date, group, scope_regions, weighted, groups]
       properties:
         as_of: {type: string, format: date-time}
         ref_date: {type: string, format: date}
         group: {type: string, enum: [region, contractor]}
+        weighted: {type: boolean, description: 'True when the milestone weights of the setting were used; false for equal weights.'}
         scope_regions:
           anyOf:
           - type: array
@@ -31440,6 +31493,35 @@ components:
         required: [version]
         properties:
           version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    ProgressGroupsInput:
+      type: object
+      required: [group, weights]
+      additionalProperties: false
+      properties:
+        group: { type: string, enum: [region, contractor] }
+        weights:
+          type: object
+          description: 'Milestone code to weight (above 0, at most 100). Empty means equal weights.'
+          additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 100 }
+    ProgressGroupsSetting:
+      description: '0.15.952. The setting dashboard.progress_groups (default group region, equal weights).'
+      allOf:
+      - $ref: '#/components/schemas/ProgressGroupsInput'
+      - type: object
+        required: [version, milestones]
+        properties:
+          version: { type: integer, minimum: 0 }
+          milestones:
+            type: array
+            items:
+              type: object
+              required: [code, name_en, name_ar]
+              properties:
+                code: { type: string }
+                name_en: { type: string }
+                name_ar: { type: [string, 'null'] }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     ForecastMethodInput:

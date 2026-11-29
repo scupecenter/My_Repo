@@ -79,8 +79,8 @@ export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
 
 export type DashboardProgressGroups = S['DashboardProgressGroups'];
 /** R2-3, read only: planned against earned progress per region or contractor (contract 0.15.950). */
-export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 'contractor', enabled = true) => {
-  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, group });
+export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 'contractor' | null, enabled = true) => {
+  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase }), ...(group ? { group } : {}) };
   return useQuery({
     queryKey: ['dashboard-progress-groups', query],
     staleTime: 30_000,
@@ -92,8 +92,8 @@ export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 
 
 export type DashboardBaselineVariance = S['DashboardBaselineVariance'];
 /** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.951). */
-export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor', enabled = true) => {
-  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, group });
+export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor' | null, enabled = true) => {
+  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase }), ...(group ? { group } : {}) };
   return useQuery({
     queryKey: ['dashboard-baseline-variance', query],
     staleTime: 30_000,

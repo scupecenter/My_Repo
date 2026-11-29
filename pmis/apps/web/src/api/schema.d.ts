@@ -9379,6 +9379,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/progress-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The default grouping and the milestone weights of the progress cards (0.15.952)
+         * @description 0.15.952 (R2-3 follow-up). The setting `dashboard.progress_groups`: `group` (`region` or `contractor`, the grouping `GET /dashboard/progress-groups` and `GET /dashboard/baseline-variance` use when the request names none)
+         *     and `weights` (milestone code to weight; an empty object means equal weights). `milestones` lists the active milestone codes with their names so a screen can offer a weight per milestone. Needs `dashboard.view`.
+         */
+        get: operations["getProgressGroupsSetting"];
+        /**
+         * Save the default grouping and milestone weights (reason, If-Match, audited)
+         * @description 0.15.952. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `/group` `invalid`;
+         *     `/weights` `invalid`; `/weights/<code>` `unknown_milestone` (not a milestone code) or `invalid` (a number above 0 and at most 100). One audit row `progress_groups_update` with before and after and the reason.
+         *     Nothing stored is recomputed: the curves are drawn from baseline and actual dates when the card opens.
+         */
+        put: operations["setProgressGroupsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/outbound": {
         parameters: {
             query?: never;
@@ -13233,7 +13260,7 @@ export interface paths {
          * @description Read only; not audited (a read, like `GET /dashboard`). Needs `dashboard.view` (403 `module_forbidden` otherwise); the tab rule of 0.15.80 applies. The caller's `dashboard.view`
          *     regions limit every figure, and `region_id`, `project_phase` and `ref_date` (default today) narrow it like the other dashboard reads.
          *     **Unit.** One milestone of one site with an approved baseline date (the latest approved baseline version, as the site pipeline). It is *planned* by its baseline date and
-         *     *earned* by the date of its approved milestone task. Every unit weighs the same (the arithmetic accepts per-milestone weights; their setting is a follow-up).
+         *     *earned* by the date of its approved milestone task. Every unit weighs the weight of its milestone from the setting `dashboard.progress_groups` (0.15.952; equal weights when none is set, `weighted` says which).
          *     `planned_pct` is the share of units whose baseline date is on or before `ref_date`, `earned_pct` the share whose actual date is, both over all baselined units of the group;
          *     `spi` is earned over planned (null when planned is 0). Units without a baseline are not counted (`unbaselined`). `points` is the weekly curve up to `ref_date`.
          *     **Groups.** `region`: the site's region. `contractor`: the party of the site's newest Procurement record that names one; sites with none are one group with an empty `group_key` and `name`.
@@ -22787,6 +22814,8 @@ export interface components {
             ref_date: string;
             /** @enum {string} */
             group: "region" | "contractor";
+            /** @description True when the milestone weights of the setting were used; false for equal weights. */
+            weighted: boolean;
             scope_regions: number[] | null;
             groups: {
                 /** @description Region id or party id as text; empty for sites with no contractor. */
@@ -23507,6 +23536,26 @@ export interface components {
         /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
         ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
             version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        ProgressGroupsInput: {
+            /** @enum {string} */
+            group: "region" | "contractor";
+            /** @description Milestone code to weight (above 0, at most 100). Empty means equal weights. */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /** @description 0.15.952. The setting dashboard.progress_groups (default group region, equal weights). */
+        ProgressGroupsSetting: components["schemas"]["ProgressGroupsInput"] & {
+            version: number;
+            milestones: {
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+            }[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -43938,6 +43987,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getProgressGroupsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressGroupsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setProgressGroupsSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["ProgressGroupsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressGroupsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getOutbound: {
         parameters: {
             query?: never;
@@ -51188,6 +51293,7 @@ export interface operations {
     getDashboardProgressGroups: {
         parameters: {
             query?: {
+                /** @description Default: the setting `dashboard.progress_groups` (0.15.952; region when never saved). */
                 group?: "region" | "contractor";
                 region_id?: components["schemas"]["RegionId"];
                 ref_date?: string;
@@ -51217,6 +51323,7 @@ export interface operations {
     getDashboardBaselineVariance: {
         parameters: {
             query?: {
+                /** @description Default: the setting `dashboard.progress_groups` (0.15.952; region when never saved). */
                 group?: "region" | "contractor";
                 region_id?: components["schemas"]["RegionId"];
                 ref_date?: string;

@@ -10,8 +10,9 @@ import { Card, num } from "./dashboardBits";
  */
 export function OpsBaselineVarianceCard({ q }: { q: DashboardQuery }) {
   const { t, i18n } = useTranslation();
-  const [group, setGroup] = useState<"region" | "contractor">("region");
-  const { data } = useDashboardBaselineVariance(q, group);
+  const [pick, setPick] = useState<"region" | "contractor" | null>(null);
+  const { data } = useDashboardBaselineVariance(q, pick);
+  const group = pick ?? data?.group ?? "region";
   const groups = data?.groups ?? [];
   const base = data?.baseline ?? null;
   const date = base?.approved_at ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(base.approved_at)) : "–";
@@ -28,7 +29,7 @@ export function OpsBaselineVarianceCard({ q }: { q: DashboardQuery }) {
               type="button"
               className={`rounded border px-2 py-0.5 text-sm ${group === g ? "border-accent text-accent" : "border-line text-mute"}`}
               aria-pressed={group === g}
-              onClick={() => setGroup(g)}
+              onClick={() => setPick(g)}
               data-testid={`dash-baseline-variance-${g}`}
             >
               {t(g === "region" ? "dash.progress_groups.by_region" : "dash.progress_groups.by_contractor")}

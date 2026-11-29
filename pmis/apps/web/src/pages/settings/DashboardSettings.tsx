@@ -20,6 +20,7 @@ import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { ForecastMethod } from "./ForecastMethod";
+import { ProgressGroups } from "./ProgressGroups";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
@@ -161,6 +162,7 @@ export function DashboardSettings() {
       <SnapshotSchedule />
       <ProgressRag />
       <ForecastMethod />
+      <ProgressGroups />
       <ForecastWindow />
       <HealthBands />
       <SettingsChangeLog scope="dashboard" />

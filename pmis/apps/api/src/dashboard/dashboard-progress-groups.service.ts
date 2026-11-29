@@ -6,6 +6,7 @@ import { oneParam, type Query } from '../common/query';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { dashboardParams } from './dashboard.service';
+import { ProgressGroupsSettingsService } from './progress-groups-settings.service';
 import { progressByGroup, varianceByGroup, type ProgressUnit, type VarianceUnit } from './dashboard-progress-groups.rules';
 
 const GROUPS = ['region', 'contractor'] as const;
@@ -34,18 +35,19 @@ export class DashboardProgressGroupsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
+    private readonly settings: ProgressGroupsSettingsService,
   ) {}
 
   async get(_auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
-    const { rows, group, refDate, scope } = await this.load(q);
+    const { rows, group, refDate, scope, weights } = await this.load(q);
     const names = new Map<string, string>();
     const units: ProgressUnit[] = rows.map((r) => {
       const key = r.group_key ?? '';
       names.set(key, r.group_name ?? '');
       return { group_key: key, site_id: r.site_id, milestone_code: r.milestone_code, baseline_date: r.baseline_date, actual_date: r.actual_date };
     });
-    const groups = progressByGroup(units, {}, refDate).map((g) => ({ ...g, name: names.get(g.group_key) ?? '' }));
-    return { as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope, groups };
+    const groups = progressByGroup(units, weights, refDate).map((g) => ({ ...g, name: names.get(g.group_key) ?? '' }));
+    return { as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope, weighted: Object.keys(weights).length > 0, groups };
   }
 
   /**
@@ -89,7 +91,8 @@ export class DashboardProgressGroupsService {
     const scope = await this.access.requireRegions('dashboard', 'view');
     const p = dashboardParams(q);
     await this.access.requireDashboardTab(p.view);
-    const groupRaw = oneParam(q, 'group') ?? 'region';
+    const setting = await this.settings.read();
+    const groupRaw = oneParam(q, 'group') ?? setting.group;
     if (!(GROUPS as readonly string[]).includes(groupRaw)) {
       throw problems.validation([{ path: '/group', code: 'invalid', message: 'group is region or contractor.' }]);
     }
@@ -131,6 +134,6 @@ export class DashboardProgressGroupsService {
                            THEN cal_workdays_between(x.baseline_date::date, coalesce(x.actual_date, ${refDate})::date) END AS wd
           FROM (${inner}) x`)
       : (await this.db.tx.$queryRaw<UnitRow[]>(inner)).map((r) => ({ ...r, wd: null }));
-    return { rows, group, refDate, scope };
+    return { rows, group, refDate, scope, weights: setting.weights };
   }
 }

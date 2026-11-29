@@ -136,6 +136,31 @@ export function useSetForecastMethod() {
   });
 }
 
+/** 0.15.952 (R2-3 follow-up): the default grouping and the milestone weights of the progress cards. Kept in the setting dashboard.progress_groups. */
+export type ProgressGroupsSetting = S["ProgressGroupsSetting"];
+
+export const useProgressGroupsSetting = () =>
+  useQuery({
+    queryKey: ["progressGroupsSetting"],
+    queryFn: () => api.get<ProgressGroupsSetting>("/settings/dashboard/progress-groups"),
+  });
+
+export function useSetProgressGroupsSetting() {
+  const qc = useQueryClient();
+  return useMutation<
+    ProgressGroupsSetting,
+    ApiError,
+    { version: number; body: { group: "region" | "contractor"; weights: Record<string, number>; reason: string } }
+  >({
+    mutationFn: ({ version, body }) => api.put("/settings/dashboard/progress-groups", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["progressGroupsSetting"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard-progress-groups"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard-baseline-variance"] });
+    },
+  });
+}
+
 /** 0.15.431 (settings review gap 3): the number of weeks the dashboard forecast averages. Kept in the setting dashboard.forecast_window_weeks. */
 export type ForecastWindow = S["ForecastWindow"];
 

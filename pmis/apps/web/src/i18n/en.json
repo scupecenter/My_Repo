@@ -5997,6 +5997,16 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "progressGroups": {
+    "title": "Progress cards: grouping and weights",
+    "note": "The grouping the progress and baseline variance cards open with (region or contractor), and the weight of each milestone in earned progress. Leave every weight empty for equal weights. Nothing stored is recomputed: the curves are drawn from baseline and actual dates when the card opens. Own save, reason and audit row.",
+    "group": "Default grouping",
+    "region": "Region",
+    "contractor": "Contractor",
+    "weights": "Milestone weights",
+    "weight_for": "Weight of {{code}} {{name}}",
+    "invalid": "Each weight is a number above 0 and at most 100, or empty."
+  },
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",

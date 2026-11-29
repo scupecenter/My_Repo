@@ -512,6 +512,9 @@ const fcView = () => ({ ...fcState });
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
+let pgState = { version: 0, group: 'region', weights: {} as Record<string, number>, updated_at: null as string | null, updated_by: null as null };
+const pgMilestones = [{ code: 'MS1', name_en: 'Site release', name_ar: null }, { code: 'MS6', name_en: 'On-Air', name_ar: null }];
+const pgView = () => ({ ...pgState, milestones: pgMilestones });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
@@ -705,6 +708,25 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     fmState = { ...fmState, version: fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fmView(), tag(fmState.version));
+  }),
+  // ------------------------------------------------------------------ progress cards setting (contract 0.15.952, R2-3)
+  http.get(`${B}/settings/dashboard/progress-groups`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pgView(), tag(pgState.version)); }),
+  http.put(`${B}/settings/dashboard/progress-groups`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, pgState.version); if (p) return p;
+    const b = (await request.json()) as { group?: string; weights?: Record<string, number>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.group !== 'region' && b.group !== 'contractor') errs.push({ path: '/group', code: 'invalid' });
+    if (!b.weights || typeof b.weights !== 'object') errs.push({ path: '/weights', code: 'invalid' });
+    else for (const [k, w] of Object.entries(b.weights)) {
+      if (!pgMilestones.some((m) => m.code === k)) errs.push({ path: `/weights/${k}`, code: 'unknown_milestone' });
+      else if (typeof w !== 'number' || w <= 0 || w > 100) errs.push({ path: `/weights/${k}`, code: 'invalid' });
+    }
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    pgState = { ...pgState, version: pgState.version + 1, group: b.group!, weights: b.weights!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(pgView(), tag(pgState.version));
   }),
   http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(ragState.version)); }),
   http.put(`${B}/settings/dashboard/progress-rag`, async ({ request }) => {

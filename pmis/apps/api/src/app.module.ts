@@ -117,6 +117,8 @@ import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
+import { ProgressGroupsSettingsController } from './dashboard/progress-groups-settings.controller';
+import { ProgressGroupsSettingsService } from './dashboard/progress-groups-settings.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
@@ -312,6 +314,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
+      ProgressGroupsSettingsController, // 0.15.952 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
@@ -360,6 +363,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
+      ProgressGroupsSettingsService, // 0.15.952 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
