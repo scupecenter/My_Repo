@@ -378,9 +378,26 @@ describe('Job runs and deployments', () => {
     const before = screen.getAllByTestId(/^job-job-/).length;
     await u.click(first);
     expect(screen.getAllByTestId(/^job-job-/).length).toBeLessThan(before);
-    expect(localStorage.getItem('tbl-group:log-job-runs')).toBe('"outcome"');
+    const stored = Object.keys(localStorage).filter((k) => k.startsWith('pmis.table.log-job-runs')).map((k) => localStorage.getItem(k) ?? '').join('');
+    expect(stored).toContain('"group":["outcome"]');
     await u.selectOptions(screen.getByTestId('jobs-group'), '');
     expect(screen.queryAllByTestId(/^jobs-group-toggle-/)).toHaveLength(0);
+  });
+
+  it('groups by a second level inside the first, and removing the first level removes both', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<JobRuns />);
+    await screen.findByTestId('job-job-1');
+    await u.selectOptions(screen.getByTestId('jobs-group'), 'outcome');
+    const second = await screen.findByTestId('jobs-group-2');
+    const other = Array.from((second as HTMLSelectElement).options).map((o) => o.value).find((v) => v && v !== 'outcome')!;
+    await u.selectOptions(second, other);
+    await waitFor(() => expect(document.querySelectorAll('[data-depth="1"]').length).toBeGreaterThan(0));
+    expect(document.querySelectorAll('[data-depth="0"]').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('jobs-group-3')).toBeInTheDocument();
+    await u.selectOptions(screen.getByTestId('jobs-group'), '');
+    expect(document.querySelectorAll('[data-depth]')).toHaveLength(0);
   });
 });
 

@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.992 (2026-11-29): a saved view keeps its grouping (migration 0992, mirror `db/sql/992_view_group_levels.sql`). Additive. `SavedViewColumns` gains `group` (up to 3 column ids, outer first; display only). `sv_strip` removes a grouping column the reader may not see and counts it in `stripped_columns`. No table, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -33150,6 +33151,7 @@ components:
             wrap: { type: boolean }
             zebra: { type: boolean }
             groupbar: { type: boolean }
+        group: {type: array, maxItems: 3, items: {type: string, minLength: 1, maxLength: 100}, description: '0.15.992: group by, up to 3 levels, outer column first (display only). A column the reader may not see is removed from what that reader gets and counted in `stripped_columns`.'}
         rules:
           type: array
           maxItems: 20

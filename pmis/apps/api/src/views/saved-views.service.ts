@@ -34,6 +34,8 @@ const columnsSchema = z.object({
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
   }).strict().optional(),
+  // 0.15.992: group by, up to 3 levels, outer first (display only)
+  group: z.array(colId.min(1)).max(3).optional(),
   // 0.15.590: the person's conditional formatting rules of the view (display only)
   rules: z.array(z.object({
     id: z.string().min(1).max(40),

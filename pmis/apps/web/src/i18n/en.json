@@ -7729,6 +7729,8 @@
   "tstd": {
     "group_by": "Group by",
     "group_none": "No grouping",
+    "group_then": "Then by",
+    "group_no_more": "(no further level)",
     "group_hint": "Group the rows by a column; each group can be folded and shows its count and sums",
     "group_blank": "(blank)",
     "empty": "Nothing to show.",
