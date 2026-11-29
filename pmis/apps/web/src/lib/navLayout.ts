@@ -22,7 +22,7 @@ const LEGACY_NAMES: Record<string, { en: RegExp; ar: RegExp }> = {
   logs: { en: /^\s*logs\s*&\s*monitoring\s*$/i, ar: /^\s*السجلات والمراقبة\s*$/ },
   work: { en: /^\s*work\s*$/i, ar: /^\s*العمل\s*$/ },
 };
-export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs'] as const;
+export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'logs', 'admin'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring (Ahmed's decision 2026-11-27). */
 export const NO_PAGE_GROUPS: readonly string[] = ['site_register', 'registers', 'logs'];
 export const OTHER_ID = 'other';
@@ -35,14 +35,10 @@ export const NAV_SIDE: readonly NavItem[] = NAV.filter((n) => n.key === 'admin.u
 
 const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav[`group_${g}`] ?? g;
 
-/** The Data hub heading: its screens, then the two admin screens (Data reset, Recycle bin) under their own sub-heading, so a non-admin never sees an empty one. */
-const DATA_ADMIN_KEYS = ['data_reset', 'recycle_bin'];
-function dataChildren(nav: readonly NavItem[]): (string | NavSub)[] {
-  const keys = nav.filter((n) => n.group === 'data').map((n) => n.key);
-  const admin = keys.filter((k) => DATA_ADMIN_KEYS.includes(k));
-  const main: (string | NavSub)[] = keys.filter((k) => !DATA_ADMIN_KEYS.includes(k));
-  return admin.length ? [...main, { id: 'data_admin', name_en: 'For admins', name_ar: 'للمسؤولين', icon: null, children: admin }] : main;
-}
+/**
+ * Administration is the last heading and holds every admin and system screen, including the three admin-only data screens (Master import, Data reset,
+ * Recycle bin) that used to sit under the Data Hub (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
+ */
 
 /**
  * Default sub-headings (Ahmed, 2026-11-29): Register (Delivery, QC & HSE, Governance, Resource, Custom), Monitoring (Activity, Security, System), My Work (Team).
@@ -90,7 +86,7 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   return {
     headings: DEFAULT_GROUPS.map((g) => ({
       id: g, name_en: groupName(g, en), name_ar: groupName(g, ar), icon: null,
-      children: g === 'data' ? dataChildren(nav) : groupChildren(g, nav),
+      children: groupChildren(g, nav),
     })),
   };
 }
