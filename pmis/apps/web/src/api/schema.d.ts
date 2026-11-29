@@ -20316,6 +20316,12 @@ export interface components {
             show_tabs: boolean;
         };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
+        /** @description 0.15.1047: the view switch (Settings > Screens > View switch). */
+        UiViewSwitch: {
+            /** @enum {string} */
+            calendar_default?: "month" | "week" | "day" | "agenda";
+            remember?: boolean;
+        };
         UiFieldPwa: {
             enabled: boolean;
             cache_hours: number;
@@ -20360,6 +20366,7 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            view_switch: components["schemas"]["UiViewSwitch"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -20375,6 +20382,7 @@ export interface components {
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            view_switch?: components["schemas"]["UiViewSwitch"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

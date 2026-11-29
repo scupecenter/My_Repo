@@ -4,6 +4,7 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { ViewSwitchSettings } from './ViewSwitchSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
@@ -97,7 +98,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // DLP months is a data-protection rule, so it moved here from SLA
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'newdevice' }, { key: 'passkeys' }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'view-switch' }, { key: 'field-mode' }, { key: 'map' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
@@ -264,6 +265,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="interface" element={<InterfaceSettings />} />
           <Route path="data-hub" element={<DataHubSettings />} />
+          <Route path="view-switch" element={<ViewSwitchSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="finance-hub" element={<FinanceHubSettings />} />

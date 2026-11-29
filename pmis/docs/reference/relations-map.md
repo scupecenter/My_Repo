@@ -230,3 +230,4 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 
 **Register calendar resize (E14).** No new table and no new link: it edits two date fields of one record through the normal record edit.
+**View switch (Settings > Screens > View switch, migration 1047).** `ViewSwitch` drives `CalendarGrid` (My Work, Site list, registers) and the register tabs; `ui.features.view_switch` {`calendar_default`, `remember`}; the remembered view is kept in the browser (`pmis.view.<screen>`), never sent. The tasks board draws through `BoardGrid`.

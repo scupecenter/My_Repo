@@ -1,3 +1,4 @@
+import { ViewSwitch } from "@/components/ViewSwitch";
 import {
   ArrowRightLeft,
   BarChart3,
@@ -855,24 +856,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         }}
       />
       {tabDefs.length > 0 && (
-        <div
-          className="mb-3 flex gap-1"
-          role="group"
-          aria-label={name}
-          data-testid="register-tabs"
-        >
-          {tabDefs.map((x) => (
-            <button
-              key={x.value}
-              type="button"
-              className={`btn ${tab === x.value ? "btn-accent" : ""}`}
-              aria-pressed={tab === x.value}
-              data-testid={`register-tab-${x.value || "all"}`}
-              onClick={() => set("record_type")(x.value)}
-            >
-              {x.label}
-            </button>
-          ))}
+        <div className="mb-3" data-testid="register-tabs">
+          <ViewSwitch id={`register-tabs-${key}`} label={name} value={tab} onChange={set("record_type")}
+            options={tabDefs.map((x) => ({ value: x.value, label: x.label, testid: `register-tab-${x.value || "all"}` }))} />
         </div>
       )}
       <PmDuePanel registerKey={key} />
