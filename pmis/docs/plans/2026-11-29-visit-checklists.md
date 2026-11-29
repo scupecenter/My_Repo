@@ -1,6 +1,6 @@
 # Visit checklists with a photo per item (N-075)
 
-Status: built, draft PR, stacked on #599 (offline field forms). Migration 0831 (db/sql 830), contract 0.15.831. Numbers to recheck at push time.
+Status: built, draft PR, stacked on #599 (offline field forms). Migration 0831 (db/sql 831), contract 0.15.831. Numbers to recheck at push time.
 
 ## What it does
 A new field type `check` for the form templates (Settings, Screens, Field forms): a tick-list item with a photo setting (none, optional, required when ticked). In Field mode the person ticks the items and takes a photo per item; the photos are made small on the device (JPEG, longest side 1024 px) and travel with the form in the offline outbox.
