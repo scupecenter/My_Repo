@@ -66,6 +66,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
   ['get', '/permission-profiles/:id'],
@@ -607,6 +608,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/risks/:entity_id/issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
+  ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -851,6 +853,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
+  ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
   ['post', '/users/:id/mfa-exemption/revoke'],

@@ -83,6 +83,13 @@ export const adminHandlers = [
     const u = userBy(params.id as string);
     return u ? HttpResponse.json(detail(u), tag(u.version)) : problem(404, 'not_found', 'User not found');
   }),
+  http.get(`${B}/users/:id/effective-access`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = userBy(params.id as string);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    return HttpResponse.json({ user_id: params.id as string, effective: { grants: [{ module_key: 'sites', action: 'view', region_ids: 'all' }, { module_key: 'sites', action: 'edit', region_ids: [1] }], nav: ['sites'] }, assignments: detail(u).assignments ?? [] });
+  }),
+  http.get(`${B}/permissions/unopenable-modules`, () => HttpResponse.json({ items: [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: null }] })),
   http.patch(`${B}/users/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
