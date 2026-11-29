@@ -36,9 +36,10 @@ export type ExportFormat = 'xlsx' | 'csv';
 
 const clean = (q: DashboardQuery): Record<string, string> => Object.fromEntries(Object.entries(q).filter(([, v]) => !!v)) as Record<string, string>;
 
-export const useDashboard = (q: DashboardQuery) =>
+export const useDashboard = (q: DashboardQuery, enabled = true) =>
   useQuery({
     queryKey: ['dashboard', clean(q)],
+    enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
     queryFn: () => api.get<Dashboard>('/dashboard', { query: clean(q) }),
