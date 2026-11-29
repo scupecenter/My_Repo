@@ -589,7 +589,23 @@ const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOG
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+const RD = { max_copies: 10, version: 1, updated_at: null as string | null };
+const recDupView = () => ({ max_copies: RD.max_copies, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 export const settingsHandlers = [
+  http.get(`${B}/settings/record-duplicate`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recDupView(), tag(RD.version)); }),
+  http.put(`${B}/settings/record-duplicate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ max_copies?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.max_copies) || (b.max_copies as number) < 1 || (b.max_copies as number) > 50) errs.push({ path: '/max_copies', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recDupView(), tag(RD.version));
+  }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
   http.post(`${B}/recycle-bin/:id/restore`, ({ params }) => { const g = guard(); if (g) return g; const i = BIN.items.findIndex((x) => x.id === params.id); if (i < 0) return HttpResponse.json({ code: 'not_found' }, { status: 404 }); const [r] = BIN.items.splice(i, 1); return HttpResponse.json({ id: r!.id, register_key: r!.register_key, state: 'entry', version: r!.version + 1 }); }),

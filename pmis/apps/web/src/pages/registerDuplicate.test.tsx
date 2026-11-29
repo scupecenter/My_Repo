@@ -23,6 +23,7 @@ describe('Duplicate record', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId(`reg-select-${recId(1)}`));
     await u.click(await screen.findByTestId('register-bulk-duplicate'));
+    await u.click(await screen.findByTestId('dup-edit-first'));
     expect(await screen.findByTestId('reg-copy-banner')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('reg-save')).toBeEnabled());
     // from an open record
@@ -32,6 +33,25 @@ describe('Duplicate record', () => {
     await waitFor(() => expect(screen.queryByTestId('reg-copy-banner')).toBeNull());
     await u.click(await screen.findByTestId(`reg-row-${recId(1)}`));
     await u.click(await screen.findByTestId('reg-duplicate'));
+    await u.click(await screen.findByTestId('dup-edit-first'));
     expect(await screen.findByTestId('reg-copy-banner')).toBeInTheDocument();
+  }, 30_000);
+
+  it('the options dialog makes several copies at once and refuses more than the limit', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/registers/procurement' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId(`reg-select-${recId(1)}`));
+    await u.click(await screen.findByTestId('register-bulk-duplicate'));
+    const n = await screen.findByTestId('dup-copies');
+    await u.clear(n);
+    await u.type(n, '99');
+    expect(await screen.findByTestId('dup-copies-error')).toBeInTheDocument();
+    expect(screen.getByTestId('dup-record-dialog-submit')).toBeDisabled();
+    await u.clear(n);
+    await u.type(n, '2');
+    await waitFor(() => expect(screen.getByTestId('dup-record-dialog-submit')).toBeEnabled());
+    await u.click(screen.getByTestId('dup-record-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('dup-record-dialog')).toBeNull());
   }, 30_000);
 });

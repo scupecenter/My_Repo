@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
-import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
+import type { RecordDuplicateResult, ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
 export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
@@ -35,6 +35,15 @@ const settle = (qc: QueryClient, key: string, id?: string) => {
 };
 
 /** Create (state `entry`): the new row shows in the list at once and is removed again if the server refuses. */
+/** R3-9 (migration 0972): Duplicate a record with options. The server makes every copy through the normal create path. */
+export function useDuplicateRecord(key: string) {
+  const qc = useQueryClient();
+  return useMutation<RecordDuplicateResult, ApiError, { id: string; copies: number; copy_files: boolean; copy_links: boolean; target_site_id: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/registers/${key}/records/${id}/duplicate`, { body }),
+    onSettled: () => settle(qc, key),
+  });
+}
+
 export function useCreateRecord(key: string) {
   const qc = useQueryClient();
   return useMutation<RegisterRecord, ApiError, RegisterRecordInput & { site_code?: string; region_id?: number }, { rollback: () => void }>({
