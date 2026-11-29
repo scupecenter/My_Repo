@@ -3493,6 +3493,7 @@
     "t_level_has_no_holder": "مستوى بلا مسؤول",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
+    "p_admin_granted": "منح صلاحية مدير نظام: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}"
   },
   "tis": {

@@ -76,6 +76,7 @@ const EXACT: Record<string, string> = {
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^System Admin granted: (.+)$/, 'p_admin_granted'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],

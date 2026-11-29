@@ -3481,6 +3481,7 @@
     "t_level_has_no_holder": "Level has no holder",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
+    "p_admin_granted": "System Admin granted: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
   "tis": {
