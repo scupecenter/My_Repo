@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { DataTable } from '@/components/DataTable';
 
 type Form = { pattern: string; reset: 'never' | 'yearly'; next_value: string; region_code: string; is_active: boolean };
 const formOf = (s: NumberSequence): Form => ({ pattern: s.pattern, reset: s.reset, next_value: String(s.next_value), region_code: s.region_code ?? '', is_active: s.is_active !== false });
@@ -44,23 +45,25 @@ export function NumberSequences() {
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['key', 'for', 'pattern', 'reset', 'next', 'preview', 'active'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`seq.col_${c}`)}</th>)}<th /></tr></thead>
-          <tbody>
-            {q.data.map((s) => (
-              <tr key={s.key} className="border-b border-line last:border-0" data-testid={`seq-row-${s.key}`}>
-                <td className="mono px-3 py-2" dir="ltr">{s.key}</td>
-                <td className="px-3 py-2">{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.pattern}</td>
-                <td className="px-3 py-2">{t(`seq.reset_${s.reset}`)}</td>
-                <td className="px-3 py-2" dir="ltr">{s.next_value}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.next_preview ?? '—'}</td>
-                <td className="px-3 py-2">{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          headRowClass="border-b border-line bg-card2 text-mute"
+          rowClass="border-b border-line last:border-0"
+          thClass="px-3 py-2 text-start font-semibold"
+          tdClass="px-3 py-2"
+          rows={q.data}
+          rowKey={(s) => s.key}
+          rowTestId={(s) => `seq-row-${s.key}`}
+          cols={[
+            { id: 'key', head: t('seq.col_key'), td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (s) => s.key },
+            { id: 'for', head: t('seq.col_for'), cell: (s) => <>{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</> },
+            { id: 'pattern', head: t('seq.col_pattern'), td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (s) => s.pattern },
+            { id: 'reset', head: t('seq.col_reset'), cell: (s) => t(`seq.reset_${s.reset}`) },
+            { id: 'next', head: t('seq.col_next'), tdAttrs: () => ({ dir: 'ltr' }), cell: (s) => s.next_value },
+            { id: 'preview', head: t('seq.col_preview'), td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (s) => s.next_preview ?? '—' },
+            { id: 'active', head: t('seq.col_active'), cell: (s) => t(s.is_active === false ? 'wh.no' : 'wh.yes') },
+            { id: 'edit', head: '', th: 'font-normal', td: 'text-end', cell: (s) => admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button> },
+          ]}
+        />
       </div>
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}

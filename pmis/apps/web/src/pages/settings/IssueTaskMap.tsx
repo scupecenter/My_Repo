@@ -6,6 +6,7 @@ import type { IssueTaskMapItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Registers > Issue category by task (contract 0.15.87). Where a site is stopped decides the category and the reason of its derived issue row:
@@ -48,20 +49,22 @@ export function IssueTaskMap() {
         {d.counts.not_classified > 0 ? t('issueMap.banner_unclassified', { n: d.counts.not_classified }) : t('issueMap.banner_ok')}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-mute"><tr>{['task', 'stage', 'category', 'reason', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`issueMap.col_${k}`)}</th>)}</tr></thead>
-          <tbody data-testid="issue-map-rows">
-            {d.items.map((r) => (
-              <tr key={r.task_code} className="border-t border-line" data-testid={`issue-map-${r.task_code}`} data-active={r.is_active}>
-                <td className="p-2"><span className="font-mono">{r.task_code}</span> {r.name_en}</td>
-                <td className="p-2">{r.stage_code}</td>
-                <td className="p-2">{r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}</td>
-                <td className="p-2">{r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}</td>
-                <td className="p-2"><button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          headClass="text-mute"
+          bodyTestId="issue-map-rows"
+          rowClass="border-t border-line"
+          rows={d.items}
+          rowKey={(r) => r.task_code}
+          rowTestId={(r) => `issue-map-${r.task_code}`}
+          rowAttrs={(r) => ({ 'data-active': String(r.is_active) })}
+          cols={[
+            { id: 'task', head: t('issueMap.col_task'), cell: (r) => <><span className="font-mono">{r.task_code}</span> {r.name_en}</> },
+            { id: 'stage', head: t('issueMap.col_stage'), cell: (r) => r.stage_code },
+            { id: 'category', head: t('issueMap.col_category'), cell: (r) => (r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')) },
+            { id: 'reason', head: t('issueMap.col_reason'), cell: (r) => (r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : '') },
+            { id: 'actions', head: t('issueMap.col_actions'), cell: (r) => <button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button> },
+          ]}
+        />
       </div>
       {dlg && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
