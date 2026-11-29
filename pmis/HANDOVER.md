@@ -28,6 +28,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | API | `apps/api` | Built. Local sign-in (0010), approval engine (0015), Site Register streams (0016), SLA calendar and gates (0017, 0018), first four registers Procurement, GECOL, HLC and Permits & HSE (0019), Responsibility Matrix (0020), Dismantle register on the generic register framework (0021, rules 0022). |
 | API contract | `contracts/openapi.yaml` | OpenAPI 3.1 **v0.4.9**. Amendments 0.2.1 to 0.2.6 are in `docs/adr/0011-contract-v0.2.md`; later ones are in `CHANGELOG.md`. **Contract first:** no endpoint without it. |
 | Web app | `apps/web` | React app, wired to the real API for the matrix (changelog entry 42); the rest was built on MSW mocks generated from the contract. Run: `cd apps/web && npm install && npm run dev`. Tests: `npm test`, `npm run e2e`. Scripts in `apps/web/package.json`. |
+| Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | CI | `.github/workflows/ci.yml` | Four jobs: `api` (typecheck, lint, build, tests on PostgreSQL 16), `web` (typecheck, lint, unit tests, build, Playwright e2e), `contract` (Redocly lint of `openapi.yaml`), `installer` (bash syntax and shellcheck). Runs on pull requests to `main` and on pushes to `main`. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
@@ -47,9 +48,11 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Merge duplicate sites | `db/sql/822_merge_sites.sql`, `apps/web/src/pages/settings/SiteMerge.tsx`, spec `docs/plans/specs/extra-6-merge-sites.md` | Settings > Data > Imports: preview, then merge a duplicate site into the one that stays (records, tasks, document slots and baselines move; a clash is settled per row, default the row with progress; duplicate hidden, audited) |
 | People availability chip | `docs/specs/people-availability.md` | A chip "Away: kind" on people chips from the absences list, with a switch in Records settings (`pmis.availability`, per browser) |
 | Permission profile grid helpers | `docs/specs/profile-grid-helpers.md` | Search, row and column select, start from another profile, a not-saved difference line and a used-by count in the profile editor; same save body |
+| Preview before a profile change | `docs/specs/profile-edit-preview.md` | A profile used by assignments shows the added and removed grants and asks for a tick before the save; one per-browser switch in Settings > Screens > Records |
 | Role list meaning column | `docs/specs/role-list-meaning.md` | A Meaning column on the Roles list from the role descriptions, with a switch in Records settings (`pmis.roleMeaning`, per browser) |
 | Role dialog in tabs | `docs/specs/role-dialog-tabs.md` | The role dialog split into Basics, Defaults and (System Admin, existing role) Dashboard and audit; layout only, same fields and save body |
 | Personal record templates | `docs/specs/personal-record-templates.md` | Save a record as a personal template and start a new record from a template or a previous one (migration 0741, contract 0.15.621) |
+| Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 | Register gallery view (V9) | `apps/web`, `docs/plans/2026-11-27-layout-panel.md` | A flat card grid on every register, one card per filtered record (site code, title, up to three fields, state, region, record type, locked badge); read only, the card opens its record per V5. No migration; view-only, no data links. |
 | Board card size (V6) | `apps/web` Layout panel, `docs/plans/2026-11-27-layout-panel.md` | Personal card size (compact/comfortable/large) for the board views, stored in the table display prefs; saved views carry it. No migration; view-only, no data links. |
@@ -57,6 +60,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Progress engine | `docs/spec/rules.md` §6, `db/sql/592_site_complexity_weighting.sql` | Project Status figures with the derived site-complexity weighting (owner decision 2026-11-28; contract 0.15.824, migration 0593; kill switch `dashboard.site_complexity_weighting`) |
 | Register timeline view (V3) | `apps/web`, `lib/timeline`, `docs/plans/2026-11-27-layout-panel.md` | The Site Master timeline generalized to every date-bearing register: one row per filtered record, one marker per chosen date field, today line; read only, the row opens its record. No migration; view-only, no data links. |
 | Printable site sheet (item 13) | `apps/web`, `docs/plans/2026-11-28-site-sheet.md` | A "Print sheet" action on the site page prints a one-page site sheet EN/AR: identity, status, key dates, the people responsible and the open-work counts, read from the page's own loaded data. No migration, no contract change; a print-only stylesheet hides the app chrome. |
+| Per-user home screen (N-082) | `apps/web/src/lib/homePref.ts`, `apps/web/src/components/Home.tsx`, `apps/web/src/pages/settings/HomeScreenCard.tsx` | Settings > Screens > Interface: each person picks the page opened after sign-in from the screens in their own menu. Kept in the person's own draft store (`form.viewpref.home-screen`, like where a record opens); no migration, no endpoint. A screen the person cannot open falls back to the role default. |
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 
@@ -120,21 +124,28 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 |---|---|---|
 | Entra app registration: redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, scopes `openid profile email`; deliver tenant ID, client ID, client secret | M365 admin (IT) | Real sign-in. Develop against a mock IdP until then. |
 | Internal server, domain, TLS, backups (RPO 15 min, RTO 4 h) | IT | Deployment |
+| How access works and why not | `docs/specs/access-guide.md` | A closed panel on Assignments with a four-step diagram and a read-only explainer that names the first thing stopping a person from seeing a module |
 | Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA before the pilot |
 | Real staff registry and real Master data | Owner | Pilot (Tripoli) |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
 
 - **Company contacts and documents (0745):** a company is a row of `external_parties`. Contacts (one primary) and documents or certificates with expiry hang on it; types and the company types each is required for (empty until set) are in Settings > Contractors. Expired, expiring and missing documents show as a chip and a once-per-stage daily alert to the contractor alert roles. Nothing is blocked and nothing is deleted. Reference: `docs/reference/relations-map.md`.
 ## 6. Working agreement
+- **Task source rules (0770):** Settings > Registers lists and edits which register record gives a task its date (the Q43 rows of `register_task_sources`), with an optional field condition such as Order Status is Delivered. Only an open task is linked or completed, an approved task is never reopened or re-dated, and nothing new fires until the owner adds a rule. Spec: `docs/plans/specs/auto-4-task-source-rules.md`.
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
+- **Duplicate record on registers (web only):** opens the new-record form filled from an existing record (row menu, bulk bar, drawer). Nothing is saved until the person saves; server-owned fields, files and child rows are not copied.
 - Each agent writes only in its own folders (`ORCHESTRATION.md`).
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
 
+- 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
+- 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
+- 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-28 (A6, no migration, contract 0.15.782): `GET /tasks/{id}/delay-periods` carries `suggestion`, a delay period computed on read (dates prefilled, party guessed from the task group C1/C2 gecol, C3/C4 hlc); the task drawer panel offers it as a fill-the-form button. Source: `delay-periods.service.ts` `suggestDelay`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
+- 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
