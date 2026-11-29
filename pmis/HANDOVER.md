@@ -143,6 +143,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 ## 7. Next
 
+| What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
@@ -153,6 +154,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
 - 2026-11-29 (comfort defaults, migration 0876, contract 0.15.876): an admin sets the default of the five comfort switches (copy link, skip link, row keys and peek, table options, view folders, remembered scroll position N-114) in Settings > Screens > Interface > "Default for everyone"; a person's own "On this device" choice still wins. Spec `docs/spec/comfort-defaults.md`.
+- 2026-11-29 (N-080, no migration, no contract change; appends to the Ctrl+Z undo): the register page keeps the last 10 saved edits in a change-history panel (button in the toolbar count); each row reverts its change through the same If-Match save. Browser only. Source: `Register.tsx` `savedToast` + `register-history`.
 - 2026-11-28 (A6, no migration, contract 0.15.782): `GET /tasks/{id}/delay-periods` carries `suggestion`, a delay period computed on read (dates prefilled, party guessed from the task group C1/C2 gecol, C3/C4 hlc); the task drawer panel offers it as a fill-the-form button. Source: `delay-periods.service.ts` `suggestDelay`.
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
