@@ -27,7 +27,6 @@ interface Finding { key: string; msg: string }
  */
 const KNOWN_FINDINGS = new Set([
   'home|aria-required-children', 'site-master|aria-required-children', 'site-master|color-contrast', 'site-tab-documents|color-contrast', 'site-tab-snags|color-contrast',
-  'site-master|sideways', 'site-master|edge', 'site-tab-documents|sideways', 'site-tab-documents|edge', 'site-tab-snags|sideways', 'site-tab-snags|edge',
 ]);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const ALL_LOOKS = ['en-light', 'en-dark', 'ar-light', 'ar-dark'];
