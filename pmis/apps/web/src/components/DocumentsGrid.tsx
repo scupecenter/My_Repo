@@ -111,7 +111,7 @@ export function DocumentsGrid() {
               {vr.padTop > 0 && <div aria-hidden="true" style={{ height: vr.padTop }} />}
               {rows.slice(vr.start, vr.end).map((r, i) => (
                 <div key={r.site_id} role="row" data-ctx {...gxRow(vr.start + i)} style={{ gridTemplateColumns: tracks(cols, false), ...(vr.on ? { height: vr.rowH } : {}) }} className="gx-row grid items-center border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
-                  <div role="rowheader" className={`bg-inherit px-2 ${pad} text-start font-mono ${frozen.className}`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</div>
+                  <div role="rowheader" className={`flex items-baseline gap-2 overflow-hidden bg-inherit px-2 ${pad} text-start font-mono ${frozen.className}`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="truncate font-sans text-mute">{r.site_name}</span> : null}</div>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
                     if (!cell) return <div key={c.doc_code} role="cell" className={`px-1 ${pad}`} />;
