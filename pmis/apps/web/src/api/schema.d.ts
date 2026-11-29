@@ -19537,7 +19537,7 @@ export interface components {
         ImportAlias: {
             /** @enum {string} */
             kind: "region" | "role" | "site" | "contractor" | "user";
-            /** @description The value in lower case (site */
+            /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
             /** @description The region id, the role code, the Site ID, the contractor name or the email of the person. */
