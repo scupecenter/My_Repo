@@ -125,3 +125,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON derive_stored, derive_events FROM pmis_app;  -- 1193: stored derive values only through derive_values and derive_refresh (owner pmis_definer)

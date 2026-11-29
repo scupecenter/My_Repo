@@ -23641,6 +23641,11 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+            /**
+             * @description 0.15.1193. `show` (default): computed when read. `store`: kept and refreshed when a target or source record changes.
+             * @enum {string}
+             */
+            mode?: "show" | "store";
         };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
