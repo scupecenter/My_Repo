@@ -33,6 +33,7 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { SidebarFooter } from './SidebarFooter';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
 import { PEOPLE_TABS } from './PeopleAdmin';
@@ -243,6 +244,7 @@ function ShellFrame() {
         className={`side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
+        {!rail && <SidebarFooter userId={me.data?.user.id} admin={isAdmin(me.data)} />}
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
@@ -256,6 +258,7 @@ function ShellFrame() {
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            <SidebarFooter userId={me.data?.user.id} admin={isAdmin(me.data)} onNavigate={() => setDrawer(false)} />
           </div>
         </div>
       )}
