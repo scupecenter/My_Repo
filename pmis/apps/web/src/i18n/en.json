@@ -1593,6 +1593,11 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "calview": {
+    "end_field": "End date",
+    "end_none": "No end date (single day)",
+    "resize": "Move the end of {{item}}",
+    "resize_tip": "Drag to another day, or use the left and right arrow keys",
+    "dates_saved": "Dates saved",
     "views": "View",
     "view_month": "Month",
     "view_week": "Week",

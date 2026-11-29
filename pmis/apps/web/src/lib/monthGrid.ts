@@ -1,4 +1,5 @@
-export interface DayItem { id: string; label: string; date: string; late: boolean }
+/** `end` makes the item a bar from `date` to `end` (inclusive); `resizable` shows the end handle (the screen decides who may). */
+export interface DayItem { id: string; label: string; date: string; late: boolean; end?: string; resizable?: boolean }
 export interface MonthCell { date: string; inMonth: boolean; items: DayItem[] }
 
 const pad = (n: number): string => String(n).padStart(2, '0');

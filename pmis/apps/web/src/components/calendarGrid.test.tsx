@@ -84,3 +84,52 @@ describe('CalendarGrid views', () => {
     expect(screen.getByTestId('calp-item')).not.toHaveAttribute('aria-roledescription');
   });
 });
+
+/** E14: a bar over its days, with an end handle that moves to another day (drag) or a day at a time (arrow keys), never before its start. */
+describe('CalendarGrid bars', () => {
+  const bar = [{ id: 'p1', label: 'BAR-ITEM', date: '2026-03-05', end: '2026-03-07', late: false, resizable: true }];
+
+  it('draws the item on each of its days, with the end handle on the last day only', async () => {
+    const u = userEvent.setup();
+    render(<MemoryRouter><CalendarGrid testid="calb" items={bar} onOpen={() => {}} onResize={() => {}} /></MemoryRouter>);
+    await toMonth(u, /March 2026/, 'calb');
+    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
+    const on = (d: string) => cells.find((c) => c.getAttribute('data-date') === d)!;
+    for (const d of ['2026-03-05', '2026-03-06', '2026-03-07']) expect(within(on(d)).getAllByTestId('calb-item')).toHaveLength(1);
+    expect(within(on('2026-03-08')).queryAllByTestId('calb-item')).toHaveLength(0);
+    expect(within(on('2026-03-07')).getByTestId('calb-resize')).toHaveAttribute('aria-label', 'Move the end of BAR-ITEM');
+    expect(within(on('2026-03-06')).queryByTestId('calb-resize')).toBeNull();
+  });
+
+  it('the arrow keys move the end by a day and stop at the start', async () => {
+    const u = userEvent.setup();
+    const got: string[] = [];
+    render(<MemoryRouter><CalendarGrid testid="calk" items={[{ ...bar[0]!, end: '2026-03-06' }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></MemoryRouter>);
+    await toMonth(u, /March 2026/, 'calk');
+    const h = screen.getByTestId('calk-resize');
+    h.focus();
+    await u.keyboard('{ArrowRight}{ArrowLeft}');
+    expect(got).toEqual(['2026-03-07', '2026-03-05']);
+    got.length = 0;
+    const { unmount } = render(<MemoryRouter><CalendarGrid testid="calz" items={[{ ...bar[0]!, end: undefined }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></MemoryRouter>);
+    await toMonth(u, /March 2026/, 'calz');
+    screen.getByTestId('calz-resize').focus();
+    await u.keyboard('{ArrowLeft}');
+    expect(got).toEqual([]);
+    unmount();
+  });
+
+  it('dragging the handle to another day resizes; without onResize there is no handle', async () => {
+    const u = userEvent.setup();
+    const got: string[] = [];
+    const { unmount } = render(<MemoryRouter><CalendarGrid testid="cald" items={bar} onOpen={() => {}} onResize={(id, d) => got.push(`${id}:${d}`)} /></MemoryRouter>);
+    await toMonth(u, /March 2026/, 'cald');
+    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
+    await dragTo(screen.getByTestId('cald-resize'), cells.find((c) => c.getAttribute('data-date') === '2026-03-12')!);
+    expect(got).toEqual(['p1:2026-03-12']);
+    unmount();
+    render(<MemoryRouter><CalendarGrid testid="calq" items={bar} onOpen={() => {}} /></MemoryRouter>);
+    await toMonth(u, /March 2026/, 'calq');
+    expect(screen.queryByTestId('calq-resize')).toBeNull();
+  });
+});
