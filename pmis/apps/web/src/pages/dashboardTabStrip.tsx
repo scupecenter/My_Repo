@@ -4,7 +4,7 @@ import type { DashTab } from "./dashboardTabs";
 /**
  * The scope strip of the dashboard: PMO is the whole project, CW and TE are parts of it. Design only: which tabs a person has (allowedTabs), the default tab
  * (resolveTab) and the view filter of a tab (tabView) are decided by dashboardTabs.ts and the role, exactly as before. A person without PMO sees their own part(s)
- * and no parent. Buttons keep role=tab and the testids dash-tab-pmo, dash-tab-cw, dash-tab-te. No counts on the buttons (not decided).
+ * and no parent. Buttons keep role=tab and the testids dash-tab-pmo, dash-tab-cw, dash-tab-te. The site counts come from the real data (the caller passes them).
  */
 const ICON: Record<DashTab, string> = {
   pmo: "M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
@@ -17,11 +17,14 @@ export function DashTabStrip({
   tab,
   available,
   onSelect,
+  counts = {},
 }: {
   tabs: readonly DashTab[];
   tab: DashTab;
   available: (k: DashTab) => boolean;
   onSelect: (k: DashTab) => void;
+  /** sites in each scope, from the dashboard data (absent while loading) */
+  counts?: Partial<Record<DashTab, number>>;
 }) {
   const { t } = useTranslation();
   const hasPmo = tabs.includes("pmo");
@@ -49,6 +52,12 @@ export function DashTabStrip({
           <b>{t(`dash.tabs.${k}`)}</b>
           <small>{t(`dash.tabs.${k}_sub`)}</small>
         </span>
+        {counts[k] !== undefined && (
+          <span className="scn" data-testid={`dash-tab-count-${k}`}>
+            {new Intl.NumberFormat().format(counts[k] as number)}
+            <em>{t("dash.tabs.sites")}</em>
+          </span>
+        )}
       </button>
     );
   };

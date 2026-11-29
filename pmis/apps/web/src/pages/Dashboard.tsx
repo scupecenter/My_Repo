@@ -606,6 +606,17 @@ export function Dashboard() {
   const dash = useDashboard(q);
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
+  // Tab counts: the sites of each scope, read from the same endpoint with the same filters and the reader's own regions. PMO is the whole project (no view),
+  // CW and TE are the sites with at least one applicable task of that view (the view filter of the API). Loaded after the screen itself.
+  const tabCountQ = (k: DashTab): DashboardQuery => ({ ...q, view: k === "pmo" ? "" : tabView(k) });
+  const pmoCount = useDashboard(tabCountQ("pmo"), !!d && tabsAllowed.includes("pmo"));
+  const cwCount = useDashboard(tabCountQ("cw"), !!d && tabsAllowed.includes("cw"));
+  const teCount = useDashboard(tabCountQ("te"), !!d && tabsAllowed.includes("te"));
+  const tabCounts: Partial<Record<DashTab, number>> = {};
+  for (const [k, r] of [["pmo", pmoCount], ["cw", cwCount], ["te", teCount]] as const) {
+    const n = r.data?.headline?.sites_total;
+    if (typeof n === "number") tabCounts[k] = n;
+  }
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
   const extras = useDashboardExtras(q, !!d);
@@ -1089,6 +1100,7 @@ export function Dashboard() {
         tab={tab}
         available={(k) => k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k))}
         onSelect={selectTab}
+        counts={tabCounts}
       />
 
       {/* filters, reference date, export */}

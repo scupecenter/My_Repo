@@ -3647,6 +3647,7 @@
       "cw_full": "Civil Work",
       "te_full": "Telecom Equipment",
       "back_whole": "Back to PMO",
+      "sites": "sites",
       "breadcrumb": "You are here",
       "unavailable": "This tab is not set up for this workflow."
     },

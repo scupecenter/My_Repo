@@ -27,3 +27,12 @@ describe("DashTabStrip", () => {
     expect(screen.queryByTestId("dash-breadcrumb")).toBeNull();
   });
 });
+
+describe("DashTabStrip counts", () => {
+  it("shows a count only for a scope that has one", () => {
+    render(<DashTabStrip tabs={["pmo", "cw", "te"]} tab="pmo" available={ok} onSelect={() => {}} counts={{ pmo: 12, cw: 5 }} />);
+    expect(screen.getByTestId("dash-tab-count-pmo").textContent).toContain("12");
+    expect(screen.getByTestId("dash-tab-count-cw").textContent).toContain("5");
+    expect(screen.queryByTestId("dash-tab-count-te")).toBeNull();
+  });
+});

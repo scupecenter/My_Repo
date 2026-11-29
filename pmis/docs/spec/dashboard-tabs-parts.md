@@ -7,3 +7,4 @@ Design only. `allowedTabs`, `teamTabs`, `resolveTab`, `tabView` and every permis
 - A person without PMO sees only their own part(s), a breadcrumb without the parent link, no connector.
 - No per-part percentage on the buttons (not decided). Settings tab styling (`btn`, `btn-accent`) is reused. The final visual polish follows the reviewer prototype v5.5.
 - `pages/dashboardTabStrip.tsx`, test `dashboardTabStrip.test.tsx`; testids `dash-tab-*` kept.
+- Counts on the buttons come from the real data: the same dashboard endpoint and filters, view empty for PMO (whole project), view CW or TE for the parts, so a part counts the sites with at least one applicable task of that view, inside the reader's own regions.
