@@ -20394,6 +20394,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            menu: components["schemas"]["UiMenu"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
