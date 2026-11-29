@@ -6,7 +6,8 @@ import { useCatalogue, useCreateProfile, useProfiles, useReplaceProfile, useRole
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { columnFull, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
+import { profilePreviewOn } from '@/lib/profilePreview';
+import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
 
 const gk = grantKey;
 
@@ -22,16 +23,21 @@ function ProfileForm({ profile, onClose }: { profile?: PermissionProfile; onClos
   const [search, setSearch] = useState(''), [base, setBase] = useState('');
   const profiles = useProfiles(true), roles = useRoles();
   const startOn = useState(() => new Set((profile?.grants ?? []).map((g) => gk(g.module_key, g.action))))[0];
+  const [seen, setSeen] = useState(false);
   const m = profile ? replace : create;
   // The seeded profiles predate the code pattern, so it is checked on create only.
-  const bad = en.trim().length < 1 || (!profile && !/^[A-Z][A-Z0-9_]{1,40}$/.test(code));
+  const bad0 = en.trim().length < 1 || (!profile && !/^[A-Z][A-Z0-9_]{1,40}$/.test(code));
   const actions = cat.data?.actions ?? [];
+  const affected = profile?.assignment_count ?? 0;
+  const needSeen = !!profile && affected > 0 && profilePreviewOn();
   const modules = (cat.data?.modules ?? []).flatMap((mod) => [{ key: mod.key, name: (i18n.language === 'ar' && mod.name_ar) || mod.name_en, allowed: mod.actions ?? [], sub: false }, ...(mod.screens ?? []).map((s) => ({ key: s.key ?? '', name: (i18n.language === 'ar' && s.name_ar) || s.name_en || '', allowed: mod.actions ?? [], sub: true }))]);
   const gridRows = modules.map((x) => ({ key: x.key, name: x.name, allowed: x.allowed }));
   const shown = filterRows(gridRows, search);
   const diff = grantDiff(startOn, on);
   const usedBy = profile ? (roles.data ?? []).filter((r) => r.default_profile_id === profile.id) : [];
   const toggle = (k: string, v: boolean) => setOn((p) => { const n = new Set(p); if (v) n.add(k); else n.delete(k); return n; });
+  const diffNow = grantDiff(startOn, on), changed = diffNow.added.length + diffNow.removed.length > 0;
+  const bad = bad0 || (needSeen && changed && !seen);
   const done = () => { toast(t('profiles.saved')); onClose(); };
   return (
     <FormDialog open onClose={onClose} testid="profile-dialog" wide title={profile ? t('profiles.edit') : t('profiles.new')} disabled={bad} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
@@ -63,6 +69,14 @@ function ProfileForm({ profile, onClose }: { profile?: PermissionProfile; onClos
         <button type="button" className="btn" data-testid="profile-start-apply" disabled={!base} onClick={() => { const p = (profiles.data ?? []).find((x) => x.id === base); if (p) setOn(startFrom(p.grants ?? [], gridRows)); }}>{t('profiles.start_apply')}</button>
       </div>
       <p className="text-xs text-mute" data-testid="profile-diff" role="status">{diff.added.length || diff.removed.length ? t('profiles.diff', { added: diff.added.length, removed: diff.removed.length }) : t('profiles.diff_none')}</p>
+      {needSeen && changed && (
+        <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm" data-testid="profile-preview">
+          <p className="font-semibold">{t('profiles.preview_applies', { count: affected })}</p>
+          {diffNow.added.length > 0 && <p className="mt-1"><b>{t('profiles.preview_added')}</b> {describeGrants(diffNow.added, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
+          {diffNow.removed.length > 0 && <p className="mt-1"><b>{t('profiles.preview_removed')}</b> {describeGrants(diffNow.removed, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
+          <label className="mt-2 flex items-center gap-2"><input type="checkbox" data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} />{t('profiles.preview_seen')}</label>
+        </div>
+      )}
       <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<input type="checkbox" className="ms-1" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></th>)}</tr></thead>

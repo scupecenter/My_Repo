@@ -14,6 +14,7 @@ import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { StatusUpdates } from '@/pages/StatusUpdates';
+import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -59,6 +60,8 @@ import { UserDetailPage } from '@/pages/UserDetail';
 import { Users } from '@/pages/Users';
 import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
+import { WhatsNew } from '@/pages/WhatsNew';
+import { Guide } from '@/pages/Guide';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
@@ -117,6 +120,8 @@ function gated(session: Session) {
         <Route index element={<Home />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="whats-new" element={<WhatsNew />} />
+        <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="approvals" element={<Approvals />} />
@@ -124,6 +129,7 @@ function gated(session: Session) {
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="companies" element={<Companies />} />
+        <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
