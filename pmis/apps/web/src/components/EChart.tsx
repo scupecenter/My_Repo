@@ -5,23 +5,58 @@ import type { ChartHandle } from '@/lib/echarts';
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
 
+/**
+ * Uniformity (item 8): the personal or organization chart choices (appearance dimensions `chart_palette` and `chart_text`, set on <html> as
+ * data-ui-chart-palette and data-ui-chart-text). One place, so every chart follows: the dashboard, the register charts and gallery, the S-curve, the map.
+ * A colour-blind safe set (Okabe and Ito) keeps the five status colours apart without red and green; the grey set keeps them apart by lightness.
+ */
+export const CHART_PALETTES: Record<'colourblind' | 'mono', Partial<Palette>> = {
+  colourblind: { done: '#009E73', open: '#0072B2', wait: '#E69F00', late: '#D55E00', lock: '#999999', accent: '#CC79A7' },
+  mono: { done: '#4b5563', open: '#9ca3af', wait: '#6b7280', late: '#111827', lock: '#d1d5db', accent: '#374151' },
+};
+export const CHART_TEXT_SCALE: Record<'small' | 'standard' | 'large', number> = { small: 0.85, standard: 1, large: 1.25 };
+export const CHART_BASE_FONT = 12;
+
+export function chartText(): number {
+  const v = document.documentElement.getAttribute('data-ui-chart-text');
+  return v === 'small' || v === 'large' ? CHART_TEXT_SCALE[v] : 1;
+}
+
+/** Scales every explicit fontSize of an ECharts option and sets the base text size (the global textStyle every label inherits). */
+export function scaleChartText(option: unknown, k: number): unknown {
+  if (k === 1 || option === null || typeof option !== 'object') return option;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v !== null && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([key, x]) => [key, key === 'fontSize' && typeof x === 'number' ? Math.round(x * k * 10) / 10 : walk(x)]));
+    }
+    return v;
+  };
+  const o = walk(option) as Record<string, unknown>;
+  const ts = (o.textStyle ?? {}) as Record<string, unknown>;
+  return { ...o, textStyle: { fontSize: Math.round(CHART_BASE_FONT * k * 10) / 10, ...ts } };
+}
+
 export function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const g = (n: string, d: string) => cs.getPropertyValue(`--${n}`).trim() || d;
+  const pick = document.documentElement.getAttribute('data-ui-chart-palette');
+  const over = pick === 'colourblind' || pick === 'mono' ? CHART_PALETTES[pick] : {};
   return {
     ink: g('ink', '#1f2937'), mute: g('mute', '#6b7280'), line: g('line', '#e5e7eb'), card: g('card', '#ffffff'), done: g('done', '#16a34a'), open: g('open', '#2563eb'),
     wait: g('wait', '#d97706'), late: g('late', '#dc2626'), lock: g('lock', '#9ca3af'), accent: g('accent', '#0f766e'), pipe: g('pipe', '#e5e7eb'),
+    ...over,
   };
 }
 
 /** Changes when the theme, the direction or the language changes, so charts redraw with the right colours and side. */
 function useEnvKey(): string {
-  const read = () => `${document.documentElement.getAttribute('data-theme') ?? 'light'}|${document.documentElement.dir}|${document.documentElement.lang}`;
+  const read = () => `${document.documentElement.getAttribute('data-theme') ?? 'light'}|${document.documentElement.dir}|${document.documentElement.lang}|${document.documentElement.getAttribute('data-ui-chart-palette') ?? ''}|${document.documentElement.getAttribute('data-ui-chart-text') ?? ''}`;
   const [k, setK] = useState(read);
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const mo = new MutationObserver(() => setK(read()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'dir', 'lang'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'dir', 'lang', 'data-ui-chart-palette', 'data-ui-chart-text'] });
     return () => mo.disconnect();
   }, []);
   return k;
@@ -56,7 +91,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
       const c = init(el.current, renderer);
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
-      c.setOption(Object.assign({}, latest.current(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
+      c.setOption(Object.assign({}, scaleChartText(latest.current(readPalette(), document.documentElement.dir === 'rtl'), chartText()) as object, motionReduced() ? { animation: false } : {}), true);
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => c.resize());
         ro.observe(el.current);
@@ -67,7 +102,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
+    chart.current?.setOption(Object.assign({}, scaleChartText(build(readPalette(), document.documentElement.dir === 'rtl'), chartText()) as object, motionReduced() ? { animation: false } : {}), true);
   }, [build, env]);
 
   return <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height, width: '100%', direction: 'ltr' }} />;

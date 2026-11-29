@@ -406,6 +406,20 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  it('0998 chart_palette and chart_text: in the options, standard by default, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.chart_palette).toEqual(['default', 'colourblind', 'mono']);
+    expect(p.body.identity.pref_options.chart_text).toEqual(['small', 'standard', 'large']);
+    expect(p.body.appearance).toMatchObject({ chart_palette: 'default', chart_text: 'standard' });
+    const r = await patchPrefs(api, { chart_palette: 'colourblind', chart_text: 'large' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ chart_palette: 'colourblind', chart_text: 'large' });
+    expect((await patchPrefs(api, { chart_palette: 'neon' })).status).toBe(422);
+    expect((await patchPrefs(api, { chart_text: 'huge' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {
