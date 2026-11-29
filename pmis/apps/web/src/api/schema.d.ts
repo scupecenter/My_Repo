@@ -15650,6 +15650,15 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
+        UiTriage: {
+            /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
+            keys?: boolean;
+            /** @enum {string} */
+            later?: "tomorrow" | "next_sunday" | "in_a_week";
+            /** @enum {string} */
+            group?: "none" | "record" | "kind";
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20230,6 +20239,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            triage: components["schemas"]["UiTriage"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20242,6 +20252,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            triage?: components["schemas"]["UiTriage"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
