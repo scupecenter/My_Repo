@@ -12860,6 +12860,21 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-health/db-sizes:
+    get:
+      tags: [settings]
+      operationId: getDbSizes
+      summary: The database size and its 20 largest tables (0.15.914)
+      description: System Admin only (403 `action_forbidden` otherwise, a delegate included). Read only; it changes nothing. `approx_rows` is the planner estimate, not an exact count.
+      x-db-path: admin_db_sizes
+      responses:
+        '200':
+          description: The sizes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DbSizes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/training-mode:
     get:
       tags: [settings]
@@ -30207,6 +30222,21 @@ components:
           required: [values]
           properties:
             values: { type: object, additionalProperties: { type: integer }, description: 'The limits that differ from their default, key to value. A key that is left out returns to its default.' }
+    DbSizes:
+      type: object
+      description: '0.15.914. Database size and the 20 largest tables of the public schema (migration 0914).'
+      required: [database_bytes, tables]
+      properties:
+        database_bytes: { type: integer, format: int64 }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [name, total_bytes, approx_rows]
+            properties:
+              name: { type: string }
+              total_bytes: { type: integer, format: int64, description: Table, indexes and TOAST. }
+              approx_rows: { type: integer, format: int64 }
     TrainingMode:
       type: object
       description: '0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829).'

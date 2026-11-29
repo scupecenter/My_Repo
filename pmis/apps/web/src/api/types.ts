@@ -108,6 +108,7 @@ export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
 export type OpsLimits = S['OpsLimits'];
 export type TrainingMode = S['TrainingMode'];
+export type DbSizes = S['DbSizes'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
