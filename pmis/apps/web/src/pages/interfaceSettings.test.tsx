@@ -117,4 +117,24 @@ describe('Avatar component', () => {
     expect(av.length).toBe(2);
     // whether the badge shows depends on the real date; the window itself is tested in avatar.test.ts
   });
+
+  it('saves the print options: both orientations, the printed-by line and the foot notes', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const puts: { body: unknown }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    settings();
+    expect(await screen.findByTestId('ui-print')).toBeInTheDocument();
+    expect(screen.getByTestId('ui-print-orientation_views')).toHaveValue('landscape');
+    expect(screen.getByTestId('ui-print-orientation_records')).toHaveValue('portrait');
+    await u.selectOptions(screen.getByTestId('ui-print-orientation_views'), 'portrait');
+    await u.click(screen.getByTestId('ui-print-printed-by'));
+    await u.type(screen.getByTestId('ui-print-footer_note_en'), 'Internal use');
+    await u.click(screen.getByTestId('ui-save'));
+    const dlg = await screen.findByTestId('ui-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Print setup');
+    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({ sections: { print: { orientation_views: 'portrait', orientation_records: 'portrait', show_printed_by: false, footer_note_en: 'Internal use', footer_note_ar: '' } } });
+  });
 });

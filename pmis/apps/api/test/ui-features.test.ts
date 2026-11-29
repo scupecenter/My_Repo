@@ -42,6 +42,7 @@ const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: 
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true }, settle_warn_days: 30, aging_days: [30, 60] };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
+const PRINT_SEED = { orientation_views: 'landscape', orientation_records: 'portrait', show_printed_by: true, footer_note_en: '', footer_note_ar: '' };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
@@ -56,6 +57,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED,
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
+      print: PRINT_SEED,
       finance_hub: FIN_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
@@ -94,11 +96,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await put(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' }, etag(res));
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, print: PRINT_SEED, finance_hub: FIN_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, print: PRINT_SEED, finance_hub: FIN_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, print: PRINT_SEED, finance_hub: FIN_SEED });
     const back = await put(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     }, etag(both));
@@ -117,7 +119,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.inbox).toEqual(INBOX);
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.inbox).toEqual(INBOX);
-    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, print: PRINT_SEED, finance_hub: FIN_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -148,6 +150,20 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.unsaved_guard).toEqual(OFF);
     const back = await put(admin, { sections: { unsaved_guard: GUARD_SEED }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
+  it('the print section (0924): orientation, printed-by and foot notes validated; saved on its own; other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await put(admin, { sections: { print: { orientation_views: 'sideways', show_printed_by: 'yes', footer_note_en: 'x'.repeat(201), extra: 1 } }, reason: 'Bad print' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/print/orientation_views:invalid', '/sections/print/show_printed_by:invalid', '/sections/print/footer_note_en:invalid', '/sections/print/extra:unknown_key']));
+    const NEW = { ...PRINT_SEED, orientation_views: 'portrait', show_printed_by: false, footer_note_en: 'Internal use', footer_note_ar: 'للاستخدام الداخلي' };
+    const ok = await put(admin, { sections: { print: NEW }, reason: 'Print setup' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.print).toEqual(NEW);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await put(admin, { sections: { print: PRINT_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 

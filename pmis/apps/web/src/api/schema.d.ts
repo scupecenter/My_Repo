@@ -20093,6 +20093,16 @@ export interface components {
             center_lon: number;
             default_zoom: number;
         };
+        /** @description 0.15.924 (migration 0924). Print and save as PDF of a register record or list view: the paper orientation of each, the printed-by line and a foot note per language. */
+        UiPrint: {
+            /** @enum {string} */
+            orientation_views: "landscape" | "portrait";
+            /** @enum {string} */
+            orientation_records: "landscape" | "portrait";
+            show_printed_by: boolean;
+            footer_note_en: string;
+            footer_note_ar: string;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20114,6 +20124,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            print: components["schemas"]["UiPrint"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20125,6 +20136,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            print?: components["schemas"]["UiPrint"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
