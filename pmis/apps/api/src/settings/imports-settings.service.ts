@@ -15,6 +15,8 @@ const matchSchema = z.object({
   gap: z.number().int().min(0).max(50),
 }).strict();
 
+const mergeSchema = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
+
 const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
 
 interface MatchJson {
@@ -134,5 +136,23 @@ export class ImportsSettingsService {
     const b = parse(matchTestSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT data_match_test(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb) AS j`);
     return r[0]!.j;
+  }
+
+  /** GET /settings/imports/merge (DI-5, migration 3994): whether a holder of templates edit may merge duplicate sites. */
+  async getMerge() {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** PUT /settings/imports/merge */
+  async putMerge(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(mergeSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
+      SELECT admin_set_imports_merge(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
   }
 }
