@@ -14,7 +14,7 @@ Built on the Display options framework (W8 item 4, item 9): one more option, `ra
 - Personal choice, per screen: Layout panel > Display > "Spreadsheet editing", shown on the Site Master grid. Saved views keep it.
 
 ## Data and API
-- Migration 0832 (mirror `db/sql/832_range_edit_display.sql`): changes `table_display_seed()` and `admin_set_table_display` in place. No table, no new route, no permission change. The key is optional in a PUT, so an older client keeps working.
+- Migration 0832 (mirror `db/sql/831_range_edit_display.sql`): changes `table_display_seed()` and `admin_set_table_display` in place. No table, no new route, no permission change. The key is optional in a PUT, so an older client keeps working.
 - Contract 0.15.832: `TableDisplay.rangeedit` (optional boolean).
 
 ## Tests
