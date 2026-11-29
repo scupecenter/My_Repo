@@ -17,6 +17,9 @@
 --      the validated return_to, the registry email the identifier resolved to (kept server-side only, ADR 0002 §9b), 10 minutes,
 --      single use. It cannot create a session by itself.
 --   5. oidc_state_create / oidc_state_load / oidc_state_consume, the only doors, following the auth_pending pattern.
+--   6. The AuthMethod enum gains 'oidc' and auth_session_create (0014) gains its OIDC proof: a consumed one-time state
+--      for the user's email, consumed in the same minute. The 0904 sign-in block pauses SSO sign-ins for everyone except
+--      a System Admin too (the read tolerates the setting being absent on a deploy where 0906 lands first).
 CREATE TABLE oidc_states (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   state_hash  CHAR(64) NOT NULL UNIQUE CHECK (state_hash ~ '^[0-9a-f]{64}$'),
@@ -213,3 +216,53 @@ VALUES ('sso_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.sso', 'enabled', false, 'table', 'oidc_states',
           'read', 'sso_state', 'write', 'admin_set_sso', 'audit', jsonb_build_array('sso_update')),
         'N-065 (0906): SSO with OpenID Connect: a second sign-in door the organization opens itself in Settings. Off by default; local sign-in unchanged.');
+
+-- OIDC sign-ins create sessions. The AuthMethod enum gains 'oidc' (the historical value 'm365' stays for the rows that
+-- predate this change).
+ALTER TYPE "AuthMethod" ADD VALUE IF NOT EXISTS 'oidc';
+
+-- auth_session_create (0014) extends its proof rule with the OIDC method: the proof is a consumed one-time sign-in state
+-- for this user's email (the callback consumed it in the same minute). The 0904 sign-in block pauses SSO sign-ins for
+-- everyone except a System Admin too; the read tolerates the setting not existing yet (a deploy where 0906 lands first).
+CREATE OR REPLACE FUNCTION auth_session_create(p_user uuid, p_token_hash text, p_method "AuthMethod", p_csrf text,
+  p_ip inet, p_user_agent text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE sid uuid;
+BEGIN
+  IF coalesce(current_setting('app.user_id', true), '') <> p_user::text THEN
+    RAISE EXCEPTION 'session must be created for the signing-in user' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' OR p_csrf IS NULL OR length(p_csrf) < 32 THEN
+    RAISE EXCEPTION 'invalid session token' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.deleted_at IS NULL AND NOT u.is_break_glass
+                 AND u.status IN ('active', 'pending_assignment')) THEN
+    RAISE EXCEPTION 'account may not sign in' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_method = 'local' THEN
+    IF NOT EXISTS (SELECT 1 FROM public.local_credentials c WHERE c.user_id = p_user AND c.enabled
+                   AND (c.locked_until IS NULL OR c.locked_until <= now())
+                   AND c.last_success_at > now() - interval '1 minute') THEN
+      RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF p_method = 'oidc' THEN
+    -- The proof of an OIDC sign-in: a consumed one-time state (0906) for the user's email, consumed in the last minute
+    -- by the callback (the used_at stamp). The token exchange and the identity-token check happen in the API before it consumes the state.
+    IF NOT EXISTS (SELECT 1 FROM public.oidc_states s JOIN public.users u ON lower(u.email) = lower(s.registry_email)
+                   WHERE u.id = p_user AND s.used_at IS NOT NULL AND s.used_at > now() - interval '1 minute') THEN
+      RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    -- The 0904 block pauses SSO sign-ins for everyone except a System Admin too. Tolerates the setting being absent.
+    IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.signin_block'), false)
+       AND NOT coalesce(public.app_user_is_system_admin(p_user), false) THEN
+      RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    -- Break-glass sign-in is not built yet; it extends this function with its own proof.
+    RAISE EXCEPTION 'sign-in method % not available', p_method USING ERRCODE = 'feature_not_supported';
+  END IF;
+  INSERT INTO public.user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at, ip, user_agent)
+  VALUES (p_token_hash, p_user, p_method, p_csrf, now() + interval '12 hours', p_ip, left(p_user_agent, 400))
+  RETURNING id INTO sid;
+  RETURN sid;
+END $$;
