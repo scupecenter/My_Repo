@@ -207,7 +207,7 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Row keys and peek (N-071).** `components/RowActions.tsx` adds Enter, X, E, N and Space on a focused grid row and a hover/Space peek card (`rowPeek` in `lib/rowNav.ts`). It only clicks controls the row already has, so permissions do not change. It is gated by the per-device switch `peek_keys` in `lib/uiExtras.ts` (Settings, interface extras); J / K and the context menu are untouched. No API, no migration. Spec `docs/spec/row-keys-peek.md`.
 
+Team overlay: the Sites calendar reads task_instances (planned date, claimant) through `/reports/team-calendar`, with the same region rule as the workload report (N-087).
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
 
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
-
