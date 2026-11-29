@@ -153,7 +153,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
-  it('the print section (0924): orientation, printed-by and foot notes validated; saved on its own; other sections keep their value', async () => {
+  it('the print section (0925): orientation, printed-by and foot notes validated; saved on its own; other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     const bad = await put(admin, { sections: { print: { orientation_views: 'sideways', show_printed_by: 'yes', footer_note_en: 'x'.repeat(201), extra: 1 } }, reason: 'Bad print' }, etag(cur));
     expect(bad.status).toBe(422);

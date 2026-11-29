@@ -1,4 +1,4 @@
--- 0924_print_options: print and save as PDF of any register record or list view (review backlog E15). One additive change: the new section "print" of the guarded
+-- 0925_print_options: print and save as PDF of any register record or list view (review backlog E15). One additive change: the new section "print" of the guarded
 --   setting ui.features (Settings > Screens > Interface), with the keys
 --     orientation_views    'landscape' or 'portrait' (a list view on paper, default landscape)
 --     orientation_records  'portrait' or 'landscape' (one record on paper, default portrait)
@@ -7,7 +7,7 @@
 --   The browser print dialog builds the file (Save as PDF is in it); nothing is stored or sent. A stored value without the section takes the seed, so nothing is
 --   backfilled. No table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never
 --   rebuilt from an old base), so every section added by other migrations stays.
--- Mirror: apps/api/prisma/migrations/0924_print_options/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/0925_print_options/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -59,7 +59,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('print_options_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section print added to ui.features', 'orientation_views', 'landscape', 'orientation_records', 'portrait', 'show_printed_by', true),
-        'Print and save as PDF of any record or view (migration 0924).');
+        'Print and save as PDF of any record or view (migration 0925).');
 
 DO $$
 DECLARE f text;
