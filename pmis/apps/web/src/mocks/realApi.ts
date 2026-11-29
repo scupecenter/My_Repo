@@ -415,6 +415,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],
   ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.620 (0740): personal coloured labels on records.
+  ['get', '/labels'],
+  ['post', '/labels'],
+  ['get', '/labels/links'],
+  ['patch', '/labels/:id'],
+  ['post', '/labels/:id/archive'],
+  ['post', '/labels/:id/assign'],
+  ['post', '/labels/:id/unassign'],
   // Contract 0.15.621 (0741): personal record templates.
   ['get', '/record-templates'],
   ['post', '/record-templates'],
@@ -450,6 +458,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/site-map'],
   // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
   ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
+  ['get', '/dashboard/sparklines'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -691,6 +701,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
