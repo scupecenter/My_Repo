@@ -228,5 +228,8 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+
+2026-11-29 (0.15.904, no migration): `GET /entities/{kind}/{id}/related` reads existing links only. site: register_records.site_id, task_instances.site_id, snags.site_id, document_slots.site_id, wh_movements.site_id. company (external_parties): task_instances.external_party_id, snags.responsible_party_id, register fields of type external_team or supplier_party_id. task: register_records.task_id, snags.task_id, document_slots.task_id. snag: its task and its register record (register_entity_id). document: its task. warehouse_item: wh_movement_lines.item_id to wh_movements.
+
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.

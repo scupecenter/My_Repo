@@ -9186,6 +9186,15 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "open": "Related",
+    "empty": "Nothing is linked to this record.",
+    "error": "Related records could not be loaded.",
+    "group": {
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_movement": "Warehouse movements"
+    },
     "change_pending": "Change pending",
     "title": "Related records",
     "to": "Points to:",
