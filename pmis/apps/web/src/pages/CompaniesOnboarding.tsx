@@ -48,7 +48,7 @@ export function CompaniesOnboarding() {
             {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
+        <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" aria-busy={bulk.isPending || undefined} disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">

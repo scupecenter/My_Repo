@@ -47,3 +47,15 @@ html[data-motion='reduced'] .motion-lift:hover { transform: none; }
 
 /* Cards that take a finger swipe (item 17): vertical scrolling stays with the browser, horizontal moves reach the swipe handler. */
 [data-swipe] { touch-action: pan-y; }
+
+/* MO-2: loading choreography. Top progress bar, busy buttons, and a staggered reveal of the first rows or cards of a list. */
+@keyframes nav-progress { 0% { transform: translateX(calc(var(--dir-sign, 1) * -100%)); } 100% { transform: translateX(calc(var(--dir-sign, 1) * 100%)); } }
+.nav-progress { position: fixed; inset-inline: 0; top: 0; z-index: 60; height: 3px; overflow: hidden; background: transparent; pointer-events: none; }
+.nav-progress::after { content: ''; display: block; height: 100%; width: 40%; background: var(--accent); animation: nav-progress 1.1s var(--ease-in-out) infinite; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+button[aria-busy='true'] { position: relative; pointer-events: none; opacity: 0.8; }
+button[aria-busy='true']::before { content: ''; width: 0.9em; height: 0.9em; margin-inline-end: 0.4em; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; display: inline-block; animation: btn-spin 0.7s linear infinite; }
+.motion-stagger > :nth-child(-n+10) { animation: motion-rise var(--motion-base) var(--ease-out) both; }
+.motion-stagger > :nth-child(2) { animation-delay: 30ms; } .motion-stagger > :nth-child(3) { animation-delay: 60ms; } .motion-stagger > :nth-child(4) { animation-delay: 90ms; }
+.motion-stagger > :nth-child(5) { animation-delay: 120ms; } .motion-stagger > :nth-child(6) { animation-delay: 150ms; } .motion-stagger > :nth-child(7) { animation-delay: 180ms; }
+.motion-stagger > :nth-child(8) { animation-delay: 210ms; } .motion-stagger > :nth-child(9) { animation-delay: 240ms; } .motion-stagger > :nth-child(10) { animation-delay: 270ms; }

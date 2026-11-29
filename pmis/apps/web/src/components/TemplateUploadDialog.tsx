@@ -131,7 +131,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
               )}
               <div className="flex justify-end gap-2">
                 <button className="btn" onClick={close}>{t('common.cancel')}</button>
-                <button className="btn btn-primary" data-testid="template-upload-submit" disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</button>
+                <button className="btn btn-primary" data-testid="template-upload-submit" aria-busy={upload.isPending || undefined} disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</button>
               </div>
             </>
           )}

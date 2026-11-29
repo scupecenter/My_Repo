@@ -89,8 +89,8 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn" data-testid="lib-preview" disabled={!ready || preview.isPending} onClick={() => runPreview(site)}><Eye size={14} />{t('lib.preview')}</button>
-            {!done && <button type="button" className="btn btn-primary" data-testid="lib-generate" disabled={!ready || gen.isPending}
+            <button type="button" className="btn" data-testid="lib-preview" aria-busy={preview.isPending || undefined} disabled={!ready || preview.isPending} onClick={() => runPreview(site)}><Eye size={14} />{t('lib.preview')}</button>
+            {!done && <button type="button" className="btn btn-primary" data-testid="lib-generate" aria-busy={gen.isPending || undefined} disabled={!ready || gen.isPending}
               onClick={() => ready && gen.mutate({ templateId: form.id, ...(recordId ? { recordId } : { siteId: site?.id }), remarks }, { onSuccess: (d) => { setDone(d); toast(t('lib.generated', { number: d.number })); }, onError: (e) => toast(errText(e), 'err') })}>
               <FilePlus2 size={14} />{t('lib.generate')}</button>}
             {done && (<>

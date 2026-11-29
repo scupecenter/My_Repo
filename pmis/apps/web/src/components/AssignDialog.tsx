@@ -104,7 +104,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
       {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" data-testid="assign-preview" disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</button>
+        <button type="button" className="btn" data-testid="assign-preview" aria-busy={assign.isPending || undefined} disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</button>
         {people.length > 1 && <span className="text-sm text-mute" data-testid="assign-people-count">{t('assign.people_n', { count: people.length })}</span>}
         {!fresh && <span className="text-sm text-mute" data-testid="assign-preview-hint">{preview ? t('assign.preview_stale') : t('assign.preview_needed')}</span>}
       </div>

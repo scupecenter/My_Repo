@@ -228,7 +228,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn min-h-11" data-testid="studio-col-preview" disabled={!changed || prev.isPending || (type === 'list' && !list)} onClick={check}>{prev.isPending ? t('studio.columns.checking') : t('studio.columns.check')}</button>
+        <button type="button" className="btn min-h-11" data-testid="studio-col-preview" aria-busy={prev.isPending || undefined} disabled={!changed || prev.isPending || (type === 'list' && !list)} onClick={check}>{prev.isPending ? t('studio.columns.checking') : t('studio.columns.check')}</button>
         {!p && <span className="text-sm text-mute">{t('studio.columns.check_first')}</span>}
       </div>
       {p && (

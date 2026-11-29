@@ -87,7 +87,7 @@ function ThreadView({ id }: { id: string }) {
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
-        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
+        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" aria-busy={reply.isPending || undefined} disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>

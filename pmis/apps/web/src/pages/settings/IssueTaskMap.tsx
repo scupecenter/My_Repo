@@ -82,7 +82,7 @@ export function IssueTaskMap() {
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
-              <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
+              <button className="btn btn-accent" data-testid="issue-map-save" aria-busy={save.isPending || undefined} disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
             </div>
           </div>
         </div>

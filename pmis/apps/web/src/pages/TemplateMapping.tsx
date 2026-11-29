@@ -127,8 +127,8 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
           )}
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn" data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
-            <button className="btn btn-primary" data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
+            <button className="btn" data-testid="tmap-test" aria-busy={save.isPending || undefined} disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
+            <button className="btn btn-primary" data-testid="tmap-save" aria-busy={save.isPending || undefined} disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -183,7 +183,7 @@ function AliasesTab({ kind }: { kind: 'role' | 'region' }) {
           )}
           <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk sm:col-span-2" data-testid="alias-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
-          <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
+          <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" aria-busy={save.isPending || undefined} disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
         </form>
       )}
     </section>

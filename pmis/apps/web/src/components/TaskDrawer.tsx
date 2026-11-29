@@ -168,7 +168,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
             </div>
           )}
           {edit && <div className="col-span-2"><DraftBar draft={dr} onRestore={(v) => setDraft((d) => ({ ...d, ...v }))} /></div>}
-          {edit && <div className="col-span-2"><button className="btn" data-testid="drawer-save" disabled={(!dirty.length && !layoutDirty) || date.isPending} onClick={save}><Save size={16} />{t('drawer.save')}</button></div>}
+          {edit && <div className="col-span-2"><button className="btn" data-testid="drawer-save" aria-busy={date.isPending || undefined} disabled={(!dirty.length && !layoutDirty) || date.isPending} onClick={save}><Save size={16} />{t('drawer.save')}</button></div>}
         </section>
 
         <TaskRegisterFields fields={regFields} siteId={task.site_id} />
@@ -189,13 +189,13 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         {submit && (final(submit) || submit.will_skip_to) && <p className="text-sm text-waitInk" data-testid="drawer-skip-note">{final(submit) ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: submit.will_skip_to })}</p>}
         {submit && (missing || !!missingFields.length) && <p className="text-sm text-mute" data-testid="drawer-missing">{missing ? t('drawer.slots_missing') : t('taskErrors.mandatory_fields_missing_list', { list: missingFields.join(', ') })}</p>}
         <div className="flex gap-2">
-          {start && <button className="btn" data-testid="drawer-start" disabled={op.isPending} onClick={() => run('start')}><Play size={16} />{t('drawer.start')}</button>}
-          {claim && <button className="btn" data-testid="drawer-claim" disabled={op.isPending} onClick={() => run('claim')}><HandMetal size={16} />{t('drawer.claim')}</button>}
-          {release && <button className="btn" data-testid="drawer-release" disabled={op.isPending} onClick={() => run('release')}><UserMinus size={16} />{t('drawer.release')}</button>}
-          {(act('reject')) && <button className="btn btn-danger" data-testid="drawer-reject" disabled={op.isPending} onClick={() => setRejecting(true)}><Undo2 size={16} />{t('approvals.reject')}</button>}
-          {submit && <button className="btn btn-primary ms-auto" ref={intended === 'submit' ? intentBtn : undefined} data-testid="drawer-submit" disabled={missing || !!submit.disabled_reason || op.isPending || date.isPending} onClick={submitNow}><Check size={16} />{final(submit) ? t('drawer.submit_final') : t('drawer.submit')}</button>}
-          {review && <button className="btn btn-primary ms-auto" ref={intended === 'review' ? intentBtn : undefined} data-testid="drawer-review" disabled={op.isPending} onClick={() => run('review')}><Check size={16} />{t('approvals.pass')}</button>}
-          {approve && <button className="btn btn-primary ms-auto" ref={intended === 'approve' ? intentBtn : undefined} data-testid="drawer-approve" disabled={op.isPending} onClick={() => run('approve')}><Check size={16} />{t('approvals.approve')}</button>}
+          {start && <button className="btn" data-testid="drawer-start" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => run('start')}><Play size={16} />{t('drawer.start')}</button>}
+          {claim && <button className="btn" data-testid="drawer-claim" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => run('claim')}><HandMetal size={16} />{t('drawer.claim')}</button>}
+          {release && <button className="btn" data-testid="drawer-release" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => run('release')}><UserMinus size={16} />{t('drawer.release')}</button>}
+          {(act('reject')) && <button className="btn btn-danger" data-testid="drawer-reject" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => setRejecting(true)}><Undo2 size={16} />{t('approvals.reject')}</button>}
+          {submit && <button className="btn btn-primary ms-auto" ref={intended === 'submit' ? intentBtn : undefined} data-testid="drawer-submit" aria-busy={op.isPending || undefined} disabled={missing || !!submit.disabled_reason || op.isPending || date.isPending} onClick={submitNow}><Check size={16} />{final(submit) ? t('drawer.submit_final') : t('drawer.submit')}</button>}
+          {review && <button className="btn btn-primary ms-auto" ref={intended === 'review' ? intentBtn : undefined} data-testid="drawer-review" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => run('review')}><Check size={16} />{t('approvals.pass')}</button>}
+          {approve && <button className="btn btn-primary ms-auto" ref={intended === 'approve' ? intentBtn : undefined} data-testid="drawer-approve" aria-busy={op.isPending || undefined} disabled={op.isPending} onClick={() => run('approve')}><Check size={16} />{t('approvals.approve')}</button>}
         </div>
       </footer>
       <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: task.site_code })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />

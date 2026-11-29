@@ -44,7 +44,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
             <option value="">{t('wfe.any_version')}</option>
             {versions.filter((x) => x.version !== version && x.status === 'published').map((x) => <option key={x.version} value={x.version}>v{x.version}</option>)}
           </select></label>
-        <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
+        <button type="button" className="btn" data-testid="wfe-mig-preview" aria-busy={preview.isPending || undefined} disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
         <table className="w-full text-sm" data-testid="wfe-mig-table">

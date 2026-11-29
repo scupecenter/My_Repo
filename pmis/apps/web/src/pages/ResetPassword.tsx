@@ -61,7 +61,7 @@ export function ResetPassword() {
             {mismatch && <p role="alert" data-testid="reset-mismatch" className="text-lateInk">{t('reset.mismatch')}</p>}
             {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak')}</p>}
             {(err === 'rate' || err === 'other') && <p role="alert" data-testid="reset-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
-            <button className="btn btn-accent w-full" data-testid="reset-submit" type="submit" disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</button>
+            <button className="btn btn-accent w-full" data-testid="reset-submit" type="submit" aria-busy={confirm.isPending || undefined} disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</button>
           </form>
         )}
         {!done && <Link to="/login" className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline"><ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('forgot.back')}</Link>}

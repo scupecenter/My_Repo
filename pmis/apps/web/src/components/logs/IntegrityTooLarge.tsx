@@ -19,7 +19,7 @@ export function IntegrityTooLarge({ log, onClose }: { log: 'audit' | 'security';
       <p>{t('errors.integrity_too_large')}</p>
       {start.isError && <p className="text-lateInk" data-testid="integrity-job-error">{errText(start.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-accent" data-testid={`integrity-start-job-${log}`} disabled={start.isPending} onClick={() => start.mutate(log, { onSuccess: () => nav('/admin/logs/integrity') })}>{t('logs.integrity_start_job')}</button>
+        <button className="btn btn-accent" data-testid={`integrity-start-job-${log}`} aria-busy={start.isPending || undefined} disabled={start.isPending} onClick={() => start.mutate(log, { onSuccess: () => nav('/admin/logs/integrity') })}>{t('logs.integrity_start_job')}</button>
         <Link className="btn" to="/admin/logs/integrity" data-testid="integrity-open-runs">{t('logs.integrity_open_runs')}</Link>
         <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>

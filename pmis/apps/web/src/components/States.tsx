@@ -7,11 +7,19 @@ import { errText } from './FormDialog';
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?: number; testid?: string }) {
+export function LoadingSkeleton({ rows = 5, testid = 'state-loading', shape = 'rows' }: { rows?: number; testid?: string; shape?: 'rows' | 'table' | 'cards' | 'form' }) {
   const { t } = useTranslation();
+  // MO-2: content-shaped skeletons: a table (header and rows with cells), a card grid, a form (label and field pairs), or plain rows
+  const bar = 'motion-shimmer rounded-md bg-card2';
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} className="space-y-2 p-4">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-shape={shape} className="space-y-2 p-4">
+      {shape === 'table' && (<>
+        <div className={`h-6 ${bar}`} />
+        {Array.from({ length: rows }, (_, i) => <div key={i} className="grid grid-cols-4 gap-2">{[0, 1, 2, 3].map((c) => <div key={c} className={`h-6 ${bar}`} style={{ width: `${c === 0 ? 85 : 55 + ((i + c) % 3) * 15}%` }} />)}</div>)}
+      </>)}
+      {shape === 'cards' && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: Math.max(rows, 3) }, (_, i) => <div key={i} className={`h-24 ${bar}`} />)}</div>}
+      {shape === 'form' && Array.from({ length: rows }, (_, i) => <div key={i} className="space-y-1"><div className={`h-3 w-24 ${bar}`} /><div className={`h-9 ${bar}`} /></div>)}
+      {shape === 'rows' && Array.from({ length: rows }, (_, i) => <div key={i} className={`h-8 ${bar}`} />)}
     </div>
   );
 }

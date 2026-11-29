@@ -90,7 +90,7 @@ export function Login() {
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>
         </div>
         {msg && <p role="alert" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
-        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
+        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" aria-busy={login.isPending || undefined} disabled={login.isPending || !id.trim() || !pw}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}
         </button>
         {M365_ENABLED && (

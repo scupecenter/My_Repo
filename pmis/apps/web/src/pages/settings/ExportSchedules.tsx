@@ -47,7 +47,7 @@ export function ExportSchedulesScreen() {
         {sw.data?.can_edit && (
           <div className="flex flex-wrap items-center gap-2">
             <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('exportSchedules.switch_reason')} aria-label={t('exportSchedules.switch_reason')} data-testid="es-switch-reason" />
-            <button type="button" className="btn" disabled={reason.trim().length < 3 || setSw.isPending} title={sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
+            <button type="button" className="btn" aria-busy={setSw.isPending || undefined} disabled={reason.trim().length < 3 || setSw.isPending} title={sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
               onClick={() => setSw.mutate({ version: sw.data.version, enabled: !sw.data.enabled, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-switch-toggle">
               {sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
             </button>
@@ -101,7 +101,7 @@ export function ExportSchedulesScreen() {
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">
-            <button type="button" className="btn btn-primary" disabled={f.name.trim().length < 1 || save.isPending} onClick={submit} data-testid="es-save">{t('common.save')}</button>
+            <button type="button" className="btn btn-primary" aria-busy={save.isPending || undefined} disabled={f.name.trim().length < 1 || save.isPending} onClick={submit} data-testid="es-save">{t('common.save')}</button>
             <button type="button" className="btn" onClick={() => setF(null)}>{t('common.cancel')}</button>
           </div>
         </div>

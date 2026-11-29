@@ -174,7 +174,7 @@ export function NotificationBell({ count }: { count: number }) {
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 font-bold">{t('top.notifications')}</Dialog.Title>
             <button className="btn" data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
-            <button className="btn" data-testid="bell-float" aria-label={t('panel.float')} title={t('panel.float')} disabled={!prof.data || saveProfile.isPending} onClick={() => persist({ inbox_panel: 'floating' })}><PictureInPicture2 size={14} /></button>
+            <button className="btn" data-testid="bell-float" aria-label={t('panel.float')} title={t('panel.float')} aria-busy={saveProfile.isPending || undefined} disabled={!prof.data || saveProfile.isPending} onClick={() => persist({ inbox_panel: 'floating' })}><PictureInPicture2 size={14} /></button>
             <Dialog.Close asChild><button className="btn" data-testid="bell-close" aria-label={t('common.close')}><X size={14} /></button></Dialog.Close>
           </div>
           {ui.panel.show_tabs && (

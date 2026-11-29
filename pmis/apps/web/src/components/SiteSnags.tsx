@@ -195,7 +195,7 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
       </label>
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" data-testid="snag-raise-send" disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</button>
+        <button type="submit" className="btn btn-primary" data-testid="snag-raise-send" aria-busy={raise.isPending || undefined} disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</button>
       </div>
     </form>
   );

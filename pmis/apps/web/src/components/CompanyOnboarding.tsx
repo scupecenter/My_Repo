@@ -96,7 +96,7 @@ export function CompanyTemplatesBar({ parties, canEdit }: { parties?: string[]; 
       {canEdit && (
         <div className="flex items-center gap-2">
           <input ref={file} type="file" accept=".xlsx" className="hidden" data-testid="company-import-file" onChange={(e) => upload(e.target.files?.[0])} />
-          <button type="button" className="btn btn-accent" data-testid="company-import" disabled={imp.isPending} onClick={() => file.current?.click()}><FileUp size={16} />{t('companyOnb.upload')}</button>
+          <button type="button" className="btn btn-accent" data-testid="company-import" aria-busy={imp.isPending || undefined} disabled={imp.isPending} onClick={() => file.current?.click()}><FileUp size={16} />{t('companyOnb.upload')}</button>
         </div>
       )}
       {errs.length > 0 && <ul role="alert" className="text-xs text-lateInk" data-testid="company-import-errors">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}

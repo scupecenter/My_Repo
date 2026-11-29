@@ -57,7 +57,7 @@ export function HlcPurchaseRequests({ record }: { record: RegisterRecord }) {
               {c.cancelled && <span className="chip bg-lateBg text-lateInk">{t('p4c.cancelled')}</span>}
             </label>
           ))}
-          <button type="button" className="btn" data-testid="reg-hlc-prs-save" disabled={!changed || set.isPending}
+          <button type="button" className="btn" data-testid="reg-hlc-prs-save" aria-busy={set.isPending || undefined} disabled={!changed || set.isPending}
             onClick={() => set.mutate({ record, ids: cur }, { onSuccess: () => { setPicked(null); toast(t('registers.saved')); }, onError: (e) => toast(registerErrorMessage(t, e), 'err') })}>
             {t('p4c.prs_save')}
           </button>
@@ -285,7 +285,7 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
       busy={run.isPending} disabled={!preview} error={run.isError ? errText(run.error, t) : null}
       onSubmit={(reason) => run.mutate({ dry_run: false, reason }, { onSuccess: (r) => toast(t('p4c.legacy_done', { count: r.counts.create })) })}>
       <p className="text-sm text-mute">{t('p4c.legacy_note')}</p>
-      <button type="button" className="btn" data-testid="hlc-legacy-preview" disabled={run.isPending}
+      <button type="button" className="btn" data-testid="hlc-legacy-preview" aria-busy={run.isPending || undefined} disabled={run.isPending}
         onClick={() => run.mutate({ dry_run: true }, { onSuccess: (r) => { setPreview(r); } })}><Eye size={14} />{t('p4c.legacy_preview')}</button>
       {shown && (
         <div data-testid="hlc-legacy-result" data-dry-run={shown.dry_run ? 'true' : 'false'}>

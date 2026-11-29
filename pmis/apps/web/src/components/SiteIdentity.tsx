@@ -113,7 +113,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-identity-reason" value={form.reason}
               onChange={(e) => set('reason', e.target.value)} />
-            <button className="btn btn-primary" data-testid="site-identity-send" disabled={!form.reason.trim() || Object.keys(body).length === 0 || propose.isPending} onClick={send}>{t('siteIdentity.propose')}</button>
+            <button className="btn btn-primary" data-testid="site-identity-send" aria-busy={propose.isPending || undefined} disabled={!form.reason.trim() || Object.keys(body).length === 0 || propose.isPending} onClick={send}>{t('siteIdentity.propose')}</button>
             <button className="btn" data-testid="site-identity-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>
         </div>

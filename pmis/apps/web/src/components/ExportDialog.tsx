@@ -61,7 +61,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           {start.isError && <p role="alert" data-testid="export-error" className="text-lateInk">{exportError(start.error, t, label)}</p>}
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={onClose}>{t('common.close')}</button>
-            <button className="btn btn-accent" data-testid="export-start" disabled={bad || start.isPending} onClick={go}>{t('export.start')}</button>
+            <button className="btn btn-accent" data-testid="export-start" aria-busy={start.isPending || undefined} disabled={bad || start.isPending} onClick={go}>{t('export.start')}</button>
           </div>
           <h3 className="font-bold">{t('export.mine')}</h3>
           <ul className="divide-y divide-line" data-testid="export-list">
@@ -96,7 +96,7 @@ export function ExportViewButton({ source, filters, columns, sort, testid }: { s
   // Send only column codes the part really offers (GET /exports/parts?include_columns=true); a code outside it would be a 422.
   const offered = useExportColumns(source);
   return (
-    <button className="btn" data-testid={testid} disabled={start.isPending} onClick={() => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
+    <button className="btn" data-testid={testid} aria-busy={start.isPending || undefined} disabled={start.isPending} onClick={() => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
       onSuccess: () => toast(t('export.view_started')), onError: (e) => toast(exportError(e, t, label), 'err'),
     })}><Download size={16} />{t('export.view')}</button>
   );
@@ -108,7 +108,7 @@ export function SitePackButton({ siteId, testid }: { siteId: string; testid: str
   const toast = useToast();
   const start = useStartExport();
   return (
-    <button className="btn" data-testid={testid} title={t('export.pack_hint')} aria-label={t('export.pack')} disabled={start.isPending} onClick={() => start.mutate({ site_pack: { site_id: siteId } }, {
+    <button className="btn" data-testid={testid} title={t('export.pack_hint')} aria-label={t('export.pack')} aria-busy={start.isPending || undefined} disabled={start.isPending} onClick={() => start.mutate({ site_pack: { site_id: siteId } }, {
       onSuccess: () => toast(t('export.pack_started')), onError: (e) => toast(exportError(e, t, (k) => k), 'err'),
     })}><Download size={16} />{t('export.pack')}</button>
   );

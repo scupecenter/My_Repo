@@ -186,8 +186,8 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           {wrong && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-bad">{t('studioLists.bad_row', { code: wrong })}</span>}
           {failed && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-failed">{failed}</span>}
           <span className="ms-auto flex gap-2">
-            <button type="button" className="btn min-h-9" data-testid="studio-unsaved-discard" disabled={batch.isPending} onClick={() => { setPend(EMPTY); setFailed(null); }}><RotateCcw size={14} aria-hidden />{t('studioLists.discard')}</button>
-            <button type="button" className="btn btn-accent min-h-9" data-testid="studio-unsaved-save" disabled={dis || batch.isPending || !!wrong} onClick={saveAll}><Save size={14} aria-hidden />{t('studioLists.save_all')}</button>
+            <button type="button" className="btn min-h-9" data-testid="studio-unsaved-discard" aria-busy={batch.isPending || undefined} disabled={batch.isPending} onClick={() => { setPend(EMPTY); setFailed(null); }}><RotateCcw size={14} aria-hidden />{t('studioLists.discard')}</button>
+            <button type="button" className="btn btn-accent min-h-9" data-testid="studio-unsaved-save" aria-busy={batch.isPending || undefined} disabled={dis || batch.isPending || !!wrong} onClick={saveAll}><Save size={14} aria-hidden />{t('studioLists.save_all')}</button>
           </span>
         </div>
       )}

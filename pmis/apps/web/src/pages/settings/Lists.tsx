@@ -483,7 +483,7 @@ function ImportValues({ list }: { list: ListCatalogue }) {
         </button>
         <input type="file" accept=".xlsx" data-testid="lists-import-file" aria-label={t("lists.import_file")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <input className="input max-w-64" data-testid="lists-import-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button type="button" className="btn btn-accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
+        <button type="button" className="btn btn-accent" data-testid="lists-import-submit" aria-busy={imp.isPending || undefined} disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
           {t("lists.import_submit")}
         </button>
       </div>
@@ -533,7 +533,7 @@ function BindColumn({ list }: { list: ListCatalogue }) {
           ))}
         </select>
         <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
+        <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" aria-busy={bind.isPending || undefined} disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
         </button>
       </div>

@@ -44,7 +44,7 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
         <input className="input" data-testid="manual-source" value={source} minLength={2} maxLength={500} placeholder={t('manual.source_hint')} onChange={(e) => setSource(e.target.value)} required />
       </label>
       <div className="flex items-end gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</button>
+        <button type="submit" className="btn btn-primary" data-testid="manual-save" aria-busy={add.isPending || undefined} disabled={!ok || add.isPending}>{t('manual.save')}</button>
         <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
       </div>
       {openFrom && <p className="text-xs text-mute sm:col-span-5" data-testid="manual-closed-month">{t('manual.closed_month', { date: openFrom })}</p>}
@@ -103,7 +103,7 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
         <label className="text-sm">{t('manual.source')}<input className="input" data-testid="plan-source" value={source} minLength={2} maxLength={500} onChange={(e) => setSource(e.target.value)} required /></label>
       </div>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
+        <button type="submit" className="btn btn-primary" data-testid="plan-save" aria-busy={save.isPending || undefined} disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
         <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
       </div>
       {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="plan-error">{errText(save.error, t)}</p>}

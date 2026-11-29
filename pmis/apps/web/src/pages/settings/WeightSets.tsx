@@ -326,7 +326,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             <button
               className="btn"
               data-testid="weights-save"
-              disabled={!dirty || invalid || save.isPending}
+              aria-busy={save.isPending || undefined} disabled={!dirty || invalid || save.isPending}
               onClick={() => setDlg("save")}
             >
               {t("common.save")}

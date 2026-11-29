@@ -99,7 +99,7 @@ export function DashboardWidgets({
               <button
                 type="button"
                 className="btn btn-accent"
-                disabled={!draft || ops.save.isPending}
+                aria-busy={ops.save.isPending || undefined} disabled={!draft || ops.save.isPending}
                 title={t("dashWidgets.save_hint")}
                 data-testid="dw-save"
                 onClick={() => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: done })}
@@ -109,7 +109,7 @@ export function DashboardWidgets({
               <button type="button" className="btn" disabled={!draft} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
                 {t("dashWidgets.discard")}
               </button>
-              <button type="button" className="btn" disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
+              <button type="button" className="btn" aria-busy={ops.reset.isPending || undefined} disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
                 <RotateCcw size={14} aria-hidden />
                 {t("dashWidgets.reset")}
               </button>
@@ -131,7 +131,7 @@ export function DashboardWidgets({
               <button
                 type="button"
                 className="btn"
-                disabled={!name.trim() || ops.saveTemplate.isPending}
+                aria-busy={ops.saveTemplate.isPending || undefined} disabled={!name.trim() || ops.saveTemplate.isPending}
                 title={t("dashWidgets.template_save_hint")}
                 data-testid="dw-template-save"
                 onClick={() => ops.saveTemplate.mutate({ name: name.trim(), layouts: templateLayouts(TABS, personal, global, { tab, rows }) }, { onSuccess: () => setName("") })}

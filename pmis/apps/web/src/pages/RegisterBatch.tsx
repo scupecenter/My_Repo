@@ -181,8 +181,8 @@ export function RegisterBatch() {
           {b.status === 'validated' && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
               <span className="flex-1">{decidableN ? t('batch.ready', { count: decidableN }) : t('batch.none_valid')}</span>
-              <button className="btn" data-testid="batch-discard" disabled={decide.isPending} onClick={() => act(b, { action: 'discard', scope: 'all' }, t('batch.discarded_toast'))}><Trash2 size={16} />{t('batch.discard')}</button>
-              <button className="btn btn-primary" data-testid="batch-submit" disabled={!decidableN || submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.send')}</button>
+              <button className="btn" data-testid="batch-discard" aria-busy={decide.isPending || undefined} disabled={decide.isPending} onClick={() => act(b, { action: 'discard', scope: 'all' }, t('batch.discarded_toast'))}><Trash2 size={16} />{t('batch.discard')}</button>
+              <button className="btn btn-primary" data-testid="batch-submit" aria-busy={submit.isPending || undefined} disabled={!decidableN || submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.send')}</button>
             </div>
           )}
           {b.status === 'processing' && (
@@ -195,10 +195,10 @@ export function RegisterBatch() {
           {sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
               <span className="flex-1" data-testid="batch-approve-hint">{t('batch.approve_hint', { count: openN })}</span>
-              {!!heldN && <button className="btn" data-testid="batch-resend" disabled={submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.resend')}</button>}
-              {admin && stream && !siteBatch && <button className="btn" data-testid="batch-admin-approve" disabled={!openN || decide.isPending} onClick={() => setAdminOpen(true)}><ShieldCheck size={16} />{t('batch.admin_approve')}</button>}
-              <button className="btn btn-danger" data-testid="batch-reject-all" disabled={decide.isPending || (!openN && !heldN)} onClick={() => setReturning('all')}><Undo2 size={16} />{t('batch.reject_all')}</button>
-              <button className="btn btn-primary" data-testid="batch-approve-all" disabled={!openN || decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'all' }, t('approvals.done'))}><Check size={16} />{t('batch.approve_all', { count: openN })}</button>
+              {!!heldN && <button className="btn" data-testid="batch-resend" aria-busy={submit.isPending || undefined} disabled={submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.resend')}</button>}
+              {admin && stream && !siteBatch && <button className="btn" data-testid="batch-admin-approve" aria-busy={decide.isPending || undefined} disabled={!openN || decide.isPending} onClick={() => setAdminOpen(true)}><ShieldCheck size={16} />{t('batch.admin_approve')}</button>}
+              <button className="btn btn-danger" data-testid="batch-reject-all" aria-busy={decide.isPending || undefined} disabled={decide.isPending || (!openN && !heldN)} onClick={() => setReturning('all')}><Undo2 size={16} />{t('batch.reject_all')}</button>
+              <button className="btn btn-primary" data-testid="batch-approve-all" aria-busy={decide.isPending || undefined} disabled={!openN || decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'all' }, t('approvals.done'))}><Check size={16} />{t('batch.approve_all', { count: openN })}</button>
             </div>
           )}
           {!!heldN && (
@@ -258,12 +258,12 @@ export function RegisterBatch() {
                           {r.task_id && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
                           {canDecide && r.decision === 'pending' && (r.record_id || stream || siteBatch) && (
                             <>
-                              <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
-                              <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
+                              <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} aria-busy={decide.isPending || undefined} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
+                              <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} aria-busy={decide.isPending || undefined} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
                             </>
                           )}
                           {canDecide && r.decision === 'pending_previous_approval' && (
-                            <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
+                            <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} aria-busy={decide.isPending || undefined} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
                           )}
                         </span>
                       </td>

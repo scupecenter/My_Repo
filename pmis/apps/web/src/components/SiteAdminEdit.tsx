@@ -124,7 +124,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} />
-            <button className="btn btn-primary" data-testid="site-admin-apply" disabled={form.reason.trim().length < 3 || !touched || edit.isPending} onClick={send}>{t('siteAdminEdit.apply')}</button>
+            <button className="btn btn-primary" data-testid="site-admin-apply" aria-busy={edit.isPending || undefined} disabled={form.reason.trim().length < 3 || !touched || edit.isPending} onClick={send}>{t('siteAdminEdit.apply')}</button>
             <button className="btn" data-testid="site-admin-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>
         </div>
@@ -145,7 +145,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       {rev && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="site-admin-revert-form">
           <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="site-admin-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
+          <button className="btn btn-primary" data-testid="site-admin-revert-send" aria-busy={revert.isPending || undefined} disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
           <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
         </div>
       )}

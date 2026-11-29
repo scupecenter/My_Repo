@@ -103,7 +103,7 @@ function MySessionsSection() {
                 <span className="block text-xs text-mute">{t('mySessions.signed_in')}: {fmtDateTime(s.signed_in_at, i18n.language)} · {t('mySessions.last_active')}: {fmtDateTime(s.last_activity_at, i18n.language)}{s.ip ? ` · ${s.ip}` : ''}</span>
               </span>
               {s.is_current ? null : (
-                <button type="button" className="btn" data-testid={`my-session-end-${s.session_id}`} disabled={end.isPending}
+                <button type="button" className="btn" data-testid={`my-session-end-${s.session_id}`} aria-busy={end.isPending || undefined} disabled={end.isPending}
                   onClick={() => end.mutate(s.session_id, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out')}</button>
               )}
             </li>
@@ -112,7 +112,7 @@ function MySessionsSection() {
       )}
       <Err id="my-sessions-error" msg={end.isError ? errText(end.error, t) : endOthers.isError ? errText(endOthers.error, t) : null} />
       {others > 0 ? (
-        <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" disabled={endOthers.isPending}
+        <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" aria-busy={endOthers.isPending || undefined} disabled={endOthers.isPending}
           onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</button></div>
       ) : null}
     </Section>
@@ -175,7 +175,7 @@ function Details({ p }: { p: MyProfile }) {
           </p>
         </div>
         <Err id="pf-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
-        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-save" disabled={!dirty || bad.name || save.isPending}>{t('common.save')}</button></div>
+        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-save" aria-busy={save.isPending || undefined} disabled={!dirty || bad.name || save.isPending}>{t('common.save')}</button></div>
       </form>
       <div className="rounded-md bg-card2 p-3 text-sm" data-testid="profile-admin-owned">
         <p className="mb-2 flex items-center gap-1 font-semibold"><Lock size={14} aria-hidden />{t('profile.admin_owned')}</p>
@@ -269,8 +269,8 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <p className="text-xs text-mute" data-testid="pf-appearance-preview-note">{t('appearance.preview_note')}</p>
         <Err id="pf-ap-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" data-testid="pf-ap-revert" disabled={!dirty || save.isPending} onClick={revert}>{t('appearance.revert')}</button>
-          <button type="submit" className="btn btn-accent" data-testid="pf-ap-apply" disabled={!dirty || !choice || save.isPending}>{t('appearance.apply')}</button>
+          <button type="button" className="btn" data-testid="pf-ap-revert" aria-busy={save.isPending || undefined} disabled={!dirty || save.isPending} onClick={revert}>{t('appearance.revert')}</button>
+          <button type="submit" className="btn btn-accent" data-testid="pf-ap-apply" aria-busy={save.isPending || undefined} disabled={!dirty || !choice || save.isPending}>{t('appearance.apply')}</button>
         </div>
       </form>
     </Section>
@@ -399,9 +399,9 @@ function SidebarSection({ p }: { p: MyProfile }) {
         <p className="text-xs text-mute" data-testid="pf-sb-preview-note">{t('nav_side.note')}</p>
         <Err id="pf-sb-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" data-testid="pf-sb-reset" disabled={!draftKey || draftKey === '{}' || save.isPending} onClick={() => setDraft({ pins: draft.pins })}>{t('nav_side.reset')}</button>
-          <button type="button" className="btn" data-testid="pf-sb-revert" disabled={!dirty || save.isPending} onClick={() => setDraftRaw(saved)}>{t('appearance.revert')}</button>
-          <button type="submit" className="btn btn-accent" data-testid="pf-sb-apply" disabled={!dirty || save.isPending}>{t('appearance.apply')}</button>
+          <button type="button" className="btn" data-testid="pf-sb-reset" aria-busy={save.isPending || undefined} disabled={!draftKey || draftKey === '{}' || save.isPending} onClick={() => setDraft({ pins: draft.pins })}>{t('nav_side.reset')}</button>
+          <button type="button" className="btn" data-testid="pf-sb-revert" aria-busy={save.isPending || undefined} disabled={!dirty || save.isPending} onClick={() => setDraftRaw(saved)}>{t('appearance.revert')}</button>
+          <button type="submit" className="btn btn-accent" data-testid="pf-sb-apply" aria-busy={save.isPending || undefined} disabled={!dirty || save.isPending}>{t('appearance.apply')}</button>
         </div>
       </form>
     </Section>
@@ -437,7 +437,7 @@ function EmailSection({ p }: { p: MyProfile }) {
         <div className="space-y-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-email-pending">
           <p>{t('profile.email_pending', { email: pending.new_email, date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
           <EmailVerify pending={pending} />
-          <button className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
+          <button className="btn mt-2" data-testid="pf-email-cancel" aria-busy={cancel.isPending || undefined} disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
           <Err id="pf-email-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -457,7 +457,7 @@ function EmailSection({ p }: { p: MyProfile }) {
               <input id="pf-email-password" data-testid="pf-email-password" className="input mt-1" dir="ltr" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
             </div>
             <Err id="pf-email-error" msg={askErr} />
-            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-email-submit" disabled={!EMAIL.test(email.trim()) || !pw || ask.isPending}>{t('profile.email_submit')}</button></div>
+            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-email-submit" aria-busy={ask.isPending || undefined} disabled={!EMAIL.test(email.trim()) || !pw || ask.isPending}>{t('profile.email_submit')}</button></div>
           </form>
         )}
     </Section>
@@ -488,8 +488,8 @@ function EmailVerify({ pending }: { pending: NonNullable<MyProfile['email_change
       <input id="pf-email-code" data-testid="pf-email-code" className="input mono" dir="ltr" autoComplete="one-time-code" placeholder="XXXX-XXXX" maxLength={16} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
       <Err id="pf-email-code-error" msg={err ?? (resend.isError ? errText(resend.error, t) : null)} />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-accent" data-testid="pf-email-verify" disabled={!ready || verify.isPending}>{t('profile.email_verify')}</button>
-        <button type="button" className="btn" data-testid="pf-email-resend" disabled={resend.isPending} onClick={() => { verify.reset(); resend.mutate(undefined, { onSuccess: () => toast(t('profile.email_code_sent')) }); }}>{t('profile.email_resend')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="pf-email-verify" aria-busy={verify.isPending || undefined} disabled={!ready || verify.isPending}>{t('profile.email_verify')}</button>
+        <button type="button" className="btn" data-testid="pf-email-resend" aria-busy={resend.isPending || undefined} disabled={resend.isPending} onClick={() => { verify.reset(); resend.mutate(undefined, { onSuccess: () => toast(t('profile.email_code_sent')) }); }}>{t('profile.email_resend')}</button>
       </div>
     </form>
   );
@@ -528,7 +528,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
       {pending && (
         <div className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-phone-pending">
           <p>{t('profile.phone_pending', { phone: shown(pending.new_phone), date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
-          <button className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
+          <button className="btn mt-2" data-testid="pf-phone-cancel" aria-busy={cancel.isPending || undefined} disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
           <Err id="pf-phone-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -549,7 +549,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
               <input id="pf-phone-password" data-testid="pf-phone-password" className="input mt-1" dir="ltr" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
             </div>
             <Err id="pf-phone-error" msg={askErr} />
-            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-phone-submit" disabled={!ready || ask.isPending}>{remove && p.phone ? t('profile.phone_remove') : t('profile.phone_submit')}</button></div>
+            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-phone-submit" aria-busy={ask.isPending || undefined} disabled={!ready || ask.isPending}>{remove && p.phone ? t('profile.phone_remove') : t('profile.phone_submit')}</button></div>
           </form>
         )}
     </Section>
@@ -600,7 +600,7 @@ function PasswordSection({ p }: { p: MyProfile }) {
         <ul className="list-disc ps-5 text-sm text-mute">{RULES.map((r) => <li key={r}>{t(`changePw.policy_${r}`)}</li>)}</ul>
         <p className="text-xs text-mute">{t('profile.password_sessions')}</p>
         <Err id="pf-password-error" msg={general} />
-        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-password-submit" disabled={change.isPending}>{t('changePw.submit')}</button></div>
+        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-password-submit" aria-busy={change.isPending || undefined} disabled={change.isPending}>{t('changePw.submit')}</button></div>
       </form>
     </Section>
   );
@@ -671,7 +671,7 @@ function SelfEnrol({ enrolment: e, startError, onDone }: { enrolment: TwoFactorE
       <CodeField id="pf-tf-code" value={code} onChange={setCode} error={err} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-accent" data-testid="pf-tf-confirm" disabled={!codeComplete(code) || confirm.isPending}>{t('twoFactor.confirm')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="pf-tf-confirm" aria-busy={confirm.isPending || undefined} disabled={!codeComplete(code) || confirm.isPending}>{t('twoFactor.confirm')}</button>
       </div>
     </form>
   );
@@ -715,7 +715,7 @@ function SelfDisable({ onDone }: { onDone: () => void }) {
       <Err id="pf-tf-disable-error" msg={err} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-accent" data-testid="pf-tf-disable-submit" disabled={!ready || off.isPending}>{t('profile.tf_disable')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="pf-tf-disable-submit" aria-busy={off.isPending || undefined} disabled={!ready || off.isPending}>{t('profile.tf_disable')}</button>
       </div>
     </form>
   );

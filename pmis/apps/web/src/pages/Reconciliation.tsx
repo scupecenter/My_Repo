@@ -70,7 +70,7 @@ export function ReconciliationPage() {
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
                 <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
               </div>
-              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+              <button className="btn btn-primary" data-testid="mi-upload" aria-busy={upload.isPending || undefined} disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
             </div>
             {error && (
               <div role="alert" data-testid="mi-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
@@ -437,7 +437,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
             <button className="btn btn-primary" data-testid="mi-apply-confirm"
-              disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onClick={go}>
+              aria-busy={apply.isPending || undefined} disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onClick={go}>
               {t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
             </button>
           </div>
@@ -468,7 +468,7 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
           {err && <p role="alert" className="text-sm text-lateInk">{err}</p>}
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending}
+            <button className="btn btn-primary" data-testid="mi-resolve-save" aria-busy={resolve.isPending || undefined} disabled={(needsNote && note.trim().length < 3) || resolve.isPending}
               onClick={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>{t('common.save')}</button>
           </div>
         </Dialog.Content>
