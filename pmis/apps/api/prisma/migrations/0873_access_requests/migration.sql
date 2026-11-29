@@ -156,3 +156,18 @@ BEGIN
     GRANT EXECUTE ON FUNCTION access_request_texts_json(), admin_save_access_request_texts(text, text, text, text, text, integer) TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): access_requests is a decision record tied to users (who are deactivated, never deleted), so it is KEEP, next to me_admin_requests.
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''access_requests''' IN def) = 0 THEN
+    IF position('''me_admin_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: me_admin_requests was not found'; END IF;
+    def := replace(def, '''me_admin_requests''', '''me_admin_requests'', ''access_requests''');
+  END IF;
+  EXECUTE def;
+END $$;
+
+GRANT SELECT, UPDATE ON public.access_requests TO pmis_reset_owner;
