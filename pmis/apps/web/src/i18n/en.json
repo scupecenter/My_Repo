@@ -260,7 +260,7 @@
     "group_site_register": "Site Master",
     "sites_all": "Site 360°",
     "site_submenus": "Site Master sub-menus",
-    "contractors": "Contractors",
+    "contractors": "Companies",
     "car_dispatcher": "Car Dispatcher",
     "financial_advances": "Financial Advances",
     "warehouse": "Warehouse",
@@ -3285,6 +3285,8 @@
     "t_you_were_mentioned": "You were mentioned",
     "t_a_task_is_ready_to_start": "A task is ready to start",
     "t_a_followed_site_changed": "A followed site changed",
+    "t_new_photo_on_a_followed_site": "New photo on a followed site",
+    "t_your_photo_export_is_ready": "Your photo export is ready",
     "t_a_followed_record_changed": "A followed record changed",
     "t_a_snag_waits_for_photos_of_the_fix": "A snag waits for photos of the fix",
     "t_photos_of_a_snag_fix_wait_for_your_approval": "Photos of a snag fix wait for your approval",
@@ -3349,7 +3351,8 @@
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_sla_escalation": "SLA escalation: {{x}}",
-    "p_reminder": "Reminder: {{x}}"
+    "p_reminder": "Reminder: {{x}}",
+    "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
   "tis": {
     "tab": "Time",
@@ -3442,6 +3445,35 @@
     "health_board": "Region health",
     "missing_update": "Missing update",
     "missing_hint": "No update posted for this week yet."
+  },
+  "dashWidgets": {
+    "open": "Customize my dashboard",
+    "open_hint": "Arrange and hide the cards of this tab for yourself only; other users keep their own layout",
+    "title": "My dashboard cards",
+    "source_mine": "Your own layout of this tab is in use.",
+    "source_global": "This tab follows the layout set in Settings > Dashboard. Save a change to make it your own.",
+    "show_hint": "Show or hide this card for you only",
+    "up_hint": "Move this card up",
+    "down_hint": "Move this card down",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "save": "Save my layout",
+    "save_hint": "Keep this order and these hidden cards for your own dashboard",
+    "discard": "Discard changes",
+    "discard_hint": "Go back to the saved layout",
+    "reset": "Back to default",
+    "reset_hint": "Remove your own layout of this tab; it follows Settings > Dashboard again",
+    "templates": "Layout templates",
+    "templates_note": "A template keeps the layout of all three tabs under a name, to apply in one click.",
+    "template_name": "Template name",
+    "template_save": "Save as template",
+    "template_save_hint": "Store the three tab layouts (with the changes on this tab) under this name; the same name is replaced",
+    "template_apply": "Apply",
+    "template_apply_hint": "Replace your layouts with this template",
+    "template_delete": "Delete template {{name}}",
+    "template_delete_hint": "Delete this template (your current layouts stay)",
+    "no_templates": "No templates yet.",
+    "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
     "charts": {
@@ -3938,6 +3970,33 @@
       "approvals_approve": "Approve",
       "approvals_unassigned": "No role",
       "approvals_oldest": "oldest {{n}}d",
+      "inv_title": "Invoices: ages, due dates and overdue",
+      "inv_hint": "Open invoices only (not paid, not cancelled). Counts and ages, no amounts.",
+      "inv_open": "Open invoices",
+      "inv_overdue": "Overdue",
+      "inv_soon": "Due within 7 days",
+      "inv_nodue": "No due date",
+      "inv_age": "Age since invoice date",
+      "open_invoices": "Invoices",
+      "unavailable_invoices": "You do not have the invoices view right, so this card stays hidden.",
+      "wh_title": "Warehouse: movements waiting for entry, review or approval",
+      "wh_hint": "Movements not yet approved, by state and age.",
+      "wh_pending": "Pending movements",
+      "wh_state_entry": "In entry",
+      "wh_state_in_review": "In review",
+      "wh_state_in_approval": "In approval",
+      "open_warehouse": "Warehouse",
+      "unavailable_warehouse": "You do not have the warehouse view right, so this card stays hidden.",
+      "stale_title": "Stale open risks and issues",
+      "stale_hint": "Open items with no change for {{days}} days or more.",
+      "stale_risks": "Risks",
+      "stale_issues": "Issues",
+      "stale_of": "{{stale}} stale of {{open}} open",
+      "stale_idle": "Days without change",
+      "open_risks": "Risks",
+      "open_issues": "Issues",
+      "unavailable_risks": "You do not have the risks view right, so this part stays hidden.",
+      "unavailable_issues": "You do not have the issues view right, so this part stays hidden.",
       "changes_title": "Change requests and overdue meeting actions",
       "changes_hint": "Pending change requests aged since the request date, and meeting actions past their due date. Read only.",
       "open_changes": "Change control",
@@ -4022,6 +4081,12 @@
     }
   },
   "docs": {
+    "open": "Open",
+    "open_hint": "Open the file in a new tab (PDF and images; other types download)",
+    "replace": "Replace",
+    "generated_copy": "Generated copy (unsigned)",
+    "replace_hint": "Upload a new version of this file (the old one stays in the history)",
+    "generate": "Generate from template",
     "signed": "Signed",
     "stamped": "Stamped",
     "photos_missing": "Photos missing: {{n}} of {{min}} required. Upload them; nothing is blocked.",
@@ -5576,6 +5641,8 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
+  "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
+  "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
     "mismatch": "Running orders that no longer match",
@@ -7835,6 +7902,7 @@
     "defaults": "Columns of the owner sheet"
   },
   "lib": {
+    "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
     "forms_title": "Forms",
     "forms_sub": "Every approved document form. Pick a form and a site to see it filled, then download or print it.",
     "archive_title": "Archive",
@@ -8513,7 +8581,12 @@
     "reduced_note": "No transitions or animations anywhere, including charts and the map.",
     "preview": "Preview of a dialog opening",
     "replay": "Replay",
-    "link_display": "Tables (Display) settings"
+    "link_display": "Tables (Display) settings",
+    "celebrate_label": "Celebrate when a site reaches On-Air",
+    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser."
+  },
+  "celebrate": {
+    "message": "Site {{code}} is On-Air"
   },
   "seq": {
     "title": "Numbering sequences",
@@ -8594,7 +8667,17 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
-    "copied": "Row copied"
+    "copied": "Row copied",
+    "copy_link": "Copy link",
+    "link_copied": "Link copied",
+    "copy_value": "Copy value",
+    "value_copied": "Value copied",
+    "act_edit": "Edit",
+    "act_assign": "Assign",
+    "act_status": "Change status",
+    "act_duplicate": "Duplicate",
+    "act_delete": "Delete",
+    "confirm_delete": "Confirm delete"
   },
   "records": {
     "pin": "Pin",
@@ -9002,6 +9085,16 @@
     "field_project_phase": "Project phase"
   },
   "mediaSet": {
+    "notify": "Notices",
+    "notify_note": "Sent through the notification mechanism (the bell, and e-mail where the policy allows). Each person can turn their own notice types off in Profile > Notifications.",
+    "n_new": "New photo on a followed site",
+    "n_new_note": "People who follow a site are told when a photo is added to it, if they can read it.",
+    "n_min": "Photos below the minimum",
+    "n_min_note": "The record owner and the Team Leads of the region are told, once per site, when a photo slot has fewer photos than its minimum.",
+    "n_after": "Late after (hours)",
+    "n_repeat": "Tell the same site again after (days)",
+    "n_export": "Export ready",
+    "n_export_note": "The person who asked is told when the export of a selection is ready.",
     "export_max": "Largest export (MB)",
     "export_max_note": "The most a person can export from the gallery in one zip, counted from the recorded file sizes (10 to 5000).",
     "title": "Media gallery",
