@@ -5,7 +5,7 @@ import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetti
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
 
-import type { DuplicateRowsSettings } from './types';
+import type { DuplicateRowsSettings, MaintenanceWindow } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -135,6 +135,14 @@ export const useSetSecurityLocks = () => {
   const qc = useQueryClient();
   return useMutation<SecurityLocks, ApiError, { version: number; block_public_sharing: boolean; disable_export: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
+  });
+};
+/** 0.15.894 (migration 0894, N-108 announce part): the scheduled maintenance window. Every signed-in user reads it (the banner); a System Admin sets it with a reason and a step-up, optionally announcing it to everyone. */
+export const useMaintenanceWindow = () => useQuery({ queryKey: ['maintenance-window'], queryFn: () => api.get<MaintenanceWindow>('/settings/maintenance-window'), staleTime: 60_000 });
+export const useSetMaintenanceWindow = () => {
+  const qc = useQueryClient();
+  return useMutation<MaintenanceWindow, ApiError, { version: number; starts_at: string | null; ends_at: string | null; text_en: string; text_ar: string; announce: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/maintenance-window', { version, body }), onSettled: () => refresh(qc, 'maintenance-window'),
   });
 };
 /** 0.15.193 (migration 0293): the download lock categories (setting security.download_locks): templates, uploaded files, generated documents. */

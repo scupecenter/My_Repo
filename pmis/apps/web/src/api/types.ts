@@ -106,6 +106,7 @@ export type ImportsSettings = S['ImportsSettings'];
 export type TemplateChangeNotice = S['TemplateChangeNotice'];
 export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
+export type MaintenanceWindow = S['MaintenanceWindow'];
 export type OpsLimits = S['OpsLimits'];
 export type TrainingMode = S['TrainingMode'];
 export type OpsLimitItem = S['OpsLimitItem'];
