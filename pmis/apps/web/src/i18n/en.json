@@ -8942,6 +8942,7 @@
     "board_collapse_columns": "Let a person fold a column",
     "board_column_totals": "Show the total of the first listed number field in each column",
     "board_quick_add": "Show a + in each column to add a record with that status",
+    "board_cover_image": "Show the newest image of the record on its card (from the Media gallery)",
     "guard_comment": "A comment you typed",
     "guard_message": "A message reply you typed",
     "guard_settings": "Settings pages",

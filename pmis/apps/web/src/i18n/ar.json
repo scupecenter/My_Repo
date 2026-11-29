@@ -9026,6 +9026,7 @@
     "board_collapse_columns": "السماح للشخص بطي عمود",
     "board_column_totals": "عرض مجموع أول حقل رقمي مدرج في كل عمود",
     "board_quick_add": "عرض + في كل عمود لإضافة سجل بتلك الحالة",
+    "board_cover_image": "عرض أحدث صورة للسجل على بطاقته (من معرض الوسائط)",
     "guard_comment": "تعليق كتبته",
     "guard_message": "رد على رسالة كتبته",
     "guard_settings": "صفحات الإعدادات",

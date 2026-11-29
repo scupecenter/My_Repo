@@ -138,7 +138,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.board_title')}</h2>
           <p className="text-sm text-mute">{t('ui.board_note')}</p>
         </div>
-        {(['collapse_columns', 'column_totals', 'quick_add'] as const).map((k) => (
+        {(['collapse_columns', 'column_totals', 'quick_add', 'cover_image'] as const).map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid={`ui-board-${k}`} checked={v.board[k]} onChange={(e) => set('board', { [k]: e.target.checked })} />{t(`ui.board_${k}`)}</label>
         ))}
         <FieldErr errs={errs} path="/sections/board" />

@@ -41,7 +41,7 @@ const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_m
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' } };
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true }, settle_warn_days: 30, aging_days: [30, 60] };
-const BOARD_SEED = { collapse_columns: true, column_totals: false, quick_add: false };
+const BOARD_SEED = { collapse_columns: true, column_totals: false, quick_add: false, cover_image: false };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
@@ -156,8 +156,8 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     const bad = await put(admin, { sections: { board: { collapse_columns: 'yes', quick_add: true, extra: 1 } }, reason: 'Bad board' }, etag(cur));
     expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/board/collapse_columns:invalid', '/sections/board/column_totals:invalid', '/sections/board/extra:unknown_key']));
-    const NEXT = { collapse_columns: false, column_totals: true, quick_add: true };
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/board/collapse_columns:invalid', '/sections/board/column_totals:invalid', '/sections/board/cover_image:invalid', '/sections/board/extra:unknown_key']));
+    const NEXT = { collapse_columns: false, column_totals: true, quick_add: true, cover_image: true };
     const ok = await put(admin, { sections: { board: NEXT }, reason: 'Board extras on' }, etag(cur));
     expect(ok.status).toBe(200);
     expect(ok.body.sections.board).toEqual(NEXT);

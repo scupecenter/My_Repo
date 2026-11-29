@@ -20079,6 +20079,8 @@ export interface components {
             collapse_columns: boolean;
             column_totals: boolean;
             quick_add: boolean;
+            /** @description Default false. The newest image of the record from the Media gallery (the same visibility) on its board card. */
+            cover_image: boolean;
         };
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
