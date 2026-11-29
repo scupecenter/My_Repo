@@ -3493,6 +3493,7 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "empty_no_sites": "No sites yet.",
     "charts": {
       "treemap_title": "Sites by region and status",
       "treemap_hint": "Each block is a region; its size is the number of sites and the inner blocks are the site statuses.",
@@ -3758,6 +3759,18 @@
       "no_owner": "No owner",
       "chart": "Open issues per owner: {{list}}",
       "by_category": "Per category",
+      "by_trend": "Weekly trend",
+      "trend_hint": "Issues opened against issues closed in each week (Monday to Sunday), last 12 weeks. The line is how many were still open at the end of the week.",
+      "trend_opened": "Opened",
+      "trend_closed": "Closed",
+      "trend_open": "Open at week end",
+      "trend_empty": "No issues in this period.",
+      "trend_chart": "Weekly issues opened / closed: {{list}}",
+      "pareto_cum": "Cumulative share",
+      "pareto_count": "Issues",
+      "pareto_marker": "{{n}}%",
+      "pareto_vital": "The first {{k}} of {{total}} account for at least {{n}}% of the open issues.",
+      "pareto_hint": "Pareto: biggest first, the line is the running share of all open issues, the dashed marker is {{n}}%. The items left of it are the few that cause most of the issues.",
       "by_reason": "Per reason",
       "no_category": "No category",
       "no_reason": "No reason",
@@ -5658,6 +5671,7 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
+  "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
@@ -7918,6 +7932,7 @@
     "defaults": "Columns of the owner sheet"
   },
   "lib": {
+    "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
     "forms_title": "Forms",
     "forms_sub": "Every approved document form. Pick a form and a site to see it filled, then download or print it.",
     "archive_title": "Archive",
@@ -8682,7 +8697,17 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
-    "copied": "Row copied"
+    "copied": "Row copied",
+    "copy_link": "Copy link",
+    "link_copied": "Link copied",
+    "copy_value": "Copy value",
+    "value_copied": "Value copied",
+    "act_edit": "Edit",
+    "act_assign": "Assign",
+    "act_status": "Change status",
+    "act_duplicate": "Duplicate",
+    "act_delete": "Delete",
+    "confirm_delete": "Confirm delete"
   },
   "records": {
     "pin": "Pin",
