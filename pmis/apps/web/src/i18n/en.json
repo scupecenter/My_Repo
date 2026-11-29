@@ -9613,6 +9613,23 @@
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
+  "entityPage": {
+    "links": "Linked records ({{count}})",
+    "no_links": "No linked records.",
+    "open_count": "{{count}} open",
+    "hidden": "{{count}} linked records are not shown to you.",
+    "open_record": "Open the record",
+    "kind": {
+      "register_record": "Register records",
+      "site": "Sites",
+      "company": "Companies",
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_item": "Warehouse items",
+      "person": "People"
+    }
+  },
   "related": {
     "open": "Related",
     "empty": "Nothing is linked to this record.",
