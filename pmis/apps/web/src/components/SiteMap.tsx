@@ -131,6 +131,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: {
   const noCoords = shown.filter((s) => !s.has_coordinates && s.overall_status !== 'cancelled').length;
   const ms = useMemo(() => (d ? marks(visible, { by: f.by, streams: d.streams, milestones: d.milestones, reducedMotion: reduced }) : []), [d, visible, f.by, reduced]);
 
+  const legendItems = cats.flatMap((c) => { const m = ms.find((x) => x.category === c); const n = countOf(c); return m && n > 0 ? [{ category: c, label: catLabel(c), colour: m.colour, count: n }] : []; });
+
   const tip = useCallback((s: SiteMapItem) => [
     `${s.site_code} · ${(ar && s.name_ar) || s.name}`,
     `${t(`status.${s.overall_status}`)}${s.stream_code ? ` · ${streamName(s.stream_code)}` : ''}${s.milestone_code ? ` · ${msName(s.milestone_code)}` : ''}`,
@@ -231,7 +233,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: {
       {q.isLoading ? <div className="animate-pulse rounded bg-lockBg" style={{ height }} data-testid="map-loading" /> : layout === 'map' ? (
         <div className="overflow-hidden rounded border border-line" style={{ background: 'var(--map-sea)' }}>
           {onTiles
-            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} />
+            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
             : <EChart build={build} renderer="canvas" height={full ? 'calc(100vh - 220px)' : height} label={summary} testid="map-chart"
               onClick={(p) => { const id = (p.data as { site?: string } | undefined)?.site; if (id) setOpen(id); }} />}
         </div>
