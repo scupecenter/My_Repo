@@ -28,6 +28,7 @@ import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
+import { Timesheet } from '@/pages/Timesheet';
 import { DailyPlan } from '@/pages/DailyPlan';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
@@ -124,6 +125,7 @@ function gated(session: Session) {
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
+        <Route path="timesheet" element={<Timesheet />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />

@@ -111,6 +111,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Card swipe.** No table and no link. A swipe triggers the same action the card's own control triggers, so rights are unchanged.
 **On-Air celebration.** No table and no link. It listens to the site status the page already loads.
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
+**Time entries (0830).** `time_entries` holds the caller's own time on a task (user, task, date, minutes, note). It links `users` (owner) and `task_instances` (the task). Rows are the caller's own (RLS); removing hides a row. It creates no link between registers.
+
 
 **Profile grid helpers (N-043).** No new table and no new link. The editor changes only the ticked boxes before the same save; the used-by count reads `roles.default_profile_id` from the existing `GET /roles`.
 **Role list meaning (N-041).** No new table and no new link. The column reads `roles.description_en` and `roles.description_ar` from the existing `GET /roles` list; the people count is the existing `active_assignment_count`.

@@ -40,6 +40,7 @@ info:
     - 0.15.1055 (2026-11-29): the CPI card of the dashboard (migration 1052, mirror `db/sql/1052_dash_ops_cpi.sql`). Additive. One card code, `ops_cpi`, joins the card catalogue of Settings, Screens, Dashboard; the data is the existing `GET /finance-hub/budget`. No route, schema or permission change.
     - 0.15.1054 (2026-11-29): the SPI and CPI labels are editable (migration 1051, mirror `db/sql/1051_dash_index_texts.sql`). Additive. `GET /settings/dashboard/index-texts` (`getIndexTexts`, `dashboard.view`) and `PUT /settings/dashboard/index-texts` (`setIndexTexts`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_index_texts_update`): the new setting `dashboard.index_texts` holds the two band edges (default 0.95 and 1.05) and the label and one-line explanation wording for SPI and CPI in English and Arabic. An empty text means the built-in wording. 422 `invalid`, `invalid_order`, `unknown_key`. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
+    - 0.15.830 (2026-11-29): time tracking (N-056, migration 0830, mirror `db/sql/830_time_tracking.sql`). `GET`/`PUT /settings/time-tracking` (off by default; System Admin, reason, step-up, If-Match, audited `time_tracking_update`), and the caller's own entries: `GET /time-entries?from&to`, `POST /time-entries` (manual), `POST /time-entries/start`, `POST /time-entries/stop`, `PATCH /time-entries/{id}`, `POST /time-entries/{id}/void`. Additive; nobody reads another person's time; entries are hidden, never deleted.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -20293,6 +20294,185 @@ paths:
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/time-tracking:
+    get:
+      tags: [time-tracking]
+      operationId: getTimeTrackingSettings
+      summary: The time tracking settings (0.15.830)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only. Time tracking is off until an admin turns it on.
+      x-db-path: time_tracking_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeTrackingSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [time-tracking]
+      operationId: setTimeTrackingSettings
+      summary: Change the time tracking settings (System Admin, reason, step-up, If-Match, audited) (0.15.830)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `time_tracking_update`.
+      x-step-up: true
+      x-db-path: admin_set_time_tracking
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimeTrackingSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeTrackingSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /time-entries:
+    get:
+      tags: [time-tracking]
+      operationId: listTimeEntries
+      summary: The caller's own time entries in a period, plus a running timer (0.15.830)
+      description: At most 100 days (422 otherwise), 1000 entries. Only the caller's own entries are ever returned.
+      x-db-path: time_list
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Entries, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/TimeEntry'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [time-tracking]
+      operationId: addTimeEntry
+      summary: Add time by hand (0.15.830)
+      description: 404 when the task is not visible to the caller. 409 `invalid_transition` while time tracking is off. 422 for a date outside the edit window or a day above the daily maximum.
+      x-db-path: time_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimeEntryInput'}
+      responses:
+        '201':
+          description: The entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /time-entries/start:
+    post:
+      tags: [time-tracking]
+      operationId: startTimeEntry
+      summary: Start the timer on a task (0.15.830)
+      description: One timer per person (409 `invalid_transition` when one is running). A person presses the button; nothing starts it.
+      x-db-path: time_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimeEntryStartInput'}
+      responses:
+        '201':
+          description: The running entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /time-entries/stop:
+    post:
+      tags: [time-tracking]
+      operationId: stopTimeEntry
+      summary: Stop the running timer (0.15.830)
+      description: The minutes are rounded up (at least 1) and never above the daily maximum. 404 when no timer is running.
+      x-db-path: time_stop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: The finished entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /time-entries/{id}:
+    patch:
+      tags: [time-tracking]
+      operationId: updateTimeEntry
+      summary: Change the minutes or note of the caller's own entry (0.15.830)
+      x-db-path: time_update
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [minutes]
+              additionalProperties: false
+              properties:
+                minutes: {type: integer, minimum: 1, maximum: 1440}
+                note: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: The entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /time-entries/{id}/void:
+    post:
+      tags: [time-tracking]
+      operationId: voidTimeEntry
+      summary: Hide the caller's own entry (never deleted) (0.15.830)
+      x-db-path: time_void
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The hidden entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /record-templates:
     get:
       tags: [record-templates]
@@ -20860,6 +21040,58 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    TimeEntry:
+      type: object
+      description: '0.15.830. One time entry of the caller.'
+      required: [id, task_id, work_date, started_at, ended_at, minutes, note, source, running]
+      properties:
+        id: {type: string, format: uuid}
+        task_id: {type: string, format: uuid}
+        work_date: {type: string, format: date}
+        started_at: {type: [string, 'null'], format: date-time}
+        ended_at: {type: [string, 'null'], format: date-time}
+        minutes: {type: [integer, 'null'], description: Null while the timer runs.}
+        note: {type: string, maxLength: 200}
+        source: {type: string, enum: [timer, manual]}
+        running: {type: boolean}
+    TimeEntryInput:
+      type: object
+      required: [task_id, work_date, minutes]
+      additionalProperties: false
+      properties:
+        task_id: {type: string, format: uuid}
+        work_date: {type: string, format: date}
+        minutes: {type: integer, minimum: 1, maximum: 1440}
+        note: {type: string, maxLength: 200}
+    TimeEntryStartInput:
+      type: object
+      required: [task_id, work_date]
+      additionalProperties: false
+      properties:
+        task_id: {type: string, format: uuid}
+        work_date: {type: string, format: date}
+        note: {type: string, maxLength: 200}
+    TimeTrackingSettings:
+      type: object
+      description: '0.15.830. The setting `time.tracking` (migration 0830).'
+      required: [enabled, edit_days, max_day_minutes, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        edit_days: {type: integer, minimum: 1, maximum: 90}
+        max_day_minutes: {type: integer, minimum: 60, maximum: 1440}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+    TimeTrackingSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, edit_days, max_day_minutes]
+          properties:
+            enabled: {type: boolean}
+            edit_days: {type: integer, minimum: 1, maximum: 90}
+            max_day_minutes: {type: integer, minimum: 60, maximum: 1440}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
