@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useIssueStageCauses } from "@/api/settings";
+import { NoAccess } from "@/components/NoAccess";
 import { Card } from "./dashboardBits";
 
 /**
@@ -14,7 +15,7 @@ export function OpsIssueCausesCard() {
   const ar = i18n.language === "ar";
   const title = t("dash.causes.title");
   if (q.isLoading) return <Card title={title} testid="dash-causes"><p className="text-mute">{t("common.loading")}</p></Card>;
-  if (q.isError || !q.data) return <Card title={title} testid="dash-causes"><p className="text-mute" data-testid="dash-causes-unavailable">{t("dash.causes.unavailable")}</p></Card>;
+  if (q.isError || !q.data) return <Card title={title} testid="dash-causes"><NoAccess testid="dash-causes-unavailable" /></Card>;
   const d = q.data;
   return (
     <Card title={title} testid="dash-causes">
