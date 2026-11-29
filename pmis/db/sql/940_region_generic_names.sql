@@ -6,3 +6,11 @@ UPDATE regions r
   FROM (VALUES (1, 'Tripoli', 'طرابلس'), (2, 'Middle', 'الوسطى'), (3, 'WM', 'الجبل الغربي'), (4, 'Zawia', 'الزاوية'),
                (5, 'Benghazi', 'بنغازي'), (6, 'GM', 'الجبل الأخضر'), (7, 'Sebha', 'سبها')) AS s(id, en, ar)
  WHERE r.id = s.id AND r.name_en = s.en AND (r.name_ar IS NULL OR r.name_ar = s.ar);
+
+-- Imports and site creation resolve a region only through region_aliases (migration 0059), so the new names are added there too. The aliases that
+-- already exist (the old names, the codes, the "Area" values) are kept as they are, and Settings > Template mapping > Region aliases still edits them.
+INSERT INTO region_aliases (alias, label, region_id, note)
+SELECT lower(x.alias), x.alias, r.id, x.note
+  FROM regions r CROSS JOIN LATERAL (VALUES (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
+ WHERE r.id BETWEEN 1 AND 7 AND x.alias IS NOT NULL AND x.alias IN ('Region ' || r.id, 'منطقة ' || r.id)
+ON CONFLICT (alias) DO NOTHING;
