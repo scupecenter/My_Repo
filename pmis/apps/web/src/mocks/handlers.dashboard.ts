@@ -216,6 +216,24 @@ export const dashboardHandlers = [
       },
     });
   }),
+  // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
+  http.get(`${B}/dashboard/issues-trend`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
+    if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
+    const today = new Date(`${tripoliToday()}T00:00:00Z`);
+    const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);
+    let open = 14;
+    const items = Array.from({ length: weeks }, (_, i) => {
+      const ws = new Date(monday.getTime() - (weeks - 1 - i) * 7 * 86_400_000);
+      const we = new Date(Math.min(ws.getTime() + 6 * 86_400_000, today.getTime()));
+      const opened = 2 + (i % 4), closed = 1 + ((i * 3) % 4);
+      open = Math.max(0, open + opened - closed);
+      return { week_start: ws.toISOString().slice(0, 10), week_end: we.toISOString().slice(0, 10), opened, closed, open_end: open };
+    });
+    return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
@@ -288,12 +306,23 @@ export const dashboardHandlers = [
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
       },
+      // 0.15.207: contractors side by side, synthetic figures
+      compare: {
+        available: true,
+        contractors: [
+          { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_open: 14, snags_overdue: 12, quality_total: 30, quality_failed: 3, quality_fail_pct: 10 },
+          { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_open: 9, snags_overdue: 7, quality_total: 25, quality_failed: 1, quality_fail_pct: 4 },
+          { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_open: 6, snags_overdue: 4, quality_total: 20, quality_failed: 2, quality_fail_pct: 10 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
+        ],
+      },
       // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
       finance: {
         available: true,
         advances: { total: 14, open: 9, hidden_amounts: 1 },
         amounts: { approved: 182000, disbursed: 151500, returned: 12300, open_disbursed: 96400 },
         open_aging: { buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 2 }], total: 9, oldest_days: 52 },
+        invoices: { open: 6, overdue: 2, aging: { buckets: [{ key: 'd0_7', count: 1 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 6, oldest_days: 41 } },
         achievement: { assignments: 8, completed: 3, completion_pct: 37.5, disbursed_on_completed: 48200, disbursed_on_open_work: 103300 },
       },
       // 0.15.367: phase scope, synthetic figures
@@ -306,6 +335,20 @@ export const dashboardHandlers = [
         ],
         total: { phase: null, sites: 105, completed: 16, in_progress: 51, not_started: 34, on_hold: 4, on_air: 27, progress_pct: 25.7, target_sites: 105 },
         monthly_on_air_auto: { value: 20, source: 'derived', derived: 20, remaining: 78, planned_end: '2027-03-15', months_left: 4 },
+      },
+      // 0.15.563: invoices, pending warehouse movements, stale open risks and issues, synthetic figures
+      invoices_due: {
+        available: true, open: 31, overdue: 9, due_soon: 6, no_due_date: 2,
+        overdue_aging: { buckets: [{ key: 'd0_7', count: 4 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 9, oldest_days: 52 },
+        age_aging: { buckets: [{ key: 'd0_7', count: 8 }, { key: 'd8_14', count: 9 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 6 }], total: 31, oldest_days: 77 },
+      },
+      warehouse_pending: {
+        available: true, pending: 12, by_state: [{ state: 'entry', count: 5 }, { state: 'in_review', count: 4 }, { state: 'in_approval', count: 3 }],
+        aging: { buckets: [{ key: 'd0_7', count: 6 }, { key: 'd8_14', count: 3 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 1 }], total: 12, oldest_days: 33 },
+      },
+      stale_open: {
+        available: true, stale_days: 30, risks: { open: 14, stale: 5 }, issues: { open: 22, stale: 7 },
+        idle_aging: { buckets: [{ key: 'd0_7', count: 0 }, { key: 'd8_14', count: 0 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 4 }], total: 12, oldest_days: 91 },
       },
       // 0.15.205: change requests and overdue meeting actions, synthetic figures
       changes_meetings: {
@@ -331,6 +374,21 @@ export const dashboardHandlers = [
         ],
       },
     });
+  }),
+  http.get(`${B}/dashboard/sparklines`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const series = (base: number) => Array.from({ length: 12 }, (_, i) => ({ date: `2026-0${1 + Math.floor(i / 4)}-${String(7 + (i % 4) * 7).padStart(2, '0')}`, actual_pct: base + i * 1.5 }));
+    return HttpResponse.json({ points: 12, project: series(20), regions: [1, 2, 3].map((r) => ({ region_id: r, points: series(10 + r * 5) })) });
+  }),
+  http.get(`${B}/dashboard/activity-calendar`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const to = new Date(); const days = [] as { date: string; deliveries: number; approvals: number; issues: number }[];
+    for (let i = 0; i < 40; i++) { const d = new Date(to.getTime() - i * 86400000 * 3); days.push({ date: d.toISOString().slice(0, 10), deliveries: i % 4, approvals: (i * 3) % 7, issues: i % 3 }); }
+    days.reverse();
+    const sum = (k: 'deliveries' | 'approvals' | 'issues') => days.reduce((s, d) => s + d[k], 0);
+    return HttpResponse.json({ from: new Date(to.getTime() - 364 * 86400000).toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), visible: { deliveries: true, approvals: true, issues: true }, days, totals: { deliveries: sum('deliveries'), approvals: sum('approvals'), issues: sum('issues') } });
   }),
   http.get(`${B}/dashboard/site-map`, () => {
     const g = guard(); if (g) return g;
@@ -470,6 +528,8 @@ export const dashboardHandlers = [
     const id = params.id as string;
     return HttpResponse.json({ task_id: id, due_date: '2026-09-20', can_edit: canEdit(), can_decide: canEdit(), can_propose: canPropose(), me: me().id, parties: PARTIES,
       external_parties: [{ id: '00000000-0000-4000-8000-0000000000c1', name: 'A&T Global', type: 'te_vendor' }, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Sahara Civil Works', type: 'cw_contractor' }],
+      // A6: the task ending b3 is late on its planned date (a GECOL task, C1), so the list carries a suggestion
+      suggestion: canPropose() && id.endsWith('b3') && !(S().periods[id] ?? []).length ? { from_date: '2026-09-21', to_date: '2026-10-02', party: 'gecol', basis: 'planned_date' } : null,
       items: S().periods[id] ?? [] });
   }),
   http.post(`${B}/tasks/:id/delay-periods`, async ({ params, request }) => {
