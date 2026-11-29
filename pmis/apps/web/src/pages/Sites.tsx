@@ -315,8 +315,12 @@ export function Sites() {
   const cell = (id: string, s: SiteListItem) => {
     const st = statusOf(s.streams, stream);
     switch (id) {
-      case 'code': return <b className="mono">{s.site_code}</b>;
-      case 'name': return <span className="flex min-w-0 items-baseline gap-2"><Trunc text={s.name} />{s.name_ar && <Tip text={s.name_ar}><span dir="rtl" lang="ar" className="truncate text-xs text-mute" data-testid={`site-name-ar-${s.site_code}`}>{s.name_ar}</span></Tip>}</span>;
+      case 'code': return <span className="mono">{s.site_code}</span>;
+      case 'name': {
+        // DS-6: one design for both languages: the name in the UI language first, the other one muted beside it
+        const ar = i18n.language === 'ar', main = (ar && s.name_ar) || s.name, other = main === s.name ? s.name_ar : s.name;
+        return <span className="flex min-w-0 items-baseline gap-2"><Trunc text={main} />{other && <Tip text={other}><span dir={ar ? 'ltr' : 'rtl'} lang={ar ? 'en' : 'ar'} className="truncate text-xs text-mute" data-testid={`site-name-ar-${s.site_code}`}>{other}</span></Tip>}</span>;
+      }
       case 'region': return <Trunc text={rname(s.region_id)} />;
       case 'stream_status': return <StatusChip tone={STREAM_TONE[st?.state ?? 'na']} testid={`stream-state-${s.site_code}`} text={t(`streamState.${st?.state ?? 'na'}`)}>{t(`streamState.${st?.state ?? 'na'}`)}</StatusChip>;
       case 'stage': return <span data-testid={`stream-stage-${s.site_code}`}><Trunc text={stageName(st?.current_stage)} /></span>;
@@ -324,8 +328,8 @@ export function Sites() {
       case 'milestone': return <span className="mono" data-testid={`stream-ms-${s.site_code}`}>{st?.milestone_date ?? <Empty />}</span>;
       case 'scenario': return s.delivery_scenario ? <Trunc text={t(`scenario.${s.delivery_scenario}`)} /> : <Empty />;
       case 'status': return <StatusChip tone={TONE[s.overall_status]} text={t(`status.${s.overall_status}`)}>{t(`status.${s.overall_status}`)}</StatusChip>;
-      case 'pipeline': return <MiniRail rail={s.rail} />;
-      case 'locks': return <StatusChip tone={s.workflow_locks === false ? 'bg-waitBg text-waitInk' : 'bg-lockBg text-lockInk'} testid={`site-locks-${s.site_code}`} text={t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}>{t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}</StatusChip>;
+      case 'pipeline': return <MiniRail rail={s.rail} stage={stageName(st?.current_stage)} />;
+      case 'locks': return s.workflow_locks === false ? <Empty /> : <StatusChip tone="bg-lockBg text-lockInk" testid={`site-locks-${s.site_code}`} text={t('locks.col_locked')}>{t('locks.col_locked')}</StatusChip>; // DS-6: an exception chip, shown only when locked
       case 'gaps': return s.data_gaps ? <StatusChip tone="bg-lateBg text-lateInk" testid={`site-gaps-${s.site_code}`}>{s.data_gaps}</StatusChip> : <Empty />;
       default: { // late
         const n = real ? st?.late_count : s.late_task_count;

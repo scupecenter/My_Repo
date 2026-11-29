@@ -80,8 +80,9 @@ describe('Site Master: the column, the filter and the bulk action', () => {
     await stepUpDone();
     await u.click(within(dlg).getByTestId('sites-locks-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('sites-locks-dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByTestId(`site-locks-${a}`)).toHaveTextContent('Open'));
-    expect(screen.getByTestId(`site-locks-${b}`)).toHaveTextContent('Open');
+    // DS-6: the Locks column is an exception chip, shown only while the locks are on
+    await waitFor(() => expect(screen.queryByTestId(`site-locks-${a}`)).toBeNull());
+    expect(screen.queryByTestId(`site-locks-${b}`)).toBeNull();
 
     await pickFilterField(u, 'workflow_locks');
     await u.click(await screen.findByTestId('filter-value-opt-open'));
