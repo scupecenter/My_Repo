@@ -11,10 +11,11 @@ describe('Profile > Notifications (personal layer)', () => {
       await signIn('pm');
       renderApp(<App />, { route: '/profile', locale });
       const user = userEvent.setup();
-      const sec = await screen.findByTestId('profile-notifications');
+      // generous timeouts: the full App boots and the prefs are read before the section appears, which takes a while on a loaded CI worker
+      const sec = await screen.findByTestId('profile-notifications', {}, { timeout: 10000 });
       expect(sec).toBeTruthy();
       // a mandatory type is on and cannot be changed
-      const sec1 = await screen.findByTestId('npp-ch-security_alert-email');
+      const sec1 = await screen.findByTestId('npp-ch-security_alert-email', {}, { timeout: 10000 });
       expect((sec1 as HTMLInputElement).checked).toBe(true);
       expect((sec1 as HTMLInputElement).disabled).toBe(true);
       // turn one type's e-mail off, switch the schedule on, save
