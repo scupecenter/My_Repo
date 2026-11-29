@@ -8,7 +8,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Personal API tokens (migration 0732, contract 0.15.731): off by default; a signed-in person makes a read-only token on chosen scopes with an end date. The
+ * Personal API tokens (migration 0873, contract 0.15.731): off by default; a signed-in person makes a read-only token on chosen scopes with an end date. The
  * secret is shown once and only its hash is stored. A token runs as its owner, so it never sees more than the owner. The suite turns the switch off at the end.
  */
 let app: NestExpressApplication;

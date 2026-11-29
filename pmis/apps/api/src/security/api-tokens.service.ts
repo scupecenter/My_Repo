@@ -32,7 +32,7 @@ export interface ApiTokenDto {
 }
 
 /**
- * Personal API tokens (migration 0732, setting security.api_tokens). The secret is made here, shown once and never stored: the database keeps its SHA-256 hash
+ * Personal API tokens (migration 0873, setting security.api_tokens). The secret is made here, shown once and never stored: the database keeps its SHA-256 hash
  * and a short prefix. Every door needs a reason; creating and changing the setting need a fresh step-up. A token reads as its owner on its scopes (see
  * auth/token-routes.ts and the guard), so it can never see more than the owner.
  */

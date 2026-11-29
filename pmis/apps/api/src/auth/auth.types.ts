@@ -44,7 +44,7 @@ export interface AuthContext {
   state: UserState;
   ip: string | null;
   live: boolean;
-  /** Set when the request came with a personal API token (migration 0732) instead of a session: the token id and its scopes. */
+  /** Set when the request came with a personal API token (migration 0873) instead of a session: the token id and its scopes. */
   apiToken?: { id: string; scopes: string[] };
 }
 

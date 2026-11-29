@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Security, API tokens (migration 0732, contract 0.15.731): off by default; an admin turns it on, makes a read-only token, sees the secret once and ends the token. */
+/** Settings, Security, API tokens (migration 0873, contract 0.15.731): off by default; an admin turns it on, makes a read-only token, sees the secret once and ends the token. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/tokens' });
 const submit = async (u: ReturnType<typeof userEvent.setup>, reason: string) => {
   await u.type(await screen.findByTestId('tokens-dialog-reason'), reason);

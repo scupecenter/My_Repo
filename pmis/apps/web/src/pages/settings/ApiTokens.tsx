@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 type Pending = { kind: 'set' } | { kind: 'create' } | { kind: 'revoke'; id: string };
 
 /**
- * Settings, Security, API tokens (migration 0732, contract 0.15.731). A signed-in person makes a read-only token for a script, on chosen scopes, with an end date.
+ * Settings, Security, API tokens (migration 0873, contract 0.15.731). A signed-in person makes a read-only token for a script, on chosen scopes, with an end date.
  * The secret is shown once; only its hash is stored. A token runs as its owner, so it never sees more than the owner. Off by default; a System Admin turns it on
  * and sets the limits (the setting part is hidden from everyone else). Making and ending a token ask for a reason and a step-up and are audited.
  */

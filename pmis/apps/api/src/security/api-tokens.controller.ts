@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ApiTokenDto, ApiTokenSettingDto, ApiTokensService } from './api-tokens.service';
 
-/** Contract `settings` (0.15.731, migration 0732): the API token setting (System Admin) and the personal API tokens. */
+/** Contract `settings` (0.15.731, migration 0873): the API token setting (System Admin) and the personal API tokens. */
 @Controller()
 export class ApiTokensController {
   constructor(private readonly svc: ApiTokensService) {}
