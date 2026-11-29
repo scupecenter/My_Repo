@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.836 (2026-11-29): the claim pool of My Work (work list N-097; migration 0836, mirror `db/sql/836_claim_pool.sql`; spec `docs/specs/claim-pool.md`). Additive. (1) `task_definitions.claim_pool` (default false): a task whose type is flagged can be picked out of a pool. It is set with the existing door `PATCH /workflow/versions/{version}/tasks/{task_code}` (`updateTaskDefinition` gains the optional `claim_pool`; same rights, reason, `If-Match` and audit `workflow_task_update`) and read back in the catalogue (`GET /settings/task-definitions` and the editor placement). (2) `GET /me/tasks` gains the bucket `pool`: the open tasks at an unclaimed level whose type allows the pool and whose holder list includes the caller (the same eligibility as `POST /tasks/{id}/claim`: any_one levels only, the Sites region scope applies). Claiming itself is unchanged. No grant, role or permission change.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
@@ -2203,8 +2204,8 @@ paths:
       parameters:
         - name: bucket
           in: query
-          description: late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level.
-          schema: { type: string, enum: [late, do_now, waiting] }
+          description: 'late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level; pool (0.15.836) = unclaimed tasks of a type flagged `claim_pool` I may claim.'
+          schema: { type: string, enum: [late, do_now, waiting, pool] }
         - $ref: '#/components/parameters/SlaColourFilter'
         - $ref: '#/components/parameters/StaleFilter'
         - $ref: '#/components/parameters/SiteSearch'
@@ -5942,6 +5943,7 @@ paths:
                 name_ar: { type: [string, 'null'], maxLength: 200 }
                 counts_toward_milestone: { type: boolean }
                 is_active: { type: boolean }
+                claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
                 stage_code: { type: string }
                 reason: { $ref: '#/components/schemas/Reason' }
                 confirm_master_impact: { type: string }
@@ -24032,6 +24034,7 @@ components:
         sort_order: { type: integer }
         predecessors: { type: array, items: { type: string } }
         counts_toward_milestone: { type: boolean }
+        claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
         name_en: { type: string, description: 'Decision 4 (0090): read-only copy of the task name.' }
         name_ar: { type: [string, 'null'] }
         is_active: { type: boolean }
@@ -24641,6 +24644,7 @@ components:
         has_documents: { type: boolean }
         is_milestone_task: { type: boolean }
         counts_toward_milestone: { type: boolean }
+        claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
         approval_levels: { type: [integer, 'null'] }
         condition_rule: { $ref: '#/components/schemas/ConditionRule' }
         default_external_party: { type: [string, 'null'] }
