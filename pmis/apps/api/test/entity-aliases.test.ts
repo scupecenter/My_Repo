@@ -18,7 +18,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const norm = async (t: string): Promise<string> => (await q<{ n: string }>(db, 'SELECT alias_norm($1) AS n', [t]))[0].n;
+const norm = async (t: string): Promise<string> => (await q<{ n: string }>(db, 'SELECT alias_norm($1) AS n', [t]))[0]!.n;
 
 describe('alias_norm', () => {
   it('compares names without case, accents, Arabic letter forms, tashkeel, digit script or punctuation', async () => {
@@ -48,9 +48,9 @@ describe('entity aliases on /import-aliases', () => {
     expect(saved.body).toMatchObject({ kind: 'site', alias: await norm(written), target: site.code, status: 'mapped', is_active: true });
 
     const spelled = written.replace('الأمل', 'الامل').toUpperCase();
-    const hit = (await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [spelled]))[0].r;
+    const hit = (await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [spelled]))[0]!.r;
     expect(hit).toMatchObject({ status: 'mapped', target_id: site.id });
-    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('contractor', $1) AS r`, [spelled]))[0].r.status).toBe('unknown');
+    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('contractor', $1) AS r`, [spelled]))[0]!.r.status).toBe('unknown');
 
     const c = await admin.api.call('put', '/import-aliases', { kind: 'contractor', alias: `${party} Co.`, target: party, reason: 'the long name' });
     expect(c.body).toMatchObject({ kind: 'contractor', target: party, target_name: party });
@@ -62,7 +62,7 @@ describe('entity aliases on /import-aliases', () => {
 
     // switched off, never deleted
     await admin.api.call('put', '/import-aliases', { kind: 'site', alias: written, target: site.code, is_active: false, reason: 'no longer used' });
-    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0].r.status).toBe('unknown');
+    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.status).toBe('unknown');
     expect(await q(db, `SELECT 1 FROM entity_aliases WHERE kind = 'site' AND alias = $1 AND NOT is_active`, [saved.body.alias])).toHaveLength(1);
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_alias.save' AND entity_id = $1`, [saved.body.alias])).toHaveLength(2);
 
