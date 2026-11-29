@@ -28,7 +28,7 @@ export function printCard(card: HTMLElement, note: string | null): void {
 }
 
 /**
- * Per-card tools of the Dashboard (N-088): hover or focus a card and two small buttons appear at its corner, a note (kept in this browser)
+ * Per-card tools of the Dashboard (N-088): hover or focus a card and two small buttons appear on the card's top edge (half outside, so they never cover a button inside the card), a note (kept in this browser)
  * and a one-card PDF. One host serves every card of the page, found by their test id, so a new card gets the tools without code.
  */
 export function CardToolsHost({ userId }: { userId: string }) {
@@ -64,7 +64,7 @@ export function CardToolsHost({ userId }: { userId: string }) {
   void rev;
   const save = () => { setNote(userId, id, text); setEditing(false); setRev((x) => x + 1); };
   return (
-    <div ref={bar} className="fixed z-30 print:hidden" style={{ top: Math.max(rect.top, 0) + 4, insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
+    <div ref={bar} className="fixed z-30 print:hidden" style={{ top: Math.max(rect.top - 20, 4), insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
       <div className="flex gap-1">
         <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-note-btn" aria-pressed={editing} title={t('dash.card_tools.note')} aria-label={t('dash.card_tools.note')}
           onClick={() => { setText(note?.text ?? ''); setEditing((v) => !v); }}>
