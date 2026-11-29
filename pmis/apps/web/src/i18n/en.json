@@ -896,7 +896,16 @@
     "saved": "Saved in the register",
     "new_version_note": "Saving creates a new version"
   },
+  "commentSettings": {
+    "title": "Comments: acknowledgements and replies",
+    "note": "The emoji a reader can react with (1 to 8, separated by spaces) and how many days a mention waits for a reply before it leaves the list.",
+    "emojis": "Emoji",
+    "days": "Days a mention waits for a reply"
+  },
   "comment": {
+    "needs_reply": "Needs your reply",
+    "needs_reply_title": "Needs your reply",
+    "needs_reply_open": "Open",
     "react": "Acknowledge",
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",

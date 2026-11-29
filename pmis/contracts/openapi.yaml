@@ -58,6 +58,7 @@ info:
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
+    - 0.15.1162 (2026-11-29): comment acknowledgements and needs-reply (R2-11; migration 1162, mirror `db/sql/1161_comment_needs_reply.sql`). Additive, no table. `GET`/`PUT /settings/comments` (`getCommentSettings`, `setCommentSettings`): the emoji list a reader may react with (1 to 8, default 👍 ✅ 👀, was the thumbs-up only) and the days a mention waits for a reply (default 30); admin.settings edit, reason, If-Match, audited `comment_settings_update`. `GET /comments/needs-reply` (`listCommentsNeedingReply`): the caller's mentions still waiting for a reply. `PUT /comments/{id}/reactions` accepts any emoji of the list.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
@@ -14465,6 +14466,71 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/comments:
+    get:
+      tags: [settings]
+      operationId: getCommentSettings
+      summary: The emoji acknowledgements allowed on comments and the needs-reply window (0.15.1162)
+      description: 0.15.1162 (R2-11). Any signed-in user reads it (the comment boxes need the emoji list). Setting `comments.settings`; default 👍 ✅ 👀 and 30 days.
+      x-db-path: comment_settings_json
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setCommentSettings
+      summary: Change the emoji list and the needs-reply window (0.15.1162)
+      description: 0.15.1162 (R2-11). `admin.settings` edit for all regions, a reason, If-Match; 1 to 8 emoji (1 to 8 characters, no spaces, once each) and 1 to 365 days. Audited as `comment_settings_update` with before and after. Reactions already given with a removed emoji stay as they are.
+      x-db-path: admin_save_comment_settings
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, emojis, needs_reply_days]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                emojis: {type: array, minItems: 1, maxItems: 8, items: {type: string, minLength: 1, maxLength: 8}}
+                needs_reply_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: The saved settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /comments/needs-reply:
+    get:
+      tags: [workflow]
+      operationId: listCommentsNeedingReply
+      summary: The comments that mention the caller and still wait for a reply (0.15.1162)
+      description: 0.15.1162 (R2-11). The caller's own list, newest first, at most 100. A comment is listed while it mentions the caller, someone else wrote it inside the last `needs_reply_days` days, it is not resolved, the caller has not reacted to it and has not commented later in the same thread. A comment the caller can no longer read is left out. Read only.
+      x-db-path: comment_needs_reply
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/CommentNeedingReply'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/dashboard/forecast-window:
     get:
       tags: [settings]
@@ -33726,6 +33792,40 @@ components:
               tasks: { type: integer }
               done: { type: integer }
               rank: { type: [integer, 'null'] }
+    CommentSettings:
+      type: object
+      required: [version, emojis, needs_reply_days]
+      properties:
+        version: {type: integer}
+        emojis: {type: array, items: {type: string}}
+        needs_reply_days: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, display_name]
+              properties:
+                id: {type: string, format: uuid}
+                display_name: {type: string}
+    CommentNeedingReply:
+      type: object
+      required: [comment_id, author, body, created_at]
+      properties:
+        comment_id: {type: string, format: uuid}
+        task_id: {type: [string, 'null'], format: uuid}
+        entity_type: {type: [string, 'null']}
+        entity_id: {type: [string, 'null'], format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        author:
+          type: object
+          required: [id, display_name]
+          properties:
+            id: {type: string, format: uuid}
+            display_name: {type: string}
+        body: {type: string}
+        created_at: {type: string, format: date-time}
     StageTimesReport:
       type: object
       required: [as_of, stages, slowest_sites]

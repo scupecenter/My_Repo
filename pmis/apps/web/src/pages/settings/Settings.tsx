@@ -75,6 +75,7 @@ import { FieldPwaSettings } from './FieldPwaSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
+import { CommentSettings } from './CommentSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
@@ -256,7 +257,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardSettings />} />
           <Route path="tables" element={<DisplaySettings />} />
-          <Route path="records" element={<OpenRecordSettings />} />
+          <Route path="records" element={<><OpenRecordSettings /><CommentSettings /></>} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
           <Route path="goals" element={<GoalsSettings />} />
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />

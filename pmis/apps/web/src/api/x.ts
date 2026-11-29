@@ -57,7 +57,7 @@ export function useCommentReaction(queryKey: unknown[]) {
       const url = `/comments/${commentId}/reactions`;
       return on ? api.put<void>(url, { body: { emoji } }) : api.del<void>(url, { body: { emoji } });
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey }); void qc.invalidateQueries({ queryKey: ['comments-needs-reply'] }); },
   });
 }
 export function useCommentResolved(queryKey: unknown[]) {
@@ -102,3 +102,14 @@ export function useStatusOps() {
 // ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
+
+// ---------------------------------------------------------------------------------------------------------------- comment acknowledgements and needs-reply (0.15.1162)
+export const useCommentSettings = () => useQuery({ queryKey: ['comment-settings'], staleTime: 300_000, queryFn: () => api.get<import('./types').CommentSettings>('/settings/comments') });
+export function useSetCommentSettings() {
+  const qc = useQueryClient();
+  return useMutation<import('./types').CommentSettings, ApiError, { version: number; body: { emojis: string[]; needs_reply_days: number; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/comments', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['comment-settings'] }); void qc.invalidateQueries({ queryKey: ['comments-needs-reply'] }); },
+  });
+}
+export const useCommentsNeedingReply = () => useQuery({ queryKey: ['comments-needs-reply'], queryFn: () => api.get<import('./types').CommentNeedingReply[]>('/comments/needs-reply') });

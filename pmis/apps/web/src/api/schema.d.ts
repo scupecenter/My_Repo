@@ -9439,6 +9439,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The emoji acknowledgements allowed on comments and the needs-reply window (0.15.1162)
+         * @description 0.15.1162 (R2-11). Any signed-in user reads it (the comment boxes need the emoji list). Setting `comments.settings`; default 👍 ✅ 👀 and 30 days.
+         */
+        get: operations["getCommentSettings"];
+        /**
+         * Change the emoji list and the needs-reply window (0.15.1162)
+         * @description 0.15.1162 (R2-11). `admin.settings` edit for all regions, a reason, If-Match; 1 to 8 emoji (1 to 8 characters, no spaces, once each) and 1 to 365 days. Audited as `comment_settings_update` with before and after. Reactions already given with a removed emoji stay as they are.
+         */
+        put: operations["setCommentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/needs-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comments that mention the caller and still wait for a reply (0.15.1162)
+         * @description 0.15.1162 (R2-11). The caller's own list, newest first, at most 100. A comment is listed while it mentions the caller, someone else wrote it inside the last `needs_reply_days` days, it is not resolved, the caller has not reacted to it and has not commented later in the same thread. A comment the caller can no longer read is left out. Read only.
+         */
+        get: operations["listCommentsNeedingReply"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -26028,6 +26072,38 @@ export interface components {
                 done: number;
                 rank?: number | null;
             }[];
+        };
+        CommentSettings: {
+            version: number;
+            emojis: string[];
+            needs_reply_days: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: null | {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            };
+        };
+        CommentNeedingReply: {
+            /** Format: uuid */
+            comment_id: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            entity_type?: string | null;
+            /** Format: uuid */
+            entity_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            register_key?: string | null;
+            author: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            };
+            body: string;
+            /** Format: date-time */
+            created_at: string;
         };
         StageTimesReport: {
             /** Format: date */
@@ -44047,6 +44123,86 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCommentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCommentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    emojis: string[];
+                    needs_reply_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listCommentsNeedingReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentNeedingReply"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getForecastWindow: {

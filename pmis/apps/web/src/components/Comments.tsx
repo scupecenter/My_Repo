@@ -1,8 +1,9 @@
-import { Check, MessageSquare, ThumbsUp } from 'lucide-react';
+import { Check, MessageSquare } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
+import { useCommentSettings, useCommentsNeedingReply } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
@@ -68,25 +69,30 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   error?: ReactNode; heading?: string;
 }) {
   const { t } = useTranslation();
+  const emojis = useCommentSettings().data?.emojis ?? ['👍'];
+  const waiting = new Set((useCommentsNeedingReply().data ?? []).map((n) => n.comment_id));
   return (
     <section aria-labelledby="dr-comments">
       <h3 id="dr-comments" className="mb-1 flex items-center gap-1 font-semibold"><MessageSquare size={14} />{heading ?? t('drawer.comments')}</h3>
       <ul data-testid="comment-list" className="space-y-1 text-sm">
         {items?.map((x) => {
-          const ack = x.reactions?.find((r) => r.emoji === '👍');
           return (
             <li key={x.id} className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`}>
               <b>{x.author.display_name}</b> · <CommentBody text={x.body} />
+              {waiting.has(x.id) && !x.resolved && <p className="mt-1"><span className="chip bg-lateBg text-lateInk" data-testid={`comment-needs-reply-${x.id}`}>{t('comment.needs_reply')}</span></p>}
               {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
               {(onReact || onToggleResolved) && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
-                  {onReact && (
-                    <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={`comment-react-${x.id}`}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
-                      onClick={() => onReact(x.id, '👍', !ack?.mine)}>
-                      <ThumbsUp size={12} aria-hidden />{t('comment.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`comment-react-count-${x.id}`}>{ack.count}</span> : null}
-                    </button>
-                  )}
+                  {onReact && emojis.map((em) => {
+                    const ack = x.reactions?.find((r) => r.emoji === em);
+                    return (
+                      <button key={em} type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={em === '👍' ? `comment-react-${x.id}` : `comment-react-${em}-${x.id}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
+                        onClick={() => onReact(x.id, em, !ack?.mine)}>
+                        <span aria-hidden>{em}</span>{em === '👍' && <span>{t('comment.react_ack')}</span>}{ack?.count ? <span className="font-semibold" data-testid={em === '👍' ? `comment-react-count-${x.id}` : `comment-react-count-${em}-${x.id}`}>{ack.count}</span> : null}
+                      </button>
+                    );
+                  })}
                   {onToggleResolved && (x.resolved ? (
                     <>
                       <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
