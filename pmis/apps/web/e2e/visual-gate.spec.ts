@@ -26,7 +26,6 @@ interface Finding { key: string; msg: string }
  *   sideways / edge         the 390 px page is wider than the screen: Dashboard risk matrix card, Home in Arabic, and the Site Master section tab strip in Arabic.
  */
 const KNOWN_FINDINGS = new Set([
-  'home|aria-required-children', 'site-master|aria-required-children', 'site-master|color-contrast', 'site-tab-documents|color-contrast', 'site-tab-snags|color-contrast',
 ]);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const ALL_LOOKS = ['en-light', 'en-dark', 'ar-light', 'ar-dark'];
