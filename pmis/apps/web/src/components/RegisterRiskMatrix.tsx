@@ -1,6 +1,6 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/registers';
+import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { BAND_TONE, riskBandOf } from '@/lib/riskBands';
 
 /**

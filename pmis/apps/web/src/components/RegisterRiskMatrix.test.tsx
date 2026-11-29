@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { RegisterDefinition, RegisterRecord } from '@/api/registers';
+import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { layoutsOf } from './RegisterViews';
 import { RegisterRiskMatrix, hasRiskMatrix } from './RegisterRiskMatrix';
 import { riskBandOf } from '@/lib/riskBands';
