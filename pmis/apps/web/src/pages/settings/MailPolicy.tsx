@@ -56,7 +56,7 @@ export function MailPolicy() {
         {cur.catalogue.map((c) => (
           <li key={c.kind} className="flex flex-wrap items-center gap-2 text-sm">
             <Switch label={<><span className="mono text-xs" dir="ltr">{c.kind}</span></>} data-testid={`mail-policy-kind-${c.kind}`} checked={kind(c.kind).enabled} onChange={(e) => setKind(c.kind, { enabled: e.target.checked })} />
-            <select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
+            <Select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
               <option value="inherit">{t('mailPolicy.inherit')}</option>
               <option value="internal_only">{t('mailPolicy.internal_only')}</option>
               <option value="internal_external">{t('mailPolicy.internal_external')}</option>
