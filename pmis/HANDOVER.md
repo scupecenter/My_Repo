@@ -142,6 +142,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Saved-view tabs as pills, reorderable (N-079) | `apps/web/src/components/SavedViews.tsx` | With the switch on (Settings > Screens > Interface, section `view_pills`, default on) the saved-view tabs are rounded pills and each person moves the selected tab earlier or later; the default tab stays first and the order is kept on the person's device. Migration 0845 (mirror `db/sql/845_view_pills.sql`). |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.

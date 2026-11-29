@@ -20074,6 +20074,10 @@ export interface components {
             navigation: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
+        /** @description 0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain. */
+        UiViewPills: {
+            enabled: boolean;
+        };
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
             new_badge: components["schemas"]["UiNewBadge"];
@@ -20084,6 +20088,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            view_pills: components["schemas"]["UiViewPills"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20095,6 +20100,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            view_pills?: components["schemas"]["UiViewPills"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

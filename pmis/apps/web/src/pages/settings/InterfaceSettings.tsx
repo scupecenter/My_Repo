@@ -133,6 +133,14 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-view-pills">
+        <div>
+          <h2 className="font-bold">{t('ui.pills_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.pills_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-pills-enabled" checked={v.view_pills.enabled} onChange={(e) => set('view_pills', { enabled: e.target.checked })} />{t('ui.pills_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/view_pills" />
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
