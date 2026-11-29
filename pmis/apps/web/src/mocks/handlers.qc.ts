@@ -189,7 +189,7 @@ export const qcHandlers = [
   }),
   // ---- Q225 (contract 0.12.10): one Change Control draft per field; the site keeps its value until L2 approves.
   // ---- Q473 (contract 0.14.1): the identity of the site (names, coordinates, region, cluster) is proposed the same way; region and cluster are for a System Admin.
-  // ---- Contract 0.15.740: a milestone date moved from the Gantt is one Change Control draft; the site keeps its date until approval.
+  // ---- Contract 0.15.839: a milestone date moved from the Gantt is one Change Control draft; the site keeps its date until approval.
   http.post(`${B}/sites/:id/date-proposals`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = params.id as string;
