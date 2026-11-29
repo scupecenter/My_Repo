@@ -1,6 +1,6 @@
 # Plan: On-Air board of the regions (N-115)
 
-Approved as relayed by the coordinating agent (2026-11-29): region leaderboard of On-Air and a streak, switch in Settings, after the celebration (#603).
+Scope (2026-11-29): region leaderboard of On-Air and a streak, switch in Settings, after the celebration (#603).
 
 Covered: ranking of the regions by sites On-Air this month, the streak in months, the card on the dashboard, a per-browser Settings switch (Screens > Motion).
 Excluded: a team or person ranking, points or prizes, notifications, history charts, an admin default for the switch (the per-browser switch is the same kind as the celebration switch).
