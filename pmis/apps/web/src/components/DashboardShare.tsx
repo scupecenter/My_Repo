@@ -1,3 +1,4 @@
+import { FormDialog } from '@/components/FormDialog';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -131,7 +132,6 @@ export function ShareLinksCard() {
   const links = useShareLinks();
   const revoke = useRevokeShareLink();
   const [ask, setAsk] = useState<DashboardShareLink | null>(null);
-  const [reason, setReason] = useState('');
   const locale = i18n.language === 'ar' ? 'ar-LY' : 'en-GB';
   const [now] = useState(() => Date.now()); // when the card was opened: a link that expires meanwhile shows as expired after the next load
   const stateOf = (l: DashboardShareLink) =>
@@ -161,7 +161,7 @@ export function ShareLinksCard() {
                 <td className="p-1">{stateOf(l)}</td>
                 <td className="p-1">
                   {!l.revoked_at && (
-                    <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
+                    <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => setAsk(l)}>
                       <Trash2 size={14} />
                     </button>
                   )}
@@ -171,23 +171,9 @@ export function ShareLinksCard() {
           </tbody>
         </table>
       )}
-      {ask && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
-          <div className="card w-full max-w-sm space-y-3 p-4">
-            <h3 className="font-semibold">{t('dashshare.revoke_title', { label: ask.label || t('dashshare.untitled') })}</h3>
-            <label className="block text-sm font-semibold" htmlFor="dsh-rev-reason">{t('dashshare.reason')}
-              <input id="dsh-rev-reason" data-testid="dashshare-revoke-reason" className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <div className="flex justify-end gap-2">
-              <button className="btn" data-testid="dashshare-revoke-cancel" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
-              <button
-                className="btn btn-primary" data-testid="dashshare-revoke-confirm" disabled={reason.trim().length < 3 || revoke.isPending}
-                onClick={() => revoke.mutate({ id: ask.id, reason: reason.trim() }, { onSuccess: () => setAsk(null), onError: () => toast(t('dashshare.revoke_failed')) })}
-              >{t('dashshare.revoke')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FormDialog open={!!ask} onClose={() => setAsk(null)} title={t('dashshare.revoke_title', { label: ask?.label || t('dashshare.untitled') })} testid="dashshare-revoke" reasonLabel={t('dashshare.reason')} busy={revoke.isPending} danger
+        submitLabel={t('dashshare.revoke')} ids={{ dialog: 'dashshare-revoke-dialog', submit: 'dashshare-revoke-confirm', reason: 'dashshare-revoke-reason' }}
+        onSubmit={(reason) => ask && revoke.mutate({ id: ask.id, reason }, { onSuccess: () => setAsk(null), onError: () => toast(t('dashshare.revoke_failed')) })} />
     </section>
   );
 }

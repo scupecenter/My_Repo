@@ -1,3 +1,4 @@
+import { FormDialog } from '@/components/FormDialog';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -22,15 +23,14 @@ export function SlaTasksPanel() {
   const save = useSetSlaNoSla();
   const [filter, setFilter] = useState<Filter>('all');
   const [dlg, setDlg] = useState<null | { task: SlaTaskItem; no_sla: boolean }>(null);
-  const [why, setWhy] = useState('');
   const d = q.data;
   if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" /></section>;
   const rows = d.items.filter((i) => filter === 'all' || (filter === 'draft' ? i.in_draft : i.mode === filter));
   const chip = (m: string) => (m === 'set' ? 'bg-doneBg text-doneInk' : m === 'none' ? 'bg-waitBg text-waitInk' : 'bg-lateBg text-lateInk');
-  const submit = () => {
+  const submit = (why: string) => {
     if (!dlg) return;
-    save.mutate({ task: dlg.task.task_code, no_sla: dlg.no_sla, reason: why.trim() }, {
-      onSuccess: () => { setDlg(null); setWhy(''); },
+    save.mutate({ task: dlg.task.task_code, no_sla: dlg.no_sla, reason: why }, {
+      onSuccess: () => { setDlg(null); },
       onError: (e) => toast(err(e)),
     });
   };
@@ -61,8 +61,8 @@ export function SlaTasksPanel() {
                 <td className="p-2"><span className={`chip ${chip(r.mode)}`} title={r.none_reason ?? undefined}>{t(`slaTasks.s_${r.mode}`)}</span></td>
                 <td className="p-2 tabular-nums">{r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''}</td>
                 <td className="flex flex-wrap gap-2 p-2">
-                  {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
-                  {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
+                  {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
+                  {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
                   {r.in_draft ? <Link className="btn" to="/admin/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
                 </td>
               </tr>
@@ -70,18 +70,8 @@ export function SlaTasksPanel() {
           </tbody>
         </table>
       </div>
-      {dlg && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="sla-tasks-dialog">
-          <div className="card w-full max-w-md space-y-3 p-4">
-            <h3 className="font-bold">{dlg.no_sla ? t('slaTasks.dialog_none') : t('slaTasks.dialog_clear')}: {dlg.task.task_code}</h3>
-            <label className="block text-sm">{t('slaTasks.reason')}<input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-            <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setDlg(null)}>{t('slaTasks.cancel')}</button>
-              <button className="btn btn-accent" data-testid="sla-tasks-save" disabled={why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaTasks.save')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FormDialog open={!!dlg} onClose={() => setDlg(null)} title={`${dlg?.no_sla ? t('slaTasks.dialog_none') : t('slaTasks.dialog_clear')}: ${dlg?.task.task_code ?? ''}`} testid="sla-tasks" reasonLabel={t('slaTasks.reason')} busy={save.isPending}
+        submitLabel={t('slaTasks.save')} ids={{ dialog: 'sla-tasks-dialog', submit: 'sla-tasks-save', reason: 'sla-tasks-reason' }} onSubmit={submit} />
     </section>
   );
 }
