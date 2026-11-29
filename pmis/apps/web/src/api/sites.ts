@@ -166,7 +166,7 @@ export function useDeleteMatrixCell() {
 }
 export const useRoles = () => useQuery({ queryKey: ['roles'], staleTime: 300_000, queryFn: () => api.get<{ items: Role[] }>('/roles').then((r) => r.items) });
 export const useGroups = () => useQuery({ queryKey: ['groups'], staleTime: 300_000, queryFn: () => api.get<Page<Group>>('/groups').then((r) => r.items) });
-export const usePicker = (q: string) => useQuery({ queryKey: ['picker', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<UserPickerItem>>('/users/picker', { query: { q: q.trim() } }).then((r) => r.items) });
+export { usePicker } from './admin';
 
 /** Publish: the screen already shows the draft, so the cache switches at once and returns on failure (If-Match = matrix revision). */
 export function usePublishMatrix() {
