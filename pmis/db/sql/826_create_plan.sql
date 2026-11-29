@@ -105,7 +105,7 @@ BEGIN
   ac := CASE WHEN ov ? 'actual_work' THEN public.dp_count_lines(ov ->> 'actual_work') ELSE jsonb_array_length(auto -> 'actual_items') END;
   below := p_date <= public.cal_today() AND ac < pc;
   RETURN jsonb_build_object(
-    'region_id', p_region, 'site_id', p_site, 'site_code', auto ->> 'site_code', 'site_name', auto ->> 'site_name',
+    'row_id', p_row.id, 'region_id', p_region, 'site_id', p_site, 'site_code', auto ->> 'site_code', 'site_name', auto ->> 'site_name',
     'origin', coalesce(p_row.origin, 'auto'), 'values', vals,
     'auto', (SELECT jsonb_object_agg(x, auto -> x) FROM unnest(public.dp_override_keys()) x),
     'overridden', to_jsonb(ARRAY(SELECT x FROM unnest(public.dp_override_keys()) x WHERE ov ? x)),
@@ -130,6 +130,7 @@ BEGIN
   PERFORM public.dp_require_entry(p_region);
   SELECT * INTO s FROM public.sites WHERE id = p_site;
   old := public.dp_stored(p.id, p_site);
+  IF jsonb_typeof(p_body) = 'object' THEN PERFORM public.ent_lock_check('daily_plan_row', old.id, coalesce(p_body -> 'overrides', '{}'::jsonb) || (p_body - 'overrides')); END IF;
   visible := s.id IS NOT NULL AND s.region_id = p_region
              AND ((old.id IS NOT NULL AND NOT old.removed AND (old.origin = 'added' OR EXISTS (SELECT 1 FROM public.dp_auto_sites(p_region, p_date) a WHERE a.site_id = p_site)))
                   OR (old.id IS NULL AND EXISTS (SELECT 1 FROM public.dp_auto_sites(p_region, p_date) a WHERE a.site_id = p_site)));

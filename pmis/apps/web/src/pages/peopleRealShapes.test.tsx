@@ -187,6 +187,7 @@ describe('permission profiles', () => {
     let dlg = await screen.findByTestId('profile-dialog');
     await u.click(await within(dlg).findByTestId('grant-quality-view'));
     await u.type(within(dlg).getByTestId('profile-dialog-reason'), 'Add quality');
+    { const seen = within(dlg).queryByTestId('profile-preview-seen'); if (seen) await u.click(seen); }
     await u.click(within(dlg).getByTestId('profile-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('profile-dialog')).toBeNull());
     await waitFor(() => expect(screen.getByTestId('profile-row-ENTRY_STD').textContent).not.toBe(before));
@@ -197,6 +198,7 @@ describe('permission profiles', () => {
     dlg = await screen.findByTestId('profile-dialog');
     await u.click(await within(dlg).findByTestId('grant-risks-view'));
     await u.type(within(dlg).getByTestId('profile-dialog-reason'), 'Again');
+    { const seen = within(dlg).queryByTestId('profile-preview-seen'); if (seen) await u.click(seen); }
     await u.click(within(dlg).getByTestId('profile-dialog-submit'));
     expect(await within(dlg).findByTestId('profile-dialog-error')).toHaveTextContent('Someone changed this');
     expect(screen.getByTestId('profile-row-ENTRY_STD').textContent).toBe(saved);

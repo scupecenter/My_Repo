@@ -71,16 +71,22 @@ const EXACT: Record<string, string> = {
   "The vehicle for the field trip is issued": "t_the_vehicle_for_the_field_trip_is_issued",
   "The field advance is issued: go collect it": "t_the_field_advance_is_issued_go_collect_it",
   "Your assignment letter is issued: open it and see the copy": "t_your_assignment_letter_is_issued_open_it_and_see_the_copy",
-  "The assignment letter of the field trip is issued": "t_the_assignment_letter_of_the_field_trip_is_issued"
+  "The assignment letter of the field trip is issued": "t_the_assignment_letter_of_the_field_trip_is_issued",
+  "A company document has expired": "t_a_company_document_has_expired",
+  "A company document expires soon": "t_a_company_document_expires_soon",
+  "New photo on a followed site": "t_new_photo_on_a_followed_site",
+  "Your photo export is ready": "t_your_photo_export_is_ready"
 };
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
+  [/^Daily digest for (.+)$/, 'p_daily_digest'],
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
