@@ -59,6 +59,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
 | Meeting actions linked to issue or risk (F3) | `docs/specs/f3-meeting-action-links.md` | Migration 0883: action items get issue and risk links like the task link; read-only follow-up function. |
 | Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
+| Site relations map | `docs/specs/l8-site-relations-map.md` | Read-only map of the declared links of a site with linked and broken counts (migration 0859, contract 0.15.859) |
 | References | `docs/reference/` | Blueprint v1.1, decisions D1–D88, the Master user manual, and the previous standalone dashboard (`legacy-dashboard/`, read-only, the KPI reference for P3) |
 | Dashboard share links | `docs/reference/dashboard-share.md`, migration `0561` | Revocable read-only envelopes of the dashboard query in the Telecom Site Delivery Workspace; the opener sees their own role and region data; create, open, refuse and revoke are audited. |
 | Register gallery view (V9) | `apps/web`, `docs/plans/2026-11-27-layout-panel.md` | A flat card grid on every register, one card per filtered record (site code, title, up to three fields, state, region, record type, locked badge); read only, the card opens its record per V5. No migration; view-only, no data links. |
@@ -123,6 +124,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - **Security log:** separate from the Audit Log and the System Log, readable by System Admins or the `view_security_log` grant, and every read is audited. An identifier typed at sign-in that matches nobody is never stored as typed: only a masked keyed hash is kept.
 - **Log integrity:** the Audit Log and the security log are append-only hash chains; an admin check verifies each chain and lists any break.
 - **Online now:** admins see active sessions (status, last activity, current screen) and can end a user's sessions with a reason and step-up MFA. Background polling never extends the idle timeout.
+- **SLA breach notice (0672):** a rule of kind `sla_breach` in Settings > Alerts > Rules notifies the chosen audience once a week per contractor or supplier with snags past their target date. In-app first; the existing `alert_rule` mail kind makes it channel-ready. No amounts.
 - **Log retention:** System Log and security log minimums are 90 and 365 days; reducing one needs a reason and step-up and raises a mandatory alert. The Audit Log stays 10 years and is not settable.
 - **Typed confirmation:** type the target's code or name, in addition to step-up MFA, to lift the structural freeze, publish a workflow version, or dismantle.
 - **No self-grant:** nobody can grant rights to themselves, by a delegation to a role or group they belong to, or by copying assignments to themselves (only a System Admin acting without delegation may do so).
