@@ -39,6 +39,7 @@ import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useToast } from './Toast';
 
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
@@ -63,6 +64,7 @@ function RouteAnnouncer() {
 function ShellFrame() {
   const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
+  const toast = useToast();
   const me = useMe(true);
   const notes = useNotifications(true);
   const session = useSession();
@@ -164,7 +166,7 @@ function ShellFrame() {
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
   const savePref = (p: { locale?: 'en' | 'ar'; theme?: 'light' | 'dark' }) => {
     qc.setQueryData<typeof me.data>(['me'], (d) => (d ? { ...d, user: { ...d.user, ...p } } : d));
-    void api.patch('/me/preferences', { body: p }).catch(() => {});
+    void api.patch('/me/preferences', { body: p }).catch(() => toast(t('common.pref_save_failed'), 'err'));
   };
 
   const resize = (w: number) => { setWidth(w); storePref(WIDTH_KEY, w); };

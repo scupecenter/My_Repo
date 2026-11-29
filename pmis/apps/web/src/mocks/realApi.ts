@@ -128,6 +128,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
   ['get', '/import-batches'],
+  ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   // Migration 0592: custom registers (apps/api: custom-registers)
