@@ -6385,7 +6385,6 @@
     "search": "Site ID or name",
     "no_options": "No values",
     "more_filters": "More filters",
-    "more_filters": "More filters",
     "late_only": "Late only",
     "outer_note": "The dashboard filters above (region, cluster, scenario, stream) also apply to the map.",
     "legend": "Legend",
