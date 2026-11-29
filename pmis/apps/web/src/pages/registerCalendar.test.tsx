@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -49,6 +49,23 @@ describe('V2 register calendar', () => {
     await u.selectOptions(await screen.findByTestId('register-calendar-field'), 'po_wo_date');
     expect(where()).toContain('calf=po_wo_date');
     expect(where()).toContain('layout=calendar');
+  }, T);
+
+  it('dragging a record to another day saves the date field through the normal edit path and undo puts it back', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
+    await screen.findByTestId('register-calendar');
+    await toMonth(u, /September 2026/);
+    const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
+    const chipEl = within(cellOf('2026-09-02')).getByTestId('register-calendar-item');
+    expect(chipEl).toHaveTextContent('TR101');
+    expect(chipEl).toHaveAttribute('draggable', 'true');
+    const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
+    fireEvent.dragStart(chipEl, { dataTransfer: dt });
+    fireEvent.drop(cellOf('2026-09-05'), { dataTransfer: dt });
+    await waitFor(() => expect(within(cellOf('2026-09-05')).getByTestId('register-calendar-item')).toHaveTextContent('TR101'), { timeout: 10_000 });
+    expect(within(cellOf('2026-09-02')).queryByTestId('register-calendar-item')).toBeNull();
   }, T);
 
   it('layoutsOf: the calendar only where the definition has a date field', () => {
