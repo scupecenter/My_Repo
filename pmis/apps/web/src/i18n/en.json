@@ -1142,6 +1142,10 @@
     "meaning": "Meaning",
     "meaning_label": "Show the meaning of each role on the Roles list",
     "meaning_note": "A short description column beside the role code. Saved in this browser.",
+    "tabs": "Role sections",
+    "tab_basics": "Basics",
+    "tab_defaults": "Defaults",
+    "tab_access": "Dashboard and audit",
     "active": "Active",
     "inactive": "Inactive",
     "saved": "Role saved.",
@@ -1445,7 +1449,8 @@
     "access_delegation": "Temporary hand-over of rights.",
     "access_matrix": "Who is responsible for which task and where.",
     "access_open": "Open",
-    "access_no": "You do not have access to this."
+    "access_no": "You do not have access to this.",
+    "section_data_health": "System health"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -3342,6 +3347,7 @@
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
     "p_weekly_summary": "Weekly summary, week of {{x}}",
+    "p_daily_digest": "Daily digest for {{x}}",
     "p_waits_approval": "{{x}} waits for your approval",
     "p_returned_note": "{{x}} was returned with a note",
     "p_nobody_level": "{{x}}: nobody can act on the {{y}} level.",
@@ -5763,6 +5769,12 @@
     "range": "Numbers from {{min}} to {{max}}.",
     "order": "Green must not be below amber."
   },
+  "changeLog": {
+    "title": "Change log",
+    "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
+    "empty": "No change has been saved yet.",
+    "reason": "Reason"
+  },
   "outbound": {
     "title": "Outbound notifications",
     "note": "Send chosen notifications to a webhook or an email address. Off until you turn it on. Each message carries the kind, the title, the ids and the link only, never the recipient or the body. A webhook is signed (HMAC SHA-256) and tried 3 times. The export lock stops all sending.",
@@ -7518,6 +7530,31 @@
     "min": "Smallest",
     "max": "Largest"
   },
+  "labels": {
+    "button": "Labels",
+    "personal": "Your own coloured labels. Only you see them; they change nobody's access.",
+    "hide": "Hide",
+    "none": "No labels yet. Make one below.",
+    "new_name": "New label",
+    "colour": "Colour",
+    "add": "Add",
+    "exists": "You already have a label with this name.",
+    "page_title": "My labels",
+    "filter": "Show",
+    "all": "All labels, grouped",
+    "record_in": "Record in {{register}}",
+    "empty_label": "No records yet.",
+    "more": "Showing the first {{count}} of each kind.",
+    "c_red": "Red",
+    "c_orange": "Orange",
+    "c_amber": "Amber",
+    "c_green": "Green",
+    "c_teal": "Teal",
+    "c_blue": "Blue",
+    "c_purple": "Purple",
+    "c_pink": "Pink",
+    "c_grey": "Grey"
+  },
   "availability": {
     "title": "Away today",
     "away": "Away: {{kind}}",
@@ -8609,7 +8646,9 @@
     "replay": "Replay",
     "link_display": "Tables (Display) settings",
     "celebrate_label": "Celebrate when a site reaches On-Air",
-    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser."
+    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
+    "swipe_label": "Swipe on cards (phones and tablets)",
+    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
   },
   "celebrate": {
     "message": "Site {{code}} is On-Air"
@@ -9370,5 +9409,45 @@
     "missing_docs": "Missing documents",
     "none": "\u2014",
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+  },
+  "health": {
+    "title": "System health",
+    "note": "A read-only overview for System Admins: the health answer, the mail queue, the last run of each job and the last deployment. Nothing is changed or sent here.",
+    "refresh": "Refresh",
+    "status": "Overall",
+    "s_ok": "OK",
+    "s_degraded": "Degraded",
+    "s_down": "Down",
+    "c_database": "Database",
+    "c_mail": "Mail",
+    "c_integrity": "Log integrity",
+    "c_jobs": "Jobs (24 hours)",
+    "v_ok": "OK",
+    "v_down": "Down",
+    "v_disabled": "Off",
+    "v_unverified": "Not verified",
+    "v_failing": "Failing",
+    "v_verified": "Verified",
+    "v_unknown": "Unknown",
+    "v_broken": "Broken",
+    "mail": "Mail queue",
+    "mail_counts": "Queued {{queued}}, retrying {{retrying}}, given up in 24 hours {{dead}}",
+    "mail_last": "Last mail sent {{when}}",
+    "mail_never": "No mail sent yet",
+    "deploy": "Last deployment",
+    "deploy_line": "Version {{version}}, {{when}}",
+    "alerts": "Open security alerts",
+    "alerts_open_one": "{{count}} open alert",
+    "alerts_open_other": "{{count}} open alerts",
+    "unavailable": "Not available",
+    "jobs": "Last run of each job",
+    "jobs_empty": "No job has run yet.",
+    "job": "Job",
+    "outcome": "Result",
+    "started": "Started",
+    "o_ok": "OK",
+    "o_failed": "Failed",
+    "o_running": "Running",
+    "o_skipped": "Skipped"
   }
 }

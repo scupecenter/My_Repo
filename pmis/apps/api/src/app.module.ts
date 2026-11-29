@@ -37,6 +37,8 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { LabelsController } from './labels/labels.controller';
+import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
 import { SavedViewsController } from './views/saved-views.controller';
@@ -105,6 +107,8 @@ import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controll
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { ChangeLogController } from './dashboard/change-log.controller';
+import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
@@ -288,6 +292,7 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       SnapshotWeekdayController, // 0.15.430 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
@@ -302,6 +307,7 @@ DashboardController, DashboardSettingsController, DashboardUserWidgetsController
       ContractorsController,
       PresenceController,
       SavedViewsController,
+      LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
@@ -332,6 +338,7 @@ DashboardService, DashboardActivityService, DashboardSettingsService, DashboardU
       SnapshotWeekdayService, // 0.15.430 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
@@ -346,6 +353,7 @@ DashboardService, DashboardActivityService, DashboardSettingsService, DashboardU
       ContractorsService,
       ContractorPerformanceService,
       SavedViewsService, FilterCatalogService,
+      LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34
