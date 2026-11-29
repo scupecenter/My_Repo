@@ -26,7 +26,7 @@ export function TemplateMappingPanel() {
   return (
     <div data-testid="page-template-mapping">
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
-      <div role="tablist" className="mb-3 flex gap-1">
+      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {TABS.map((x) => (
           <button key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`btn px-3 py-1 text-sm ${tab === x ? 'btn-primary' : ''}`}
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
