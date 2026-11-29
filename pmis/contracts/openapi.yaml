@@ -35670,7 +35670,7 @@ components:
         measure: { type: string, enum: [count, share, avg_days] }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut], default: none }
+        chart: { type: string, enum: [none, bar, donut, list], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -35695,7 +35695,7 @@ components:
         name_ar: { type: string }
         register_key: { type: string }
         measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut] }
+        chart: { type: string, enum: [none, bar, donut, list] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -35703,6 +35703,10 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+        rows:
+          type: array
+          description: '0.15.4000 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
+          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
     TabActivitiesInput:
       type: object
       required: [cw, te]
