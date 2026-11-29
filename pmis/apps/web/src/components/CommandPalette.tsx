@@ -2,6 +2,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useMe } from '@/api/hooks';
+import { matches, settingsIndex } from '@/pages/settings/SettingsSearch';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 
 const MAX_IDS = 500;
@@ -68,7 +70,8 @@ function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Opti
 }
 
 export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const me = useMe(open);
   const nav = useNavigate();
   const listId = useId();
   const [q, setQ] = useState('');
@@ -107,6 +110,16 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    // SL-1: the sections of Settings, found by the same words as the Settings search box (admin-only sections only for system administrators).
+    if (term.length >= 2) {
+      const settingsOptions = settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(term, h.haystack)).slice(0, 6)
+        .map((h): Option => ({
+          testid: `palette-settings-${h.tab}${h.section ? `-${h.section}` : ''}`,
+          run: () => go(h.to),
+          content: h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`),
+        }));
+      if (settingsOptions.length > 0) sections.push({ key: 'settings', heading: t('palette.settings'), options: settingsOptions });
+    }
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
