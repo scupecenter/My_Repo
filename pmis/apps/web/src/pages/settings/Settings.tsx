@@ -157,6 +157,7 @@ export function useSettingsMode() {
 }
 
 function Layout() {
+  const loc = useLocation();
   const { t } = useTranslation();
   const { mode, set, busy } = useSettingsMode();
   const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
@@ -171,13 +172,14 @@ function Layout() {
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
-      <Outlet />
+      <div key={loc.pathname.split('/')[3] ?? ''} className="mo-tab-panel"><Outlet /></div>
     </div>
   );
 }
 
 /** A tab with sections: a small sub-navigation, then the section. System-admin-only sections are hidden from others. */
 function TabFrame({ tab }: { tab: string }) {
+  const loc2 = useLocation();
   const { t } = useTranslation();
   const me = useMe(true);
   const def = SETTINGS_TABS.find((x) => x.key === tab);
@@ -189,7 +191,7 @@ function TabFrame({ tab }: { tab: string }) {
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
-      <Outlet />
+      <div key={tab + (loc2.pathname.split('/')[4] ?? '')} className="mo-tab-panel"><Outlet /></div>
     </div>
   );
 }

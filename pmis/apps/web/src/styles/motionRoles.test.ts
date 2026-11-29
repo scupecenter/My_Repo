@@ -21,4 +21,11 @@ describe('MO-1 motion roles', () => {
     expect(css).toContain(".mo-popover[data-state='closed']");
     expect(css).toMatch(/mo-toast-in[^}]*--dir-sign/);
   });
+
+  it('MO-3: the drawer slides from the end edge with a logical sign, in and out', () => {
+    expect(css).toContain(".mo-drawer[data-state='open']");
+    expect(css).toContain(".mo-drawer[data-state='closed']");
+    expect(css).toMatch(/mo-drawer-in[^}]*--dir-sign/);
+    expect(css).toMatch(/mo-drawer-out[^\n]*--dir-sign/);
+  });
 });
