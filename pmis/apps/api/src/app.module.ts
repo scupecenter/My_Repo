@@ -111,6 +111,8 @@ import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controll
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { SettingHistoryController } from './settings/setting-history.controller';
+import { SettingHistoryService } from './settings/setting-history.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
@@ -307,6 +309,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
+      SettingHistoryController, // 0.15.940 (history of a setting)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
@@ -355,6 +358,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
+      SettingHistoryService, // 0.15.940
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)

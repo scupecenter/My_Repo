@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.940 (2026-11-29): history of each setting and restore through the normal save (SL-4, migration 0940, mirror `db/sql/940_setting_history.sql`). `GET /settings/history?key=` lists the audit rows of one setting (who, when, why, the value before and after; Settings view; a key naming a secret returns none); `GET`/`PUT /settings/setting-history` are the switches (on by default; System Admin, reason, step-up, If-Match, audited `setting_history_update`). A restore is the setting's own save sent again, so nothing is widened. Additive.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -14565,6 +14566,71 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/history:
+    get:
+      tags: [settings]
+      operationId: getSettingHistory
+      summary: The history of one setting, newest first (0.15.940)
+      description: |
+        0.15.940 (SL-4). Read only. The audit rows the saves of that setting already wrote: who, when, the reason, the value before and after and the fields that changed. Needs `admin.settings` view
+        (403 `module_forbidden` otherwise). A key that names a secret (secret, token, password) returns no rows. With the history switched off the list is empty (`enabled` false). A restore is not an
+        endpoint: the screen sends the old value through the setting's own save, so its reason, step-up and If-Match apply.
+      x-db-path: setting_history
+      parameters:
+        - {name: key, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 120}, description: The setting key, for example `ui.training_mode`.}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}, description: Rows; the default is the `rows` of the history settings.}
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistory'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/setting-history:
+    get:
+      tags: [settings]
+      operationId: getSettingHistorySettings
+      summary: The history settings (0.15.940)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only.
+      x-db-path: setting_history_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistorySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSettingHistorySettings
+      summary: Change the history settings (System Admin, reason, step-up, If-Match, audited) (0.15.940)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `setting_history_update`.
+      x-step-up: true
+      x-db-path: admin_set_setting_history
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingHistorySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingHistorySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -34911,6 +34977,59 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    SettingHistory:
+      type: object
+      description: '0.15.940. The audit rows of one setting (migration 0940).'
+      required: [key, enabled, restore, items]
+      properties:
+        key: {type: string}
+        enabled: {type: boolean, description: False when a System Admin switched the history off; the list is then empty.}
+        restore: {type: boolean, description: Whether the screen offers a restore (the Security tab never does).}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SettingHistoryItem'}
+    SettingHistoryItem:
+      type: object
+      required: [id, at, action, setting, reason, actor, before, after, changes]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        action: {type: string}
+        setting: {type: string}
+        reason: {type: [string, 'null']}
+        actor: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        before: {type: [object, 'null'], additionalProperties: true}
+        after: {type: [object, 'null'], additionalProperties: true}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field]
+            properties:
+              field: {type: string}
+              before: {}
+              after: {}
+    SettingHistorySettings:
+      type: object
+      description: '0.15.940. The setting `settings.history` (migration 0940).'
+      required: [enabled, restore, rows, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        restore: {type: boolean}
+        rows: {type: integer, minimum: 5, maximum: 200}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+    SettingHistorySettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, restore, rows]
+          properties:
+            enabled: {type: boolean}
+            restore: {type: boolean}
+            rows: {type: integer, minimum: 5, maximum: 200}
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]

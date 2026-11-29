@@ -42,6 +42,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Setting history**: a History button on each Settings section lists who changed a setting, when and why (from the audit log); a System Admin can restore an earlier value through the setting's own save (reason, step-up, audit row); the Security tab is view only. Switches in Settings > Screens > History (EN/AR). Plan `pmis/docs/plans/2026-11-29-setting-history.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records

@@ -286,3 +286,6 @@ export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SettingHistory = S['SettingHistory'];
+export type SettingHistoryItem = S['SettingHistoryItem'];
+export type SettingHistorySettings = S['SettingHistorySettings'];
