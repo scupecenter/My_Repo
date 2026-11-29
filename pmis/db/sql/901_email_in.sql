@@ -153,7 +153,7 @@ BEGIN
   IF NOT (cfg ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('email_in_disabled', jsonb_build_object('detail', 'Inbound mail is disabled.'));
   END IF;
-  IF btrim(coalesce(p_token, '')) = '' OR btrim(p_token) <> cfg ->> 'token' THEN
+  IF btrim(coalesce(p_token, '')) = '' OR sha256(convert_to(btrim(p_token), 'UTF8')) <> sha256(convert_to(coalesce(cfg ->> 'token', ''), 'UTF8')) THEN
     PERFORM public.wf_err('email_in_unauthorized', jsonb_build_object('detail', 'The token does not match.'));
   END IF;
   IF sender = '' OR NOT EXISTS (

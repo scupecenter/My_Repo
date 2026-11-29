@@ -34,3 +34,7 @@ keeps the token in force. Enabling needs a token of at least 16 characters.
 
 `email_in_drafts` is KEEP (0152 coverage: `data_reset_plan()` patched, `docs/ops/data-reset.md` row, `pmis_reset_owner`
 granted SELECT, UPDATE). Discarding a draft is a review decision, not a reset.
+
+## Review notes (security review)
+- The token is compared as SHA-256 digests of both values, so the comparison time does not depend on how many leading characters match. The door is rate limited per address in the API (30 a minute) and in nginx (10 a minute, burst 20, from S-3).
+- Size cap: the body is cut at 20,000 characters, subject at 300, addresses at 320. Only plain text fields are accepted: the schema is strict, so HTML parts and attachments are rejected, never stored or scanned. The review page shows the text as plain text.
