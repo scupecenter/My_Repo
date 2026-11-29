@@ -44,6 +44,23 @@ export class SavedViewsController {
     return this.svc.import(auth, body);
   }
 
+  @Get('me/default-views')
+  defaultViews() {
+    return this.svc.defaultViews();
+  }
+
+  @Post('saved-views/:id/set-default')
+  @HttpCode(200)
+  setDefault(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.setDefault(auth, id, true);
+  }
+
+  @Post('saved-views/:id/clear-default')
+  @HttpCode(200)
+  clearDefault(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.setDefault(auth, id, false);
+  }
+
   @Get('me/home-pins')
   homePins() {
     return this.svc.homePins();
@@ -100,8 +117,11 @@ export class SavedViewsController {
   }
 
   @Get('me/drafts/:key')
-  getDraft(@Auth() auth: AuthContext, @Param('key') key: string) {
-    return this.svc.getDraft(auth, key);
+  async getDraft(@Auth() auth: AuthContext, @Param('key') key: string, @Query('optional') optional: string | undefined, @Res({ passthrough: true }) res: Response) {
+    // N-031: with ?optional=true a missing draft is 204, not 404, so the browser console stays clean for a draft that is simply not there yet.
+    const d = await this.svc.getDraft(auth, key, optional === 'true');
+    if (d === null) res.status(204);
+    return d ?? undefined;
   }
 
   @Put('me/drafts/:key')
