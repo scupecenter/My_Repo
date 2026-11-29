@@ -16,6 +16,7 @@ import { useConfigGaps, useRegionVendors, useSaveRegionVendor, type RegionVendor
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -108,7 +109,7 @@ function Items() {
     });
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
-    <label className="block text-sm font-semibold">{label}
+    <label className="block text-sm font-semibold">{label}{(k === 'code' || k === 'name_en' || k === 'uom') && <RequiredMark />}
       <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
