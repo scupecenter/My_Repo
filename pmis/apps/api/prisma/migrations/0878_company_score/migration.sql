@@ -138,3 +138,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION company_score_config_json(), admin_set_company_score_config(jsonb, integer, integer, integer, integer, text, integer), company_score_set_adjustment(uuid, integer, text), company_score_manual_json(uuid), company_score_assign_dates() TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): settings and manual adjustments with the master data (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''company_score_config''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''company_score_config'', ''company_score_adjustments''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.company_score_config, public.company_score_adjustments TO pmis_reset_owner;
