@@ -43059,6 +43059,8 @@ export interface operations {
                         items: {
                             field: string;
                             target_register: string;
+                            /** @description Migration 1088: set when the target is a list that is not a register (cluster, company_contact, document_slot); target_register is then the view register or empty. */
+                            target_source?: string | null;
                             target_record_type?: string | null;
                             same_site: boolean;
                             enforce: boolean;
