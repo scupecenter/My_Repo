@@ -221,3 +221,7 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+
+**Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
+**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+**SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
