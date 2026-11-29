@@ -156,9 +156,9 @@ export class WorkflowService {
   private async requirePhotos(taskId: string): Promise<void> {
     const gaps = await blockingPhotoGaps(this.db.tx, taskId);
     if (gaps.length === 0) return;
-    throw new ProblemException(422, 'photos_required', {
+    throw new ProblemException(422, 'mandatory_slots_missing', {
       detail: `Required photos are missing: ${photoGapLabels(gaps).join(', ')}.`,
-      errors: gaps.map((g) => ({ path: `/slots/${g.doc_code}`, code: 'photos_required', message: `${g.doc_code}: ${g.missing} more photo(s) needed (minimum ${g.min_count}).` })),
+      errors: gaps.map((g) => ({ path: `/slots/${g.doc_code}`, code: 'mandatory_slots_missing', message: `${g.doc_code}: ${g.missing} more photo(s) needed (minimum ${g.min_count}).` })),
     });
   }
 
