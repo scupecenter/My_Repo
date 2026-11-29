@@ -81,6 +81,7 @@ info:
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
+    - 0.15.3993 (2026-11-29): data intake DI-5, dedupe suggestions (migration 3993, mirror `db/sql/3993_dedupe_suggestions.sql`; builds on 0931). Additive. `GET /import-intake/duplicates` lists pairs of sites, contractors or people that look like one record (same name, same Site ID without separators, or similar from the `imports.match` review score). Read only: nothing is merged and no merge permission exists yet. `templates` edit for all regions.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
@@ -19544,6 +19545,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/duplicates:
+    get:
+      tags: [templates]
+      operationId: getImportDuplicates
+      summary: Pairs of records that look like one (DI-5, read only)
+      description: '0.15.3993. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.'
+      x-db-path: data_dedupe_suggestions
+      parameters:
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user], default: site}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The pairs, best first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDuplicates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-intake/stage:
     post:
       tags: [templates]
@@ -33782,6 +33802,26 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    IntakeDuplicates:
+      type: object
+      required: [kind, pairs, min_similarity]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        min_similarity: { type: integer, description: The lowest score of a similar pair. }
+        pairs:
+          type: array
+          items:
+            type: object
+            required: [a_id, a_code, a_label, b_id, b_code, b_label, why, score]
+            properties:
+              a_id: { type: string, format: uuid }
+              a_code: { type: string }
+              a_label: { type: string }
+              b_id: { type: string, format: uuid }
+              b_code: { type: string }
+              b_label: { type: string }
+              why: { type: string, enum: [same, same_code, similar] }
+              score: { type: integer }
     IntakeRow:
       type: object
       required: [id, batch, kind, value, decision, candidates, preselected, status, created_at]

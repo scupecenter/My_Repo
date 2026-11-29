@@ -215,4 +215,12 @@ export class MappingService {
     return this.call<Record<string, unknown>>(Prisma.sql`
       SELECT intake_decide(${b.action}::text, ${b.ids ?? null}::uuid[], ${b.reason}::text, ${b.target ?? null}::text, ${b.batch ?? null}::text) AS r`);
   }
+
+  /** GET /import-intake/duplicates?kind=&limit= : pairs of sites, contractors or people that look like one record (DI-5). Read only: nothing is merged. */
+  async intakeDuplicates(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT data_dedupe_suggestions(${oneParam(q, 'kind') ?? 'site'}::text, ${Number.isFinite(limit) ? Math.trunc(limit) : 100}::int) AS r`);
+  }
 }
