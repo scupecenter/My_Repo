@@ -18,6 +18,8 @@ import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, 
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
 import { ChangeDiff } from './logs/ChangeDiff';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { fieldHint } from '@/lib/fieldHint';
 import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
 import { CommentsPanel } from './Comments';
 import { RegisterActivity } from './RegisterActivity';
@@ -145,6 +147,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const toast = useToast();
   const key = rawDef.register_key;
   const lang = i18n.language;
+  const uif = useUiFeatures();
   const rk = key;
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
@@ -409,6 +412,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
+                      {fieldHint(uif.field_hints, key, f.code, lang) && <p id={`reg-field-${f.code}-hint`} data-testid={`reg-hint-${f.code}`} className="text-xs text-mute">{fieldHint(uif.field_hints, key, f.code, lang)}</p>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
                   );

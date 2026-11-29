@@ -20099,6 +20099,11 @@ export interface components {
             preview_counts: boolean;
             select_matching: boolean;
         };
+        /** @description 0.15.1104 (migration 1104). Hint text under a field of a register form, set per field in Settings. */
+        UiFieldHints: {
+            enabled: boolean;
+            items: { [key: string]: { en?: string; ar?: string } };
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -20120,6 +20125,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            field_hints?: components["schemas"]["UiFieldHints"];
             bulk_entry?: components["schemas"]["UiBulkEntry"];
         };
         UiFeaturesPatch: {
