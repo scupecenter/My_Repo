@@ -74,8 +74,8 @@ DECLARE w jsonb := public.site_health_weights_json(); b jsonb := public.calc_set
 BEGIN
   RETURN QUERY
   WITH s AS (
-    SELECT x.id, x.site_code, x.name, x.region_id, x.status::text AS status FROM public.sites x
-    WHERE x.status::text <> 'cancelled' AND (p_regions IS NULL OR x.region_id = ANY (p_regions)) AND (p_region IS NULL OR x.region_id = p_region)
+    SELECT x.id, x.site_code, x.name, x.region_id, x.overall_status::text AS status FROM public.sites x
+    WHERE x.overall_status::text <> 'cancelled' AND (p_regions IS NULL OR x.region_id = ANY (p_regions)) AND (p_region IS NULL OR x.region_id = p_region)
       AND (p_site IS NULL OR x.id = p_site)
   ), tk AS (
     SELECT t.site_id,

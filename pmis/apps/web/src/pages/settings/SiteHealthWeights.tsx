@@ -4,6 +4,7 @@ import { useSetSiteHealthWeights, useSiteHealthWeights } from "@/api/siteHealth"
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 const KEYS = ["tasks", "docs", "snags", "delay"] as const;
 type K = (typeof KEYS)[number];
@@ -54,6 +55,26 @@ export function SiteHealthWeights() {
           </label>
         ))}
       </div>
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && changed && !invalid}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate(
+              { version: s.version, body: { ...nums, reason } },
+              {
+                onSuccess: () => {
+                  setDraft(null);
+                  res(true);
+                },
+                onError: () => res(false),
+              },
+            )
+          )
+        }
+      />
       {invalid && <p className="text-sm text-lateInk" data-testid="site-health-weights-invalid">{t("siteHealthWeights.invalid")}</p>}
       <button className="btn btn-accent" data-testid="site-health-weights-save" disabled={!draft || !changed || invalid} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
