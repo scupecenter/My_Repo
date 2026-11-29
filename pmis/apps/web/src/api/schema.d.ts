@@ -6193,6 +6193,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/company-document-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document types of the companies (label EN/AR, required for company types, alert lead days)
+         * @description 0.15.625 (migration 0745, Companies K3). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole list.
+         */
+        get: operations["getCompanyDocumentTypes"];
+        /**
+         * Save the document types (reason, If-Match, audited)
+         * @description 0.15.625. System Admin, or a delegation of `admin.settings` edit for all regions. A type is added or changed, hidden with `is_active` false, and never deleted (a type missing from the list stays as it is).
+         *     `required_for` lists company types (`cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, `other`); it is empty until the owner sets it. Audited as `company_doc_types_update`.
+         *     Field errors: `invalid`, `duplicate`, `out_of_range`, `unknown_type`.
+         */
+        put: operations["setCompanyDocumentTypes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document status of every active company (the red chip of the company list)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `missing`, `expiring` or `ok`; information only, nothing is blocked.
+         */
+        get: operations["listCompanyCompliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document status of one company
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+         */
+        get: operations["getCompanyCompliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contacts of a company (hidden ones included)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+         */
+        get: operations["listCompanyContacts"];
+        put?: never;
+        /**
+         * Add a contact to a company
+         * @description 0.15.625. Needs an edit right on Contractors or Procurement. One contact is primary; setting a new primary clears the old one. Audited as `company_contact_save`.
+         *     Field errors: `required`, `invalid`, `too_long`, `unknown_key`.
+         */
+        post: operations["createCompanyContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or hide a contact (If-Match)
+         * @description 0.15.625. A contact is hidden with `is_active` false, never deleted. Audited as `company_contact_save` with before and after.
+         */
+        patch: operations["updateCompanyContact"];
+        trace?: never;
+    };
+    "/companies/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents and certificates of a company (hidden ones included)
+         * @description 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `expiring` (inside the lead days of its type), `valid` or `no_expiry`.
+         */
+        get: operations["listCompanyDocuments"];
+        put?: never;
+        /**
+         * Add a document or certificate (multipart, the file is optional)
+         * @description 0.15.625. Needs an edit right on Contractors or Procurement. The file goes through the same type check, size cap (25 MB), virus scan and encryption as every document.
+         *     A renewed certificate is a new row; the older one stays as history. Audited as `company_document_save`. Field errors: `unknown_type`, `before_issue`, `invalid`, `too_long`, `unknown_key`; file errors `file_rejected`, `file_too_large`.
+         */
+        post: operations["createCompanyDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/documents/{doc_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or hide a document (If-Match; a new file replaces the file of this row)
+         * @description 0.15.625. A document is hidden with `is_active` false, never deleted. Audited as `company_document_save` with before and after.
+         */
+        patch: operations["updateCompanyDocument"];
+        trace?: never;
+    };
+    "/companies/{id}/documents/{doc_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the file of a company document (audited, covered by the uploaded files download lock)
+         * @description 0.15.625. Needs the Contractors or Procurement view. `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`. The audit row `company_document_download` is written first.
+         */
+        get: operations["downloadCompanyDocumentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/team-scope-mismatch": {
         parameters: {
             query?: never;
@@ -9030,6 +9206,27 @@ export interface paths {
          *     One audit row with before and after values and the reason. Nothing stored is rewritten: the colour is worked out when the figure is drawn.
          */
         put: operations["setProgressRag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/change-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Change log of the Dashboard settings or the Goals settings (0.15.433)
+         * @description 0.15.433. Read only. The audit rows the saves of those settings already write, newest first: who, when, the reason and the fields that changed (before and after).
+         *     Needs `admin.settings` view (403 `module_forbidden` otherwise). 422 `validation_failed` (`invalid`) for a `scope` other than dashboard or goals.
+         */
+        get: operations["getSettingsChangeLog"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12655,6 +12852,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/issues-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Issues opened against closed per week (0.15.869)
+         * @description 0.15.869. One row per ISO week (Monday to Sunday), oldest first; the last row is the current week up to today (Africa/Tripoli date). `opened` counts current issue records with a
+         *     `raised_date` in the week, `closed` those with a `resolution_date` in the week, `open_end` the issues open at the end of the week. Only issues of not cancelled sites inside the caller's
+         *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
+         */
+        get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/ops": {
         parameters: {
             query?: never;
@@ -12843,6 +13062,51 @@ export interface paths {
          *     cluster, late only, search) are applied in the browser.
          */
         get: operations["getDashboardSiteMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/activity-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deliveries, approvals and issues per day of the last 12 months (0.15.803)
+         * @description Dashboard item 9. One row per day that has activity. `deliveries` counts posted warehouse receipts (`wh_movements`, kind receipt, status posted, by posted day),
+         *     `approvals` counts tasks approved (`task_instances`, state approved, by `approved_date`) and `issues` counts issues raised (`issues.raised_date`). Every count is a count of
+         *     real records. Needs `dashboard.view` (403 `module_forbidden` otherwise). The approvals are limited to the caller's `dashboard.view` regions; the issues also need `issues.view`
+         *     and the deliveries `warehouse.view` in the region (a series the caller may not see has `visible` false and is not counted). Not audited (a read).
+         */
+        get: operations["getDashboardActivityCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/sparklines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 12 weekly points of progress, whole project and per region (0.15.804)
+         * @description Dashboard item 10. The last 12 snapshot days of the overall actual progress (`progress_snapshots.actual_pct`): `project` is the whole-project series (null for a caller
+         *     limited to some regions, as for the Project Status snapshots) and `regions` has one series per region the caller may see (the `dashboard.view` regions). A day with no
+         *     snapshot has no point; with two snapshots at the same day the newest counts. Needs `dashboard.view` (403 `module_forbidden` otherwise). Not audited (a read).
+         */
+        get: operations["getDashboardSparklines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13330,7 +13594,7 @@ export interface paths {
         };
         /**
          * One of my drafts with its content (0.12.12, Q115)
-         * @description 404 when there is none, it expired, or the caller can no longer read its task or record.
+         * @description 404 when there is none, it expired, or the caller can no longer read its task or record. With `optional=true` (0.15.867) a draft that is not there answers 204 instead of 404; the web form asks this way so the browser console shows no 404.
          */
         get: operations["getMyDraft"];
         /**
@@ -13484,6 +13748,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own labels (0.15.620) */
+        get: operations["listLabels"];
+        put?: never;
+        /** Make a label (0.15.620) */
+        post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's labels on records of one kind (0.15.620) */
+        get: operations["listLabelLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or recolour a label (0.15.620) */
+        patch: operations["updateLabel"];
+        trace?: never;
+    };
+    "/labels/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a label (0.15.620)
+         * @description The label and its links stay stored and drop out of every list. Never deleted.
+         */
+        post: operations["archiveLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a label on a record (0.15.620) */
+        post: operations["assignLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/labels/{id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a label off a record (0.15.620) */
+        post: operations["unassignLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/default-views": {
         parameters: {
             query?: never;
@@ -13564,6 +13934,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/dashboard-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own dashboard card layouts (0.15.585)
+         * @description 0.15.585 (migration 0717). The tabs the caller customised, each with the card order, the hidden cards and the version to send back on save. A tab that is absent follows the global layout of `GET /settings/dashboard`.
+         */
+        get: operations["getMyDashboardLayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-layout/{tab}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Arrange and hide the cards of one dashboard tab for the caller (0.15.585)
+         * @description 0.15.585 (migration 0717). Stores the caller's own order and hidden cards of the tab. `version` is the version read with the layout (0 when the tab was not customised yet); a stale version answers 412 `precondition_failed`. Unknown card code or a card listed twice answers 422 `validation_failed`. Personal: no audit row, no change for any other user.
+         */
+        put: operations["saveMyDashboardLayout"];
+        post?: never;
+        /**
+         * Back to the global layout of one tab (0.15.585)
+         * @description 0.15.585 (migration 0717). Removes the caller's own layout of the tab; the tab follows the global layout of Settings > Dashboard again. No error when there was none.
+         */
+        delete: operations["resetMyDashboardLayout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's dashboard layout templates (0.15.585)
+         * @description 0.15.585 (migration 0717). Named sets of the three tab layouts, oldest first.
+         */
+        get: operations["getMyDashboardTemplates"];
+        put?: never;
+        /**
+         * Save the caller's layouts as a named template (0.15.585)
+         * @description 0.15.585 (migration 0717). A name the caller already uses is replaced. At most 20 templates (422 `validation_failed`, `/name` `too_many`). A tab the template omits keeps the global layout when the template is applied.
+         */
+        post: operations["saveMyDashboardTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a template to the caller's dashboard (0.15.585)
+         * @description 0.15.585 (migration 0717). Each tab the template holds replaces the caller's layout of that tab; a card the catalogue no longer has is dropped. A template of another user answers 404.
+         */
+        post: operations["applyMyDashboardTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a dashboard template of the caller (0.15.585)
+         * @description 0.15.585 (migration 0717). Idempotent; a template of another user is never touched.
+         */
+        delete: operations["deleteMyDashboardTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/saved-views/{view_id}/pin": {
         parameters: {
             query?: never;
@@ -13608,6 +14088,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Label: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+            is_active: boolean;
+            link_count: number;
+        };
+        /** @enum {string} */
+        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
+        LabelInput: {
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+        };
+        LabelPatch: {
+            name?: string;
+            colour?: components["schemas"]["LabelColour"];
+        };
+        LabelLink: {
+            /** @enum {string} */
+            kind: "site" | "register_record";
+            /** Format: uuid */
+            ref_id: string;
+            /** @description The register key; only for a register_record. */
+            context?: string;
+        };
         SiteMergeSite: {
             /** Format: uuid */
             id: string;
@@ -18736,6 +19242,105 @@ export interface components {
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
         };
+        CompanyDocumentType: {
+            code: string;
+            label_en: string;
+            label_ar: string | null;
+            required_for: string[];
+            lead_days: number;
+            has_expiry: boolean;
+            is_active: boolean;
+        };
+        CompanyDocumentTypes: {
+            types: components["schemas"]["CompanyDocumentType"][];
+            party_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
+        CompanyDocumentTypesInput: {
+            reason: string;
+            types: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                required_for?: string[];
+                lead_days?: number;
+                has_expiry?: boolean;
+                is_active?: boolean;
+            }[];
+        };
+        CompanyCompliance: {
+            /** Format: uuid */
+            party_id: string;
+            /** @enum {string} */
+            status: "expired" | "missing" | "expiring" | "ok";
+            expired: number;
+            expiring: number;
+            missing: number;
+            valid: number;
+        };
+        CompanyContact: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            party_id: string;
+            name: string;
+            role: string | null;
+            phone: string | null;
+            email: string | null;
+            is_primary: boolean;
+            is_active: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CompanyContactInput: {
+            name?: string;
+            role?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            is_primary?: boolean;
+            is_active?: boolean;
+        };
+        CompanyDocument: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            party_id: string;
+            type_code: string;
+            type_label_en?: string | null;
+            type_label_ar?: string | null;
+            title: string | null;
+            doc_number: string | null;
+            /** Format: date */
+            issued_on: string | null;
+            /** Format: date */
+            expires_on: string | null;
+            notes: string | null;
+            has_file: boolean;
+            original_name: string | null;
+            mime_type: string | null;
+            size_bytes: number | null;
+            /** @enum {string} */
+            status: "expired" | "expiring" | "valid" | "no_expiry";
+            is_active: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CompanyDocumentInput: {
+            type_code?: string;
+            title?: string | null;
+            doc_number?: string | null;
+            /** Format: date */
+            issued_on?: string | null;
+            /** Format: date */
+            expires_on?: string | null;
+            notes?: string | null;
+            is_active?: boolean;
+            /** Format: binary */
+            file?: string;
+        };
         ContractorRules: components["schemas"]["ContractorRulesInput"] & {
             version: number;
             /** Format: date-time */
@@ -19179,8 +19784,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder";
+            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. */
             params: {
                 [key: string]: unknown;
             };
@@ -19206,7 +19811,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder";
             params: {
                 [key: string]: unknown;
             };
@@ -19282,6 +19887,11 @@ export interface components {
             label_ar?: string;
         };
         DailyPlanRow: {
+            /**
+             * Format: uuid
+             * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
+             */
+            row_id?: string | null;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -19331,6 +19941,13 @@ export interface components {
             frozen: boolean;
         };
         DailyPlanRegion: {
+            /**
+             * Format: uuid
+             * @description The plan header (null until the first change); the target of a plan lock (0.15.409).
+             */
+            plan_id?: string | null;
+            /** @description The plan carries an open entity lock (0.15.409): a non-admin cannot edit it. */
+            entity_locked?: boolean;
             region_id: number;
             region_code?: string;
             region_name_en?: string;
@@ -20990,6 +21607,16 @@ export interface components {
             page_size: number;
             /** @description Size cap of an export of a selection (0.15.532). */
             export_max_mb: number;
+            /** @description On: followers of a site are told of a new photo (0.15.534). */
+            notify_new_photo: boolean;
+            /** @description On: the record owner and the Team Leads are told of photo slots below their minimum (0.15.534). */
+            notify_min_photos: boolean;
+            /** @description On: the person who asked is told when a media export is ready (0.15.534). */
+            notify_export_ready: boolean;
+            /** @description Hours after which a photo slot below its minimum counts as late (0.15.534). */
+            min_photos_after_hours: number;
+            /** @description Days before the same site is told again (0.15.534). */
+            min_photos_repeat_days: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
             /** Format: date-time */
             updated_at?: string | null;
@@ -21010,6 +21637,11 @@ export interface components {
             show_withdrawn: boolean;
             page_size: number;
             export_max_mb?: number;
+            notify_new_photo?: boolean;
+            notify_min_photos?: boolean;
+            notify_export_ready?: boolean;
+            min_photos_after_hours?: number;
+            min_photos_repeat_days?: number;
             thumbnails: components["schemas"]["MediaThumbnails"];
         };
         MediaExportInput: {
@@ -21397,6 +22029,9 @@ export interface components {
             quality: components["schemas"]["DashboardOpsQuality"];
             approvals: components["schemas"]["DashboardOpsApprovals"];
             changes_meetings: components["schemas"]["DashboardOpsChangesMeetings"];
+            invoices_due: components["schemas"]["DashboardOpsInvoicesDue"];
+            warehouse_pending: components["schemas"]["DashboardOpsWarehousePending"];
+            stale_open: components["schemas"]["DashboardOpsStaleOpen"];
             finance: components["schemas"]["DashboardOpsFinance"];
             compare: components["schemas"]["DashboardOpsCompare"];
             phase_scope: components["schemas"]["DashboardOpsPhaseScope"];
@@ -21623,6 +22258,47 @@ export interface components {
                 no_due_date: number | null;
                 overdue_aging: components["schemas"]["DashboardOpsAging"] | null;
             };
+        };
+        /** @description 0.15.563 (L4): the open invoices (approved, not Paid, not Cancelled) of the regions in scope. Counts and ages only. */
+        DashboardOpsInvoicesDue: {
+            /** @description False without the invoices view; every figure is then null. */
+            available: boolean;
+            open: number | null;
+            /** @description Due date before today. */
+            overdue: number | null;
+            /** @description Due within the next 7 days. */
+            due_soon: number | null;
+            no_due_date: number | null;
+            overdue_aging: components["schemas"]["DashboardOpsAging"] | null;
+            age_aging: components["schemas"]["DashboardOpsAging"] | null;
+        };
+        /** @description 0.15.563 (L4): the warehouse movements still in entry, review or approval. */
+        DashboardOpsWarehousePending: {
+            /** @description False without the warehouse view; every figure is then null. */
+            available: boolean;
+            pending: number | null;
+            by_state: {
+                /** @enum {string} */
+                state: "entry" | "in_review" | "in_approval";
+                count: number;
+            }[] | null;
+            aging: components["schemas"]["DashboardOpsAging"] | null;
+        };
+        /** @description 0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right. */
+        DashboardOpsStaleOpen: {
+            /** @description False when the caller has neither the risks nor the issues view. */
+            available: boolean;
+            /** @description The fixed threshold, 30 days. */
+            stale_days: number | null;
+            risks: {
+                open: number;
+                stale: number;
+            } | null;
+            issues: {
+                open: number;
+                stale: number;
+            } | null;
+            idle_aging: components["schemas"]["DashboardOpsAging"] | null;
         };
         /** @description 0.15.207 (item 10): the contractors side by side. No amounts. */
         DashboardOpsCompare: {
@@ -21931,6 +22607,24 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        IssuesTrend: {
+            available: boolean;
+            weeks: number;
+            /** Format: date */
+            as_of?: string | null;
+            items: {
+                /** Format: date */
+                week_start: string;
+                /**
+                 * Format: date
+                 * @description The Sunday, or today for the current week.
+                 */
+                week_end: string;
+                opened: number;
+                closed: number;
+                open_end: number;
+            }[];
+        };
         SnapshotScheduleInput: {
             /** @description The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday. */
             weekday: number;
@@ -22001,6 +22695,30 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.433. The change log of the Dashboard settings or the Goals settings. */
+        SettingsChangeLog: {
+            /** @enum {string} */
+            scope: "dashboard" | "goals";
+            items: {
+                id: number;
+                /** Format: date-time */
+                at: string;
+                action: string;
+                setting: string;
+                reason?: string | null;
+                actor?: {
+                    /** Format: uuid */
+                    id: string;
+                    display_name: string;
+                    employee_id?: string | null;
+                } | null;
+                changes: {
+                    field: string;
+                    before?: unknown;
+                    after?: unknown;
+                }[];
+            }[];
         };
         /** @description 0.15.24 (F20). Seed: no targets; thresholds are the defaults of the catalogue (owner to confirm); every card shown in its default order. */
         DashboardSettings: components["schemas"]["DashboardSettingsInput"] & {
@@ -24227,6 +24945,59 @@ export interface components {
             };
             position: number;
         };
+        /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
+        UserDashboardTab: {
+            /** @description The shown cards, in display order. */
+            order: string[];
+            /** @description The hidden cards. */
+            hidden: string[];
+            version: number;
+        };
+        /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
+        UserDashboardLayouts: {
+            tabs: {
+                pmo?: components["schemas"]["UserDashboardTab"];
+                cw?: components["schemas"]["UserDashboardTab"];
+                te?: components["schemas"]["UserDashboardTab"];
+            };
+        };
+        /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
+        UserDashboardLayoutSave: {
+            order: string[];
+            hidden: string[];
+            /** @description The version read with the layout; 0 for a tab not customised yet. */
+            version: number;
+        };
+        UserDashboardLayoutSaved: {
+            /** @enum {string} */
+            tab: "pmo" | "cw" | "te";
+            order: string[];
+            hidden: string[];
+            version: number;
+        };
+        UserDashboardTemplateTab: {
+            order: string[];
+            hidden: string[];
+        };
+        /** @description 0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied. */
+        UserDashboardTemplateLayouts: {
+            pmo?: components["schemas"]["UserDashboardTemplateTab"];
+            cw?: components["schemas"]["UserDashboardTemplateTab"];
+            te?: components["schemas"]["UserDashboardTemplateTab"];
+        };
+        /** @description 0.15.585: POST /me/dashboard-templates body. */
+        UserDashboardTemplateSave: {
+            name: string;
+            layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+        };
+        UserDashboardTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+            /** Format: date-time */
+            created_at: string;
+        };
         SavedView: {
             /** Format: uuid */
             id: string;
@@ -24979,6 +25750,17 @@ export interface components {
             can_decide?: boolean;
             /** @description 0.12.7: may propose (L1 too). */
             can_propose?: boolean;
+            /** @description 0.15.782 (A6): a suggested delay period, computed on read, never stored or written by itself. Present for a caller who may propose, while the task is running and its planned date has passed or its SLA colour is red, and no proposed or approved period covers today. `from_date` is the day after the planned date (or after the last counting period), `to_date` is today, `party` is guessed from the task group (C1, C2: gecol; C3, C4: hlc; otherwise null). */
+            suggestion?: {
+                /** Format: date */
+                from_date: string;
+                /** Format: date */
+                to_date: string;
+                /** @enum {string|null} */
+                party: "gecol" | "hlc" | null;
+                /** @enum {string} */
+                basis: "planned_date" | "sla" | "planned_date_and_sla";
+            } | null;
             /**
              * Format: uuid
              * @description 0.12.7: the caller, so a screen can hide the decision of their own proposal.
@@ -25157,6 +25939,8 @@ export interface components {
             manual_items_planned?: number;
             /** @description 0.12.7 (Q175): null for the project-wide figure. */
             central_line?: components["schemas"]["CentralLine"] | null;
+            /** @description 0.15.824 (B9): whether the per-site complexity coefficients (setting `dashboard.site_complexity_weighting`) are applied to the cross-site figures. */
+            site_complexity_weighting?: boolean;
             activities: components["schemas"]["DashboardProjectStatusActivity"][];
         };
         /** @description The Final Closure KPI, apart from Project Status. Ages are in working days from the end of the DLP; a site whose DLP has not ended counts in `not_due`. */
@@ -25657,6 +26441,48 @@ export interface components {
             sort_order: number;
             /** @description For a milestone: its stream. */
             stream_code?: string | null;
+        };
+        /** @description 0.15.804: the sparklines of the dashboard (item 10). */
+        Sparklines: {
+            /** @description The most weekly points of a series (12). */
+            points: number;
+            project: {
+                /** Format: date */
+                date: string;
+                actual_pct: number;
+            }[] | null;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                points: {
+                    /** Format: date */
+                    date: string;
+                    actual_pct: number;
+                }[];
+            }[];
+        };
+        /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
+        ActivityCalendar: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            visible: {
+                deliveries: boolean;
+                approvals: boolean;
+                issues: boolean;
+            };
+            days: {
+                /** Format: date */
+                date: string;
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            }[];
+            totals: {
+                deliveries: number;
+                approvals: number;
+                issues: number;
+            };
         };
         /** @description 0.14.5: the dashboard map (OV-12, SC-10). */
         SiteMap: {
@@ -34222,6 +35048,10 @@ export interface operations {
                 "application/json": {
                     links: components["schemas"]["RegisterLinkEntry"][];
                     reason: components["schemas"]["Reason"];
+                    /** @description As returned by GET. Used as the precondition when there is no If-Match header (0.15.866). */
+                    version?: number;
+                    /** @description As returned by GET. Ignored (0.15.866). */
+                    can_edit?: boolean;
                 };
             };
         };
@@ -36722,6 +37552,342 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCompanyDocumentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentTypes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyDocumentTypes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyDocumentTypesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentTypes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listCompanyCompliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per active company. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyCompliance"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyCompliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyCompliance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompanyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contacts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyContact"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCompanyContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyContactInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyContact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCompanyContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyContactInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyContact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCompanyDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCompanyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CompanyDocumentInput"];
+                "application/json": components["schemas"]["CompanyDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCompanyDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CompanyDocumentInput"];
+                "application/json": components["schemas"]["CompanyDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadCompanyDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getTeamScopeMismatchReport: {
@@ -41489,6 +42655,32 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsChangeLog: {
+        parameters: {
+            query: {
+                scope: "dashboard" | "goals";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsChangeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getGoals: {
@@ -48430,6 +49622,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getIssuesTrend: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDashboardOps: {
         parameters: {
             query?: {
@@ -48657,6 +49874,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardActivityCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity per day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCalendar"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardSparklines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sparkline series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sparklines"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -49467,7 +50728,9 @@ export interface operations {
     };
     getMyDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                optional?: boolean;
+            };
             header?: never;
             path: {
                 /** @description `task.<task id>`, `record.<register key>.<record id or new>` or `form.<name>` (dots, so the key is one safe path segment). */
@@ -49485,6 +50748,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Draft"];
                 };
+            };
+            /** @description There is no draft (only with optional=true). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -49802,6 +51072,220 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active labels of the caller, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Label"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelInput"];
+            };
+        };
+        responses: {
+            /** @description The new label. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLabelLinks: {
+        parameters: {
+            query: {
+                kind: "site" | "register_record";
+                ref_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per labelled record, active labels only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            ref_id: string;
+                            /** @description The register key of a register record, or null. */
+                            context: string | null;
+                            label_ids: string[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPatch"];
+            };
+        };
+        responses: {
+            /** @description The label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hidden label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelLink"];
+            };
+        };
+        responses: {
+            /** @description Done (repeating it changes nothing). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: string | null;
+                        /** Format: uuid */
+                        label_id: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record";
+                        /** Format: uuid */
+                        ref_id: string;
+                        on: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDefaultViews: {
         parameters: {
             query?: never;
@@ -49910,6 +51394,198 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyDashboardLayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's layouts per tab. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayouts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMyDashboardLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDashboardLayoutSave"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayoutSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetMyDashboardLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tab: "pmo" | "cw" | "te";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        tab: "pmo" | "cw" | "te";
+                        /** @enum {boolean} */
+                        reset: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserDashboardTemplate"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDashboardTemplateSave"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        layouts: components["schemas"]["UserDashboardTemplateLayouts"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's layouts after the template was applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardLayouts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMyDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     pinSavedViewHome: {
