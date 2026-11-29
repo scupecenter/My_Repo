@@ -38,7 +38,7 @@ const bodySchema = z.object({
   view: viewSchema.optional(),
   regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  // dashboard item 7 (0.15.831): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
+  // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
   pack: z.literal('weekly').optional(),
   format: z.enum(['xlsx', 'pdf']).optional(),
 }).strict();

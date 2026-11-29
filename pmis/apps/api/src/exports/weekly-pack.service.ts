@@ -31,7 +31,7 @@ interface PackData {
 }
 
 /**
- * The executive weekly pack (dashboard item 7, contract 0.15.831). One file with the numbers the owner reads every week: the dashboard KPIs, the S-curve of the
+ * The executive weekly pack (dashboard item 7, contract 0.15.861). One file with the numbers the owner reads every week: the dashboard KPIs, the S-curve of the
  * weekly snapshots, the open risks, the delay attribution and the warehouse stock summary (received, issued, remaining). It is produced by the existing scheduled
  * export (export-schedules.service.ts and the Master export job): the same start path, rights, region rules, audit, mail notice and download. Nothing is
  * computed here: the figures are those of the dashboard, the risk card, the snapshots and `wh_stock_summary` (the stock card), read with the caller's own rights.

@@ -1,4 +1,4 @@
--- Dashboard item 7 (contract 0.15.831): the executive weekly pack runs through the existing scheduled export. No table, no new job, no new setting.
+-- Dashboard item 7 (contract 0.15.861): the executive weekly pack runs through the existing scheduled export. No table, no new job, no new setting.
 -- The only database change: a schedule spec may now carry `pack` ('weekly') and `format` ('xlsx' or 'pdf') beside parts, regions and view.
 -- export_schedule_save is an accumulating function (0251, 0659): patched in place, once, never redefined from an old base.
 DO $$

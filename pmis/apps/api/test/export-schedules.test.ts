@@ -43,7 +43,7 @@ describe('scheduled Master export', () => {
     expect((await a.api.call('delete', `/exports/schedules/${item.id}`)).status).toBe(200);
   });
 
-  it('a weekly pack schedule is saved alone with a format, and a bad mix is refused (0831)', async () => {
+  it('a weekly pack schedule is saved alone with a format, and a bad mix is refused (0861)', async () => {
     const a = await plainAdmin(app, db);
     const put = (body: unknown) => a.api.call('put', '/exports/schedules', body);
     expect((await put({ name: 'Pack', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly', format: 'pdf' } })).status).toBe(200);

@@ -159,4 +159,4 @@ JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
 
-**Executive weekly pack (0831, item 7).** No new table. `export_schedules.spec` may carry `pack` ('weekly') and `format` ('xlsx' or 'pdf'), alone. Reads `dashboard`, project snapshots, `risk_matrix` and `wh_stock_summary` with the caller's rights.
+**Executive weekly pack (0861, item 7).** No new table. `export_schedules.spec` may carry `pack` ('weekly') and `format` ('xlsx' or 'pdf'), alone. Reads `dashboard`, project snapshots, `risk_matrix` and `wh_stock_summary` with the caller's rights.

@@ -1,4 +1,4 @@
-# Executive weekly pack (dashboard item 7, migration 0831, contract 0.15.831)
+# Executive weekly pack (dashboard item 7, migration 0861, contract 0.15.861)
 
 No new table, job, endpoint or setting: the pack is a new content kind of the existing Master export and its schedule (Settings > Data > Scheduled export).
 
@@ -9,7 +9,7 @@ One file, Excel or PDF, with: the dashboard KPIs, late tasks and delay attributi
 - `POST /exports/master` with `pack: weekly` and `format: xlsx|pdf` (alone: not with parts, view or regions, else 422).
 - A schedule takes the same two keys in `spec`. It starts when the owner opens Exports, or unattended while the system switch is ON, and mails the owner as any schedule does.
 - PDF uses `PdfService.renderHtml` (#659). Without the engine the job fails with a clear error; Excel is unaffected.
-- `export_schedule_save` is patched in place by migration 0831 (accepts `pack` and `format`, checks the mix).
+- `export_schedule_save` is patched in place by migration 0861 (accepts `pack` and `format`, checks the mix).
 
 ## Tests
 API `export-schedules.test.ts` (save, bad mixes), web `exportSchedules.test.tsx`.

@@ -104,4 +104,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
-- 2026-11-28 (dashboard item 7, migration 0831, contract 0.15.831): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.
+- 2026-11-28 (dashboard item 7, migration 0861, contract 0.15.861): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.

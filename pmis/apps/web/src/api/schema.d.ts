@@ -13061,12 +13061,12 @@ export interface components {
                 /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts). */
                 view?: Record<string, never>;
                 /**
-                 * @description 0.15.831. The executive weekly pack. Alone: not with parts, view or regions (422).
+                 * @description 0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).
                  * @enum {string}
                  */
                 pack?: "weekly";
                 /**
-                 * @description 0.15.831. File form of the weekly pack (default xlsx); needs pack.
+                 * @description 0.15.861. File form of the weekly pack (default xlsx); needs pack.
                  * @enum {string}
                  */
                 format?: "xlsx" | "pdf";
@@ -14081,12 +14081,12 @@ export interface components {
          */
         MasterExportRequest: {
             /**
-             * @description 0.15.831. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.
+             * @description 0.15.861. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.
              * @enum {string}
              */
             pack?: "weekly";
             /**
-             * @description 0.15.831. With pack: the file form (default xlsx). pdf needs the PDF engine on the server.
+             * @description 0.15.861. With pack: the file form (default xlsx). pdf needs the PDF engine on the server.
              * @enum {string}
              */
             format?: "xlsx" | "pdf";
