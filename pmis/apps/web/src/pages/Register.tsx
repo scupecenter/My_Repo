@@ -190,6 +190,8 @@ export function RegisterSoon({ name }: { name: string }) {
 
 /** The time (ms) the undo of an edit ends: now plus the toast's 8 seconds (0 = now). */
 const undoDeadline = (ms = 8000) => Date.now() + ms;
+/** N-080: one row of the change-history panel (the last 10 saved edits of this screen, each with its revert). */
+type UndoEntry = { id: number; text: string; at: number; until: number; used: boolean; run: () => void };
 
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
@@ -494,24 +496,27 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return () => window.removeEventListener(DUPLICATE_EVENT, on);
   });
   // The 8-second undo of the last saved edit (inline, bulk-free cell edit or board drag): the toast button and Ctrl+Z (outside text fields) run the same function once.
-  const lastUndo = useRef<{ run: () => void; until: number; used: boolean } | null>(null);
+  const lastUndo = useRef<UndoEntry | null>(null);
+  // N-080: the last 10 saved edits with their revert (the history panel below the toolbar); the 8-second limit is only for the toast and Ctrl+Z
+  const [history, setHistory] = useState<UndoEntry[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const savedToast = (text: string, saved: RegisterRecord, code: string, before: unknown) => {
-    const entry = {
-      used: false,
-      until: undoDeadline(),
-      run: () => {
-        if (entry.used) return;
-        entry.used = true;
-        save.mutate(
-          { record: saved, patch: { data: { [code]: before ?? null } } },
-          {
-            onSuccess: () => toast(t("registers.inline_undone")),
-            onError: (e) => toast(registerErrorMessage(t, e), "err"),
-          },
-        );
-      },
+    const now = undoDeadline(0); // same clock as the undo deadline (module helper)
+    const entry: UndoEntry = { id: now, text, at: now, used: false, until: undoDeadline(), run: () => undefined };
+    entry.run = () => {
+      if (entry.used) return;
+      entry.used = true;
+      setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+      save.mutate(
+        { record: saved, patch: { data: { [code]: before ?? null } } },
+        {
+          onSuccess: () => toast(t("registers.inline_undone")),
+          onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        },
+      );
     };
     lastUndo.current = entry;
+    setHistory((h) => [entry, ...h].slice(0, 10));
     toast(text, "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
   };
   useEffect(() => {
@@ -899,6 +904,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <span className="flex items-center gap-2">
             {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{t("states.filters")} {activeFilters}</span>}
             <TableCount testid="register-count" noun={noun} total={screenTotal} filtered={total} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+              <RotateCcw size={14} />{t("registers.history_title")}{history.length > 0 && <span className="chip bg-card text-ink">{history.length}</span>}
+            </button>
           </span>
         }
         layout={
@@ -1112,6 +1120,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
         }
       />
+      {showHistory && (
+        <section className="card space-y-2 p-3" data-testid="register-history" aria-label={t("registers.history_title")}>
+          <h2 className="text-sm font-bold">{t("registers.history_title")}</h2>
+          {history.length === 0 ? (
+            <p className="text-sm text-mute" data-testid="register-history-empty">{t("registers.history_empty")}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {history.map((h) => (
+                <li key={h.id} className="flex items-center gap-2 py-1.5 text-sm" data-testid={`register-history-${h.id}`}>
+                  <span className="min-w-0 flex-1 truncate">{h.text}</span>
+                  <span className="shrink-0 text-xs text-mute">{new Date(h.at).toLocaleTimeString(i18n.language === "ar" ? "ar" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  {h.used ? (
+                    <span className="chip bg-doneBg text-doneInk" data-testid={`register-history-used-${h.id}`}>{t("registers.history_undone")}</span>
+                  ) : (
+                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`register-history-revert-${h.id}`} onClick={h.run}>{t("common.undo")}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {tpl && (
         <TemplateUploadDialog
           open={uploading}

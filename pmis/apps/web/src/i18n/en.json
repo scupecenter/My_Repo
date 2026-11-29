@@ -58,6 +58,8 @@
     "menu": "Column menu",
     "sort_asc": "Sort A to Z",
     "sort_desc": "Sort Z to A",
+    "then_asc": "Then by, ascending",
+    "then_desc": "Then by, descending",
     "sort_clear": "Clear sort",
     "filter": "Filter by value",
     "filter_search": "Search values",
@@ -213,6 +215,9 @@
     "kind_sites": "New sites",
     "kind_list_values": "List values",
     "kind_daily_plan": "Daily Plan",
+    "kind_company_contacts": "Company contacts",
+    "kind_company_documents": "Company documents",
+    "kind_company_onboarding": "Company onboarding checklist",
     "kind_holidays": "Holidays",
     "my_downloads": "Your last downloads",
     "prefilled": "pre-filled",
@@ -342,6 +347,9 @@
     "close": "Close the message"
   },
   "top": {
+    "whats_new": "What's new",
+    "whats_new_unseen": "New notes",
+    "guide": "Short guide",
     "search": "Search or jump to…",
     "language": "Switch language",
     "theme": "Switch theme",
@@ -2364,6 +2372,9 @@
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
     "bulk_exported": "Exported {{count}} rows",
+    "history_title": "Change history",
+    "history_empty": "No saved changes on this screen yet.",
+    "history_undone": "Reverted",
     "risk_level_low": "Low",
     "risk_level_medium": "Medium",
     "risk_level_high": "High",
@@ -3254,6 +3265,7 @@
     "mode_draft_hint": "The planned dates and values are saved without submitting. Nothing goes to L2 and no milestone moves.",
     "kind_sites": "New sites",
     "kind_daily_plan": "Daily Plan (download here, upload on the Daily Plan page)",
+    "kind_company": "Company template (download here, upload on the Companies page)",
     "kind_holidays": "Holidays (upload in Settings > Calendar)",
     "kind_list_values": "List values (upload in the list)",
     "rule_sites": "One row per new site. Each valid row becomes a site draft when you send the batch; no site exists until L2 approves it.",
@@ -4299,6 +4311,8 @@
       "photo_rules": "Photo rules",
       "photo_min": "Minimum photos",
       "camera_only": "Camera only",
+      "blocks_send": "Block sending until the photos are complete",
+      "blocks_send_note": "Off by default. When on, a task cannot be sent while a photo slot of this type has fewer photos than the minimum. Tasks and slots that already exist keep the rules they were built with.",
       "edit": "Edit {{code}}",
       "new": "New document",
       "draft_note": "Changes are saved as a draft. Nothing reaches the tasks until you publish.",
@@ -5742,7 +5756,7 @@
     "closed": "Order statuses that end an order, separated by commas"
   },
   "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
-  "companies": {"title": "Companies", "tabs": "Company views", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
+  "companies": {"title": "Companies", "tabs": "Company views", "tab_onboarding": "Onboarding", "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
     "title": "Contractor reports",
     "mismatch": "Running orders that no longer match",
@@ -5844,6 +5858,11 @@
     "reason": "Reason"
   },
   "outbound": {
+    "channels_title": "WhatsApp, SMS and Telegram",
+    "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
+    "channel_whatsapp": "WhatsApp: through a webhook to your gateway",
+    "channel_sms": "SMS: through a webhook to your gateway",
+    "channel_telegram": "Telegram: through a webhook to your gateway",
     "title": "Outbound notifications",
     "note": "Send chosen notifications to a webhook or an email address. Off until you turn it on. Each message carries the kind, the title, the ids and the link only, never the recipient or the body. A webhook is signed (HMAC SHA-256) and tried 3 times. The export lock stops all sending.",
     "on": "Sending is ON.",
@@ -8473,6 +8492,10 @@
     "today": "Today",
     "conflicts": "{{count}} order conflict(s)",
     "dep_ok": "Waits for the stage before it",
+    "view": "Layout",
+    "view_timeline": "Timeline",
+    "view_network": "Network",
+    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {
@@ -8825,6 +8848,8 @@
     "select": "Select",
     "unselect": "Unselect",
     "copy": "Copy row",
+    "pin": "Pin row to top",
+    "unpin": "Unpin row",
     "copied": "Row copied",
     "copy_link": "Copy link",
     "link_copied": "Link copied",
@@ -8920,6 +8945,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_table_options": "Table sort and pin options",
+    "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -9640,7 +9667,87 @@
     "shown": "Shown",
     "code": "Code"
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."}
+  "companyOnb": {
+    "page_title": "Companies",
+    "title": "Onboarding checklist",
+    "note": "What a company must go through before work starts. One status per item; Approved records who approved and when.",
+    "none": "No checklist item applies to this company type. Pick the types in Settings > Contractors > Onboarding.",
+    "saved": "Saved.",
+    "status": "Status",
+    "note_label": "Note",
+    "s_not_started": "Not started",
+    "s_in_progress": "In progress",
+    "s_approved": "Approved",
+    "approved_by": "Approved by {{name}} on {{date}}",
+    "progress": "{{approved}} of {{total}} approved",
+    "type": "Type",
+    "docs": "Documents",
+    "item": "Checklist item",
+    "pick_item": "Choose an item",
+    "apply": "Apply to picked",
+    "picked": "{{count}} picked",
+    "bulk_title": "Change many companies",
+    "bulk_done": "{{changed}} changed, {{unchanged}} already had this status.",
+    "search": "Search companies",
+    "no_companies": "No company matches.",
+    "templates": "Import and export",
+    "templates_note": "The three company templates, blank or filled with the companies picked (all companies when none is picked). Upload a filled file to apply it: one refused row refuses the whole file, and a blank cell changes nothing. Files of documents are attached on the company page.",
+    "tpl_contacts": "Company contacts",
+    "tpl_documents": "Company documents",
+    "tpl_onboarding": "Onboarding checklist",
+    "blank": "Blank",
+    "filled_all": "Filled, all companies",
+    "filled_picked": "Filled, {{count}} picked",
+    "upload": "Upload a filled template",
+    "imported": "Imported: {{added}} added, {{updated}} updated, {{unchanged}} unchanged.",
+    "items_title": "Company onboarding",
+    "items_note": "The checklist items of a company: label and the company types each applies to (empty until you set it). An item is hidden, never deleted.",
+    "applies_to": "Applies to"
+  },
+  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "whatsNewPage": {
+    "title": "What's new",
+    "note": "What changed in the Telecom Site Delivery Workspace, newest first.",
+    "open": "Open the screen"
+  },
+  "whatsNewItems": {
+    "register_board_preview": {
+      "title": "Registers: board, preview and a faster New",
+      "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
+    }
+  },
+  "guide": {
+    "title": "Short guide",
+    "note": "What each part of the Telecom Site Delivery Workspace is for and where to find it.",
+    "start": {
+      "title": "Signing in",
+      "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
+    },
+    "work": {
+      "title": "My work",
+      "text": "The inbox and the dashboard show what waits for you: tasks to enter, review or approve, with the site and the date. Open an item, fill the fields, attach the required documents and send it on."
+    },
+    "registers": {
+      "title": "Registers",
+      "text": "A register is a list of records of one kind, such as orders, permits or issues. Add a record, open it for its details and history, change a status on the board, and filter or save a view. A record that was approved is locked: ask the person with the right to open it again."
+    },
+    "templates": {
+      "title": "Templates and import",
+      "text": "Download the blank template of a screen, fill it in Excel and upload it. One refused row refuses the whole file and tells you which row and why. A blank cell changes nothing."
+    },
+    "alerts": {
+      "title": "Notifications and alerts",
+      "text": "The bell lists what needs your attention. Alert rules in Settings decide who is told, and when, about dates that are close and records that stand still."
+    },
+    "settings": {
+      "title": "Settings",
+      "text": "Administrators set the lists, the rules, the people and the permissions in Settings. Every change needs a reason and is recorded in the audit log. Nothing is deleted: an item that is no longer needed is hidden."
+    },
+    "help": {
+      "title": "Help",
+      "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
+    }
+  }
 ,
   "siteSheet": {
     "action": "Print sheet",
@@ -9751,5 +9858,19 @@
     "reason": "Reason",
     "no_values": "No values were recorded for this change.",
     "more": "Show older changes"
+  },
+  "roadmap": {
+    "title": "Roadmap",
+    "note": "The rollout phases above the sites. Read only: the phases and the numbers come from the sites.",
+    "empty": "No phase with sites to show, or the dashboard is not available to you.",
+    "planned_end": "Planned end of the rollout:",
+    "no_phase": "No phase recorded",
+    "on_air": "{{on}} of {{total}} on air",
+    "bar": "{{done}} completed, {{active}} in progress, {{hold}} on hold, {{todo}} not started",
+    "completed": "Completed",
+    "in_progress": "In progress",
+    "on_hold": "On hold",
+    "not_started": "Not started",
+    "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   }
 }
