@@ -1,4 +1,5 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
+import { PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -51,7 +52,7 @@ const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
 const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock]] as const;
 
-function Row({ task, n, tbl, onOpen }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void }) {
+function Row({ task, n, tbl, onOpen, phone }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; phone?: string[] }) {
   const { t, i18n } = useTranslation();
   const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
   const claimed = task.ball_in_court?.claimed_by;
@@ -66,6 +67,8 @@ function Row({ task, n, tbl, onOpen }: { task: TaskSummary; n: number; tbl: Tabl
       default: return <span className="flex flex-wrap items-center gap-1"><BallSince task={task} /><StaleBadge task={task} /></span>;
     }
   };
+  // DS-3: on a phone the row is a card: the task as title, the SLA as status, two key lines (Settings > Screens > Interface can change them)
+  if (phone) return <PhoneCard testid={`task-card-${task.id}`} title={cell('task')} status={cell('sla')} lines={phone.map((id) => ({ id, label: t(LABEL[id] ?? id), node: cell(id) }))} onOpen={() => onOpen(task.id)} />;
   return (
     <div role="listitem" data-testid={`task-card-${task.id}`} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid cursor-pointer items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
       style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen(task.id); }}>
@@ -109,6 +112,7 @@ export function MyWork() {
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
   const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const cm = useCardMode('my-work', ['site', 'ball']);
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
@@ -145,9 +149,10 @@ export function MyWork() {
         layout={switcher}
         exporter={<ExportCsvButton testid="my-work-export" name="my-work" head={['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')]}
           rows={() => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); }} />} />
-      <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
-        <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>
-        <div role="list" style={{ minWidth: totalWidth(tbl.cols, false) }}>
+      {cm.toggle}
+      <div className={cm.cards ? '' : 'card gx overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
+        {!cm.cards && <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>}
+        <div role="list" style={cm.cards ? undefined : { minWidth: totalWidth(tbl.cols, false) }} className={cm.cards ? 'space-y-2' : undefined}>
           {BUCKETS.map(([id, Icon]) => {
             const all = qs[id].data?.items ?? [];
             const items = slaPick ? all.filter((x) => slaOf(x) === slaPick) : all;
@@ -158,7 +163,7 @@ export function MyWork() {
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><Icon size={16} />{t(`myWork.${id}`)}
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
-                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} phone={cm.cards ? cm.lines : undefined} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );

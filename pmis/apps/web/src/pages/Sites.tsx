@@ -1,4 +1,5 @@
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
+import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
@@ -238,6 +239,7 @@ export function Sites() {
   const label = (id: string) => (mCol(id) ? bareHeader(mCol(id)!) : LABEL[id] ? t(LABEL[id]) : id);
   const hint = (id: string) => { const c = mCol(id); return c ? [c.group_top, c.group_mid].filter(Boolean).join(' / ') || undefined : undefined; };
   const cols = tbl.cols, W = totalWidth(cols, true);
+  const cm = useCardMode(menuList ? 'sites-menu' : real ? 'sites-stream' : 'sites', real ? ['stage', 'progress'] : ['region', 'scenario']);
   const linkTo = (s: SiteListItem) => `/sites/${s.id}${new URLSearchParams([...(real ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`;
   const flip = (code: string) => setPicked((p) => { const n = new Set(p); if (n.has(code)) n.delete(code); else n.add(code); return n; });
   const allCodes = fromRows ? mRows.map((r) => r.site_code) : items.map((s) => s.site_code), allPicked = allCodes.length > 0 && allCodes.every((c) => picked.has(c));
@@ -437,8 +439,23 @@ export function Sites() {
             hasMore={!!gridRowsQ.hasNextPage} loadingMore={gridRowsQ.isFetchingNextPage} onMore={() => void gridRowsQ.fetchNextPage()} />
           <ShownFooter shown={mRows.length} filtered={gridFiltered} />
         </div>
+      ) : menuList && cm.cards ? (
+        // DS-3: on a phone each Master row is a card: the Site ID and status on top, two key columns below
+        <>{cm.toggle}<CardList testid="site-master-cards">
+          {mRows.map((r) => {
+            const keyCols = cols.filter((c) => c.id !== 'rowno' && mCol(c.id) && mCol(c.id)!.ord !== 2 && mCol(c.id)!.ord !== 182);
+            const pick = cm.lines.map((id) => keyCols.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+            const lines = (pick.length ? pick : keyCols.slice(0, 2)).map((c) => ({ id: c.id, label: label(c.id), node: mText(mCol(c.id)!.ord, r) || '—' }));
+            const st = r.values['182'];
+            return <PhoneCard key={r.site_id} testid={`site-row-${r.site_code}`} active={sel === r.site_code}
+              title={<Link to={`/sites/${r.site_id}`} onClick={() => setParams({ sel: r.site_code })}><b className="mono">{r.site_code}</b></Link>}
+              status={st ? <StatusChip tone={TONE[st]} text={st}>{st}</StatusChip> : undefined} lines={lines} />;
+          })}
+          {gridRowsQ.isSuccess && !mRows.length && (activeFilters ? <NoResults testid="sites-empty" onClear={clearAll} /> : <EmptyState testid="sites-empty" title={t('sites.empty')} />)}
+          {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
+        </CardList></>
       ) : menuList ? (
-        <div className="card gx overflow-hidden" data-menu={menuKey} {...displayAttrs(tbl.display)} data-testid="site-master-list">
+        <>{cm.toggle}<div className="card gx overflow-hidden" data-menu={menuKey} {...displayAttrs(tbl.display)} data-testid="site-master-list">
           <div ref={scroller} data-testid="sites-scroll" className="relative overflow-auto" style={{ height: viewport }} onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(scrollKey, String(e.currentTarget.scrollTop)); }}>
             <div className="sticky top-0 z-20" data-testid="site-master-list-head">
             <GroupBands cols={cols} sel selW={SEL_W} testid="list-bands" section={(id) => mCol(id)?.group_top ?? null} group={(id) => mCol(id)?.group_mid ?? null} />
@@ -464,9 +481,24 @@ export function Sites() {
           <ShownFooter shown={mRows.length} filtered={gridFiltered}>
             {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
           </ShownFooter>
-        </div>
+        </div></>
+      ) : cm.cards ? (
+        // DS-3: on a phone each site is a card: Site ID and name on top, the status, two key lines
+        <>{cm.toggle}<CardList testid="sites-cards">
+          {items.map((s) => {
+            const st = statusOf(s.streams, stream);
+            const na = real && st?.state === 'na';
+            const statusId = real ? 'stream_status' : 'status';
+            const ids = cm.lines.filter((id) => cols.some((c) => c.id === id) && id !== 'code' && id !== 'name' && id !== statusId);
+            const pick = ids.length ? ids : cols.map((c) => c.id).filter((id) => !['rowno', 'code', 'name', statusId, 'pipeline'].includes(id)).slice(0, 2);
+            return <PhoneCard key={s.id} testid={`site-row-${s.site_code}`} active={sel === s.site_code} attrs={{ 'data-stream-state': st?.state, 'data-muted': na ? '1' : undefined }}
+              title={<Link to={linkTo(s)} onClick={() => setParams({ sel: s.site_code })}><b className="mono">{s.site_code}</b> {s.name}</Link>}
+              status={cell(statusId, s)} lines={pick.map((id) => ({ id, label: label(id), node: cell(id, s) }))} />;
+          })}
+          {q.isSuccess && !items.length && (activeFilters ? <NoResults testid="sites-empty" onClear={clearAll} /> : <EmptyState testid="sites-empty" title={t('sites.empty')} />)}
+        </CardList></>
       ) : (
-        <div className="card gx overflow-hidden" data-stream={stream || 'ALL'} {...displayAttrs(tbl.display)} data-testid="sites-list-card">
+        <>{cm.toggle}<div className="card gx overflow-hidden" data-stream={stream || 'ALL'} {...displayAttrs(tbl.display)} data-testid="sites-list-card">
           <div ref={scroller} data-testid="sites-scroll" className="relative overflow-auto" style={{ height: viewport }} onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(scrollKey, String(e.currentTarget.scrollTop)); }}>
             <HeaderRow api={tbl} label={label} select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allCodes)), label: t('table.select_all'), testid: 'sites-select-all' }} />
             <div data-testid="sites-list" role="list" className="relative" style={{ height: v.total, minWidth: W }}>
@@ -489,7 +521,7 @@ export function Sites() {
             </div>
           </div>
           <ShownFooter shown={items.length} filtered={total} />
-        </div>
+        </div></>
       )}
       <BulkBar testid="sites-bulk" count={picked.size} loaded={nRows} total={fromRows ? (gridFiltered ?? nRows) : total} onClear={() => setPicked(new Set())}>
         {picked.size === 1 && <button type="button" className="btn" data-testid="sites-bulk-open" onClick={() => { if (fromRows) { const r = mRows.find((x) => picked.has(x.site_code)); if (r) nav(`/sites/${r.site_id}`); return; } const s = items.find((x) => picked.has(x.site_code)); if (s) nav(linkTo(s)); }}>{t('table.open_selected')}</button>}

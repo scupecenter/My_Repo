@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +58,7 @@ export function DailyPlan() {
   const colKey = cols.join(',');
   const defs = useMemo(() => colDefs(colKey.split(',') as DpColumn[]), [colKey]);
   const table = useTablePrefs(`${SCREEN}-${tab}`, defs);
+  const cm = useCardMode('daily-plan', ['planned_work', 'actual_work']);
 
   // the region scope: absent = the default of the settings (mine = the regions where the caller holds the Daily Plan), "all", "mine" or one region id
   const defaultScope = settings.data?.default_region_scope === 'all' ? '' : 'mine';
@@ -184,7 +186,28 @@ export function DailyPlan() {
         </ul>
       )}
 
-      {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : (
+      {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : cm.cards ? (
+        // DS-3: on a phone each row is a card: the site as title, the reason flag as status, two key lines; edit and remove stay on the card
+        <>{cm.toggle}<CardList testid="daily-plan-cards">
+          {rows.length === 0 && <p className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</p>}
+          {rows.map((r, i) => {
+            const p = planOf(r.region_id);
+            const ids = cm.lines.filter((id) => table.cols.some((c) => c.id === id));
+            const pick = ids.length ? ids : table.cols.map((c) => c.id).filter((id) => id !== 'no' && id !== 'site_code').slice(0, 2);
+            return (
+              <PhoneCard key={`${r.region_id}-${r.site_id}`} testid={`daily-plan-row-${r.site_code}`} attrs={{ 'data-card-row': '1' }}
+                title={<Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{r.site_code}</Link>}
+                status={r.reason_missing ? <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reason_needed')}</span> : undefined}
+                lines={[...pick.map((id) => ({ id, label: t(`dailyPlan.col.${id}`), node: <span className="whitespace-pre-line">{cellValue(r, id as DpColumn, i + 1)}</span> })),
+                  ...(p?.can_edit ? [{ id: 'actions', label: '', node: <span className="flex gap-1">
+                    <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                    <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
+                      onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button></span> }] : [])]} />
+            );
+          })}
+        </CardList></>
+      ) : (<>
+        {cm.toggle}
         <div className="card overflow-x-auto" dir="ltr" data-testid="daily-plan-table-wrap" {...displayAttrs(table.display)}>
           <table className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`} data-testid="daily-plan-table" data-tab={tab}>
             <thead className="sticky top-0 bg-card text-mute">
@@ -225,7 +248,7 @@ export function DailyPlan() {
             </tbody>
           </table>
         </div>
-      )}
+      </>)}
 
       {plans.map((p) => (
         <DailyPlanPhotos key={p.region_id} region={p.region_id} date={shownDate} sites={rows.filter((r) => r.region_id === p.region_id).map((r) => ({ id: r.site_id, label: r.site_code }))} />

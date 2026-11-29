@@ -1727,6 +1727,17 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['mode', 'width', 'show_tabs'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         oneOf(o, path, 'mode', ['popover', 'side_panel']); oneOf(o, path, 'width', ['narrow', 'medium', 'wide']);
         if (typeof o.show_tabs !== 'boolean') errs.push({ path: `${path}/show_tabs`, code: 'invalid' });
+      } else if (name === 'cards') {
+        for (const k of Object.keys(o)) if (k !== 'off' && k !== 'lines') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.off !== undefined) {
+          if (!Array.isArray(o.off) || o.off.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_.-]{0,60}$/.test(x))) errs.push({ path: `${path}/off`, code: 'invalid' });
+          else if (o.off.length > 100) errs.push({ path: `${path}/off`, code: 'out_of_range' });
+        }
+        if (o.lines !== undefined) {
+          const ln = o.lines as Record<string, unknown>;
+          if (typeof ln !== 'object' || ln === null || Array.isArray(ln) || Object.entries(ln).some(([k, v]) => !/^[a-z][a-z0-9_.-]{0,60}$/.test(k) || !Array.isArray(v) || v.some((c) => typeof c !== 'string' || !/^[A-Za-z0-9_.:-]{1,60}$/.test(c)))) errs.push({ path: `${path}/lines`, code: 'invalid' });
+          else if (Object.keys(ln).length > 100 || Object.values(ln).some((v) => (v as unknown[]).length > 2)) errs.push({ path: `${path}/lines`, code: 'out_of_range' });
+        }
       } else if (name === 'unsaved_guard') {
         const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

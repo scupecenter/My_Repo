@@ -20,6 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -346,6 +347,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
+  const cm = useCardMode(`register-${key}`, []);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
@@ -1323,8 +1325,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
           )}
-          {layout === "list" && (
-          <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
+          {layout === "list" && cm.cards && (
+            // DS-3: on a phone each record is a card: the first column as title, the state as status, two key columns (Settings > Screens > Interface can choose them)
+            <>{cm.toggle}<CardList testid="register-cards">
+              {items.map((r) => {
+                const vis = tbl.cols.map((c) => c.id).filter((id) => id !== "rowno");
+                const titleId = vis[0];
+                const statusId = vis.includes("state") ? "state" : null;
+                const rest = vis.filter((id) => id !== titleId && id !== statusId);
+                const chosen = cm.lines.filter((id) => rest.includes(id));
+                const pick = (chosen.length ? chosen : rest).slice(0, 2);
+                const tmp = r.id.startsWith("tmp-");
+                return (
+                  <PhoneCard key={r.id} testid={`reg-row-${r.id}`} active={recordId === r.id} attrs={{ "data-state": r.state, "data-locked": r.locked ? "1" : undefined }}
+                    onOpen={tmp ? undefined : () => setRecord(r.id)}
+                    title={titleId ? cell(titleId, r) : r.id} status={statusId ? cell(statusId, r) : undefined}
+                    lines={pick.map((id) => ({ id, label: label(id), node: cell(id, r) }))} />
+                );
+              })}
+              {list.isLoading && <LoadingSkeleton />}
+            </CardList></>
+          )}
+          {layout === "list" && !cm.cards && (
+          <>{cm.toggle}<div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
@@ -1432,7 +1455,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
             </div>
-          </div>
+          </div></>
           )}
           {layout !== "list" && list.isError && (
             <ErrorState onRetry={() => void list.refetch()} />

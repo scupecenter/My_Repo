@@ -9041,6 +9041,10 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "cards": "Phone cards",
+    "cards_hint": "On a phone, lists show cards. Per screen, turn the cards off (the full table stays) or type up to two column ids to show as the key lines. Empty means the screen's own lines.",
+    "cards_off": "Keep the table",
+    "cards_line": "Line {{n}}",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

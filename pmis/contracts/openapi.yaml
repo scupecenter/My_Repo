@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.996 (2026-11-29): the phone card mode of the list screens (migration 0996, mirror `db/sql/996_card_mode_defaults.sql`). Additive. `ui.features` gains the section `cards` `{off: [screen keys that keep the table on a phone, at most 100], lines: {<screen key>: [column ids, at most 2]}}`; default empty (cards on, the code picks the lines). Presentation only, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -28003,6 +28004,21 @@ components:
         center_lat: { type: number, minimum: -85, maximum: 85 }
         center_lon: { type: number, minimum: -180, maximum: 180 }
         default_zoom: { type: integer, minimum: 0, maximum: 19 }
+    UiCards:
+      type: object
+      description: '0.15.996 (migration 0996). The phone card mode: `off` lists the screens that keep the full table on a phone, `lines` maps a screen key to up to 2 column ids shown as the key lines of its cards.'
+      additionalProperties: false
+      properties:
+        off:
+          type: array
+          maxItems: 100
+          items: { type: string, minLength: 1, maxLength: 61 }
+        lines:
+          type: object
+          additionalProperties:
+            type: array
+            maxItems: 2
+            items: { type: string, minLength: 1, maxLength: 60 }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -28030,6 +28046,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        cards: { $ref: '#/components/schemas/UiCards' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -28043,6 +28060,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        cards: { $ref: '#/components/schemas/UiCards' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
