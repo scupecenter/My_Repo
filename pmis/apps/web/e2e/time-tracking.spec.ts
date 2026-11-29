@@ -13,11 +13,13 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
       await on.check();
       await page.getByTestId('time-save').click();
       await page.getByTestId('time-dialog-reason').fill('Time tracking');
+      const saved = page.waitForResponse((r) => r.url().includes('/settings/time-tracking') && r.request().method() === 'PUT' && r.ok());
       await page.getByTestId('time-dialog-submit').click();
       await stepUp(page);
-      await expect(page.getByTestId('toast').first()).toBeVisible();
+      await saved;
     }
     await page.goto('/timesheet');
+    await expect(page.getByTestId('timesheet-off')).toHaveCount(0);
     await expect(page.getByTestId('timer-box')).toBeVisible();
     await expect(page.getByTestId('week-box')).toBeVisible();
     await page.screenshot({ path: `test-results/time-tracking-${c.locale}-${c.w}.png` });
