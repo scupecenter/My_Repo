@@ -58,6 +58,7 @@ import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
 import { OpsScurveCard } from "./dashboardScurve";
+import { OpsProgressGroupsCard } from "./dashboardProgressGroups";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { OpsScorecardCard } from "./dashboardScorecard";
@@ -1479,6 +1480,8 @@ export function Dashboard() {
                   <OpsScurveCard snaps={snaps.data} />
                 </>
               ),
+
+              ops_progress_groups: <OpsProgressGroupsCard q={q} />,
 
               ops_permits_hse: (
                 <>

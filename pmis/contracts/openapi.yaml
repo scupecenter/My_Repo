@@ -20403,6 +20403,40 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/progress-groups:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardProgressGroups
+      summary: Planned against earned progress per region or contractor (0.15.950, R2-3)
+      description: |
+        Read only; not audited (a read, like `GET /dashboard`). Needs `dashboard.view` (403 `module_forbidden` otherwise); the tab rule of 0.15.80 applies. The caller's `dashboard.view`
+        regions limit every figure, and `region_id`, `project_phase` and `ref_date` (default today) narrow it like the other dashboard reads.
+        **Unit.** One milestone of one site with an approved baseline date (the latest approved baseline version, as the site pipeline). It is *planned* by its baseline date and
+        *earned* by the date of its approved milestone task. Every unit weighs the same (the arithmetic accepts per-milestone weights; their setting is a follow-up).
+        `planned_pct` is the share of units whose baseline date is on or before `ref_date`, `earned_pct` the share whose actual date is, both over all baselined units of the group;
+        `spi` is earned over planned (null when planned is 0). Units without a baseline are not counted (`unbaselined`). `points` is the weekly curve up to `ref_date`.
+        **Groups.** `region`: the site's region. `contractor`: the party of the site's newest Procurement record that names one; sites with none are one group with an empty `group_key` and `name`.
+        Groups are listed worst SPI first.
+      parameters:
+      - name: group
+        in: query
+        schema: {type: string, enum: [region, contractor], default: region}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: ref_date
+        in: query
+        schema: {type: string, format: date}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardProgressGroups'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/milestone-pipeline:
     get:
       tags: [dashboard]
@@ -30516,6 +30550,42 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    DashboardProgressGroups:
+      type: object
+      description: '0.15.950 (R2-3): planned against earned progress per region or contractor.'
+      required: [as_of, ref_date, group, scope_regions, groups]
+      properties:
+        as_of: {type: string, format: date-time}
+        ref_date: {type: string, format: date}
+        group: {type: string, enum: [region, contractor]}
+        scope_regions:
+          anyOf:
+          - type: array
+            items: {type: integer}
+          - type: 'null'
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group_key, name, sites, units, unbaselined, planned_pct, earned_pct, spi, points]
+            properties:
+              group_key: {type: string, description: 'Region id or party id as text; empty for sites with no contractor.'}
+              name: {type: string}
+              sites: {type: integer}
+              units: {type: integer, description: 'Baselined milestone units counted.'}
+              unbaselined: {type: integer}
+              planned_pct: {type: [number, 'null']}
+              earned_pct: {type: [number, 'null']}
+              spi: {type: [number, 'null']}
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [date, planned_pct, earned_pct]
+                  properties:
+                    date: {type: string, format: date}
+                    planned_pct: {type: number}
+                    earned_pct: {type: number}
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
