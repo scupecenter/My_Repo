@@ -19,6 +19,7 @@ beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
 afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
 afterAll(async () => {
   if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'derive.rules'`, [JSON.stringify(saved)]);
+  else await db.query(`DELETE FROM settings WHERE key = 'derive.rules'`);
   await db.end();
   await app.close();
 });
@@ -95,5 +96,32 @@ describe('derive list column (migration 1199)', () => {
     const names = asc.map((r) => r.derived?.procurement_contractor?.name).filter((n): n is string => !!n);
     expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(asc.slice(names.length).every((r) => !r.derived?.procurement_contractor)).toBe(true);
+  });
+});
+
+describe('derive store mode: the view right of the source register', () => {
+  it('withholds the column from a caller without the view right of the source register and keeps it for one who has it', async () => {
+    const mod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`)).rows[0]?.module_key as string | undefined;
+    expect(mod).toBeTruthy();
+    const rule = { key: 'sec_check', mode: 'store', enabled: true, target_register: 'gecol', source_register: 'procurement', source: 'pr_no', output: 'sec_check_pr' };
+    await db.query(
+      `INSERT INTO settings (key, value, description, updated_at) VALUES ('derive.rules', jsonb_build_object('rules', jsonb_build_array($1::jsonb)), 'derive rules', now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(rule)]);
+    const cols = async (uid: string) => {
+      await db.query('BEGIN');
+      try {
+        await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+        await db.query(`SELECT set_config('app.user_id', $1, true)`, [uid]);
+        return (await db.query(`SELECT wf_actor_regions($1, 'view') IS NULL AS allowed, jsonb_array_length(derive_columns_for('gecol')) AS n`, [mod])).rows[0] as { allowed: boolean; n: number };
+      } finally { await db.query('ROLLBACK'); }
+    };
+    const users = (await db.query(`SELECT id FROM users WHERE is_active LIMIT 80`)).rows as { id: string }[];
+    let seenAllowed = 0;
+    for (const u of users) {
+      const r = await cols(u.id);
+      expect(r.n).toBe(r.allowed ? 1 : 0);
+      if (r.allowed) seenAllowed += 1;
+    }
+    expect(seenAllowed).toBeGreaterThan(0);
   });
 });

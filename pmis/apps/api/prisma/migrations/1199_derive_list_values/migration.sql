@@ -1,9 +1,10 @@
 -- 1199 (LH-14 follow-up, stored derive values in lists): lets a register list show, sort, filter and export a stored derive value (1193, mode `store`) as a column.
 -- Additive only: two read functions, no table, policy, grant of a table or permission rule changes. `show` rules are untouched (computed on read, never a column).
 --   1. derive_value_of(rule_key, entity): the stored value of one `store` rule for one target record (entity id), as text (a party value reads as its name).
---      Same read rule as derive_values: NULL unless the rule is enabled and in mode store, and the caller may read the target record (region rule).
+--      NULL unless the rule is enabled and in mode store, the caller may read the target record (region rule) AND holds the view right of the SOURCE register for
+--      all regions (the strictest rule, same as the roll-up of 1198), so sort and filter cannot reveal order or matches of a source value the caller may not view.
 --      It never refreshes: the caller drains the queue first (derive_refresh), so a sort or a filter is not behind a known change.
---   2. derive_columns_for(register): the enabled `store` rules whose target is the register, for the register definition payload.
+--   2. derive_columns_for(register): the enabled `store` rules whose target is the register and whose source register the caller may view, for the register definition payload.
 --   3. sv_check_tree: a saved view may name a stored derive field (derive:<output>) in its filter (spelling only; the register's field list decides what exists).
 -- A target with no source value has no stored value (NULL): it shows empty, sorts last and does not match a filter on the value.
 SELECT set_config('app.region_ids', '*', true);
@@ -17,6 +18,8 @@ BEGIN
   SELECT r INTO rule FROM jsonb_array_elements(cfg -> 'rules') r
    WHERE r ->> 'key' = p_rule_key AND r ->> 'mode' = 'store' AND coalesce((r ->> 'enabled')::boolean, true) LIMIT 1;
   IF rule IS NULL THEN RETURN NULL; END IF;
+  -- the strictest read rule (same as the roll-up of 1198): the caller must hold the view right of the SOURCE register for all regions, else the value is withheld
+  IF public.wf_actor_regions((SELECT g.module_key FROM public.register_definitions g WHERE g.register_key = rule ->> 'source_register'), 'view') IS NOT NULL THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.entity_id = p_entity AND r.register_key = rule ->> 'target_register' AND public.app_region_read(r.is_global, r.region_id)) THEN RETURN NULL; END IF;
   SELECT s.value INTO v FROM public.derive_stored s WHERE s.rule_key = p_rule_key AND s.target_entity = p_entity;
   IF v IS NULL THEN RETURN NULL; END IF;
@@ -33,6 +36,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
          ORDER BY r ->> 'output'), '[]'::jsonb)
     FROM public.settings s, jsonb_array_elements(CASE WHEN jsonb_typeof(s.value -> 'rules') = 'array' THEN s.value -> 'rules' ELSE '[]'::jsonb END) r
    WHERE s.key = 'derive.rules' AND r ->> 'target_register' = p_register AND r ->> 'mode' = 'store' AND coalesce((r ->> 'enabled')::boolean, true)
+     AND public.wf_actor_regions((SELECT g.module_key FROM public.register_definitions g WHERE g.register_key = r ->> 'source_register'), 'view') IS NULL
 $$;
 
 DO $$
