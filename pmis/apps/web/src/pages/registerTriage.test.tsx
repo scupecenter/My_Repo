@@ -62,7 +62,7 @@ describe('Register intake triage (0.15.240)', () => {
     await waitFor(() => expect(screen.queryByTestId(`reg-row-${recId(20)}`)).not.toBeInTheDocument());
   });
 
-  it('0.15.826: the person an assignment rule picked is named in the drawer and the "Assigned to me" filter lists that queue', async () => {
+  it('0.15.853: the person an assignment rule picked is named in the drawer and the "Assigned to me" filter lists that queue', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: `/registers/issues?record=${recId(18)}` });
     expect(await screen.findByTestId('reg-triage-assignee')).toHaveTextContent('Offered to Demo User 01 by the assignment rules');
@@ -70,7 +70,7 @@ describe('Register intake triage (0.15.240)', () => {
     expect(screen.getByTestId('triage-accept')).toBeInTheDocument();
   });
 
-  it('0.15.826: triage_assignee=me keeps only the records offered to the signed-in user', async () => {
+  it('0.15.853: triage_assignee=me keeps only the records offered to the signed-in user', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/registers/issues?triage_assignee=me' });
     expect(await screen.findByTestId(`reg-row-${recId(18)}`)).toBeInTheDocument();

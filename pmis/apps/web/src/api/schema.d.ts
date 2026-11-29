@@ -24804,7 +24804,7 @@ export interface components {
                 state: components["schemas"]["TriageState"];
                 note: string | null;
                 by?: components["schemas"]["UserRef"];
-                /** @description 0.15.826. The person an assignment rule offered the record to (notification only; any L2 holder may decide). */
+                /** @description 0.15.853. The person an assignment rule offered the record to (notification only; any L2 holder may decide). */
                 assignee?: components["schemas"]["UserRef"];
                 /** Format: date-time */
                 at: string | null;
@@ -52751,7 +52751,7 @@ export interface operations {
                 record_type?: string;
                 /** @description 0.15.240: only records whose intake triage is in this state (triage-enabled registers). */
                 triage?: components["schemas"]["TriageState"];
-                /** @description 0.15.826: `me` = only records the assignment rules offered to the signed-in user for triage. */
+                /** @description 0.15.853: `me` = only records the assignment rules offered to the signed-in user for triage. */
                 triage_assignee?: "me";
                 /** @description All versions of one logical record. */
                 entity_id?: string;
