@@ -12552,6 +12552,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-intake/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pairs of records that look like one (DI-5, read only)
+         * @description 0.15.3993. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.
+         */
+        get: operations["getImportDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake/stage": {
         parameters: {
             query?: never;
@@ -24730,6 +24750,25 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        IntakeDuplicates: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            /** @description The lowest score of a similar pair. */
+            min_similarity: number;
+            pairs: {
+                /** Format: uuid */
+                a_id: string;
+                a_code: string;
+                a_label: string;
+                /** Format: uuid */
+                b_id: string;
+                b_code: string;
+                b_label: string;
+                /** @enum {string} */
+                why: "same" | "same_code" | "similar";
+                score: number;
+            }[];
         };
         IntakeRow: {
             /** Format: uuid */
@@ -53265,6 +53304,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getImportDuplicates: {
+        parameters: {
+            query?: {
+                kind?: "site" | "contractor" | "user";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pairs, best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDuplicates"];
                 };
             };
             401: components["responses"]["Unauthorized"];
