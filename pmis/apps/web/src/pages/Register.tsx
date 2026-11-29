@@ -98,6 +98,7 @@ import {
   type RegisterLayout,
 } from "@/components/RegisterViews";
 import { useToast } from "@/components/Toast";
+import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
@@ -437,6 +438,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
     code: string;
@@ -1441,6 +1443,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_export")}
             </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="register-bulk-find-replace"
+              onClick={() => setFrOpen(true)}
+            >
+              {t("findReplace.button")}
+            </button>
             {picked.size === 1 && (
               <button
                 type="button"
@@ -1475,6 +1485,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
             onClose={() => setBulkSet(false)}
             onApply={(c, v) => void runBulkSet(c, v)}
+          />
+          <FindReplaceDialog
+            open={frOpen}
+            onClose={() => setFrOpen(false)}
+            registerKey={key}
+            def={def}
+            rows={real.filter((r) => picked.has(r.id))}
+            admin={admin}
           />
           <RegisterQuickPreview
             def={def}

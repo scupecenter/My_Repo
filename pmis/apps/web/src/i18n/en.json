@@ -2174,6 +2174,13 @@
     "diff_none": "No change from the saved grants.",
     "row_all": "All",
     "col_all": "Select the whole column:",
+    "preview_applies_one": "This change applies to {{count}} assignment. Look at it before you save.",
+    "preview_applies_other": "This change applies to {{count}} assignments. Look at it before you save.",
+    "preview_added": "Added:",
+    "preview_removed": "Removed:",
+    "preview_seen": "I looked at the change",
+    "preview_label": "Ask to look at a profile change before saving it when assignments use the profile",
+    "preview_note": "Shows what is added and removed and asks for a tick before the save. Saved in this browser.",
     "empty": "No profiles.",
     "action": {
       "view": "View",
@@ -8386,6 +8393,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
@@ -8824,6 +8832,8 @@
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
+    "extra_peek_keys": "Row keys and row peek",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -9604,6 +9614,21 @@
     "o_failed": "Failed",
     "o_running": "Running",
     "o_skipped": "Skipped"
+  },
+  "findReplace": {
+    "button": "Find and replace",
+    "title": "Find and replace in {{count}} selected records",
+    "field": "Field",
+    "find": "Find",
+    "replace_with": "Replace with",
+    "match_case": "Match case",
+    "whole_value": "Whole value only",
+    "summary": "{{changes}} will change. {{skipped}} cannot be edited and are left alone.",
+    "apply": "Replace in {{count}} records",
+    "more": "and {{count}} more",
+    "result": "Replaced in {{done}} records, {{refused}} refused.",
+    "undo": "Undo",
+    "undone": "Restored {{done}} records, {{left}} changed since and left as they are."
   },
   "configChanges": {
     "title": "Configuration changes",
