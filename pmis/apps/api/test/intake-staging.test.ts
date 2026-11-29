@@ -50,16 +50,16 @@ describe('data intake review queue', () => {
 
     const one = await admin.api.call('post', '/import-intake/decide', { action: 'accept', batch: `t${tag}`, reason: 'pre-selected rows checked' });
     expect(one.body).toMatchObject({ accepted: 1, rejected: 0, conflicts: 0, failed: [] });
-    const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0];
+    const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
-    expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0].r).toMatchObject({ status: 'mapped', target_id: site.id });
+    expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
     // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
     const learned = await admin.api.call('get', '/import-aliases?kind=site');
     expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
     const again = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [writtenSame] });
     expect(again.body).toMatchObject({ staged: 0, already_known: 1 });
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'intake.accept' AND entity_id = $1`, [byValue(writtenSame).id])).toHaveLength(1);
-    expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0].name).toBe(`Hilltop Relay ${tag}`);
+    expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0]!.name).toBe(`Hilltop Relay ${tag}`);
 
     // a review row accepted with the record chosen by hand, and one rejected: no alias for the rejected one
     const hand = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [byValue(writtenOdd).id], target: site.code, reason: 'same site, abbreviated' });
@@ -81,10 +81,10 @@ describe('data intake review queue', () => {
     await admin.api.call('put', '/import-aliases', { kind: 'site', alias: written, target: a.code, reason: 'first meaning' });
     await db.query(`INSERT INTO intake_staged (batch, kind, value, value_norm, decision, top_score, candidates, preselected)
                     VALUES ('conflict', 'site', $1, alias_norm($1), 'review', 70, $2::jsonb, false)`, [written, JSON.stringify([{ target_id: b.id, code: b.code, label: 'x', score: 70, reason: 'similar' }])]);
-    const id = (await q<{ id: string }>(db, `SELECT id FROM intake_staged WHERE batch = 'conflict' AND value = $1`, [written]))[0].id;
+    const id = (await q<{ id: string }>(db, `SELECT id FROM intake_staged WHERE batch = 'conflict' AND value = $1`, [written]))[0]!.id;
     const r = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [id], reason: 'try the other record' });
     expect(r.body).toMatchObject({ accepted: 0, conflicts: 1 });
-    expect((await q<{ r: { target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0].r.target_id).toBe(a.id);
+    expect((await q<{ r: { target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.target_id).toBe(a.id);
 
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
     expect((await viewer.api.call('get', '/import-intake')).status).toBe(403);

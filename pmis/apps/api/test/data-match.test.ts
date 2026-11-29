@@ -20,7 +20,7 @@ afterAll(async () => {
 
 interface Cand { target_id: string; code: string; label: string; score: number; reason: string }
 interface Res { value: string; normalised: string; candidates: Cand[]; decision: string }
-const match = async (kind: string, v: string): Promise<Res> => (await q<{ r: Res }>(db, 'SELECT data_match($1, $2, 5) AS r', [kind, v]))[0].r;
+const match = async (kind: string, v: string): Promise<Res> => (await q<{ r: Res }>(db, 'SELECT data_match($1, $2, 5) AS r', [kind, v]))[0]!.r;
 
 describe('data_match', () => {
   it('scores a code, an alias, the same name and a similar name, and labels the answer', async () => {
@@ -39,7 +39,7 @@ describe('data_match', () => {
 
     const similar = await match('site', `Harbor Gate ${tag}`);
     expect(similar.candidates[0]).toMatchObject({ target_id: site.id, reason: 'similar' });
-    expect(similar.candidates[0].score).toBeLessThan(91);
+    expect(similar.candidates[0]!.score).toBeLessThan(91);
 
     const admin = await plainAdmin(app, db);
     await admin.api.call('put', '/import-aliases', { kind: 'site', alias: `HG ${tag}`, target: site.code, reason: 'short name' });
