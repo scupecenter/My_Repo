@@ -599,6 +599,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
+  ['get', '/entities/:kind/:id/comments'],
   ['get', '/entity-kinds'],
   ['patch', '/settings/entity-kinds/:kind'],
   ['get', '/link-types'],

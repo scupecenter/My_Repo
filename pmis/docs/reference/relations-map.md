@@ -234,3 +234,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 2026-11-29 (0.15.923, migration 0923, FR-4): `file_sources` names the tables that own stored files (document file, snag photo, company document); `files_of(kind,id)` and `GET /files?kind&id` read the live files of one record from every active source, with scan state and never the storage key. Upload and download paths are unchanged.
 
 2026-11-29 (0.15.924, migration 0924, FR-5): `entity_features` lists which features (comments, follows, labels) each kind of record has and the table that stores them (`comments`, `watches`, `user_label_links`); `GET /entity-features?kind` reads it. No row of those tables moves; locks are not part of this step.
+
+2026-11-29 (0.15.925, no migration, FR-6): `GET /entities/{kind}/{id}/comments` is the one comment reader for every kind with the active `comments` feature (`task`, `register_record`); it delegates to the existing readers, so access is unchanged.

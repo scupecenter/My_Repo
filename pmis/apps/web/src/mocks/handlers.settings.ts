@@ -708,6 +708,7 @@ export const settingsHandlers = [
     fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
     return HttpResponse.json(next, tag(next.version));
   }),
+  http.get(`${B}/entities/:kind/:id/comments`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'comments' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
   http.get(`${B}/entity-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityFeatures }); }),
   http.patch(`${B}/settings/entity-features/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;

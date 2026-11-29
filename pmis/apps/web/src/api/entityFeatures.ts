@@ -17,3 +17,8 @@ export function useSaveEntityFeature() {
   });
 }
 
+
+export type EntityComments = { items: components['schemas']['Comment'][]; page: { limit: number; next_cursor: string | null } };
+/** The comment thread of any record whose kind has the comments feature (contract 0.15.925). Same rows and checks as the task and register-record readers. */
+export const useEntityComments = (kind: string, id: string) =>
+  useQuery({ queryKey: ['entity-comments', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<EntityComments>(`/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/comments`) });

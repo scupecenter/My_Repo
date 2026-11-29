@@ -74,6 +74,7 @@ info:
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
     - 0.15.923 (FR-4 stored files, migration 0923): `file_sources` is the one catalogue of the tables that own stored files (document files, snag photos, company documents), each with its owner kind and module; `GET /file-sources` lists it and `PATCH /settings/file-sources/{source}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /files?kind&id` returns the live files of one record from every active source with the scan state, never the storage key. Additive: no upload or download path, policy, grant or stored object changes.
     - 0.15.924 (FR-5 entity features, migration 0924): `entity_features` is the one catalogue of which features (comments, follows, labels) each kind of record has and the table that stores them; `GET /entity-features?kind` lists it and `PATCH /settings/entity-features/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). Additive: no table, policy, grant or stored row of comments, watches or labels changes; locks are not part of this step.
+    - 0.15.925 (FR-6 one comment reader, no migration): `GET /entities/{kind}/{id}/comments` reads the comment thread of any record whose kind has the active `comments` feature (entity_features, FR-5): tasks and register records today. It adds no rule: the read goes to the reader that already owns the kind, so visibility, paging and the Comment shape are unchanged. Hiding the feature in Settings hides this read.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -13739,6 +13740,34 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /entities/{kind}/{id}/comments:
+    get:
+      tags: [settings]
+      operationId: listEntityComments
+      summary: The comment thread of any record whose kind has the comments feature (0.15.925)
+      description: |
+        0.15.925 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Comments, oldest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items: {type: array, items: {$ref: '#/components/schemas/Comment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
