@@ -10034,7 +10034,9 @@
   },
   "training": {
     "label": "Training mode",
-    "default": "This is a training session. Nothing here is a real decision.",
+    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
+    "turn_off": "Turn off in Settings",
+    "pill": "Training",
     "title": "Training mode",
     "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
     "on": "Show the training mode banner",
