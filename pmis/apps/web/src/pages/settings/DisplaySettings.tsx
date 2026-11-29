@@ -7,7 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
+import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
 
 /**
