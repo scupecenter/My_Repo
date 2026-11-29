@@ -32,3 +32,5 @@
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [system-health.md](system-health.md) | See the health of the system at a glance |
+| [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
