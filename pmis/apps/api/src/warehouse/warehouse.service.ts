@@ -641,6 +641,7 @@ export class WarehouseService {
         ${Prisma.raw(TS_TEXT("g.passed_at"))} AS ts
       FROM wh_gate_log g JOIN wh_movements m ON m.id = g.movement_id JOIN sites s ON s.id = g.site_id
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY g.passed_at DESC, g.id LIMIT ${limit + 1}`);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const items = rows.slice(0, limit).map(({ ts: _ts, ...r }) => r);
     const next = rows.length > limit && items.length ? encodeCursor([String((rows[limit - 1] as { ts?: string }).ts), String((rows[limit - 1] as { id: string }).id)]) : null;
     return { items, page: { limit, next_cursor: next } };

@@ -9,7 +9,6 @@ import { Actor, actor, plainAdmin } from "./wf-helpers";
  * warehouse create grant of its region, audited) and the read-only material demand of the plan. */
 let app: NestExpressApplication;
 let db: PgClient;
-let admin: Actor;
 let viewer: Actor;
 let maker: Actor;
 let siteId: string;
@@ -20,7 +19,7 @@ let pendingId: string;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  admin = await plainAdmin(app, db);
+  await plainAdmin(app, db);
   viewer = await actor(app, db, { level: "view", grants: G("warehouse", "view"), regions: [1], modules: null });
   maker = await actor(app, db, { level: "entry", grants: G("warehouse", "view", "create"), regions: [1], modules: null });
   const site = await db.query(
