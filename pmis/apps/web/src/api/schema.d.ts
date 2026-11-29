@@ -15650,6 +15650,13 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.943 (V-3): the list and detail split view (Settings > Screens > Interface). */
+        UiListDetail: {
+            /** @enum {string} */
+            width?: "narrow" | "medium" | "wide";
+            /** @description Open the first row by itself. */
+            open_first?: boolean;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20230,6 +20237,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            list_detail: components["schemas"]["UiListDetail"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20242,6 +20250,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            list_detail?: components["schemas"]["UiListDetail"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

@@ -42,6 +42,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **List and detail view**: Sites can be shown as a list with the chosen site open beside it (J and K move, Escape closes); the pane width and opening the first row are set in Settings > Screens > Interface (EN/AR). Layout only, same rows as the list. Plan `pmis/docs/plans/2026-11-29-list-detail.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records
