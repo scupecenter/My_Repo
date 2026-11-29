@@ -227,6 +227,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/contractor-rules'],
   ['get', '/settings/company-status-policy'],
   ['put', '/settings/company-status-policy'],
+  ['get', '/registers/contractor-companies/:id/status'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
   // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
