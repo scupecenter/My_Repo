@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetCompanies } from '@/mocks/handlers.companies';
 import { renderApp, signIn } from '@/test/utils';
 import { CompanyRecords } from './CompanyRecords';
-import { Companies } from './Companies';
+import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { CompanyOnboardingItems } from './settings/CompanyOnboardingItems';
 
 const A = '5b0c1d4e-0000-4000-8000-000000000001';
@@ -35,7 +35,7 @@ describe('company onboarding and bulk (0746)', () => {
     await signIn('pm');
     await setApplies();
     cleanup();
-    renderApp(<Companies />);
+    renderApp(<CompaniesOnboarding />);
     await userEvent.click(await screen.findByTestId(`company-pick-${A}`));
     await userEvent.click(screen.getByTestId(`company-pick-${B2}`));
     await userEvent.selectOptions(screen.getByTestId('companies-bulk-item'), 'safety_induction');

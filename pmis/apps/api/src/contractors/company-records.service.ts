@@ -69,7 +69,7 @@ export class CompanyRecordsService {
     if (!uuidSchema.safeParse(v).success) throw problems.notFound();
     return v;
   }
-  private ver(ifMatch: string | undefined) { return ifMatch === undefined || ifMatch.trim() === '' ? null : parseIfMatch(ifMatch); }
+  private ver(ifMatch: string | undefined, required = false) { return !required && (ifMatch === undefined || ifMatch.trim() === '') ? null : parseIfMatch(ifMatch); }
 
   // ----------------------------------------------------------------------------------------------------------------- settings
   async types(auth: AuthContext): Promise<Json> {
@@ -92,7 +92,7 @@ export class CompanyRecordsService {
   async saveContact(party: string, contactId: string | null, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     await this.canWrite();
     const b = parse(contactBody, raw);
-    return (await this.door(Prisma.sql`SELECT company_contact_save(${this.id(party)}::uuid, ${contactId === null ? null : this.id(contactId)}::uuid, ${JSON.stringify(b)}::jsonb, ${this.ver(ifMatch)}::int) AS r`)) as Json;
+    return (await this.door(Prisma.sql`SELECT company_contact_save(${this.id(party)}::uuid, ${contactId === null ? null : this.id(contactId)}::uuid, ${JSON.stringify(b)}::jsonb, ${this.ver(ifMatch, contactId !== null)}::int) AS r`)) as Json;
   }
 
   // ----------------------------------------------------------------------------------------------------------------- documents
@@ -118,7 +118,7 @@ export class CompanyRecordsService {
       };
     }
     try {
-      return (await this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch)}::int) AS r`)) as Json;
+      return (await this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`)) as Json;
     } catch (e) {
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       throw e;

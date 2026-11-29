@@ -437,3 +437,15 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.company_document_types, public.company_contacts, public.company_documents TO pmis_reset_owner;
+
+-- The mail notification kind of the daily alert joins the kind catalogue (Settings > Mail), patched in place from the stored text, once.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''company_document''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''company_document''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
