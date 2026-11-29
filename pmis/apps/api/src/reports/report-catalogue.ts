@@ -3,7 +3,7 @@
  * reads (through RegistersService.listRecords, the same read path and grants as the register screen), the way it groups and its default look. Settings can hide
  * a report (step 5); a report whose register the caller may not view is not offered.
  */
-export type ReportGroup = 'projects' | 'procurement' | 'quality' | 'risk' | 'warehouse' | 'finance' | 'equipment';
+export type ReportGroup = 'sources' | 'projects' | 'procurement' | 'quality' | 'risk' | 'warehouse' | 'finance' | 'equipment';
 export type ReportBy = 'state' | 'region' | 'record_type' | 'site_code';
 
 export interface ReportDef {
@@ -21,6 +21,7 @@ export interface ReportDef {
 }
 
 export const REPORT_GROUPS: Record<ReportGroup, [string, string]> = {
+  sources: ['Data sources', 'مصادر البيانات'],
   projects: ['Projects', 'المشاريع'],
   procurement: ['Procurement', 'المشتريات'],
   quality: ['Quality and issues', 'الجودة والمشاكل'],
@@ -44,3 +45,11 @@ export const REPORTS: readonly ReportDef[] = [
 ];
 
 export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);
+
+/**
+ * Data source catalogue (R2): every register the caller may view is also a report source, keyed `src_<register_key>`. A source report is not in this list: the service builds its
+ * definition from `register_definitions` (enabled and active), reads through the same list service and grants as the register screen, and shows the register's list columns.
+ */
+export const SOURCE_PREFIX = 'src_';
+export const sourceRegisterOf = (key: string): string | null => (/^src_[a-z][a-z_]{1,30}$/.test(key) ? key.slice(SOURCE_PREFIX.length) : null);
+export const isSourceKey = (key: string): boolean => sourceRegisterOf(key) !== null;

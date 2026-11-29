@@ -52,3 +52,23 @@ describe('report library and run', () => {
     expect((await a.api.call('post', '/reports/procurement_status/run', {})).status).toBe(403);
   });
 });
+
+/** Contract 0.15.610 (R2): every register the caller may view is also a report source, src_<register>. */
+describe('report data sources', () => {
+  it('lists a source group, runs a source under the register grants, and refuses an unknown or unreadable source', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const lib = await api.call('get', '/reports/library');
+    const src = lib.body.items.filter((i: { group: string }) => i.group === 'sources');
+    expect(src.every((i: { key: string }) => i.key.startsWith('src_'))).toBe(true);
+    expect(lib.body.groups.map((g: { key: string }) => g.key)).toContain('sources');
+    if (src.length) {
+      const run = await api.call('post', `/reports/${src[0].key}/run`, {});
+      expect(run.status).toBe(200);
+      expect(run.body.key).toBe(src[0].key);
+      expect(run.body.columns.map((c: { code: string }) => c.code)).toContain('site_code');
+    }
+    expect((await api.call('post', '/reports/src_no_such_register/run', {})).status).toBe(404);
+    expect((await api.call('post', '/reports/src_BAD/run', {})).status).toBe(404);
+  });
+});
+
