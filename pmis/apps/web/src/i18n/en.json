@@ -1449,7 +1449,8 @@
     "access_matrix": "Who is responsible for which task and where.",
     "access_open": "Open",
     "access_no": "You do not have access to this.",
-    "section_data_health": "System health"
+    "section_data_health": "System health",
+    "section_data_changes": "Configuration changes"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -9473,5 +9474,16 @@
     "o_failed": "Failed",
     "o_running": "Running",
     "o_skipped": "Skipped"
+  },
+  "configChanges": {
+    "title": "Configuration changes",
+    "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
+    "filter": "Setting key (optional)",
+    "empty": "No setting change found.",
+    "by": "By {{name}} on {{when}}",
+    "system": "the system",
+    "reason": "Reason",
+    "no_values": "No values were recorded for this change.",
+    "more": "Show older changes"
   }
 }
