@@ -38,11 +38,15 @@ const AV = { style: 'geometric', shape: 'rounded', palette: 'brand', in_lists: f
 const NB = { enabled: false, days: 30 };
 const INBOX_SEED = { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] };
 const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
-const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' } };
+const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true }, settle_warn_days: 30, aging_days: [30, 60] };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
+const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
+const RECORDS_SEED = { recent_max: 6 };
+const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
+const MYDAY_SEED = { enabled: true, change_days: 3 };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
 describe('Settings > Screens > Interface (ui.features)', () => {
@@ -53,10 +57,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
       new_badge: { enabled: true, days: 14 },
       inbox: INBOX_SEED,
-      data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED,
+      data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED,
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
+      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -94,11 +99,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await put(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' }, etag(res));
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
     const back = await put(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     }, etag(both));
@@ -117,7 +122,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.inbox).toEqual(INBOX);
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.inbox).toEqual(INBOX);
-    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -149,6 +154,37 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.unsaved_guard).toEqual(OFF);
     const back = await put(admin, { sections: { unsaved_guard: GUARD_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
+  });
+
+  it('the polling, records, charts and data_hub.change_days settings (0849): ranges checked, closed, saved on their own, other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await put(admin, { sections: { polling: { menu_seconds: 2, presence_seconds: 'x', extra: 1 }, records: { recent_max: 99 }, charts: { tones: ['#fff', 'red', '#000000', '#111111'] }, data_hub: { ...HUB_SEED, change_days: 3 } }, reason: 'Bad values' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/polling/menu_seconds:out_of_range', '/sections/polling/presence_seconds:invalid', '/sections/polling/extra:unknown_key', '/sections/records/recent_max:out_of_range', '/sections/charts/tones:invalid', '/sections/data_hub/change_days:out_of_range']));
+    const POLL = { menu_seconds: 90, presence_seconds: 45, data_hub_seconds: 120 };
+    const TONES = ['#111111', '#222222', '#333333', '#444444'];
+    const ok = await put(admin, { sections: { polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES }, data_hub: { ...HUB_SEED, change_days: 30 } }, reason: 'Tune the refresh' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections).toMatchObject({ polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES } });
+    expect(ok.body.sections.data_hub.change_days).toBe(30);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await put(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
+  it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
+    for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
+      const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
+      expect(r.rows[0].n).toBe(n);
+      const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
+      expect(c.rows[0].critical).toBe(true);
+      // as the app role, never the migration superuser (the guard lets migrations write)
+      await db.query('SET ROLE pmis_app');
+      await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
+      await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await db.query('RESET ROLE');
+    }
   });
 
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
