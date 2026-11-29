@@ -10,7 +10,7 @@ export interface TabLayout {
   widths?: Record<string, number>;
 }
 
-/** Per-user card widths (contract 0.15.832): a third, half, two thirds or the full row of a 6 column grid. */
+/** Per-user card widths (contract 0.15.862): a third, half, two thirds or the full row of a 6 column grid. */
 export const CARD_SPANS = [2, 3, 4, 6] as const;
 export const FULL_SPAN = 6;
 

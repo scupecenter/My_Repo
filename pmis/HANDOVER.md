@@ -109,4 +109,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-28 (A2, migration 0780, contract 0.15.780): the Risks register shows a derived risk score (probability x impact) and level (bands of the dashboard risk matrix), computed on read, read-only. Source: `registers.service.ts` `withRiskScore`.
-- 2026-11-28 (dashboard item 12, migration 0832, contract 0.15.832): per-user dashboard card widths (6 column grid, drag handle or keys, saved with the personal layout and in templates). Source: `dashboardWidgets.tsx` `CardFrame`, `dash_my_layout_save`, spec `docs/spec/dashboard-user-widgets.md`.
+- 2026-11-28 (dashboard item 12, migration 0862, contract 0.15.862): per-user dashboard card widths (6 column grid, drag handle or keys, saved with the personal layout and in templates). Source: `dashboardWidgets.tsx` `CardFrame`, `dash_my_layout_save`, spec `docs/spec/dashboard-user-widgets.md`.

@@ -174,4 +174,4 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Treemap and funnel cards (0802, dashboard item 8).** `sites_treemap` and `pipeline_funnel` are dashboard cards registered in `dashboard_settings_catalogue()`. They read `regions.items[].by_overall_status` and `headline.milestones[]` of `GET /dashboard`; no table, endpoint or permission is added.
 
-**Dashboard card widths (0832, item 12).** `dash_user_layouts.widths` (jsonb, card code to 2, 3, 4 or 6 columns) sits on the personal layout row (0717); `dash_user_templates.layouts` may carry the same `widths` per tab. Card codes are checked against `dashboard_settings_catalogue()`. No new table or link.
+**Dashboard card widths (0862, item 12).** `dash_user_layouts.widths` (jsonb, card code to 2, 3, 4 or 6 columns) sits on the personal layout row (0717); `dash_user_templates.layouts` may carry the same `widths` per tab. Card codes are checked against `dashboard_settings_catalogue()`. No new table or link.

@@ -122,7 +122,7 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
     expect((await a.api.call("post", "/me/dashboard-templates", { name: "T5", layouts: {} })).status).toBe(201);
   });
 
-describe("dashboard card widths (contract 0.15.832, migration 0832)", () => {
+describe("dashboard card widths (contract 0.15.862, migration 0862)", () => {
   it("stores widths with the layout, keeps them when a save omits them, refuses bad ones, and carries them in templates", async () => {
     const a = await viewer();
     const b = await viewer();

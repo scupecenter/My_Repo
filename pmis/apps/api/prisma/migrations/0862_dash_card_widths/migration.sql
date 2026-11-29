@@ -1,4 +1,4 @@
--- Dashboard item 12 (contract 0.15.832): the caller's own card widths on the dashboard. Additive: one column on dash_user_layouts (0717), no new table.
+-- Dashboard item 12 (contract 0.15.862): the caller's own card widths on the dashboard. Additive: one column on dash_user_layouts (0717), no new table.
 -- A width is the number of columns a card spans on a 6 column grid: 2 (a third), 3 (half), 4 (two thirds), 6 (full, the default). A card without a width is full.
 ALTER TABLE dash_user_layouts ADD COLUMN IF NOT EXISTS widths jsonb NOT NULL DEFAULT '{}'::jsonb;
 
