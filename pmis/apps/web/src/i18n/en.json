@@ -7695,6 +7695,15 @@
     "noun_documents": "documents",
     "display_pin": "Freeze the first columns"
   },
+  "riskmx": {
+    "title": "Risk matrix",
+    "label": "Risk matrix of {{name}}",
+    "chip": "Risk {{label}}",
+    "drag_note": "Drag a risk to another cell to re-rate it, or press Alt and an arrow key. The edit rules of the register apply.",
+    "read_only": "You can look at the matrix but not re-rate from it.",
+    "unrated": "Not rated yet ({{count}}): drop one in a cell to rate it",
+    "moved": "Re-rated: probability {{probability}}, impact {{impact}}"
+  },
   "regviews": {
     "pivot_title": "Pivot table",
     "pivot_rows": "Rows",
@@ -8310,6 +8319,7 @@
     "feed_hint": "Latest changes first, one line per record",
     "map": "Map",
     "map_hint": "Items on the map",
+    "matrix_hint": "Risks in a probability by impact grid; drag one to re-rate it.",
     "pivot_hint": "Summarise the rows by two fields, for example sites per region and status.",
     "chart_hint": "The rows as bars or a ring, by a field you choose",
     "calendar_hint": "On a month grid, by a date you choose",
