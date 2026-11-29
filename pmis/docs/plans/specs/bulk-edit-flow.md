@@ -5,3 +5,5 @@
 - `SitesBulkEdit.tsx`: adapter over `lib/siteBulkEdit.ts` (plan and runner unchanged).
 - `RegisterBulkEdit.tsx`: adapter for registers; replaces `BulkSetFieldDialog.tsx` (removed with its three keys).
 - Tests: `siteBulkEdit.test.tsx` (unchanged), `registerActivityBulk.test.tsx` (preview, clear, result).
+
+- Warehouse items: `WarehouseItemsBulkEdit.tsx` adapter; `StandardTable` gets an optional `bulk` slot for the selected rows.

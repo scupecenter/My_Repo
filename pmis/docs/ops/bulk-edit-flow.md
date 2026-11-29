@@ -8,3 +8,5 @@ Sites, registers (and the warehouse items, in the follow-up PR) now use the same
 No new right: each record is saved through its own normal edit path, so rights, locks and field rules stay with the server. No setting: the flow is the one way to bulk edit.
 
 Not applicable, with reason: undo after the bulk edit waits for #1027 (its batches table is not on main); it plugs into the shared result step in a later PR.
+
+Warehouse items (stacked PR): select items in the table, then Edit field (unit, category, serial tracking). Same steps; inactive items are skipped; each item is saved like the Edit form with a fixed reason "Bulk edit of <field>".

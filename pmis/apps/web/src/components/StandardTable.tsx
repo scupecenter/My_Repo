@@ -42,7 +42,7 @@ export type StdCol<T> = {
 };
 
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, bulk, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -79,6 +79,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   loadingMore?: boolean;
   /** the server total when only a page is loaded */
   total?: number;
+  /** actions for the selected rows (a bulk edit); shown in the toolbar while rows are selected, `done` clears the selection */
+  bulk?: (rows: T[], done: () => void) => ReactNode;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -140,6 +142,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
       exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => view.map((r) => exportCols.map((c) => c.text(r)))} />}
       more={<>
+        {bulk && picked.size > 0 && bulk(view.filter((r) => picked.has(rowId(r))), () => setPicked(new Set()))}
         {feat.export_selected && <ExportCsvButton testid={`${testid}-export-selected`} name={`${exportName}-selected`} label={t('tstd.export_selected')} disabled={!picked.size} head={exportCols.map((c) => c.label)} rows={() => chosen.map((r) => exportCols.map((c) => c.text(r)))} />}
         {feat.copy_table && <Tip text={t('tstd.copy_table')}><button type="button" className="btn" data-testid={`${testid}-copy-table`} aria-label={t('tstd.copy_table')} onClick={copyTable}><Copy size={16} /></button></Tip>}
         {more}

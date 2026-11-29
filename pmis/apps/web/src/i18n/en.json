@@ -2872,6 +2872,16 @@
     "none": "No column is locked."
   },
   "wh": {
+    "bulk_edit": "Edit field",
+    "bulk_title": "Edit one field for {{count}} selected items",
+    "bulk_rights": "Each item is saved like the Edit form, with your own rights and the locks; an item you may not edit is reported as failed, not changed.",
+    "bulk_no_fields": "No field can be edited in bulk.",
+    "bulk_preview": "{{change}} items will change, {{skipped}} skipped.",
+    "bulk_clear_note": "The value is removed from every selected item that has one; the server refuses it where the field is required.",
+    "bulk_skip_inactive": "inactive: {{count}}",
+    "bulk_skip_unchanged": "already has this value: {{count}}",
+    "bulk_skip_already_empty": "already empty: {{count}}",
+    "bulk_reason": "Bulk edit of {{field}}",
     "tab_reorder": "Reorder limits",
     "tab_rma": "Supplier returns",
     "rl_note": "The level under which an item is flagged \"below reorder\", and the quantity to reorder. Only the available stock counts (not the quarantine).",

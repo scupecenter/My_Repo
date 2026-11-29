@@ -65,6 +65,22 @@ describe('Warehouse item master', () => {
     expect(screen.getByTestId('wh-item-table-copy-table')).toBeInTheDocument();
   }, 15_000);
 
+  it('bulk edits one field of the selected items through the shared flow', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await screen.findByTestId('wh-item-ANT-900');
+    await u.click(screen.getByTestId('wh-item-table-select-all'));
+    await u.click(await screen.findByTestId('wh-bulk-edit-open'));
+    const dlg = await screen.findByTestId('wh-bulk-edit');
+    await u.selectOptions(within(dlg).getByTestId('wh-bulk-edit-field'), 'category');
+    await u.type(within(dlg).getByTestId('wh-bulk-edit-value'), 'Radio');
+    expect(within(dlg).getByTestId('wh-bulk-edit-preview')).toBeInTheDocument();
+    await u.click(within(dlg).getByTestId('wh-bulk-edit-confirm'));
+    expect(await within(dlg).findByTestId('wh-bulk-edit-result')).toBeInTheDocument();
+    expect(within(dlg).getByTestId('wh-bulk-edit-failed')).toHaveTextContent('Failed: 0');
+  }, 15_000);
+
   it('shows item_in_use under the unit field and puts the list back', async () => {
     await signIn('pm');
     show('/warehouse', 'ar', 'dark');
