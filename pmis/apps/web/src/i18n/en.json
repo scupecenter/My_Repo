@@ -6040,6 +6040,17 @@
     "red": "Red below {{amber}}",
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
   },
+  "settingsSearch": {
+    "label": "Search settings",
+    "placeholder": "Search settings...",
+    "hint": "Type a setting name or what it does, then pick a result.",
+    "none": "Nothing found."
+  },
+  "settingsUse": {
+    "title": "Where this is used",
+    "hint": "The screens, reports and rules that read this setting.",
+    "open": "Open the screen"
+  },
   "dashSettings": {
     "fr_title": "Restricted financial summary",
     "fr_note": "Off by default. When on, only holders of the chosen roles see the card on the dashboard; it never appears in a share link or an export.",
