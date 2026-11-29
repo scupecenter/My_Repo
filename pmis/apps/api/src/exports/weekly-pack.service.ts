@@ -105,7 +105,10 @@ export class WeeklyPackService {
       const ws = wb.addWorksheet(x.name);
       ws.addRow(x.head).font = { bold: true };
       for (const r of x.rows) ws.addRow(r.map((c) => (c === null ? null : typeof c === 'number' ? c : String(c))));
-      if (x.note) ws.addRow([]), ws.addRow([x.note]);
+      if (x.note) {
+        ws.addRow([]);
+        ws.addRow([x.note]);
+      }
       ws.columns = x.head.map((h, i) => ({ width: i === 1 && x.name === 'Risks' ? 60 : Math.max(14, h.length + 2) }));
       ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
     }
