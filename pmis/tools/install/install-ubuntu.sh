@@ -941,6 +941,20 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 EOF
+cat <<EOF
+
+Keep an offline copy (paper or a USB stick in a safe, NOT on this server). Without it a lost disk means lost
+data and every user signs up for two-factor again. The values are in $CONF_DIR/pmis.env and stay on the server:
+  - DB_PASSWORD         the database password
+  - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
+  - LOG_HMAC_KEY        masks identifiers in the security log
+  - TOTP_ENC_KEY        encrypts the two-factor secrets
+  - PMIS_CONTEXT_KEY    signs each database session
+When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
+cannot be read without them.
+Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
+Rotate the keys as docs/ops/key-rotation.md describes.
+EOF
 if [[ $TLS_MODE == 3 ]]; then
   warn "Self-signed certificate: copy $TLS_DIR/fullchain.pem to each client PC and install it as a"
   warn "trusted root certificate, or the browser will block the app's service worker."
