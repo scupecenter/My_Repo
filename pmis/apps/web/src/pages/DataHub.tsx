@@ -1,3 +1,4 @@
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -70,6 +71,7 @@ export function DataHubPage() {
   return (
     <div data-testid="page-data-hub">
       <PageHeader title={t('dhub.title')} subtitle={t('dhub.subtitle')} settings="data_hub" />
+      <DataHubTabs />
       {!anyWidget && <EmptyState title={t('dhub.all_hidden')} />}
       {w.quick_bar && (
         <section className="card mb-4 p-4" data-testid="hub-widget-quick_bar" aria-label={t('dhub.quick_title')}>
@@ -84,7 +86,7 @@ export function DataHubPage() {
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {w.batches && (
-          <Widget id="batches" icon="waiting" title={t('dhub.w_batches')} badge={s?.batches.count} link={{ to: '/templates', label: t('dhub.open_all') }}>
+          <Widget id="batches" icon="waiting" title={t('dhub.w_batches')} badge={s?.batches.count} link={{ to: '/data-hub/templates', label: t('dhub.open_all') }}>
             {summary.isLoading ? <LoadingSkeleton /> : summary.isError ? <ErrorState onRetry={() => void summary.refetch()} /> : !s?.batches.items.length ? <p className="text-sm text-mute" data-testid="hub-batches-empty">{t('dhub.batches_none')}</p> : (
               <ul className="space-y-1 text-sm">{s.batches.items.map((b) => (
                 <li key={b.id} className="flex items-center gap-2">
@@ -94,7 +96,7 @@ export function DataHubPage() {
           </Widget>
         )}
         {w.template_changes && (
-          <Widget id="template_changes" icon="templateChanged" title={t('dhub.w_changes')} link={{ to: '/templates', label: t('dhub.open_templates') }}>
+          <Widget id="template_changes" icon="templateChanged" title={t('dhub.w_changes')} link={{ to: '/data-hub/templates', label: t('dhub.open_templates') }}>
             {!s?.template_changes.length ? <p className="text-sm text-mute" data-testid="hub-changes-empty">{t('dhub.changes_none')}</p> : (
               <ul className="space-y-1 text-sm">{s.template_changes.map((c) => (
                 <li key={c.template_id} data-testid={`hub-change-${c.template_id}`}>
@@ -104,7 +106,7 @@ export function DataHubPage() {
           </Widget>
         )}
         {w.recent && (
-          <Widget id="recent" icon="upload" title={t('dhub.w_recent')} link={{ to: '/templates', label: t('dhub.open_all') }}>
+          <Widget id="recent" icon="upload" title={t('dhub.w_recent')} link={{ to: '/data-hub/templates', label: t('dhub.open_all') }}>
             {!recent.length && !exps.length ? <p className="text-sm text-mute" data-testid="hub-recent-empty">{t('dhub.recent_none')}</p> : (
               <ul className="space-y-1 text-sm">
                 {recent.map((b) => <li key={b.id} className="flex gap-2"><Link className="min-w-0 flex-1 truncate text-link" to={batchPath(b)}>{b.file_name}</Link><span className="text-xs text-mute">{b.status}</span></li>)}

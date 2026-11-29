@@ -36,10 +36,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'finance_hub', to: '/finance-hub', icon: 'financeHub', group: 'registers' },
   { key: 'financial_advances', to: '/registers/financial_advances', icon: 'procurement', group: 'registers' },
   { key: 'registers.custom', to: '/custom-registers', icon: 'dismantle', group: 'registers' },
+  // decision 4 (2026-11-29): Templates, Master import and comparison and Column mapping are tabs of the Data hub page (their keys stay in the catalogue, hidden)
   { key: 'data_hub', to: '/data-hub', icon: 'dataHub', group: 'data' },
-  { key: 'templates', to: '/templates', icon: 'document', group: 'data' },
-  { key: 'master_import', to: '/templates/master-import', icon: 'compare', group: 'data' },
-  { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
   { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'data' },
   { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'data' },
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration

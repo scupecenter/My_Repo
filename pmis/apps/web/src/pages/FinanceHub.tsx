@@ -101,7 +101,7 @@ export function FinanceHubPage() {
           </Card>
         )}
         {w.templates && (s?.advances != null || s?.invoices != null) && (
-          <Card id="templates" icon="template" title={t('fhub.templates_title')} link={{ to: '/templates', label: t('fhub.open_templates') }}>
+          <Card id="templates" icon="template" title={t('fhub.templates_title')} link={{ to: '/data-hub/templates', label: t('fhub.open_templates') }}>
             <p className="text-sm text-mute">{t('fhub.templates_note')}</p>
             <ul className="list-disc ps-5 text-sm">
               {s?.advances != null && <li data-testid="fh-tpl-adv">{t('fhub.tpl_adv')}</li>}
