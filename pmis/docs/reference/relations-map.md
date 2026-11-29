@@ -240,3 +240,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **CPI dashboard card (DB-B4).** Card code `ops_cpi` (migration 1052, catalogue patch). Reads `GET /finance-hub/budget` (site lines: earned value over actual cost) with the same reader rule; drawn by `IndexReading`. No table, no endpoint.
 
 **Budget actual cost with advances (DB-F1).** `finance-budget.service.ts` adds, per site line, the net of approved advances (`financial_advances`: disbursed minus settlement returns) to the invoices; fields `invoiced`, `advances`, `advances_included`. Reader rule: needs the Advances register view. No table, no migration.
+
+**Earned value from the weight tree (DB-F2).** `finance-budget.service.ts` reads the site progress from `dash_project_status` grouped by site (the Project Status weights), replacing the task share. Follows the caller's dashboard rights; no table, no migration.

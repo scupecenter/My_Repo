@@ -118,15 +118,20 @@ export class FinanceBudgetService {
     const partyNames = parties.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text, name FROM external_parties WHERE id = ANY(${parties}::uuid[])`)
       : [];
-    // Earned Value (0.15.594): the progress of a site is the share of its milestone-counting tasks that are approved (the rule of the site map).
-    const progress = sites.length
-      ? await this.db.tx.$queryRaw<{ site_id: string; total: bigint; done: bigint }[]>(Prisma.sql`
-          SELECT t.site_id::text AS site_id,
-                 count(*) FILTER (WHERE td.counts_toward_milestone AND NOT t.is_na AND t.state NOT IN ('na', 'skipped')) AS total,
-                 count(*) FILTER (WHERE td.counts_toward_milestone AND t.state = 'approved') AS done
-          FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id
-          WHERE t.site_id = ANY(${sites}::uuid[]) GROUP BY t.site_id`)
-      : [];
+    // Earned Value: the progress of a site is its weighted progress of the Project Status weight tree (the same engine and weights as the dashboard card,
+    // `dash_project_status` grouped by site), not a share of tasks. The engine runs once for all budget sites; a site with no measured items has no progress
+    // (EV and CPI show a dash). The engine follows the caller's dashboard rights, so without them the progress stays empty.
+    const progress = new Map<string, number>();
+    if (sites.length) {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('pmis.dash_sites', ${sites.join(',')}::text, true)`);
+      try {
+        const r = await this.db.tx.$queryRaw<{ r: { rows?: { key?: string; progress_pct?: number | string | null }[] } }[]>(Prisma.sql`
+          SELECT dash_project_status(NULL::date, NULL::int, NULL::uuid, 'site'::text, NULL::uuid, false::boolean) AS r`);
+        for (const row of r[0]?.r?.rows ?? []) if (row.key && row.progress_pct != null) progress.set(String(row.key), Number(row.progress_pct));
+      } finally {
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('pmis.dash_sites', '', true)`);
+      }
+    }
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
@@ -137,8 +142,9 @@ export class FinanceBudgetService {
       const invoiced = Math.round(a.actual * 100) / 100;
       const actual = Math.round((a.actual + advances) * 100) / 100;
       const paid = Math.round((a.paid + advances) * 100) / 100;
-      const pr = l.scope === 'site' ? progress.find((x) => x.site_id === l.ref.toLowerCase()) : undefined;
-      const progress_pct = pr && Number(pr.total) > 0 ? Math.round((Number(pr.done) * 1000) / Number(pr.total)) / 10 : null;
+      const siteCode = l.scope === 'site' ? siteNames.find((x) => x.id === l.ref.toLowerCase())?.code : undefined;
+      const prog = siteCode ? progress.get(siteCode) : undefined;
+      const progress_pct = prog == null ? null : Math.round(prog * 10) / 10;
       const ev = progress_pct == null ? null : round2((l.planned * progress_pct) / 100);
       const cpi = ev == null || actual <= 0 ? null : Math.round((ev / actual) * 100) / 100;
       const eac = cpi == null || cpi <= 0 ? null : round2(l.planned / cpi);
