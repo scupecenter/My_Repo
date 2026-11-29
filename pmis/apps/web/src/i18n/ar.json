@@ -345,6 +345,7 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "ncr_capa": "عدم المطابقة والإجراء التصحيحي",
     "incidents": "الحوادث والأمن"
   },
   "toast": {

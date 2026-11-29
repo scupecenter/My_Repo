@@ -209,6 +209,28 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-2 (migration 1135): NCR / CAPA.
+export const ncrCapa: RegisterDefinition = {
+  register_key: 'ncr_capa', name_en: 'NCR / CAPA', name_ar: 'عدم المطابقة والإجراء التصحيحي', module_key: 'ncr_capa', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('ncr_no', 'NCR No.', 'رقم عدم المطابقة', 'text', 'NCR', { required: true, in_list: true }),
+    F('source', 'Source', 'المصدر', 'list', 'NCR', { required: true, in_list: true, options: ['Inspection', 'Snag', 'Incident', 'Audit', 'Other'] }),
+    F('description', 'Description', 'الوصف', 'text', 'NCR', { required: true }),
+    F('root_cause', 'Root Cause', 'السبب الجذري', 'list', 'Analysis', { in_list: true, options: ['Workmanship', 'Material', 'Design', 'Procedure', 'Training', 'Other'] }),
+    F('root_cause_note', 'Root Cause Note', 'ملاحظة السبب', 'text', 'Analysis'),
+    F('owner', 'Owner', 'المسؤول', 'user', 'Action', { in_list: true }),
+    F('due_date', 'Due Date', 'الموعد', 'date', 'Action', { in_list: true }),
+    F('corrective_action', 'Corrective / Preventive Action', 'الإجراء التصحيحي والوقائي', 'text', 'Action'),
+    F('ncr_status', 'Status', 'الحالة', 'list', 'Closure', { required: true, in_list: true, options: ['Open', 'ActionPlanned', 'Implemented', 'Verified', 'Rejected'] }),
+    F('verified_date', 'Verified On', 'تاريخ التحقق', 'date', 'Closure'),
+    F('repeat_flag', 'Repeat', 'تكرار', 'list', 'Closure', { in_list: true, options: ['No', 'Yes'] }),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('quality_record_id', 'Quality Record', 'سجل الجودة', 'text', 'Links'),
+    F('incident_record_id', 'Incident', 'الحادث', 'text', 'Links'),
+    F('lesson_record_id', 'Lesson Learned', 'الدرس المستفاد', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -267,7 +289,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, ncrCapa, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -283,6 +305,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  ncr_capa: 'TPL-NCR-CAPA',
 };
 
 export type MockRecord = {
