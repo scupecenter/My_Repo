@@ -113,7 +113,7 @@
       }
     }
   },
-  "field": {"nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
+  "field": {"nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
   "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "tileMap": {"cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
   "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data."},
@@ -318,6 +318,10 @@
     "views": "Site Master views",
     "expand": "Expand",
     "collapse": "Collapse",
+    "collapse_all": "Collapse all menu headings",
+    "expand_all": "Expand all menu headings",
+    "collapse_all_hint": "Close every heading of the menu. Kept in this browser, like a single heading.",
+    "expand_all_hint": "Open every heading of the menu.",
     "no_match": "No menu item matches",
     "inbox": "Inbox",
     "workload": "Workload",
@@ -460,6 +464,9 @@
     "ics": "Calendar file (.ics)"
   },
   "approvals": {
+    "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
+    "standin_open": "Name a stand-in",
+    "standin_dismiss": "Not today",
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",
     "tab_all": "All",
@@ -1178,6 +1185,10 @@
     "saved": "MFA exemption saved."
   },
   "roles": {
+    "copy_of": "Copy of",
+    "duplicate": "Duplicate",
+    "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
+    "duplicate_title": "Duplicate: {{name}}",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
@@ -1391,6 +1402,9 @@
     "6": "Saturday"
   },
   "settings": {
+    "mode_show_advanced": "Show advanced tabs",
+    "mode_hide_advanced": "Hide advanced tabs",
+    "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
@@ -1578,6 +1592,12 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "calview": {
+    "views": "View",
+    "view_month": "Month",
+    "view_week": "Week",
+    "view_day": "Day",
+    "view_agenda": "Agenda",
+    "agenda_empty": "Nothing dated in this month.",
     "title": "Calendar",
     "prev": "Previous month",
     "next": "Next month",
@@ -4511,7 +4531,8 @@
       "contrast": "Contrast",
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
-      "more_menu": "More menu"
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode"
     },
     "opt": {
       "density": {
@@ -4571,6 +4592,10 @@
       "more_menu": {
         "list": "List (default)",
         "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
       }
     }
   },
@@ -5925,7 +5950,13 @@
     "event_site_draft_approved": "Draft site approved",
     "event_site_draft_returned": "Draft site returned",
     "event_absence_alert": "Absence alert",
-    "event_import_batch": "Import batch"
+    "event_import_batch": "Import batch",
+    "event_record_created": "Record created",
+    "event_record_status_changed": "Record status changed",
+    "event_record_approved": "Record approved",
+    "event_record_deleted": "Record deleted (voided)",
+    "registers": "Registers (empty means all)",
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
   "forecastMethod": {
     "title": "Forecast method",
@@ -8440,7 +8471,12 @@
     "support": "Support",
     "status_available": "System available",
     "status_checking": "Checking the system…",
-    "status_unavailable": "The system cannot be reached right now"
+    "status_unavailable": "The system cannot be reached right now",
+    "frozen_title": "The system is temporarily frozen",
+    "frozen_default": "The system is being maintained. Some actions may not be available for now.",
+    "frozen_until": "Expected until {{when}}",
+    "frozen_contact": "Contact",
+    "frozen_continue": "Continue to sign in"
   },
   "forgot": {
     "title": "Reset your password",
@@ -8481,6 +8517,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "search_focus": "Focus the search box of the screen's list",
     "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
@@ -8929,7 +8966,70 @@
     "updated": "Last changed by {{name}} on {{when}}",
     "never": "Not changed since installation.",
     "readonly": "Only a System Admin, or a person they delegated settings to for all regions, can change this.",
-    "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once."
+    "confirm": "Save the login page settings? The change is audited with your reason and shows on the sign-in page at once.",
+    "layout": "Layout",
+    "layout_note": "One column shows only the sign-in card. Two columns add an information panel beside it. On a phone the panel is hidden.",
+    "layout_split": "Two columns",
+    "layout_single": "One column",
+    "side_start": "Panel at the start",
+    "side_end": "Panel at the end",
+    "panel": "Information panel",
+    "panel_note": "Leave a field empty to keep the built-in text. At most 4 points.",
+    "panel_title_en": "Panel title (English)",
+    "panel_title_ar": "Panel title (Arabic)",
+    "panel_text_en": "Panel text (English)",
+    "panel_text_ar": "Panel text (Arabic)",
+    "bullets_en": "Points (English)",
+    "bullets_ar": "Points (Arabic)",
+    "panel_bullets_en": "English point {{n}}",
+    "panel_bullets_ar": "Arabic point {{n}}",
+    "bullet_add": "Add a point",
+    "bg": "Background",
+    "bg_note": "The animated graphic, or up to 6 of your own images shown one after another behind the page.",
+    "bgmode_graphic": "Animated graphic",
+    "bgmode_images": "Images",
+    "bg_slots_note": "PNG, JPEG, WebP or SVG. Hiding an image keeps it; it can be shown again.",
+    "slot": "Image {{n}}",
+    "slot_add": "Add",
+    "slot_replace": "Replace",
+    "slot_hide": "Hide",
+    "slot_show": "Show",
+    "slot_shown": "Shown",
+    "slot_hidden": "Hidden",
+    "slot_upload": "Upload image {{n}}",
+    "slot_confirm_upload": "Save {{name}} as image {{n}}? The change is audited with your reason.",
+    "slot_confirm_toggle": "Change whether image {{n}} is shown? The image is kept.",
+    "bg_transition": "Change effect",
+    "transition_fade": "Fade",
+    "transition_slide": "Slide",
+    "transition_zoom": "Zoom",
+    "bg_interval": "Seconds per image (3 to 60)",
+    "overlay_opacity": "Overlay strength (0 to 80)",
+    "overlay_color": "Overlay colour",
+    "bg_motion": "If the device asks for less motion, the first image stays still.",
+    "color_default": "Default",
+    "color_teal": "Teal",
+    "color_blue": "Blue",
+    "color_violet": "Violet",
+    "color_green": "Green",
+    "color_orange": "Orange",
+    "color_red": "Red",
+    "color_amber": "Amber",
+    "frozen": "System frozen notice",
+    "frozen_note": "Shows a notice before the sign-in card, for example during a freeze or a migration. Nobody is blocked: the person can continue to sign in.",
+    "frozen_on": "Show the notice",
+    "frozen_until": "Until",
+    "frozen_contact": "Contact link",
+    "frozen_msg": "The notice text is the announcement above. If it is empty, a default text is shown.",
+    "preview": "Preview",
+    "preview_note": "Shows the unsaved draft. Nothing is saved.",
+    "prev_desktop": "Desktop",
+    "prev_mobile": "Phone",
+    "prev_light": "Light",
+    "prev_dark": "Dark",
+    "prev_card": "Sign in",
+    "reset": "Reset screen to defaults",
+    "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
     "extras_title": "On this device",
@@ -8939,7 +9039,7 @@
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
-    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
