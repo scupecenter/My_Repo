@@ -1,7 +1,7 @@
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
-import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
+import { EMPTY_SYS_FILTER, useAlerts, useDeployments, useJobRuns, useMailStatus, useSystemLog, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
@@ -17,12 +17,15 @@ export function SystemHealth() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open');
+  const today = new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10);
+  const errors = useSystemLog({ ...EMPTY_SYS_FILTER, level: 'error', from: today, to: today });
   if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" />;
   const h = health.data;
   const last = new Map<string, JobRun>();
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
-  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
+  const failedJobs = [...last.values()].filter((j) => j.outcome === 'failed').length;
+  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); void errors.refetch(); };
   const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
@@ -62,6 +65,9 @@ export function SystemHealth() {
           {dep ? <p className="mt-1" data-testid="health-version">{t('health.deploy_line', { version: dep.version, when: fmtDateTime(dep.at, lang) })}</p> : <p className="text-xs text-mute">{t('health.unavailable')}</p>}
           <p className="mt-2 font-semibold">{t('health.alerts')}</p>
           <p data-testid="health-alerts">{alerts.isSuccess ? t('health.alerts_open', { count: alerts.items.length }) : t('health.unavailable')}</p>
+          <p className="mt-2 font-semibold">{t('health.errors')}</p>
+          <p data-testid="health-errors">{errors.isSuccess ? t('health.errors_today', { count: errors.hasNextPage ? '50+' : errors.items.length }) : t('health.unavailable')}</p>
+          <p className="text-xs text-mute" data-testid="health-failed-jobs">{t('health.failed_jobs', { count: failedJobs })}</p>
         </div>
       </div>
 

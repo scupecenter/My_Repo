@@ -14,6 +14,8 @@ describe('Settings > Data > System health', () => {
     expect(await screen.findByTestId('health-status')).toHaveTextContent(/OK|سليم/);
     for (const c of ['database', 'mail', 'integrity', 'jobs']) expect(screen.getByTestId(`health-check-${c}`)).toBeInTheDocument();
     expect(await screen.findByTestId('health-mail')).toBeInTheDocument();
+    expect(await screen.findByTestId('health-errors')).toBeInTheDocument();
+    expect(screen.getByTestId('health-failed-jobs')).toBeInTheDocument();
     expect(screen.getByTestId('health-refresh')).toHaveAccessibleName();
     expect(screen.queryByTestId('lp-save')).not.toBeInTheDocument();
   });
