@@ -134,7 +134,7 @@ export class ReassignmentService {
     return { items, page: { limit, next_cursor: sorted.length > limit && last ? encodeCursor([String(last.rank), last.task_id]) : null } };
   }
 
-  async eligible(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: UserRefDto[]; page: { limit: number; next_cursor: string | null } }> {
+  async eligible(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: (UserRefDto & { department: { name_en: string; name_ar: string | null } | null })[]; page: { limit: number; next_cursor: string | null } }> {
     const limit = parseLimit(oneParam(q, 'limit'));
     const task = this.uuidParam(q, 'task_id');
     const site = this.uuidParam(q, 'site_id');
@@ -147,14 +147,14 @@ export class ReassignmentService {
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     if (text) conds.push(Prisma.sql`(u.display_name ILIKE ${likePattern(text)} OR coalesce(u.employee_id, '') ILIKE ${likePattern(text)})`);
     if (cursor) conds.push(Prisma.sql`(u.display_name, u.id) > (${cursor[0] as string}::text, ${cursor[1] as string}::uuid)`);
-    const rows = await this.q<{ id: string; display_name: string; employee_id: string | null }>(Prisma.sql`
-      SELECT u.id::text AS id, u.display_name, u.employee_id
-      FROM rsn_eligible_users(${task ?? null}::uuid, ${site ?? null}::uuid, ${from ?? null}::uuid) e JOIN users u ON u.id = e.user_id
+    const rows = await this.q<{ id: string; display_name: string; employee_id: string | null; dep_en: string | null; dep_ar: string | null }>(Prisma.sql`
+      SELECT u.id::text AS id, u.display_name, u.employee_id, d.name_en AS dep_en, d.name_ar AS dep_ar
+      FROM rsn_eligible_users(${task ?? null}::uuid, ${site ?? null}::uuid, ${from ?? null}::uuid) e JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = u.department_id
       WHERE ${Prisma.join(conds, ' AND ')} ORDER BY u.display_name, u.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return {
-      items: page.map((r) => ({ id: r.id, display_name: r.display_name, employee_id: r.employee_id?.trim() ?? null })),
+      items: page.map((r) => ({ id: r.id, display_name: r.display_name, employee_id: r.employee_id?.trim() ?? null, department: r.dep_en ? { name_en: r.dep_en, name_ar: r.dep_ar } : null })),
       page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.display_name, last.id]) : null },
     };
   }
