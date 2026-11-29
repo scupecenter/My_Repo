@@ -111,6 +111,9 @@ export const HALF_CARDS: readonly string[] = [
   "ops_approvals",
   "ops_finance",
   "ops_changes",
+  "ops_invoices",
+  "ops_warehouse",
+  "ops_stale",
 ];
 
 export function spanPlan(codes: string[]): Record<string, "half" | "full"> {
