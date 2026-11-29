@@ -69,7 +69,7 @@ export class ImportBatchesController {
 
   /** N-038: the size and row limits a template upload is checked against, so the dialog can show them before the file is chosen. */
   @Get('limits')
-  limits(@Auth() _auth: AuthContext) {
+  limits() {
     return { max_bytes: importMaxBytes(), max_rows: importMaxRows() };
   }
 
