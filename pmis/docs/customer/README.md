@@ -36,3 +36,4 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
