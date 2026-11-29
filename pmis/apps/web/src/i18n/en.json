@@ -3547,6 +3547,7 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -6187,6 +6188,11 @@
     "imported_other": "{{count}} views from this browser moved to your account",
     "stripped_one": "{{count}} hidden column left out",
     "stripped_other": "{{count}} hidden columns left out",
+    "folder": "Folder",
+    "folder_hint": "Show only the views of one folder. Type a folder name when you save a view.",
+    "all_folders": "All folders",
+    "recent": "Recent filters",
+    "recent_hint": "The filters you used lately on this screen (kept in this browser)",
     "stripped_hint": "This view has columns you may not see; they are not shown to you.",
     "owner_left": "Owner left",
     "share_title": "Share “{{name}}”",
@@ -8895,6 +8901,8 @@
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
+    "extra_filter_folders": "View folders and recent filters",
+    "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -9178,6 +9186,16 @@
     "progress": "Progress"
   },
   "media": {
+    "compare": "Compare",
+    "compare_hint_pick": "Choose two photos, then compare them: a slider or side by side.",
+    "compare_title": "Before and after",
+    "compare_hint": "The older photo is before, the newer one is after. Your choice of view is remembered on this device.",
+    "compare_slider": "Slider",
+    "compare_side": "Side by side",
+    "compare_slide": "Move to reveal the later photo",
+    "compare_before": "Before",
+    "compare_after": "After",
+    "compare_no_preview": "No preview for this photo. Thumbnails are off or the file is too large.",
     "export_too_large": "The selection is larger than the export limit (Settings > Documents > Media). Choose fewer photos.",
     "export_not_visible": "Some chosen photos are no longer in your gallery. Reload and choose again.",
     "pick": "Select",
