@@ -18,6 +18,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByTiming, type TimingSort } from '@/components/TaskTiming';
+import { InboxShell, useAutoSelect } from '@/components/InboxShell';
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -67,6 +68,7 @@ export function Approvals() {
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
   const current = items.find((i) => i.task.id === sel) ?? null;
+  useAutoSelect(items.map((i) => i.task.id), sel, setSel);
 
   const onError = (e: unknown) => { const m = taskErrorMessage(t, e); if (m) toast(m, 'err'); };
   const [report, setReport] = useState<{ ref: string; site: string; code: string; message: string; kind: 'skipped' | 'failed' }[]>([]);
@@ -108,7 +110,8 @@ export function Approvals() {
         layout={<LayoutPanel testid="approvals-layout" table={tbl} />}
         exporter={<ExportCsvButton testid="approvals-export" name="approvals" head={['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')]}
           rows={() => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? ''])} />} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(320px,5fr)_7fr]">
+      <InboxShell testid="approvals-shell"
+        list={(
         <section className="card overflow-hidden">
           {/* P3: tabs, quick filters and sort share one row */}
           <div className="flex flex-wrap items-center border-b border-line">
@@ -166,10 +169,12 @@ export function Approvals() {
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
         </section>
+        )}
+        preview={(
         <section className="card self-start" data-testid="approval-detail">
           {current ? <Detail item={current} onAct={act} onReject={() => setRejecting(current)} busy={decide.isPending} /> : <p className="p-6 text-mute">{t('approvals.select_one')}</p>}
         </section>
-      </div>
+        )} />
       <RejectDialog key={rejecting?.task.id} open={!!rejecting} title={t('approvals.reject_title', { site: rejecting?.task.site_code })} onClose={() => setRejecting(null)} onSend={(note) => rejecting && decide.mutate({ item: rejecting, op: 'reject', note }, { onSuccess: () => { setRejecting(null); toast(t('approvals.done')); }, onError })} />
     </div>
   );

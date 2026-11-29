@@ -1487,6 +1487,7 @@
     "section_workflow_coverage": "تغطية المصفوفة",
     "section_screens_login": "صفحة الدخول",
     "section_screens_interface": "الواجهة",
+    "section_screens_inbox-pattern": "نمط صندوق الوارد",
     "section_screens_field-mode": "وضع الميدان",
     "section_screens_map": "الخريطة",
     "section_screens_data-hub": "مركز البيانات",
@@ -3328,7 +3329,11 @@
     "people": "الأشخاص",
     "reached": "وصلت إلى"
   },
+  "ips": {"title": "نمط صندوق الوارد", "note": "صندوق الإشعارات والموافقات يشتركان في نمط واحد: قائمة ومعاينة العنصر المحدد وإجراءات سريعة على الصفوف. للعرض فقط: من يحق له التنفيذ وما يفعله الإجراء دون تغيير.", "preview": "إظهار لوحة المعاينة في صندوق الإشعارات", "auto_select": "تحديد أول عنصر عند فتح القائمة"},
   "inbox": {
+    "preview": "معاينة",
+    "preview_select": "اختر عنصراً لمعاينته هنا.",
+    "preview_no_body": "لا توجد تفاصيل أخرى.",
     "title": "صندوق الوارد",
     "subtitle": "كل ما يخصّك في مكان واحد.",
     "unread_n": "{{count}} غير مقروء",
