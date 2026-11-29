@@ -222,3 +222,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
 
 2026-11-29 (0.15.910, migration 0910): two record types, no new relation table. risks.linked_issue_entity_id (assumption) -> issues and issues.blocking_issue_entity_id (dependency) -> issues are declared in register_links (not enforced), so record_related(), the picker and search read them. The dependency's held-up task is the existing issues.blocked_gate_or_task field.
+
+**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.

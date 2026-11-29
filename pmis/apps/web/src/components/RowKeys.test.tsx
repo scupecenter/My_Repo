@@ -66,3 +66,20 @@ describe('N-071 row key set', () => {
   });
 });
 
+describe('N-112 slash focuses the list search', () => {
+  it('"/" focuses the screen search box when peek_keys is on, and does nothing while typing or when the switch is off', async () => {
+    const u = userEvent.setup();
+    render(<div><RowActions /><input data-testid="s" data-table-search="" aria-label="search" /><input data-testid="other" aria-label="other" /></div>);
+    await u.keyboard('/');
+    expect(document.activeElement).toBe(screen.getByTestId('s'));
+    await u.type(screen.getByTestId('other'), '/');
+    expect(document.activeElement).toBe(screen.getByTestId('other'));
+    expect((screen.getByTestId('other') as HTMLInputElement).value).toBe('/');
+    screen.getByTestId('other').blur();
+    setExtra('peek_keys', false);
+    try {
+      await u.keyboard('/');
+      expect(document.activeElement).not.toBe(screen.getByTestId('s'));
+    } finally { setExtra('peek_keys', true); }
+  });
+});
