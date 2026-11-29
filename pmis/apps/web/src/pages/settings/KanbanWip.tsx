@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useTranslation } from 'react-i18next';
 import { useKanbanWip, useSetKanbanWip } from '@/api/boards';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -15,18 +16,24 @@ const MAX = 10000;
  * values; a System Admin or a delegate of settings edit for all regions changes them, with a reason (audited).
  */
 export function KanbanWip() {
+  const q = useKanbanWip();
+  if (!q.data) return <QueryFallback queries={[q]} testid="wip-loading" />;
+  return <KanbanWipForm cur={q.data} />;
+}
+
+function KanbanWipForm({ cur }: { cur: NonNullable<ReturnType<typeof useKanbanWip>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useKanbanWip(), set = useSetKanbanWip();
+  const set = useSetKanbanWip();
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="wip-loading" />;
-  const cur = q.data;
   const values: Record<string, string> = draft ?? Object.fromEntries(cur.columns.map((c) => [c.code, cur.limits[c.code] ? String(cur.limits[c.code]) : '']));
   const bad = (v: string) => v.trim() !== '' && (!/^[0-9]+$/.test(v.trim()) || Number(v) < MIN || Number(v) > MAX);
   const invalid = Object.values(values).some(bad);
   const next: Record<string, number | null> = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim() ? Number(v) : null]));
   const dirty = draft !== null && !invalid && cur.columns.some((c) => (cur.limits[c.code] ?? null) !== next[c.code]);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: cur.can_edit, dirty, saving: set.isPending, saveTestId: 'wip-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
   const name = (c: (typeof cur.columns)[number]) => (i18n.language === 'ar' && c.name_ar) || t(`stage.${c.code}`, { defaultValue: c.name_en });
   return (
@@ -53,7 +60,7 @@ export function KanbanWip() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="wip-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? inShell ? null : <button className="btn btn-accent" data-testid="wip-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="wip-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, limits: next, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
