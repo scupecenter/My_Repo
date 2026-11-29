@@ -3762,6 +3762,11 @@
       "view": "View",
       "all_views": "All views"
     },
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
     "index": {
       "na": "not available",
       "spi": {

@@ -236,3 +236,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 1051, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
 
 **CPI reading in the Finance hub (DB-B3).** Display only: the CPI column of the budget table uses `IndexReading` (compact) with the DB-B2 edges and wording. No table, no endpoint.
+
+**CPI dashboard card (DB-B4).** Card code `ops_cpi` (migration 1052, catalogue patch). Reads `GET /finance-hub/budget` (site lines: earned value over actual cost) with the same reader rule; drawn by `IndexReading`. No table, no endpoint.

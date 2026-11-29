@@ -1,3 +1,4 @@
+import { CpiCard } from "./dashboardCpi";
 import { IndexReading } from "./dashboardIndexReading";
 import { CardToolsHost } from "@/components/CardTools";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
@@ -1487,6 +1488,8 @@ export function Dashboard() {
                   <OpsPermitsCard ops={ops.data} />
                 </>
               ),
+
+              ops_cpi: <CpiCard />,
 
               ops_gecol_hlc: (
                 <>
