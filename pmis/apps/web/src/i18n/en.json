@@ -7071,6 +7071,25 @@
     "sort_overrun": "Most overdue",
     "filters": "Timing filters"
   },
+  "boardopt": {
+    "fields": "Card fields",
+    "fields_reset": "Show all fields",
+    "lane_site": "Site",
+    "lane_sla": "SLA colour",
+    "lane_region": "Region",
+    "f_region": "Region",
+    "f_contractor": "Contractor",
+    "f_status": "Status",
+    "f_age": "Ageing",
+    "f_sla": "SLA",
+    "f_ball": "Ball in court count",
+    "f_type": "Record type",
+    "f_locked": "Locked badge",
+    "f_state": "State",
+    "f_holders": "Ball in court",
+    "f_timing": "Timing chips",
+    "f_note": "Return note"
+  },
   "board": {
     "layout": "Layout",
     "list": "List",

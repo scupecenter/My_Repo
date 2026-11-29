@@ -2,7 +2,7 @@ import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
@@ -13,7 +13,8 @@ import { MyWorkCalendar } from '@/components/MyWorkCalendar';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
-import { TasksBoard } from '@/components/TasksBoard';
+import { TasksBoard, TASK_CARD_FIELDS, TASK_LANES } from '@/components/TasksBoard';
+import { useBoardFields, useBoardLane } from '@/components/BoardOptions';
 import { SavedViews } from '@/components/SavedViews';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -111,7 +112,11 @@ export function MyWork() {
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const taskFieldOpts = useMemo(() => TASK_CARD_FIELDS.map((id) => ({ id, label: t(`boardopt.f_${id}`) })), [t]);
+  const taskLaneOpts = useMemo(() => TASK_LANES.map((id) => ({ id, label: t(`boardopt.lane_${id}`) })), [t]);
+  const tbf = useBoardFields('my-work-board', taskFieldOpts);
+  const tlane = useBoardLane('my-work-board', taskLaneOpts);
+  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} options={board ? <>{tlane.menu}{tbf.menu}</> : undefined} table={board ? undefined : tbl} grouped />;
   const cm = useCardMode('my-work', ['site', 'ball']);
   let n = 0;
   return (
@@ -135,7 +140,7 @@ export function MyWork() {
               extras={[{ key: 'mine', label: t('board.mine'), group: 'work', kind: 'bool', value: mine ? '1' : '', set: (v) => setParams({ mine: v ? 'true' : '' }) }]} />
             <span className="ms-auto">{switcher}</span>
           </div>
-          <TasksBoard query={{ filter: adv || undefined, mine: mine || undefined }} />
+          <TasksBoard query={{ filter: adv || undefined, mine: mine || undefined }} fields={tbf.on} lane={tlane.lane} />
         </div>
       ) : (<>
       <TableToolbar testid="my-work-toolbar"

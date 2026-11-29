@@ -21,6 +21,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { ExportViewButton } from '@/components/ExportDialog';
 import { TemplateExportMenu } from '@/components/TemplateExportMenu';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
+import { useBoardFields } from '@/components/BoardOptions';
 import { useRememberedView } from '@/lib/viewPreference';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter, type ExtraField } from '@/components/UnifiedFilter';
@@ -131,6 +132,8 @@ export function Sites() {
   const calDateCols = (siteMasterQ.data?.items.find((m) => m.key === 'master')?.columns ?? []).filter((c) => c.value_type === 'date');
   const calField = Number(sp.get('calf') ?? '');
   const calFieldOk = calDateCols.some((c) => c.ord === calField) ? calField : (calDateCols[0]?.ord ?? '');
+  const siteFieldOpts = useMemo(() => (['region', 'contractor', 'status', 'age', 'sla', 'ball'] as const).map((id) => ({ id, label: t(`boardopt.f_${id}`) })), [t]);
+  const sbf = useBoardFields('sites-board', siteFieldOpts);
   const lane = (SWIMLANES as readonly string[]).includes(sp.get('lane') ?? '') ? (sp.get('lane') as Swimlane) : 'none';
   // 0.15.4 (migration 0085): the workflow locks (locked / open) and the sites with data gaps
   const locks = ['locked', 'open'].includes(sp.get('workflow_locks') ?? '') ? (sp.get('workflow_locks') as string) : '';
@@ -388,11 +391,14 @@ export function Sites() {
               </select>
             </label>
           ) : asBoard ? (
+            <>
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('board.swimlane')}</span>
               <select className="input w-auto py-1" data-testid="sites-board-swimlane" value={lane} onChange={(e) => setParams({ lane: e.target.value === 'none' ? '' : e.target.value })}>
                 {SWIMLANES.map((s) => <option key={s} value={s}>{t(`board.lane_${s}`)}</option>)}
               </select>
             </label>
+            {sbf.menu}
+            </>
           ) : undefined}
           cards={asBoard ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
           table={asBoard || asMap || asTimeline || asCalendar || asGallery || asChart || asPivot ? undefined : tbl} />}
@@ -408,7 +414,7 @@ export function Sites() {
         <Navigate to="/registers/dismantle" replace />
       ) : asBoard ? (
         // F5: the same filters as the list (the F3 tree included); stage, bucket and stream are list views and do not apply to the board
-        <SitesBoard swimlane={lane} size={tbl.display.card}
+        <SitesBoard swimlane={lane} size={tbl.display.card} fields={sbf.on}
           query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, overall_status: f.overall_status || undefined, ...extra }} />
       ) : asGallery ? (
         <SitesGallery items={items} regionName={rname} statusTone={(s) => TONE[s] ?? ''} />

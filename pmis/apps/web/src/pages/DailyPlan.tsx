@@ -1,6 +1,7 @@
 import { CalendarDays, Columns3, Table2, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { GroupHead, useFlat, useGroupBy } from '@/components/GroupBy';
+import { useBoardFields, useBoardLane } from '@/components/BoardOptions';
 import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -85,6 +86,11 @@ export function DailyPlan() {
   // uniformity: Group by any shown column (kept per screen on this device); the headers show the count of the group
   const gb = useGroupBy<(typeof rows)[number]>(`${SCREEN}-${tab}`, cols.filter((id) => id !== 'no').map((id) => ({ id, label: t(`dailyPlan.col.${id}`), of: (r) => cellValue(r, id, 0) })), 'daily-plan');
   const flat = useFlat(gb.group(rows), rows, gb.folded);
+  // uniformity: the board's card fields and lanes (any shown column), kept per screen on this device
+  const boardCols = cols.filter((id) => id !== 'no' && id !== 'site_code');
+  const bfOpts = useMemo(() => boardCols.map((id) => ({ id, label: t(`dailyPlan.col.${id}`) })), [boardCols.join(','), t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bf = useBoardFields('daily-plan-board', bfOpts, ['planned_work', 'actual_work']);
+  const bl = useBoardLane('daily-plan-board', bfOpts);
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
   const planOf = (region: number): DailyPlanRegion | undefined => day.data?.plans.find((p) => p.region_id === region);
   const regionName = (p: DailyPlanRegion) => (i18n.language === 'ar' && p.region_name_ar) || p.region_name_en || p.region_code || String(p.region_id);
@@ -170,7 +176,7 @@ export function DailyPlan() {
           {!asBoard && gb.picker}
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
-          <LayoutPanel testid="daily-plan-layout" views={{ value: asBoard ? 'board' : 'list', options: viewOptions, onChange: pickView }} table={asBoard ? undefined : table} />
+          <LayoutPanel testid="daily-plan-layout" views={{ value: asBoard ? 'board' : 'list', options: viewOptions, onChange: pickView }} options={asBoard ? <>{bl.menu}{bf.menu}</> : undefined} table={asBoard ? undefined : table} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
@@ -203,7 +209,7 @@ export function DailyPlan() {
       )}
 
       {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : asBoard ? (
-        <DailyPlanBoard rows={rows} plans={plans} regionName={regionName} canEdit={(rid) => !!planOf(rid)?.can_edit} onEdit={setEdit} />
+        <DailyPlanBoard fields={[...bf.on]} lane={bl.lane} rows={rows} plans={plans} regionName={regionName} canEdit={(rid) => !!planOf(rid)?.can_edit} onEdit={setEdit} />
       ) : cm.cards ? (
         // DS-3: on a phone each row is a card: the site as title, the reason flag as status, two key lines; edit and remove stay on the card
         <>{cm.toggle}<CardList testid="daily-plan-cards">

@@ -179,7 +179,19 @@ export type RegisterLane = 'none' | 'region' | 'type';
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */
-export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
+/** The lines of a register board card a person can switch off (the code and the title line stay), and the extra list fields they can add. */
+export const REGISTER_CARD_DEFAULTS = ['region', 'type', 'locked', 'state'];
+export function registerCardFieldOptions(def: RegisterDefinition, lang: string, t: ReturnType<typeof useTranslation>['t']): { id: string; label: string }[] {
+  return [
+    { id: 'region', label: t('boardopt.f_region') },
+    ...(def.record_types?.length ? [{ id: 'type', label: t('boardopt.f_type') }] : []),
+    { id: 'locked', label: t('boardopt.f_locked') },
+    { id: 'state', label: t('boardopt.f_state') },
+    ...def.fields.filter((f) => f.in_list).map((f) => ({ id: `f:${f.code}`, label: fieldLabel(f, lang) })),
+  ];
+}
+
+export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md', fields }: {
   def: RegisterDefinition; records: RegisterRecord[]; by: string; lane: RegisterLane;
   regionName: (id: number | null | undefined) => string; onOpen: (id: string) => void;
   /** the board holds only the first records of a larger filtered set */
@@ -193,9 +205,13 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   onPreview?: (id: string) => void;
   /** V6 (0.15.574): the card size (Display option of the screen) */
   size?: CardSize;
+  /** the card fields switched on in the Layout panel (null = the defaults) */
+  fields?: Set<string> | null;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const show = (id: string) => (fields ? fields.has(id) : REGISTER_CARD_DEFAULTS.includes(id));
+  const extra = def.fields.filter((f) => f.in_list && show(`f:${f.code}`));
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
   const choices = statusFields(def);
@@ -276,11 +292,12 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
               aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt })}>
               <div className="flex items-baseline gap-2">{r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}<span className="truncate">{tt}</span></div>
               <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-                {r.region_id ? <span>{regionName(r.region_id as number)}</span> : null}
-                {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
-                {r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
+                {show('region') && r.region_id ? <span>{regionName(r.region_id as number)}</span> : null}
+                {show('type') && r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
+                {show('locked') && r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
               </div>
-              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
+              {extra.map((f) => { const v = r.data[f.code]; return v === undefined || v === null || v === '' ? null : <div key={f.code} className="mt-1 flex gap-1 text-xs" data-testid={`board-record-field-${r.id}-${f.code}`}><span className="shrink-0 text-mute">{fieldLabel(f, lang)}:</span><span className="min-w-0 break-words">{valueText(f, v, lang, t)}</span></div>; })}
+              {show('state') && groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
             </button>
           );
         }} />

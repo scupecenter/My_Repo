@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -55,6 +55,7 @@ import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
+import { useBoardFields } from "@/components/BoardOptions";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -90,6 +91,8 @@ import {
   pivotDrillTree,
   BY_REGION,
   RegisterBoard,
+  registerCardFieldOptions,
+  REGISTER_CARD_DEFAULTS,
   RegisterFeed,
   RegisterCalendar,
   RegisterGallery,
@@ -200,6 +203,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const key = def.register_key;
+  // uniformity: the card fields of the board (which lines a card draws), kept per register on this device
+  const boardFieldOpts = useMemo(() => registerCardFieldOptions(def, i18n.language, t), [def, i18n.language, t]);
+  const rbf = useBoardFields(`register-board:${key}`, boardFieldOpts, REGISTER_CARD_DEFAULTS);
   const recordId = sp.get("record");
   // Filters live in the URL beside `record`, so Back and shared links restore the view (plan F9).
   const f: RecordFilters = {
@@ -977,6 +983,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}
                   </select>
                 </label>
+                {rbf.menu}
               </>
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
@@ -1286,6 +1293,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onRefused={(why) => toast(why, "err")}
               onPreview={setPreviewId}
               size={tbl.display.card}
+              fields={rbf.on}
             />
           )}
           {layout === "gallery" && (
