@@ -41,7 +41,9 @@ describe('the layout model (lib/navLayout)', () => {
     expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }]);
     // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
     expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
-    for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
+    // 0982 moved two screens from the Data hub heading to Administration
+    const moved: Record<string, string> = { data_reset: 'admin', recycle_bin: 'admin' };
+    for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(moved[a.key] ?? a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
 
@@ -105,9 +107,9 @@ describe('the layout model (lib/navLayout)', () => {
     const sub = (l.headings[6]!.children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('admin.users'), `end:${sub}`)!;
     l = removeHeading(l, sub)!;
-    expect(l.headings[6]!.children).toEqual(['admin.settings', 'announcements', 'admin.users']);
+    expect(l.headings[6]!.children).toEqual(['admin.settings', 'data_reset', 'recycle_bin', 'announcements', 'admin.users']);
     l = removeHeading(l, 'admin')!;
-    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'announcements', 'admin.users'] });
+    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'data_reset', 'recycle_bin', 'announcements', 'admin.users'] });
     expect(removeHeading(l, OTHER_ID)).toBeNull(); // Other with screens stays
     expect(addMain(l, { name_en: 'X', name_ar: 'س', icon: null }).headings.at(-1)!.id).toMatch(/^h\d+$/);
   });
