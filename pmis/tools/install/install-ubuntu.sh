@@ -480,6 +480,28 @@ done
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
+# 0908 (S-1 of the security review): two-factor required for System Admin accounts. The database ships the switch OFF so an
+# upgrade changes nothing. On a fresh install (no migrations recorded and no users table when this run started) the installer
+# asks - the default answer is yes, and an unattended run (AUTO) answers yes - and turns it on. A re-run or an update never
+# asks and never flips a policy an administrator changed after the install. The guarded setting changes as pmis_definer, the
+# same path its audited function uses; the change is recorded in the audit log.
+MFA_ADMINS_ON=0
+if (( RECORDED == 0 && HAS_USERS == 0 )); then
+  if ask_no "Require two-factor sign-in for System Admin accounts?"; then
+    MFA_ADMINS_ON=1
+    psql_su -d "$DB_NAME" >/dev/null <<'SQL'
+SET ROLE pmis_definer;
+UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'security.mfa_admins';
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('mfa_admins_install_default', 'setting', 'security.mfa_admins', '{"enabled": true}'::jsonb,
+        'S-1 (0908): the installer turned two-factor for System Admin accounts on at install.');
+SQL
+    echo "   Two-factor is required for System Admin accounts (Settings, Security, Two-factor for administrators)."
+  else
+    echo "   Two-factor for System Admin accounts is off. Turn it on later: Settings, Security, Two-factor for administrators."
+  fi
+fi
+
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in pmis.env);
 # the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
@@ -671,6 +693,7 @@ PREV_MINIO_DIR='${MINIO_DIR:-}'
 PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
+PREV_MFA_ADMINS='${MFA_ADMINS_ON:-}'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
