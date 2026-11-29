@@ -383,8 +383,8 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-apply-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(520px,94vw)] space-y-3 p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="mi-apply-dialog" className="mo-dialog card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(520px,94vw)] space-y-3 p-5">
           <Dialog.Title className="text-lg font-bold">{t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('mi.apply_hint', { count: num(run.summary, 'applicable') })}</Dialog.Description>
           {reapplyMode && <p role="note" className="rounded-md border border-line bg-waitBg p-2 text-xs text-lateInk" data-testid="mi-reapply-note">{t('mi.reapply_note')}</p>}
@@ -457,8 +457,8 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-resolve-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(480px,94vw)] space-y-3 p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="mi-resolve-dialog" className="mo-dialog card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(480px,94vw)] space-y-3 p-5">
           <Dialog.Title className="text-lg font-bold">{t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('mi.resolve_hint')}</Dialog.Description>
           <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>

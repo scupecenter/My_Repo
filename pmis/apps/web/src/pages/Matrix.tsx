@@ -31,7 +31,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
     <Popover.Root>
       <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" aria-label={t('matrix.add')} data-testid="matrix-add"><Plus size={12} /></button></Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className="card z-50 w-72 p-2" data-testid="matrix-picker">
+        <Popover.Content sideOffset={6} className="mo-popover card z-50 w-72 p-2" data-testid="matrix-picker">
           <input autoFocus className="input mb-2" data-testid="matrix-picker-q" placeholder={t('matrix.search')} aria-label={t('matrix.search')} value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="max-h-60 overflow-y-auto text-sm">
             {opts.map((o) => (
@@ -126,8 +126,8 @@ function Overrides() {
       )}
       <Dialog.Root open={!!target} onOpenChange={(o) => { if (!o) setTarget(null); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-          <Dialog.Content data-testid="matrix-override-dialog" className="card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
+          <Dialog.Overlay className="mo-overlay fixed inset-0 z-50 bg-scrim/60" />
+          <Dialog.Content data-testid="matrix-override-dialog" className="mo-dialog card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
             <Dialog.Title className="font-bold">{t('matrix.override_delete_title')}</Dialog.Title>
             <Dialog.Description className="text-sm text-mute">{t('matrix.override_delete_body')}</Dialog.Description>
             <label htmlFor="mx-del-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>
@@ -268,8 +268,8 @@ export function MatrixPage() {
       <Overrides />
       <Dialog.Root open={asking} onOpenChange={setAsking}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-          <Dialog.Content data-testid="matrix-publish-dialog" className="card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
+          <Dialog.Overlay className="mo-overlay fixed inset-0 z-50 bg-scrim/60" />
+          <Dialog.Content data-testid="matrix-publish-dialog" className="mo-dialog card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
             <Dialog.Title className="font-bold">{t('matrix.publish_title')}</Dialog.Title>
             <Dialog.Description className="text-sm text-mute">{t('matrix.publish_body')}</Dialog.Description>
             <label htmlFor="mx-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>

@@ -772,8 +772,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
+          <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+          <Dialog.Content data-testid="register-column-locks" className="mo-dialog card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
             <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
             <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
             <select

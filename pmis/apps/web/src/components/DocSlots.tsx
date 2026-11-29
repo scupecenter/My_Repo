@@ -233,8 +233,8 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="suggest-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="suggest-dialog" className="mo-dialog card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
           {loading || !rows ? <p>{t('common.loading')}</p> : (

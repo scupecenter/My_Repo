@@ -13,7 +13,7 @@ export function ResetResultDialog({ open, summary, onClose }: { open: boolean; s
   return (
     <Dialog.Root open={open} onOpenChange={() => undefined}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50" />
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-black/50" />
         <Dialog.Content data-testid="dr-done-dialog" aria-describedby="dr-done-desc" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
           className="card fixed start-1/2 top-1/2 z-[70] max-h-[85vh] w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto p-6 text-center rtl:translate-x-1/2">
           <CheckCircle2 size={72} aria-hidden className="mx-auto text-doneInk" data-testid="dr-done-check" />
