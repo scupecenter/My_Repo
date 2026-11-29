@@ -20,7 +20,8 @@ describe('Settings, Matrix coverage', () => {
     expect(screen.queryByTestId('mc-row-MS1-1-L1')).toBeNull();
     fireEvent.click(screen.getByTestId('mc-gaps-only'));
     expect(screen.getByTestId('mc-row-MS1-1-L1')).toHaveTextContent('Covered');
-    fireEvent.change(screen.getByTestId('mc-region'), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('mc-region'));
+    fireEvent.click(await screen.findByTestId('mc-region-opt-2'));
     expect(screen.queryByTestId('mc-row-MS1-1-L1')).toBeNull();
     expect(screen.getByTestId('mc-row-gecol-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
