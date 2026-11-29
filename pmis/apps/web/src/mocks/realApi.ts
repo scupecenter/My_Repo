@@ -213,6 +213,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/slots/:slotId/files'],
   ['delete', '/tasks/:id/slots/:slotId/files/:fileId'],
   ['get', '/files/:id/download'],
+  ['patch', '/files/:id/capture'],
   ['get', '/documents'],
   ['post', '/exports/zip'],
   ['get', '/exports/zip/:id/download'],
