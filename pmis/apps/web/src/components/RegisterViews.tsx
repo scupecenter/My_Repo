@@ -427,7 +427,6 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
   );
 }
 
-const TL_TONES = ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'];
 const TL_MAX = 8;
 const TL_DEFAULT = 4;
 
