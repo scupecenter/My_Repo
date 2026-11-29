@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -350,12 +351,14 @@ info:
     - 0.15.366 (2026-11-27): the dashboard card "Project Status detail", a compact table of the activities A1..A8 whose items open and close (approved by Ahmed 2026-11-27 20:22; migration 0523, mirror `db/sql/522_dash_ps_detail.sql`). Additive. One card code, `ps_detail`, in the dashboard settings catalogue (show, hide, order per tab). No new route or field: the card reads `activities[].items[]` (code, names, weight, progress_pct, done, applicable), which `GET /dashboard` (`DashboardProjectStatusActivity`) and `GET /project-status` (`ProjectStatusActivity`) already declare and return. No permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
     - 0.15.368 (2026-11-27): the dashboard phase quick filter and the Project Status group-by phase (owner decision 2026-11-27, phase scope item 1; spec `docs/spec/dashboard-phase-filter-group-by.md`). Additive and read only. (1) `GET /dashboard`, `GET /dashboard/ops`, `GET /dashboard/extras`, `GET /dashboard/export` and `GET /project-status` accept `project_phase`, a comma-separated list of 1 to 24 values of `sites.project_phase` (each 1 to 60 characters, 422 otherwise): it keeps only the sites of those phases, narrowing like the filter tree and `region_id` and never widening anyone's data; a section row that belongs to no site (a global change request or meeting action) counts only when no phase filter is given. `DashboardFilters` gains `phases`, the distinct phase values of the sites the caller can see. (2) `GET /project-status` `group_by` gains `phase`: `rows` holds one entry per phase (`key` and `label` the phase value), computed by the same engine run once per phase site set; sites without a phase are in no row. No migration, no grant, role or permission change.
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
+    - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -3425,6 +3428,65 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ permissions
+  /users/{user_id}/effective-access:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUserEffectiveAccess
+      summary: What one person can open today (read-only)
+      description: |
+        N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+      responses:
+        '200':
+          description: Effective access.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, effective, assignments]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  effective: { $ref: '#/components/schemas/EffectivePermissions' }
+                  assignments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Assignment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /permissions/unopenable-modules:
+    get:
+      tags: [permissions]
+      operationId: getUnopenableModules
+      summary: Modules that no active profile gives View to (read-only warning)
+      description: |
+        N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+      responses:
+        '200':
+          description: Modules nobody but a System Admin can open.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, name_en, suggested_profile]
+                      properties:
+                        module_key: { type: string }
+                        name_en: { type: string }
+                        suggested_profile:
+                          type: [object, 'null']
+                          required: [id, code, name_en]
+                          properties:
+                            id: { type: string, format: uuid }
+                            code: { type: string }
+                            name_en: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /permissions/catalogue:
     get:
       tags: [permissions]
@@ -13676,6 +13738,52 @@ paths:
                   groups: { type: array, items: { $ref: '#/components/schemas/RelatedRecordGroup' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/related:
+    get:
+      tags: [registers]
+      operationId: listEntityRelated
+      summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+      description: |
+        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+        group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+        `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, groups]
+                properties:
+                  kind: { type: string }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, register_key, count, truncated, items]
+                      properties:
+                        group: { type: string, enum: [register, task, snag, document, warehouse_movement] }
+                        register_key: { type: [string, 'null'] }
+                        count: { type: integer }
+                        truncated: { type: boolean }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title, state, href]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              state: { type: [string, 'null'] }
+                              href: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/car_dispatcher/records/{record_id}/extend:
     post:

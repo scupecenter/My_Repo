@@ -498,7 +498,7 @@ function F13Panel({
           <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
