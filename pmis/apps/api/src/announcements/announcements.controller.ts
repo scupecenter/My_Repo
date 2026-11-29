@@ -3,6 +3,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, Res }
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { AllowIncomplete, Auth } from '../auth/decorators';
+import { downloadHeaders } from '../documents/naming';
 import {
   AnnouncementDetailDto, AnnouncementResponseDto, AnnouncementSummaryDto, AnnouncementsService, PendingAnnouncementDto,
 } from './announcements.service';
@@ -34,10 +35,9 @@ export class AnnouncementsController {
 
   @ExportAction()
   @Get(':id/responses/export')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
   async export(@Auth() auth: AuthContext, @Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { file, name } = await this.announcements.exportCsv(auth, id, req.id);
-    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    downloadHeaders(res, { name, contentType: 'text/csv; charset=utf-8' });
     return file;
   }
 
