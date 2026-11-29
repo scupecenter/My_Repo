@@ -75,6 +75,25 @@ describe('Report Center', () => {
     await waitFor(() => expect(screen.queryByTestId('rc-sched-list')).toBeNull());
   });
 
+  it('a schedule can carry an alert (send only when a figure crosses a limit) and shows it', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.change(screen.getByTestId('rc-sched-name'), { target: { value: 'Alert pack' } });
+    fireEvent.change(screen.getByTestId('rc-sched-q'), { target: { value: 'Demo User 01' } });
+    fireEvent.click((await screen.findByTestId('rc-sched-found')).querySelector('button')!);
+    fireEvent.click(screen.getByTestId('rc-alert-on'));
+    fireEvent.change(screen.getByTestId('rc-alert-value'), { target: { value: 'abc' } });
+    expect(screen.getByTestId('rc-sched-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('rc-alert-value'), { target: { value: '10' } });
+    fireEvent.click(screen.getByTestId('rc-sched-save'));
+    const list = await screen.findByTestId('rc-sched-list');
+    expect(list.querySelector('[data-testid^="rc-sched-alert-"]')).toHaveTextContent('Number of rows above 10');
+    fireEvent.click(list.querySelector('button[data-testid^="rc-sched-remove-"]')!);
+    await waitFor(() => expect(screen.queryByTestId('rc-sched-list')).toBeNull());
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

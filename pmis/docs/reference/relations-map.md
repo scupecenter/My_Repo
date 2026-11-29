@@ -227,3 +227,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
 
 **Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.
+
+**Report Center alerts.** `report_schedules.alert` (0900) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
