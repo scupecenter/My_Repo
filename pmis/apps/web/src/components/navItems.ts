@@ -21,6 +21,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'invoices', to: '/registers/invoices', icon: 'handover', group: 'registers' },
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
+  { key: 'om_tickets', to: '/registers/om_tickets', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
   { key: 'issues', to: '/registers/issues', icon: 'issue', group: 'registers' },

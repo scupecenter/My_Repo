@@ -345,6 +345,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "om_tickets": "O&M Plan & Fault Tickets",
     "incidents": "Incidents & Security"
   },
   "toast": {
