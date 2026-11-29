@@ -50,3 +50,11 @@ The staff-registry employee-ID link on first SSO sign-in (the registry resolutio
 account lands as `pending_assignment` like an invited account before assignment); SCIM provisioning; single logout;
 the MFA policy for SSO accounts (the provider asserts the identity; a workspace-side MFA rule for SSO sessions is its
 own item).
+
+## Security review changes (review of S-1, S-9 and N-065)
+- PKCE (S256): the code verifier is derived from the state with the server key (no extra column); the authorize URL carries the challenge and the token exchange the verifier.
+- Verified email only: `email_verified=false` is refused. A missing claim is accepted only for a tenant-specific Microsoft Entra issuer; every other issuer must send `email_verified=true`.
+- New accounts: the first SSO sign-in creates an account (status `pending_assignment`, no roles) only for an email domain on the API setting `SSO_ALLOWED_DOMAINS` (comma list). With the setting empty (default) SSO signs in existing accounts only.
+- The callback binds the verified email to the consumed state (`oidc_state_finish`); the session proof of `auth_session_create` reads that row, so an SSO sign-in without an identifier on the form works and a mismatch never gets a session.
+- Two-factor for System Admins (S-1, `security.mfa_admins`): while it is on, a System Admin signs in with SSO only when the identity token carries a multi-factor claim (`amr` has mfa, otp, hwk or fido). Otherwise the local sign-in (with its own two-factor) is the door.
+- Session limits (S-9) apply: the session is created by the same `SessionService`. The local sign-in and the local System Admin stay available whatever the provider does.
