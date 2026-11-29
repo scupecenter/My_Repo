@@ -7,6 +7,7 @@ import { errText } from './FormDialog';
 import { ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 const STATUS_TONE: Record<string, string> = { proposed: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk' };
 const NEEDS_PARTY: DelayParty[] = ['contractor', 'external'];
@@ -26,10 +27,10 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
     <div className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-2 sm:grid-cols-2" data-testid={`delayp-decide-${p.id}`}>
       {needsParty && (
         <label className="sm:col-span-2">{t('delayp.external_party')}
-          <select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
+          <Select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
             <option value="" />
             {parties.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          </Select>
           <span className="text-xs text-mute">{t('delayp.external_required')}</span>
         </label>
       )}
@@ -127,10 +128,10 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
           <label>{t('delayp.from')}<DateInput className="input mono" data-testid="delayp-from" value={form.from_date} onChange={(e) => setForm((f) => ({ ...f, from_date: e.target.value }))} required /></label>
           <label>{t('delayp.to')}<DateInput className="input mono" data-testid="delayp-to" min={form.from_date || undefined} value={form.to_date} onChange={(e) => setForm((f) => ({ ...f, to_date: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.party')}
-            <select className="input" data-testid="delayp-party" value={form.party} onChange={(e) => setForm((f) => ({ ...f, party: e.target.value as DelayParty }))} required>
+            <Select className="input" data-testid="delayp-party" value={form.party} onChange={(e) => setForm((f) => ({ ...f, party: e.target.value as DelayParty }))} required>
               <option value="" />
               {d.parties.map((p) => <option key={p} value={p}>{t(`delayp.parties.${p}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>

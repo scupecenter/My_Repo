@@ -20,6 +20,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { Select } from '@/components/Select';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -121,9 +122,9 @@ export function Approvals() {
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
-              <select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
+              <Select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
                 {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           </div>

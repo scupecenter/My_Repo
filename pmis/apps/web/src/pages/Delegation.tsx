@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -45,10 +46,10 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
       </div>
       <div><b className="text-sm">{t('deleg.to')}</b>
         {kind === 'user' ? <PeoplePicker id="deleg-to" single value={to} onChange={setTo} blockId={me.data?.user.id} blockHint={t('deleg.self_blocked')} />
-          : <select className="input mt-1" data-testid="deleg-target" aria-label={t('deleg.to')} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+          : <Select className="input mt-1" data-testid="deleg-target" aria-label={t('deleg.to')} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
             <option value="">—</option>
             {kind === 'role' ? (roles.data ?? []).filter((r) => r.is_active).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>) : (groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>}</div>
+          </Select>}</div>
       <div className="flex gap-3 text-sm">
         {(['partial', 'full'] as const).map((s) => <label key={s} className="flex items-center gap-1"><input type="radio" name="deleg-scope" data-testid={`deleg-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`deleg.scope_${s}`)}</label>)}
       </div>

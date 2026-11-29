@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLabelLinks, useLabels } from '@/api/labels';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { Select } from '@/components/Select';
 
 const MAX = 50;
 
@@ -30,10 +31,10 @@ export function MyLabels() {
         <p className="text-mute">{t('labels.personal')}</p>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
-        <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
+        <Select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
           <option value="">{t('labels.all')}</option>
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        </Select>
       </label>
       {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
       {shown.map((l) => {

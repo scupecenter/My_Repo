@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed'];
@@ -119,13 +120,13 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <p className="mt-1 text-mute">{t('regcols.code_hint')}</p></details>}
         {edit && <p data-testid="col-code-fixed" className="text-sm"><span className="font-semibold">{t('regcols.code')}: </span><span dir="ltr" className="mono">{column!.code}</span> <span className="text-mute">{t('regcols.code_fixed')}</span></p>}
         <div><label className="text-sm font-semibold" htmlFor="col-type">{t('regcols.type')}</label>
-          <select id="col-type" data-testid="col-type" className="input mt-1" value={type} disabled={locked} onChange={(e) => { setType(e.target.value as RegisterColumnType); setConfirm(false); }}>
+          <Select id="col-type" data-testid="col-type" className="input mt-1" value={type} disabled={locked} onChange={(e) => { setType(e.target.value as RegisterColumnType); setConfirm(false); }}>
             {[...new Set([...(edit && !COLUMN_TYPES.includes(column!.type) ? [column!.type] : []), ...COLUMN_TYPES])].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
-          </select></div>
+          </Select></div>
         <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
-          <select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
+          <Select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
-          </select></div>
+          </Select></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
@@ -138,9 +139,9 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
           </div>
           {!newList
-            ? <select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
+            ? <Select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
                 <option value="">{t('regcols.list_pick')}</option>{(lists.data ?? []).map((c) => <option key={c.code} value={c.code}>{(i18n.language === 'ar' && c.name_ar) || c.name_en}</option>)}
-              </select>
+              </Select>
             : <>
                 <input className="input" data-testid="col-list-name" aria-label={t('regcols.list_name')} placeholder={t('regcols.list_name')} value={listName} onChange={(e) => setListName(e.target.value)} />
                 <textarea className="input min-h-20" data-testid="col-list-values" aria-label={t('regcols.list_values')} placeholder={t('regcols.list_values')} value={listValues} onChange={(e) => setListValues(e.target.value)} />
@@ -152,15 +153,15 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'computed' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-3" data-testid="col-formula-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.formula')}</legend>
-          <select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
+          <Select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
             {FORMULA_OPS.map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
-          </select>
-          <select className="input" aria-label={t('regcols.formula_a')} data-testid="col-formula-a" value={fa} onChange={(e) => setFa(e.target.value)}>
+          </Select>
+          <Select className="input" aria-label={t('regcols.formula_a')} data-testid="col-formula-a" value={fa} onChange={(e) => setFa(e.target.value)}>
             <option value="">{t('regcols.formula_a')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </select>
-          <select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
+          </Select>
+          <Select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
             <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </select>
+          </Select>
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
       )}

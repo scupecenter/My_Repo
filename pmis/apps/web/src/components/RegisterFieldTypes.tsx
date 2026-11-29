@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -96,11 +97,11 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
   const cur = typeof value === 'string' ? value : '';
   if (!files.length && !cur) return <p className="text-sm text-mute" data-testid={`${id}-none`}>{t('fieldTypes.file_none')}</p>;
   return (
-    <select id={id} data-testid={id} className="input" disabled={disabled} value={cur} onChange={(e) => onChange(e.target.value)}>
+    <Select id={id} data-testid={id} className="input" disabled={disabled} value={cur} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('registers.choose')}</option>
       {cur && !files.some((f) => f.id === cur) && <option value={cur}>{ctx?.refs?.files?.[cur] ?? t('fieldTypes.file_missing')}</option>}
       {files.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -135,10 +136,10 @@ function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColum
     case 'yes_no': return <input type="checkbox" aria-label={aria} data-testid={id} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
     case 'user': return <CellUser id={id} value={value} onChange={onChange} ctx={ctx} />;
     case 'list': return (
-      <select aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
+      <Select aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t('registers.choose')}</option>
         {(col.options ?? []).map((o) => <option key={o.value} value={o.value}>{label(lang, o)}</option>)}
-      </select>
+      </Select>
     );
     case 'task': return typeof value === 'string' && ctx?.refs?.tasks?.[value]
       ? <span className="mono" data-testid={id}>{ctx.refs.tasks[value]}</span>

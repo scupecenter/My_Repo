@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/Select';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string }
@@ -71,10 +72,10 @@ export function DailyPlanSettings() {
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
+          <Select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
             <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
             <option value="all">{t('dailyPlanSettings.scope_all')}</option>
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/default_region_scope" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
@@ -83,10 +84,10 @@ export function DailyPlanSettings() {
           <FieldErr errs={errs} path="/auto_lock_time" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
-          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
+          <Select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-          </select>
+          </Select>
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
