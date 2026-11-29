@@ -207,6 +207,7 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+| SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
