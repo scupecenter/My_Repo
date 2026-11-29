@@ -5,11 +5,21 @@
  * Reduced motion: the OS setting or the user's choice (Settings, Screens, Motion: html[data-motion="reduced"]) turns every transition and animation off.
  */
 :root {
-  --motion-fast: 120ms;
-  --motion-base: 200ms;
-  --motion-slow: 360ms;
+  /* MO-1: role-based durations. A role names what moves, not how long it takes: micro (hover, press, tooltip, tab), panel (dialog, popover, menu, toast, drawer), page (route and list-to-record).
+     --motion-speed scales all three (1 normal, 0.7 fast; the levels of MO-6 set it, and 0 with Off). */
+  --motion-speed: 1;
+  --motion-micro: calc(100ms * var(--motion-speed));
+  --motion-panel: calc(220ms * var(--motion-speed));
+  --motion-page: calc(320ms * var(--motion-speed));
+  --motion-fast: var(--motion-micro);
+  --motion-base: var(--motion-panel);
+  --motion-slow: calc(360ms * var(--motion-speed));
+  /* Curves: standard (settle), exit (leaves quickly), spring (a light overshoot, entering only), in-out (both ends). */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 @keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes motion-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -31,6 +41,25 @@
 /* Dialog parts of Radix: the overlay fades, the panel pops. */
 [data-state='open'].motion-overlay { animation: motion-fade var(--motion-base) var(--ease-out) both; }
 [data-state='open'].motion-panel { animation: motion-pop var(--motion-base) var(--ease-out) both; }
+
+/* MO-1 named enter and exit patterns. Each is one pair of keyframes used by the shared component of that kind (Radix data-state open / closed, so the exit plays before the node leaves).
+   Offsets are logical (--dir-sign) so RTL mirrors; the exit is shorter than the enter and never springs. */
+@keyframes mo-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes mo-popover-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes mo-popover-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.98); } }
+@keyframes mo-toast-in { from { opacity: 0; transform: translateX(calc(var(--dir-sign, 1) * 24px)); } to { opacity: 1; transform: none; } }
+@keyframes mo-tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+@keyframes mo-tab-in { from { opacity: 0; } to { opacity: 1; } }
+.mo-dialog[data-state='open'] { animation: mo-dialog-in var(--motion-panel) var(--ease-spring) both; }
+.mo-dialog[data-state='closed'] { animation: mo-dialog-out calc(var(--motion-panel) * 0.7) var(--ease-exit) both; }
+.mo-overlay[data-state='open'] { animation: motion-fade var(--motion-panel) var(--ease-standard) both; }
+.mo-overlay[data-state='closed'] { animation: motion-fade calc(var(--motion-panel) * 0.7) var(--ease-exit) reverse both; }
+.mo-popover[data-state='open'], .mo-menu[data-state='open'] { animation: mo-popover-in var(--motion-panel) var(--ease-standard) both; transform-origin: var(--radix-popover-content-transform-origin, top); }
+.mo-popover[data-state='closed'], .mo-menu[data-state='closed'] { animation: mo-popover-out var(--motion-micro) var(--ease-exit) both; }
+.mo-toast { animation: mo-toast-in var(--motion-panel) var(--ease-spring) both; }
+.mo-tooltip[data-state='delayed-open'], .mo-tooltip[data-state='instant-open'] { animation: mo-tooltip-in var(--motion-micro) var(--ease-standard) both; }
+.mo-tab-panel { animation: mo-tab-in var(--motion-micro) var(--ease-standard) both; }
 
 /* On-Air celebration (item 20): falling pieces. Reduced motion below sets every animation to nothing, so the pieces stay out of sight and only the message shows. */
 @keyframes celebrate-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; } }

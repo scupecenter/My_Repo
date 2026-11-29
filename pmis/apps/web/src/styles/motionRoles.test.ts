@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('./motion.css', import.meta.url), 'utf8');
+
+describe('MO-1 motion roles', () => {
+  it('defines the three role durations, scaled by one speed variable', () => {
+    expect(css).toMatch(/--motion-micro: calc\(100ms \* var\(--motion-speed\)\)/);
+    expect(css).toMatch(/--motion-panel: calc\(220ms \* var\(--motion-speed\)\)/);
+    expect(css).toMatch(/--motion-page: calc\(320ms \* var\(--motion-speed\)\)/);
+  });
+  it('keeps the old tokens as aliases and the single reduced-motion rule', () => {
+    expect(css).toMatch(/--motion-fast: var\(--motion-micro\)/);
+    expect(css).toMatch(/--motion-base: var\(--motion-panel\)/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce/);
+    expect(css).toMatch(/html\[data-motion='reduced'\]/);
+  });
+  it('has an enter and an exit for dialog and popover, and logical offsets for the toast', () => {
+    for (const k of ['mo-dialog', 'mo-overlay', 'mo-popover', 'mo-menu', 'mo-toast', 'mo-tooltip', 'mo-tab-panel']) expect(css).toContain(`.${k}`);
+    expect(css).toContain(".mo-dialog[data-state='closed']");
+    expect(css).toContain(".mo-popover[data-state='closed']");
+    expect(css).toMatch(/mo-toast-in[^}]*--dir-sign/);
+  });
+});
