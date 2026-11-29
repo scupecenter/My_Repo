@@ -1,3 +1,4 @@
+import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -106,6 +107,7 @@ export function Roles() {
   const { t, i18n } = useTranslation();
   const roles = useRoles();
   const [dlg, setDlg] = useState<null | 'new' | Role>(null);
+  const meaning = roleMeaningOn();
   return (
     <div data-testid="page-roles">
       <div className="mb-4 flex items-center gap-3">
@@ -113,12 +115,13 @@ export function Roles() {
         <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th><th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
+        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th>{meaning && <th className="p-2 text-start">{t('roles.meaning')}</th>}<th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="roles-list">
           {(roles.data ?? []).map((r) => (
             <tr key={r.id} className="border-b border-line" data-testid={`role-row-${r.code}`}>
               <td className="p-2 font-semibold">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
               <td className="mono p-2 text-xs" dir="ltr">{r.code}</td>
+              {meaning && <td className="p-2 text-mute" data-testid={`role-meaning-${r.code}`}>{roleMeaning(r, i18n.language) || '-'}</td>}
               <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
               <td className="p-2">{r.active_assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
