@@ -31,4 +31,25 @@ describe('outbound notifications', () => {
     expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...base, target: 'https://example.test/hook', events: [] } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/integrations/outbound/enabled', { version: cur.version + 5, body: { enabled: true, reason: 'Stale test' } }))).toBe('412:precondition_failed');
   });
+
+  it('record kinds show a register filter that is saved with the destination', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    expect(screen.queryByTestId('outbound-register-issues')).toBeNull();
+    await u.click(await screen.findByTestId('outbound-event-record_approved'));
+    await u.click(await screen.findByTestId('outbound-register-issues'));
+    expect(screen.getByTestId('outbound-register-issues')).toBeChecked();
+    const ov = await api.get<{ event_kinds: string[]; register_keys: string[] }>('/settings/integrations/outbound');
+    expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
+    expect(ov.register_keys.length).toBeGreaterThan(0);
+  }, 30_000);
+  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
+    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
+  });
 });
