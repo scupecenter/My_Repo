@@ -75,6 +75,9 @@ describe('W8 guard: the table standard on every site-data screen', () => {
         for (const a of ['data-has-columns', 'data-has-density']) expect(bar.hasAttribute(a), `${s.id} ${a}`).toBe(true);
       }
       expect(bar.querySelector('[data-table-count]'), `${s.id} count`).not.toBeNull();
+      // DS-1: the toolbar has its three groups and at most one primary button
+      for (const g of ['find', 'view', 'actions']) expect(bar.querySelector(`[data-toolbar-group="${g}"]`), `${s.id} group ${g}`).not.toBeNull();
+      expect(bar.querySelectorAll('.btn-primary:not([data-testid$="-more"])').length, `${s.id} primary buttons (a split button counts once)`).toBeLessThanOrEqual(1);
       // W2: a register offers the view switcher of Site Master: Board and Wide table everywhere, Map where its records carry a site
       const reg = REGISTER_SCREENS.find((r) => s.id === `register-${r.key}`);
       if (reg) {
