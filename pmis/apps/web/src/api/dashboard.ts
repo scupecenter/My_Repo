@@ -36,9 +36,10 @@ export type ExportFormat = 'xlsx' | 'csv';
 
 const clean = (q: DashboardQuery): Record<string, string> => Object.fromEntries(Object.entries(q).filter(([, v]) => !!v)) as Record<string, string>;
 
-export const useDashboard = (q: DashboardQuery) =>
+export const useDashboard = (q: DashboardQuery, enabled = true) =>
   useQuery({
     queryKey: ['dashboard', clean(q)],
+    enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
     queryFn: () => api.get<Dashboard>('/dashboard', { query: clean(q) }),
@@ -107,6 +108,16 @@ export type SiteMapItem = S['SiteMapItem'];
 /** The sites of the map: the caller's dashboard.view regions that are also sites.view regions. Filters are applied in the browser (lib/siteMap). */
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
+
+// ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
+export type ActivityCalendar = S['ActivityCalendar'];
+export const useActivityCalendar = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
+
+// ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
+export type Sparklines = S['Sparklines'];
+export const useSparklines = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
@@ -185,3 +196,14 @@ export function useDecideDelayPeriod(taskId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
+export type IssuesTrend = S['IssuesTrend'];
+/** Read only; the caller's issues regions apply on the server. */
+export const useIssuesTrend = (weeks = 12, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-issues-trend', weeks],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+  });

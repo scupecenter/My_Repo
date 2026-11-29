@@ -399,6 +399,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/presence/editing'],
   ['post', '/presence/editing/stop'],
   ['get', '/presence/editing'],
+  // Contract 0.15.585 (0717): per-user dashboard widgets (own card order, hidden cards, layout templates).
+  ['get', '/me/dashboard-layout'],
+  ['put', '/me/dashboard-layout/:tab'],
+  ['delete', '/me/dashboard-layout/:tab'],
+  ['get', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates'],
+  ['post', '/me/dashboard-templates/:id/apply'],
+  ['delete', '/me/dashboard-templates/:id'],
   // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
@@ -407,6 +415,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],
   ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.620 (0740): personal coloured labels on records.
+  ['get', '/labels'],
+  ['post', '/labels'],
+  ['get', '/labels/links'],
+  ['patch', '/labels/:id'],
+  ['post', '/labels/:id/archive'],
+  ['post', '/labels/:id/assign'],
+  ['post', '/labels/:id/unassign'],
   // Contract 0.15.621 (0741): personal record templates.
   ['get', '/record-templates'],
   ['post', '/record-templates'],
@@ -440,6 +456,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
   // the paths above.
   ['get', '/dashboard/site-map'],
+  // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
+  ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
+  ['get', '/dashboard/sparklines'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -480,6 +500,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  ['get', '/media/geo/settings'],
+  ['put', '/media/geo/settings'],
+  ['get', '/media/geo/status'],
+  ['post', '/media/geo/scan'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
@@ -681,6 +705,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
@@ -689,6 +714,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
+  ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
@@ -846,6 +872,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/structure-proposals/:id/differences'],
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
+  // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/company-document-types'],
+  ['put', '/settings/company-document-types'],
+  ['get', '/companies/compliance'],
+  ['get', '/companies/:id/compliance'],
+  ['get', '/companies/:id/contacts'],
+  ['post', '/companies/:id/contacts'],
+  ['patch', '/companies/:id/contacts/:contact_id'],
+  ['get', '/companies/:id/documents'],
+  ['post', '/companies/:id/documents'],
+  ['patch', '/companies/:id/documents/:doc_id'],
+  ['get', '/companies/:id/documents/:doc_id/file'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
