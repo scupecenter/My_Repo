@@ -2140,6 +2140,50 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access requests (for someone who may edit permission profiles)
+         * @description Migration 0873. Needs `permission_profiles` edit for all regions (403 otherwise). Newest first, at most 200. `status` filters (open, granted, declined).
+         */
+        get: operations["listAccessRequests"];
+        put?: never;
+        /**
+         * Ask for access to the page you are on (N-045 option B)
+         * @description Migration 0873. Any signed-in active person. `area` is the page path (starts with /), `module_key` and `note` (plain text, 300 characters) are optional. One open request per person and area: a second call returns the open one. Every active System Admin gets an in-app notice. It grants nothing.
+         */
+        post: operations["createAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the decision on an access request (no grant is made here)
+         * @description Migration 0873. Needs `permission_profiles` edit for all regions and the acting admin's step-up. `granted` or `declined` with a reason (3 to 1000 characters); `profile_id` names the profile that was given View through the profile editor (PUT /permission-profiles/{id}). Nobody decides their own request (403). An already decided request is 409 `invalid_transition`. The requester gets an in-app notice. Audited (`access_request_decided`).
+         */
+        post: operations["decideAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions/catalogue": {
         parameters: {
             query?: never;
@@ -30112,6 +30156,119 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listAccessRequests: {
+        parameters: {
+            query?: {
+                status?: "open" | "granted" | "declined";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            user_id: string;
+                            user_name: string;
+                            area: string;
+                            module_key?: string | null;
+                            note?: string | null;
+                            /** @enum {string} */
+                            status: "open" | "granted" | "declined";
+                            /** Format: date-time */
+                            created_at: string;
+                            /** Format: date-time */
+                            decided_at?: string | null;
+                            decision_reason?: string | null;
+                            /** Format: uuid */
+                            profile_id?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    area: string;
+                    module_key?: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "granted" | "declined";
+                    /** Format: uuid */
+                    profile_id?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decision recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPermissionCatalogue: {

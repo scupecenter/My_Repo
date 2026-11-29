@@ -253,3 +253,15 @@ export const useExportColumns = (source: ExportPartKey) =>
     queryFn: () => api.get<{ items: ExportPart[] }>('/exports/parts', { query: { include_columns: true } }).then((r) => r.items),
     select: (items) => items.find((p) => p.key === source)?.columns?.map((c) => c.code),
   }).data;
+
+export interface AccessRequest { id: string; user_id: string; user_name: string; area: string; module_key: string | null; note: string | null; status: 'open' | 'granted' | 'declined'; created_at: string; decided_at: string | null; decision_reason: string | null; profile_id: string | null }
+/** N-045 option B: the open access requests (System Admin or someone who may edit profiles). */
+export const useAccessRequests = (enabled: boolean) => useQuery({ queryKey: ['access-requests'], enabled, queryFn: () => api.get<{ items: AccessRequest[] }>('/access-requests', { query: { status: 'open' } }).then((r) => r.items) });
+/** Records the decision only; the grant itself goes through `useReplaceProfile` (the existing profile path). */
+export function useDecideAccessRequest() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; status: 'granted' | 'declined'; profile_id?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/access-requests/${id}/decision`, { body }),
+    onSettled: () => refresh(qc, 'access-requests'),
+  });
+}

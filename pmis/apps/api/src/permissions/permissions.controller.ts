@@ -9,6 +9,23 @@ import { PermissionsService, ProfileDto } from './permissions.service';
 export class PermissionsController {
   constructor(private readonly permissions: PermissionsService) {}
 
+  @Post('access-requests')
+  @HttpCode(201)
+  requestAccess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permissions.requestAccess(auth, body);
+  }
+
+  @Get('access-requests')
+  listRequests(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
+    return this.permissions.listRequests(auth, query);
+  }
+
+  @Post('access-requests/:id/decision')
+  @HttpCode(204)
+  async decideRequest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.permissions.decideRequest(auth, id, body);
+  }
+
   @Get('permissions/catalogue')
   catalogue() {
     return this.permissions.catalogue();
