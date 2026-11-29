@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Navigation, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,7 @@ import type { TaskSummary } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
-import { apiSender, syncOutbox } from '@/lib/fieldSync';
+import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
@@ -20,6 +20,8 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
+type FieldTab = 'tasks' | 'snags' | 'queue';
+
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
@@ -56,6 +58,7 @@ export function Field() {
   useFieldWorker(cfg.enabled);
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
+  const [tab, setTab] = useState<FieldTab>('tasks');
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
@@ -137,6 +140,8 @@ export function Field() {
     if (online) void sync();
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
+  /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
+  async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
 
   if (!cfg.enabled) {
     return (
@@ -147,13 +152,19 @@ export function Field() {
     );
   }
   const pendingOf = (id: string) => queue.filter((a) => a.snagId === id && a.state !== 'done');
+  const attention = queue.filter((a) => a.state === 'attention').length;
+  const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
+    { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
+    { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
+  ];
   return (
-    <div className="space-y-4" data-testid="page-field">
+    <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
       {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
 
-      <section className="card space-y-2 p-4" data-testid="field-queue">
+      {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">
           <h2 className="font-bold">{t('field.queue_title')}</h2>
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
@@ -166,12 +177,13 @@ export function Field() {
             <span className="text-mute">{a.snagLabel}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
-            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
           </div>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-2 p-4" data-testid="field-tasks">
+      {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>
         {tasks.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {tasks.data && (tasks.data.data.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
@@ -185,9 +197,9 @@ export function Field() {
             ))}
           </ul>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-3 p-4" data-testid="field-snags">
+      {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
           <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
@@ -217,7 +229,22 @@ export function Field() {
           );
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
-      </section>
+      </section>}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+        <div className="mx-auto flex max-w-lg">
+          {tabs.map((x) => (
+            <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}
+              className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${tab === x.key ? 'font-bold text-accent' : 'text-mute'}`} data-testid={`field-tab-${x.key}`}>
+              <span className="relative">
+                <x.icon size={18} aria-hidden />
+                {x.badge > 0 && <span className="absolute -end-2 -top-1 rounded-full bg-accent px-1 text-[10px] leading-3 text-white" data-testid={`field-tab-badge-${x.key}`}>{x.badge}</span>}
+              </span>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

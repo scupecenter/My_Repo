@@ -153,6 +153,17 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/format/date_style" />
         </label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-my-day">
+        <div>
+          <h2 className="font-bold">{t('ui.my_day_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.my_day_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-my-day-enabled" checked={v.my_day?.enabled !== false} onChange={(e) => set('my_day', { ...v.my_day, enabled: e.target.checked })} />{t('ui.my_day_enabled')}</label>
+        <label className="block text-sm font-semibold">{t('ui.my_day_change_days')}
+          <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/my_day/change_days" />
+        </label>
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
