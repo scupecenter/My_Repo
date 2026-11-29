@@ -148,6 +148,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
+| Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
