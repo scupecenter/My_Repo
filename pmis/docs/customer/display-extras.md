@@ -9,3 +9,9 @@ Settings > Screens > Interface > "On this device" holds personal switches for sm
 في الإعدادات > الشاشات > الواجهة > «على هذا الجهاز» مفاتيح شخصية للميزات الصغيرة. تخص متصفحك فقط ولا يُحفظ شيء على الخادم.
 
 - نسخ الرابط في اللوحات: زر في شريط لوحة المهمة أو سجل السجلات ينسخ العنوان الكامل لذلك السجل. من تُرسل له الرابط يحتاج صلاحية رؤية السجل.
+
+## Default for everyone (EN)
+A System Admin sets the default of each switch in Settings > Screens > Interface > "Default for everyone". It applies to everyone who has not chosen for their own device. If you change a switch under "On this device", your choice stays. "Use the default" gives the choice back to the admin default.
+
+## الإعداد الافتراضي للجميع (AR)
+يحدد مدير النظام الإعداد الافتراضي لكل مفتاح من الإعدادات > الشاشات > الواجهة > «الإعداد الافتراضي للجميع». ينطبق على من لم يختر لجهازه. وإذا غيّرت مفتاحا من «على هذا الجهاز» يبقى اختيارك. وزر «استخدام الإعداد الافتراضي» يعيد الاختيار إلى إعداد المدير.
