@@ -5973,7 +5973,13 @@
     "event_site_draft_approved": "موقع مسوّدة معتمد",
     "event_site_draft_returned": "موقع مسوّدة مُعاد",
     "event_absence_alert": "تنبيه غياب",
-    "event_import_batch": "دفعة استيراد"
+    "event_import_batch": "دفعة استيراد",
+    "event_record_created": "إنشاء سجل",
+    "event_record_status_changed": "تغيّر حالة سجل",
+    "event_record_approved": "اعتماد سجل",
+    "event_record_deleted": "حذف سجل (إلغاء)",
+    "registers": "السجلات (الفارغ يعني الكل)",
+    "registers_hint": "أحداث السجلات تحمل فقط المعرّفات ومفتاح السجل والوقت ومسار الرابط. لا تخرج أي قيم حقول من النظام."
   },
   "forecastMethod": {
     "title": "طريقة التوقع",
