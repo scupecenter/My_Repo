@@ -38,7 +38,7 @@ export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'boa
  * Why a record's field may not be changed by a drag (null = it may): the record is locked, the field is read only or locked, or the caller has no
  * edit action on the record. The same checks as the board's, shared with the calendar's date drag (E13); the server still has the last word.
  */
-export function editRefusal(t: (k: string) => string, r: RegisterRecord, field: RegisterField, admin: boolean): string | null {
+export function editRefusal(t: (k: string) => string, r: RegisterRecord, field: RegisterField, admin?: boolean): string | null {
   if (r.locked && !admin) return t('regviews.drag_locked');
   if (field.read_only || (field.locked && !admin)) return t('regviews.drag_field_locked');
   if (!r.allowed_actions?.includes('edit')) return t('regviews.drag_no_edit');
