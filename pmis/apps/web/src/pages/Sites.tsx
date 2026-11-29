@@ -1,11 +1,12 @@
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
+import { SitesChart, SitesGallery, SitesPivot } from '@/components/SitesInsights';
 import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
 import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { SitesBulkEdit } from '@/components/SitesBulkEdit';
-import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
+import { BarChart3, CalendarDays, CalendarRange, Columns3, Grid3x3, Images, Sigma, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -125,6 +126,8 @@ export function Sites() {
   const asTimeline = sp.get('layout') === 'timeline';
   // V2: the Site list on a month calendar (layout=calendar) over a Master date column chosen in the Layout panel (`calf`)
   const asCalendar = sp.get('layout') === 'calendar';
+  // item 7: gallery, chart and pivot over the loaded list (read only)
+  const asGallery = sp.get('layout') === 'gallery', asChart = sp.get('layout') === 'chart', asPivot = sp.get('layout') === 'pivot';
   const calDateCols = (siteMasterQ.data?.items.find((m) => m.key === 'master')?.columns ?? []).filter((c) => c.value_type === 'date');
   const calField = Number(sp.get('calf') ?? '');
   const calFieldOk = calDateCols.some((c) => c.ord === calField) ? calField : (calDateCols[0]?.ord ?? '');
@@ -158,6 +161,9 @@ export function Sites() {
     { id: 'board', label: t('board.board'), hint: t('view.board_hint'), icon: <Columns3 size={14} />, testid: 'sites-layout-board' },
     { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: 'sites-layout-timeline' },
     { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'sites-layout-calendar' },
+    { id: 'gallery', label: t('view.gallery'), hint: t('sitesViews.gallery_hint'), icon: <Images size={14} />, testid: 'sites-layout-gallery' },
+    { id: 'chart', label: t('chartv.title'), hint: t('sitesViews.chart_hint'), icon: <BarChart3 size={14} />, testid: 'sites-layout-chart' },
+    { id: 'pivot', label: t('regviews.pivot_title'), hint: t('sitesViews.pivot_hint'), icon: <Sigma size={14} />, testid: 'sites-layout-pivot' },
     { id: 'map', label: t('sites.map'), hint: t('view.map_hint'), icon: <MapIcon size={14} />, testid: 'sites-layout' },
   ];
   const applyView = (id: string) => setParams({ layout: id === 'list' ? '' : id, sel: '' });
@@ -374,7 +380,7 @@ export function Sites() {
         </span>}
         layout={/* V1: one Layout panel — the view switcher, the current view's options (the board's swimlanes) and the Display options of the table views */
           <LayoutPanel testid="sites-view"
-          views={{ value: asMap ? 'map' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
+          views={{ value: asMap ? 'map' : asGallery ? 'gallery' : asChart ? 'chart' : asPivot ? 'pivot' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
           options={asCalendar ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('calview.field')}</span>
               <select className="input w-auto py-1" data-testid="sites-calendar-field" value={calFieldOk} onChange={(e) => setParams({ calf: e.target.value })}>
@@ -389,7 +395,7 @@ export function Sites() {
             </label>
           ) : undefined}
           cards={asBoard ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
-          table={asBoard || asMap || asTimeline || asCalendar ? undefined : tbl} />}
+          table={asBoard || asMap || asTimeline || asCalendar || asGallery || asChart || asPivot ? undefined : tbl} />}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         exporter={menuTpl ? <TemplateExportMenu testid="sites-tools" exportTestid="sites-export-view" source="sites" filters={viewFilters} columns={SITE_COLUMNS} hasTemplate
           onBlank={() => void downloadTemplate(menuTpl.template_id).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'))}
@@ -404,6 +410,12 @@ export function Sites() {
         // F5: the same filters as the list (the F3 tree included); stage, bucket and stream are list views and do not apply to the board
         <SitesBoard swimlane={lane} size={tbl.display.card}
           query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, overall_status: f.overall_status || undefined, ...extra }} />
+      ) : asGallery ? (
+        <SitesGallery items={items} regionName={rname} statusTone={(s) => TONE[s] ?? ''} />
+      ) : asChart ? (
+        <SitesChart items={items} regionName={rname} />
+      ) : asPivot ? (
+        <SitesPivot items={items} regionName={rname} />
       ) : asTimeline ? (
         // Item 7: read only, the same filters as the list
         <SitesTimeline query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />

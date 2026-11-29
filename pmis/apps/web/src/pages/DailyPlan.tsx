@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { CalendarDays, Columns3, Table2, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { RequiredMark } from '@/components/RequiredMark';
 import { useMemo, useRef, useState } from 'react';
@@ -15,7 +15,8 @@ import { MoreMenu, PageHeader } from '@/components/PageHeader';
 import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
-import { LayoutPanel } from '@/components/LayoutPanel';
+import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
+import { DailyPlanBoard } from '@/components/DailyPlanBoard';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
@@ -46,6 +47,15 @@ export function DailyPlan() {
   const tab: DailyPlanTab = sp.get('tab') === 'tomorrow' ? 'tomorrow' : 'progress';
   const date = sp.get('date') || localToday();
   const setParams = (kv: Record<string, string>) => setSp((prev) => { const n = new URLSearchParams(prev); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+
+  // item 7: one view switcher (list, board, calendar). The calendar is the week cycle (tab=week); the board shows the shown day's rows by region.
+  const asBoard = !isWeek && sp.get('layout') === 'board';
+  const viewOptions: ViewOption[] = [
+    { id: 'list', label: t('view.list'), hint: t('view.list_hint'), icon: <Table2 size={14} />, testid: 'daily-plan-layout-list' },
+    { id: 'board', label: t('board.board'), hint: t('dailyPlan.board_hint'), icon: <Columns3 size={14} />, testid: 'daily-plan-layout-board' },
+    { id: 'calendar', label: t('calview.title'), hint: t('dailyPlan.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'daily-plan-layout-calendar' },
+  ];
+  const pickView = (id: string) => setParams({ layout: id === 'board' ? 'board' : '', tab: id === 'calendar' ? 'week' : isWeek ? '' : (sp.get('tab') ?? '') });
 
   const settings = useDailyPlanSettings();
   const progress = useDailyPlan(date);
@@ -132,6 +142,7 @@ export function DailyPlan() {
         </span>
         <span className="text-sm text-mute" data-testid="daily-plan-shown-date">{t(isWeek ? 'week.of' : tab === 'progress' ? 'dailyPlan.progress_of' : 'dailyPlan.tomorrow_of', { date: shownDate })}</span>
       </div>
+      {isWeek ? <div className="flex justify-end"><LayoutPanel testid="daily-plan-layout" views={{ value: 'calendar', options: viewOptions, onChange: pickView }} /></div> : null}
       {isWeek ? <WeekCycle date={date} regions={scope(progress.data)} onDate={(d) => setParams({ date: d })} /> : <>
 
       {admin && <EntityColumnLocks kind="daily_plan_row" testid="daily-plan-column-locks" options={[...OVERRIDE_KEYS, 'reason', 'remark'].map((k) => ({ code: k, label: t(`dailyPlan.col.${k}`) }))} />}
@@ -154,7 +165,7 @@ export function DailyPlan() {
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
-          <LayoutPanel testid="daily-plan-layout" table={table} />
+          <LayoutPanel testid="daily-plan-layout" views={{ value: asBoard ? 'board' : 'list', options: viewOptions, onChange: pickView }} table={asBoard ? undefined : table} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
@@ -186,7 +197,9 @@ export function DailyPlan() {
         </ul>
       )}
 
-      {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : cm.cards ? (
+      {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : asBoard ? (
+        <DailyPlanBoard rows={rows} plans={plans} regionName={regionName} canEdit={(rid) => !!planOf(rid)?.can_edit} onEdit={setEdit} />
+      ) : cm.cards ? (
         // DS-3: on a phone each row is a card: the site as title, the reason flag as status, two key lines; edit and remove stay on the card
         <>{cm.toggle}<CardList testid="daily-plan-cards">
           {rows.length === 0 && <p className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</p>}

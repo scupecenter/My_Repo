@@ -1,4 +1,4 @@
-import { Check, Clock, Undo2 } from 'lucide-react';
+import { CalendarDays, Check, Clock, Table2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,8 @@ import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
-import { LayoutPanel } from '@/components/LayoutPanel';
+import { CalendarGrid } from '@/components/CalendarGrid';
+import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
@@ -62,6 +63,12 @@ export function Approvals() {
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
   const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
+  // item 7: the view switcher: the list, or a calendar of the same tasks on their SLA due date (else the actual or planned date); the detail pane stays
+  const [layout, setLayout] = useState<'list' | 'calendar'>('list');
+  const viewOptions: ViewOption[] = [
+    { id: 'list', label: t('view.list'), hint: t('view.list_hint'), icon: <Table2 size={14} />, testid: 'approvals-layout-list' },
+    { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'approvals-layout-calendar' },
+  ];
   const decide = useDecide();
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
@@ -102,7 +109,7 @@ export function Approvals() {
         filter={<UnifiedFilter screen="tasks-board" value={advTree} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={clearAll} />}
         extra={<PastedChip search={list.data?.search} />}
         count={<TableCount testid="approvals-count" noun="tasks" total={list.data?.counts?.total ?? items.length} filtered={list.data?.counts?.filtered ?? items.length} active={active} selected={picked.length} onClear={clearAll} />}
-        layout={<LayoutPanel testid="approvals-layout" table={tbl} />}
+        layout={<LayoutPanel testid="approvals-layout" views={{ value: layout, options: viewOptions, onChange: (id) => setLayout(id === 'calendar' ? 'calendar' : 'list') }} table={layout === 'list' ? tbl : undefined} />}
         exporter={<ExportCsvButton testid="approvals-export" name="approvals" head={['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')]}
           rows={() => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? ''])} />} />
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,5fr)_7fr]">
@@ -143,7 +150,13 @@ export function Approvals() {
           <div className="flex items-center gap-3 border-b border-line p-3" data-testid="approvals-list-header">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
           </div>
-          <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
+          {layout === 'calendar' && (
+            <div className="p-3" data-testid="approvals-calendar-wrap">
+              <CalendarGrid testid="approvals-calendar" onOpen={(id) => setSel(id)}
+                items={items.map((i) => ({ id: i.task.id, label: `${i.task.site_code} ${i.task.task_code}`, date: (i.task.sla?.due_date ?? i.task.actual_date ?? i.task.planned_date ?? '').slice(0, 10), late: i.task.sla?.colour === 'red' }))} />
+            </div>
+          )}
+          <ul data-testid="approvals-list" hidden={layout === 'calendar'} {...displayAttrs(tbl.display)}>
             {items.map((i, k) => (
               <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
