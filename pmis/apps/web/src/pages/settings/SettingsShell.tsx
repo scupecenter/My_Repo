@@ -74,7 +74,7 @@ function useAnchors(root: React.RefObject<HTMLElement | null>, resetKey: string)
 export function SettingsShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { pathname, hash } = useLocation();
-  const store = useMemo(createBarStore, []);
+  const store = useMemo(() => createBarStore(), []);
   const bar = useSyncExternalStore(store.subscribe, store.get);
   const body = useRef<HTMLDivElement>(null);
   const anchors = useAnchors(body, pathname);
