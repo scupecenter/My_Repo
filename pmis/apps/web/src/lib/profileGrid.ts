@@ -43,3 +43,9 @@ export function startFrom(grants: { module_key: string; action: string }[], rows
   const ok = new Set(rows.flatMap((r) => r.allowed.map((a) => grantKey(r.key, a))));
   return new Set(grants.map((g) => grantKey(g.module_key, g.action)).filter((k) => ok.has(k)));
 }
+
+/** N-049: a short readable list of grant keys, "Module name: action". */
+export function describeGrants(keys: string[], rows: { key: string; name: string }[], actionLabel: (a: string) => string): string[] {
+  const names = new Map(rows.map((r) => [r.key, r.name]));
+  return keys.map((k) => { const [m, a] = k.split('\u0000'); return `${names.get(m) ?? m}: ${actionLabel(a)}`; });
+}

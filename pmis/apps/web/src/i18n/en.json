@@ -19,6 +19,23 @@
       "settlement": "Settlement"
     }
   },
+  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "taskSrc": {
+    "title": "Task source rules",
+    "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
+    "register": "Register",
+    "task": "Task",
+    "when": "When",
+    "date_field": "Date taken from",
+    "always": "Always",
+    "add_title": "Add a rule",
+    "add": "Add",
+    "active": "Active",
+    "pick": "Choose",
+    "cond_field": "Only when this field",
+    "no_condition": "No condition",
+    "values": "Is one of (comma separated)"
+  },
   "app": {
     "name": "GSDN Workspace"
   },
@@ -2175,6 +2192,13 @@
     "diff_none": "No change from the saved grants.",
     "row_all": "All",
     "col_all": "Select the whole column:",
+    "preview_applies_one": "This change applies to {{count}} assignment. Look at it before you save.",
+    "preview_applies_other": "This change applies to {{count}} assignments. Look at it before you save.",
+    "preview_added": "Added:",
+    "preview_removed": "Removed:",
+    "preview_seen": "I looked at the change",
+    "preview_label": "Ask to look at a profile change before saving it when assignments use the profile",
+    "preview_note": "Shows what is added and removed and asks for a tick before the save. Saved in this browser.",
     "empty": "No profiles.",
     "action": {
       "view": "View",
@@ -7594,6 +7618,11 @@
     "saved": "Template saved",
     "exists": "You already have a template with this name."
   },
+  "homeScreen": {
+    "title": "Home screen",
+    "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
+    "default": "Default for my role"
+  },
   "openrec": {
     "title": "Opening a record",
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",
@@ -8384,6 +8413,7 @@
     "go_r": "Status updates",
     "note": "Shortcuts only move and open; your permissions still apply on each page.",
     "rows": "Next and previous row in a table",
+    "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
     "row_open": "Open the focused row",
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
@@ -8795,6 +8825,17 @@
     "kind_info": "Information",
     "kind_maintenance": "Maintenance",
     "animation": "Background animation",
+    "card": "Login card",
+    "card_note": "What the card draws. Hiding a part changes only the screen: sign-in, limits and sessions stay as they are.",
+    "card_remember": "Show the remember-my-ID box (hidden: the ID is not remembered)",
+    "card_lang": "Show the language switch",
+    "card_theme": "Show the light/dark switch",
+    "card_help": "Show the help line under the card",
+    "title_en": "Welcome title (English)",
+    "title_ar": "Welcome title (Arabic)",
+    "sub_en": "Welcome subtitle (English)",
+    "sub_ar": "Welcome subtitle (Arabic)",
+    "card_empty": "A title or subtitle left empty uses the built-in text.",
     "animation_note": "A calm telecom network behind the sign-in pages. A visitor who prefers reduced motion never sees it.",
     "locale": "Default language",
     "locale_browser": "Browser (English)",
@@ -8822,6 +8863,8 @@
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
+    "extra_peek_keys": "Row keys and row peek",
+    "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, and a small peek card on hover or Space. J and K stay on.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -9602,6 +9645,21 @@
     "o_failed": "Failed",
     "o_running": "Running",
     "o_skipped": "Skipped"
+  },
+  "findReplace": {
+    "button": "Find and replace",
+    "title": "Find and replace in {{count}} selected records",
+    "field": "Field",
+    "find": "Find",
+    "replace_with": "Replace with",
+    "match_case": "Match case",
+    "whole_value": "Whole value only",
+    "summary": "{{changes}} will change. {{skipped}} cannot be edited and are left alone.",
+    "apply": "Replace in {{count}} records",
+    "more": "and {{count}} more",
+    "result": "Replaced in {{done}} records, {{refused}} refused.",
+    "undo": "Undo",
+    "undone": "Restored {{done}} records, {{left}} changed since and left as they are."
   },
   "configChanges": {
     "title": "Configuration changes",
