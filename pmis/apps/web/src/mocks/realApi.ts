@@ -505,6 +505,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  ['get', '/media/geo/settings'],
+  ['put', '/media/geo/settings'],
+  ['get', '/media/geo/status'],
+  ['post', '/media/geo/scan'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
