@@ -42,7 +42,7 @@ describe('R2-5: the widget library', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
-    await screen.findByTestId('custom-widgets-empty', {}, { timeout: 8000 });
+    await screen.findByTestId('custom-widgets', {}, { timeout: 8000 });
     await u.selectOptions(screen.getByTestId('dsettings-add-pmo'), '__custom');
     const dlg = await screen.findByTestId('custom-widget-dialog');
     await u.selectOptions(within(dlg).getByTestId('custom-widget-kind'), 'by_state_donut');

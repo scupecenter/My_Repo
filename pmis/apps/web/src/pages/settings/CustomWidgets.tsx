@@ -80,6 +80,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
           <label className="block text-sm" title={t("customWidgets.kind_hint")}>{t("customWidgets.kind_label")}
             <select className="input mt-1" data-testid="custom-widget-kind" value={kindOf(measure, chart)?.id ?? ""}
               onChange={(e) => { const k = WIDGET_KINDS.find((x) => x.id === e.target.value); if (k) { setMeasure(k.measure); setChart(k.chart); } }}>
+              <option value="">{t("customWidgets.kind.custom")}</option>
               {WIDGET_KINDS.map((k) => <option key={k.id} value={k.id}>{t(`customWidgets.kind.${k.id}`)}</option>)}
             </select>
           </label>

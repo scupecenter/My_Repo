@@ -99,6 +99,7 @@
       "fed_by": "Written by the approved {{key}} record",
       "rule": "Rule",
       "kind": {
+      "custom": "Custom combination",
         "site": "Site field",
         "task": "Task",
         "milestone": "Milestone",
