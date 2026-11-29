@@ -16,7 +16,7 @@ import {
   type InvoiceRow,
   actionsSummary,
   ApprovalWaitRow,
-  InvoiceRow,
+  OpenInvoiceRow,
   invoicesSummary,
   StaleRow,
   staleSummary,
@@ -634,7 +634,7 @@ export class DashboardOpsService {
 
   /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
   private async invoicesSection(scope: number[] | null, region: number | null) {
-    const rows = await this.db.tx.$queryRaw<InvoiceRow[]>(Prisma.sql`
+    const rows = await this.db.tx.$queryRaw<OpenInvoiceRow[]>(Prisma.sql`
       SELECT CASE WHEN r.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((r.data ->> 'due_date')::date - CURRENT_DATE)::int END AS days_to_due,
              CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (CURRENT_DATE - (r.data ->> 'invoice_date')::date)::int END AS age_days
       FROM register_records r

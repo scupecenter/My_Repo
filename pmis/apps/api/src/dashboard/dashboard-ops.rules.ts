@@ -550,7 +550,7 @@ export function targetInForce(override: boolean, manual: number | null, derived:
 export const STALE_DAYS = 30;
 export const DUE_SOON_DAYS = 7;
 
-export interface InvoiceRow {
+export interface OpenInvoiceRow {
   /** days until the due date (negative when late), null when the invoice has no due date */
   days_to_due: number | null;
   /** days since the invoice date, null when it has none */
@@ -570,7 +570,7 @@ export interface InvoicesSummary {
  * The open invoices (approved, not paid, not cancelled): how many are late (due date before today, aged in days late), due within
  * DUE_SOON_DAYS days, without a due date, and the ages since the invoice date in the usual buckets.
  */
-export function invoicesSummary(rows: InvoiceRow[]): InvoicesSummary {
+export function invoicesSummary(rows: OpenInvoiceRow[]): InvoicesSummary {
   const late: number[] = [];
   const ages: number[] = [];
   let soon = 0;
