@@ -3479,6 +3479,15 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "activity": {
+      "title": "Activity per day",
+      "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
+      "deliveries": "Deliveries",
+      "approvals": "Approvals",
+      "issues": "Issues",
+      "empty": "No activity data you can see.",
+      "label": "Heat calendar of the activity per day"
+    },
     "empty_no_sites": "No sites yet.",
     "charts": {
       "treemap_title": "Sites by region and status",
