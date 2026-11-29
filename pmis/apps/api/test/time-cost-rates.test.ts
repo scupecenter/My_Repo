@@ -1,6 +1,7 @@
-import type { Client as PgClient } from 'pg';
+import { Client as AppClient, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
 
 /** Migration 1057: the rates setting, the totals function, and the one policy on time_entries. */
 let db: PgClient;
@@ -43,5 +44,67 @@ describe('hourly rates and labor totals (1057)', () => {
     const t = await db.query("SELECT time_cost_by_site(ARRAY['11111111-1111-4111-8111-111111111111'::uuid], '2000-01-01', current_date) AS j");
     expect(t.rows[0].j).toEqual([]);
     await db.query('ROLLBACK');
+  });
+
+  describe('with entries of three people', () => {
+    let appDb: AppClient;
+    let a: string;
+    let b: string;
+    let roleA: string;
+    let site: string;
+    let task: string;
+    beforeAll(async () => {
+      appDb = new AppClient({ connectionString: process.env.TEST_DATABASE_URL });
+      await appDb.connect();
+      a = (await makeUser(db, { status: 'active' })).id;
+      b = (await makeUser(db, { status: 'active' })).id;
+      const ra = await newRole(db);
+      const rb = await newRole(db);
+      await addAssignment(db, a, { roleId: ra });
+      await addAssignment(db, b, { roleId: rb });
+      roleA = (await db.query('SELECT code FROM roles WHERE id = $1', [ra])).rows[0].code as string;
+      const s = await makeSite(db, 5);
+      site = s.id;
+      task = await makeTask(db, s, 'A1', 'entry');
+      for (const [u, m] of [[a, 90], [b, 30], [adminId, 60]] as [string, number][]) {
+        await db.query(
+          `INSERT INTO time_entries (user_id, task_id, work_date, minutes, source) VALUES ($1, $2, current_date, $3, 'manual')`,
+          [u, task, m],
+        );
+      }
+      await db.query(`UPDATE settings SET value = $1::json WHERE key = 'finance.rates'`, [JSON.stringify({ rates: [{ role: roleA, hourly: 40, active: true }] })]);
+    });
+    afterAll(async () => {
+      await db.query(`UPDATE settings SET value = '{"rates": []}'::json WHERE key = 'finance.rates'`);
+      await appDb.end();
+    });
+
+    it('a person and an admin on the application role each read only their own time entries', async () => {
+      for (const [who, n] of [[a, 1], [b, 1], [adminId, 1]] as [string, number][]) {
+        await appDb.query('BEGIN');
+        try {
+          await beginAs(appDb, who);
+          const r = await appDb.query('SELECT user_id FROM time_entries WHERE task_id = $1', [task]);
+          expect(r.rowCount).toBe(n);
+          expect(r.rows.every((x) => x.user_id === who)).toBe(true);
+        } finally {
+          await appDb.query('ROLLBACK');
+        }
+      }
+    });
+
+    it('the totals carry exactly site_id, hours, cost and unpriced_hours, and price only the person with a rate', async () => {
+      await appDb.query('BEGIN');
+      try {
+        await beginAs(appDb, adminId);
+        const r = await appDb.query('SELECT time_cost_by_site(ARRAY[$1::uuid], current_date - 1, current_date + 1) AS j', [site]);
+        const rows = r.rows[0].j as Record<string, unknown>[];
+        expect(rows).toHaveLength(1);
+        expect(Object.keys(rows[0]!).sort()).toEqual(['cost', 'hours', 'site_id', 'unpriced_hours']);
+        expect(rows[0]).toMatchObject({ site_id: site, hours: 3, cost: 60, unpriced_hours: 1.5 });
+      } finally {
+        await appDb.query('ROLLBACK');
+      }
+    });
   });
 });
