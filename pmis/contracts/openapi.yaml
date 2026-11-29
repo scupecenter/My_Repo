@@ -23611,12 +23611,12 @@ components:
         direction: { type: string, enum: ['in', 'out'] }
         site_id: { type: string, format: uuid }
         region_id: { type: integer }
-        vehicle: { type: string, nullable: true }
-        driver: { type: string, nullable: true }
-        note: { type: string, nullable: true }
+        vehicle: { type: [string, 'null'] }
+        driver: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
         passed_at: { type: string, format: date-time }
         record_type: { type: string, description: The document type of the movement (list answers). }
-        doc_no: { type: string, nullable: true }
+        doc_no: { type: [string, 'null'] }
         site_code: { type: string }
     GateLogInput:
       type: object
@@ -23642,8 +23642,7 @@ components:
         need_unit: { type: string }
         need_group: { type: string }
         item:
-          type: object
-          nullable: true
+          type: [object, 'null']
           properties:
             item_id: { type: string, format: uuid }
             item_code: { type: string }
