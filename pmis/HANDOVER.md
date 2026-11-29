@@ -150,6 +150,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-036): adaptive table column minimum width plus a guard test for physical left/right classes. Spec `docs/spec/table-adaptive-columns.md`.
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
+- Notification channels (N-063, first part, no migration): Settings > Alerts > Outbound lists WhatsApp, SMS and Telegram as routes through a webhook destination to the owner's own gateway; no provider key in the app. Direct delivery waits for the owner's provider choice and a migration. Quiet hours and snooze already exist (migration 0583).
 - 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
 - 2026-11-29 (N-089): related-record filter fields (sites), recent filters and view folders. Spec `docs/spec/filters-related-folders.md`.
 - 2026-11-28 (A5, no migration, contract 0.15.781): the task drawer shows today as the default actual date (editable, prominent) when a submittable task has none; Submit saves the date, then submits. Source: `TaskDrawer.tsx` `submitNow`.
