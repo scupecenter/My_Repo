@@ -1,4 +1,4 @@
--- 0873: personal API tokens, part of the security section (section 3 of the PM-platforms proposal; owner approval "implement fully" 2026-11-28).
+-- 0890: personal API tokens, part of the security section (section 3 of the PM-platforms proposal; owner approval "implement fully" 2026-11-28).
 --
 -- WHY. A person sometimes needs a script or a report tool to READ their data without sharing a password. A token is a long random secret that stands for its
 -- owner on a short list of read routes. It is OFF until a System Admin turns it on in Settings > Security > API tokens.
@@ -20,7 +20,7 @@ GRANT SELECT ON users TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('security.api_tokens', '{"enabled": false, "max_days": 90, "max_per_user": 5}'::jsonb,
-        'Personal API tokens (0873): off by default. A token reads as its owner on chosen scopes until an end date. Changed only through admin_set_api_tokens.', now())
+        'Personal API tokens (0890): off by default. A token reads as its owner on chosen scopes until an end date. Changed only through admin_set_api_tokens.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_api_tokens ON settings;
@@ -51,7 +51,7 @@ CREATE TABLE api_tokens (
   revoke_reason text
 );
 CREATE INDEX api_tokens_user_idx ON api_tokens (user_id, created_at DESC);
-COMMENT ON TABLE api_tokens IS '0873: personal API tokens. Only the SHA-256 hash and a short prefix are kept. Written only by api_token_create, api_token_revoke and api_token_used; rows are never deleted.';
+COMMENT ON TABLE api_tokens IS '0890: personal API tokens. Only the SHA-256 hash and a short prefix are kept. Written only by api_token_create, api_token_revoke and api_token_used; rows are never deleted.';
 REVOKE ALL ON api_tokens FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON api_tokens TO pmis_definer;
 
@@ -59,7 +59,7 @@ CREATE OR REPLACE FUNCTION api_tokens_guarded() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT public.app_in_admin_path() THEN
-    RAISE EXCEPTION 'permission denied: API tokens change only through their audited functions (migration 0873)' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'permission denied: API tokens change only through their audited functions (migration 0890)' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'an API token row is never deleted (revoke it instead)' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN NEW;
@@ -122,7 +122,7 @@ BEGIN
   IF p_max_per_user IS NULL OR p_max_per_user NOT BETWEEN 1 AND 50 THEN PERFORM public.wfe_err1('/max_per_user', 'invalid', 'max_per_user is 1 to 50.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('security.api_tokens', '{"enabled": false, "max_days": 90, "max_per_user": 5}'::jsonb,
-          'Personal API tokens (0873): off by default. A token reads as its owner on chosen scopes until an end date. Changed only through admin_set_api_tokens.', now())
+          'Personal API tokens (0890): off by default. A token reads as its owner on chosen scopes until an end date. Changed only through admin_set_api_tokens.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'security.api_tokens' FOR UPDATE;
   cur := public.api_tokens_state();
@@ -257,4 +257,4 @@ VALUES ('api_tokens_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.api_tokens', 'enabled', false, 'max_days', 90, 'max_per_user', 5, 'table', 'api_tokens',
           'read', jsonb_build_array('api_tokens_state', 'api_token_list'), 'write', jsonb_build_array('admin_set_api_tokens', 'api_token_create', 'api_token_revoke'),
           'audit', jsonb_build_array('api_tokens_update', 'api_token_created', 'api_token_revoked')),
-        'Personal API tokens (migration 0873): read only, scoped, hashed, off by default.');
+        'Personal API tokens (migration 0890): read only, scoped, hashed, off by default.');

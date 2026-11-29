@@ -14401,7 +14401,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0873). */
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
             max_days: number;

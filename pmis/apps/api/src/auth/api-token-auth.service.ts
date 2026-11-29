@@ -6,7 +6,7 @@ import { TOKEN_RE } from './token-routes';
 
 export interface ApiTokenIdentity { id: string; userId: string; scopes: string[]; expiresAt: Date }
 
-/** Finds who a personal API token (migration 0873) stands for. The database answers only for a token that is valid right now and whose owner is active. */
+/** Finds who a personal API token (migration 0890) stands for. The database answers only for a token that is valid right now and whose owner is active. */
 @Injectable()
 export class ApiTokenAuthService {
   constructor(private readonly db: DbService) {}

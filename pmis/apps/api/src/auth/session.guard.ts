@@ -74,7 +74,7 @@ export class SessionGuard implements CanActivate {
     return true;
   }
   /**
-   * A personal API token (migration 0873) instead of a session: read only, on the scopes of the token, as its owner. No cookie, no CSRF, no session is made,
+   * A personal API token (migration 0890) instead of a session: read only, on the scopes of the token, as its owner. No cookie, no CSRF, no session is made,
    * and the step-up never applies. The same account gates run (pending assignment, password change). A token the database does not know answers 401.
    */
   private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {

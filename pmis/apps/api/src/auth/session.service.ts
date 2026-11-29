@@ -101,7 +101,7 @@ export class SessionService {
     };
   }
 
-  /** The user row for a request that has no session (a personal API token, migration 0873). */
+  /** The user row for a request that has no session (a personal API token, migration 0890). */
   async loadUser(userId: string): Promise<UserRow | null> {
     const rows = await this.db.client.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
       locale: string; theme: string; ui_brand: string | null; brand: string }[]>(Prisma.sql`

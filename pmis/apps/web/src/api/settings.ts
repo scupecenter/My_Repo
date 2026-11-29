@@ -632,7 +632,7 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
-/** Personal API tokens (migration 0873, setting security.api_tokens): read-only tokens on chosen scopes with an end date. The setting is System Admin only; making and ending a token asks a reason and a fresh step-up. */
+/** Personal API tokens (migration 0890, setting security.api_tokens): read-only tokens on chosen scopes with an end date. The setting is System Admin only; making and ending a token asks a reason and a fresh step-up. */
 export const useApiTokenSetting = () => useQuery({ queryKey: ['api-token-setting'], retry: false, queryFn: () => api.get<ApiTokenSetting>('/settings/api-tokens') });
 export const useSetApiTokenSetting = () => {
   const qc = useQueryClient();

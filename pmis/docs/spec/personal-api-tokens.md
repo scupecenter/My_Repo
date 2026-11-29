@@ -1,6 +1,6 @@
 # Personal API tokens (spec)
 
-Status: built in this PR (migration 0873, mirror `db/sql/873_api_tokens.sql`, contract 0.15.731). Off by default.
+Status: built in this PR (migration 0890, mirror `db/sql/890_api_tokens.sql`, contract 0.15.731). Off by default.
 
 ## What it is
 A signed-in person makes a token for a script or a report tool. The token reads, as that person, a small chosen part of the data. It is shown once, stored only as a hash, scoped, with an end date, and the person or a System Admin can revoke it at any time.
