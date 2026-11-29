@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Site health score (contract 0.15.591, migration 0714): the list and detail need dashboard.view, the weights are an admin.settings setting with a
+ * Site health score (contract 0.15.591, migration 0884): the list and detail need dashboard.view, the weights are an admin.settings setting with a
  * reason, If-Match and an audit row, the colours come from the existing dashboard.health_bands, and the card is in the dashboard catalogue.
  */
 let app: NestExpressApplication;
