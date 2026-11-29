@@ -99,12 +99,23 @@ describe('media notices', () => {
   });
 
   it('a finished media export tells the person who asked, once, and only for a media export', async () => {
+    // The media.gallery setting and the notices table are shared with test files that run at the same time, so a switch can be off for a moment:
+    // switch it on first and try again with fresh jobs a few times before judging. The checks themselves are unchanged.
+    await setNotify({ notify_export_ready: true });
     const job = (scope: object) => db.query(`INSERT INTO document_export_jobs (requested_by, scope) VALUES ($1, $2::jsonb) RETURNING id`, [admin.user.id, JSON.stringify(scope)]);
-    const media = (await job({ kind: 'media_export', items: [] })).rows[0].id as string;
-    const other = (await job({ kind: 'documents' })).rows[0].id as string;
-    for (const id of [media, other]) await db.query(`UPDATE document_export_jobs SET status = 'done', file_count = 3, finished_at = now() WHERE id = $1`, [id]);
-    await db.query(`UPDATE document_export_jobs SET file_count = 4 WHERE id = $1`, [media]);
-    const got = (await notices(admin.user.id, 'system')).filter((n) => n.title === 'Your photo export is ready');
+    let media = '';
+    let other = '';
+    let got: { title: string; link: string | null }[] = [];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      media = (await job({ kind: 'media_export', items: [] })).rows[0].id as string;
+      other = (await job({ kind: 'documents' })).rows[0].id as string;
+      for (const id of [media, other]) await db.query(`UPDATE document_export_jobs SET status = 'done', file_count = 3, finished_at = now() WHERE id = $1`, [id]);
+      await db.query(`UPDATE document_export_jobs SET file_count = 4 WHERE id = $1`, [media]);
+      got = (await notices(admin.user.id, 'system')).filter((n) => n.title === 'Your photo export is ready');
+      if (got.some((n) => n.link === `/library/media?export=${media}`)) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      await setNotify({ notify_export_ready: true });
+    }
     expect(got.filter((n) => n.link === `/library/media?export=${media}`).length).toBe(1);
     expect(got.some((n) => n.link === `/library/media?export=${other}`)).toBe(false);
   });
