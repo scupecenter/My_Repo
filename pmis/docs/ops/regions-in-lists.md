@@ -19,7 +19,7 @@ Permission and access checks read the same region ids as before: the region scop
 Registers (region on a site), Settings, Roles and permissions, Users, Delegations, Weekly status (region health lists the active regions), exports, filters and the Data hub. The Lists screen shows the note "Regions are added, renamed ..." on this list.
 
 ## Technical
-Migration `0840_regions_in_lists` (mirror `db/sql/839_regions_in_lists.sql`): `regions` gains `is_active`, `sort_order`, `version`; the list `Regions` is a mirror of the table written through by the trigger `list_regions_sync` on `list_values`; `region_references(id)` counts the uses. Contract 0.15.840 (and 0.15.841 for the site count).
+Migration `0840_regions_in_lists` (mirror `db/sql/840_regions_in_lists.sql`): `regions` gains `is_active`, `sort_order`, `version`; the list `Regions` is a mirror of the table written through by the trigger `list_regions_sync` on `list_values`; `region_references(id)` counts the uses. Contract 0.15.840 (and 0.15.841 for the site count).
 
 ## Region default for field roles and the site count (N-044, contract 0.15.841)
 A new role and a new assignment start with **all regions** (the field roles are seeded that way and the role form opens on "all"); the region of each user is narrowed later in Roles and permissions or on the user. Each region choice in Roles, Users, Delegations and invitations shows its site count, for example "Tripoli (120 sites)", from `GET /regions` (`site_count`, the sites the viewer can see). No access check changed.
