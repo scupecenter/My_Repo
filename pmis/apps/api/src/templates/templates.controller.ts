@@ -131,7 +131,7 @@ export class ImportBatchesController {
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
     @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
   ) {
-    const dto = await this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.imports.undo(auth, id, ifMatch, body));
+    const dto = await this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.imports.revert(auth, id, ifMatch, body));
     return accepted(res, dto);
   }
 
