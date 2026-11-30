@@ -1,8 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DashboardOps } from '@/api/dashboard';
 import { HubCardsCard } from './dashboardHubCards';
+
+const fin = vi.hoisted(() => ({ v: null as unknown }));
+vi.mock('@/api/financeHub', () => ({ useFinanceOrders: () => ({ data: fin.v }) }));
 
 const na = { available: false };
 const ops = (over: Record<string, unknown>) => ({ approvals: na, warehouse_pending: na, quality: na, permits_hse: na, compare: na, finance: na, ...over }) as unknown as DashboardOps;
@@ -21,7 +24,16 @@ describe('HubCardsCard (FINAL-D1)', () => {
     expect(screen.queryByTestId('dash-hub-stock')).toBeNull();
     expect(screen.queryByTestId('dash-hub-finance')).toBeNull();
   });
+  it('shows the finance per order tile only when the finance hub answers', () => {
+    fin.v = { currency: 'LYD', orders: 12, flagged: 3, rows: [], truncated: false };
+    show(ops({}));
+    expect(screen.getByTestId('dash-hub-orders')).toHaveTextContent('3');
+    fin.v = null;
+    show(ops({}));
+    expect(screen.getAllByTestId('dash-hub-none').length).toBe(1);
+  });
   it('says so when no tile is available', () => {
+    fin.v = null;
     show(ops({}));
     expect(screen.getByTestId('dash-hub-none')).toBeTruthy();
   });
