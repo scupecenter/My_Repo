@@ -282,7 +282,7 @@ function F13Panel({
       <Card
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
         aside={
           rm.available && (
             <Link
@@ -299,8 +299,9 @@ function F13Panel({
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
+            <div className="overflow-x-auto">
             <table
-              className="w-full table-fixed text-center text-sm"
+              className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
               <thead>
@@ -339,6 +340,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
                 <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
@@ -490,7 +492,7 @@ function F13Panel({
       <Card
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
           <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
