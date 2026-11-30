@@ -43,6 +43,8 @@ import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
+import { TimeTrackingController } from './time-tracking/time-tracking.controller';
+import { TimeTrackingService } from './time-tracking/time-tracking.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -281,9 +283,13 @@ import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
+import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
+import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
+import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { FinanceOrdersService } from './finance-hub/finance-orders.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -332,6 +338,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
+      TimeTrackingController, // 0.15.830 (time tracking)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -341,6 +348,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
+      FinanceBudgetController, // 0.15.593 (0673): budget and cost tracking
     ],
     providers: [
       CustomRegistersService,
@@ -381,6 +389,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
+      TimeTrackingService, // 0.15.830
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
@@ -390,6 +399,9 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
+      FinanceControlsService, // 0.15.1065 (GR-7)
+      FinanceOrdersService, // 0.15.1066 (FINAL-H1)
+      FinanceBudgetService, // 0.15.593 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

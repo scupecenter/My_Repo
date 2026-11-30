@@ -45,6 +45,19 @@ describe('Finance hub', () => {
     expect((await plain.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
   });
 
+  it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, cost_budget: { NotAPackage: 5, Civil: -1 } } }, reason: 'Bad budget' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad).every((c) => c.startsWith('/sections/finance_hub/cost_budget'))).toBe(true);
+    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, widgets: { ...HUB.widgets, cost: true }, cost_budget: { Civil: 1000 } } }, reason: 'Set the budget' }, tag);
+    expect(ok.status).toBe(200);
+    const sum = await admin.api.call('get', '/finance-hub/summary');
+    expect(sum.status).toBe(200);
+    expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
+  });
+
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
     const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
     expect(set.status).toBe(200);
@@ -75,5 +88,41 @@ describe('Finance hub', () => {
     expect(full.body.invoices.open_count - base.invoices.open_count).toBe(1);
     expect(full.body.invoices.by_state.Received - base.invoices.by_state.Received).toBe(1);
     expect(full.body.invoices.overdue_count - base.invoices.overdue_count).toBe(1);
+  });
+
+  it('GR-7: the controls are derived and read only, null without the register, and the tolerance and widget are settings', async () => {
+    const c = await admin.api.call('get', '/finance-hub/controls');
+    expect(c.status).toBe(200);
+    expect(c.body.tolerance_pct).toBe(5);
+    expect(c.body.grace_days).toBeGreaterThanOrEqual(1);
+    expect(c.body.match.flagged).toBeLessThanOrEqual(c.body.match.orders_checked);
+    expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
+    expect(Array.isArray(c.body.custody.rows)).toBe(true);
+  });
+
+  it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
+    const c = await admin.api.call('get', '/finance-hub/orders');
+    expect(c.status).toBe(200);
+    expect(c.body.currency).toBe('LYD');
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.orders);
+    expect(Array.isArray(c.body.rows)).toBe(true);
+    for (const r of c.body.rows) {
+      if (r.committed !== null && r.spent !== null) expect(r.remaining).toBeCloseTo(r.committed - r.spent, 2);
+    }
+    expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: 'yes' } }, reason: 'Bad switch' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toContain('/sections/finance_hub/block_payment:invalid');
+    const on = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: true } }, reason: 'Block payment on a mismatch' }, tag);
+    expect(on.status).toBe(200);
+    expect(on.body.sections.finance_hub.block_payment).toBe(true);
+    const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
+    expect(off.body.sections.finance_hub.block_payment).toBe(false);
   });
 });

@@ -71,4 +71,77 @@ describe('Finance hub landing', () => {
     expect(screen.queryByTestId('fh-card-advances')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fh-card-links')).not.toBeInTheDocument();
   });
+
+  it('GR-7: the controls card shows the flagged orders, the duplicate invoice numbers and the custody per person, and says nothing is blocked', async () => {
+    await signIn('pm');
+    useSummary(full);
+    server.use(http.get(`${API_BASE}/finance-hub/controls`, () => HttpResponse.json({
+      tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+      match: { orders_checked: 4, flagged: 1, truncated: false, rows: [{ order_id: '00000000-0000-4000-8000-0000000000a1', po_wo_no: 'PO-7', ordered_qty: 10, received_qty: 12, ordered_value: 1000, received_value: 1200, invoiced: 1300, flags: ['over_received', 'invoiced_over_ordered'] }] },
+      duplicates: { groups: 1, truncated: false, rows: [{ supplier: 'Acme', invoice_no: 'INV-1', count: 2, invoice_ids: ['a', 'b'] }] },
+      custody: { people: 1, rows: [{ custodian_user_id: '00000000-0000-4000-8000-0000000000b1', name: 'Sara', open_advances: 2, overdue_advances: 1, oldest_days: 40, open_balance: null }] },
+    })));
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-card-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-ctl-match-count')).toHaveTextContent('1/4');
+    expect(screen.getByTestId('fh-ctl-match-row')).toHaveTextContent('PO-7');
+    expect(screen.getByTestId('fh-ctl-dup-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('Sara');
+    expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('2 open, 1 overdue');
+  });
+
+  it('FINAL-H1: the controls card lists each order with budget, committed, invoiced, advances and the remaining amount, the overrun in red', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-ord-table')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-ord-count')).toHaveTextContent('1/2');
+    const rows = screen.getAllByTestId('fh-ord-row');
+    expect(rows[0]).toHaveTextContent('PO-7');
+    expect(rows[0]).toHaveTextContent('100,000');
+    expect(rows[0]).toHaveTextContent('-10,000');
+    expect(rows[0].innerHTML).toContain('text-lateInk');
+    expect(rows[1]).toHaveTextContent('40,000');
+  });
+
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
+  });
+
+  it('shows planned against actual per site and contractor, the exceeded budget in red, and nothing when the caller has no lines', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-card-budget')).toBeInTheDocument();
+    const site = '00000000-0000-4000-8000-000000000a01', party = '00000000-0000-4000-8000-000000000b01';
+    expect(screen.getByTestId(`fh-budget-var-site-${site}`)).toHaveTextContent('17,500');
+    expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
+    expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-11,000');
+    expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
+    // Earned Value: a site line computes CPI and EAC (red when CPI < 1 or EAC above plan); a contractor line has none
+    expect(screen.getByTestId(`fh-budget-cpi-site-${site}`)).toHaveTextContent('0.73');
+    expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
+    expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
+    expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
+    expect(screen.getByTestId(`fh-budget-contract-${party}`)).toHaveTextContent('75,000');
+    expect(screen.getByTestId(`fh-budget-committed-site-${site}`)).toHaveTextContent('90,000');
+    expect(screen.queryByTestId(`fh-budget-committed-party-${party}`)).toBeNull();
+    expect(screen.getByTestId('fh-equipment-table')).toHaveTextContent('12,800');
+    expect(screen.getByTestId(`fh-budget-labor-site-${site}`)).toHaveTextContent('6,000');
+    expect(screen.getByTestId(`fh-budget-category-site-${site}`)).toHaveTextContent('Labor');
+    expect(screen.getByTestId('fh-cat-row-Labor')).toHaveTextContent('100,000');
+  });
+
+  it('leaves the budget card out when the report has no lines', async () => {
+    await signIn('pm');
+    useSummary(full);
+    server.use(http.get(`${API_BASE}/finance-hub/budget`, () => HttpResponse.json({ available: true, currency: 'LYD', lines: [], totals: { site: { planned: 0, actual: 0, paid: 0 }, party: { planned: 0, actual: 0, paid: 0 } } })));
+    renderApp(<Routed />, { route: '/finance-hub' });
+    await screen.findByTestId('fh-card-invoices');
+    expect(screen.queryByTestId('fh-card-budget')).toBeNull();
+  });
 });
