@@ -7,6 +7,7 @@ import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * Contract 0.15.4 (migration 0085): the per-site workflow locks. Locked (the default) = a task waits for its predecessors and for the gate in front of its
@@ -71,27 +72,27 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-start text-mute">
-            <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>
-            <th className="px-2 text-start">{t('locks.milestone')}</th><th className="px-2 text-start">{t('locks.done')}</th><th className="px-2 text-start">{t('locks.column')}</th>
-            <th className="px-2 text-start">{t('locks.missing')}</th>
-          </tr></thead>
-          <tbody>{items.map((s) => (
-            <tr key={s.site_id} className="border-t border-line" data-testid={`import-site-${s.site_code}`}>
-              <td className="px-2"><Link className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</Link></td>
-              <td className="px-2">{t(`status.${s.overall_status}`)}</td>
-              <td className="px-2">{s.current_stream ?? '—'}</td>
-              <td className="px-2">{s.next_milestone ? t(`stage.${s.next_milestone}`, { defaultValue: s.next_milestone }) : '—'}</td>
-              <td className="mono px-2">{s.done_tasks}/{s.total_tasks}</td>
-              <td className="px-2" data-testid={`import-site-locks-${s.site_code}`}>{t(s.workflow_locks ? 'locks.on' : 'locks.off')}</td>
-              <td className="px-2" data-testid={`import-site-missing-${s.site_code}`}>{s.warnings + s.data_gaps > 0 ? <>
+        <DataTable
+  headRowClass="text-start text-mute"
+  rows={items}
+  rowKey={(s) => s.site_id}
+  rowClass="border-t border-line"
+  rowTestId={(s) => `import-site-${s.site_code}`}
+  thClass="px-2 text-start"
+  tdClass="px-2"
+  cols={[
+    { id: 'c0', head: t('sites.code'), cell: (s) => <Link className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</Link> },
+    { id: 'c1', head: t('sites.status'), cell: (s) => t(`status.${s.overall_status}`) },
+    { id: 'c2', head: t('locks.stream'), cell: (s) => s.current_stream ?? '—' },
+    { id: 'c3', head: t('locks.milestone'), cell: (s) => s.next_milestone ? t(`stage.${s.next_milestone}`, { defaultValue: s.next_milestone }) : '—' },
+    { id: 'c4', head: t('locks.done'), td: 'mono', cell: (s) => <>{s.done_tasks}/{s.total_tasks}</> },
+    { id: 'c5', head: t('locks.column'), tdAttrs: (s) => ({ 'data-testid': `import-site-locks-${s.site_code}` }), cell: (s) => t(s.workflow_locks ? 'locks.on' : 'locks.off') },
+    { id: 'c6', head: t('locks.missing'), tdAttrs: (s) => ({ 'data-testid': `import-site-missing-${s.site_code}` }), cell: (s) => s.warnings + s.data_gaps > 0 ? <>
                 <span className="chip bg-lateBg text-lateInk" title={gapLines(t, s.data_gap_items).join('\n') || undefined}>{t('locks.missing_n', { warnings: s.warnings, gaps: s.data_gaps })}</span>
                 {(s.data_gap_items ?? []).length > 0 && <ul className="mt-1 list-disc ps-4 text-xs text-mute" data-testid={`import-site-gaps-${s.site_code}`}>{gapLines(t, s.data_gap_items).map((l) => <li key={l}>{l}</li>)}</ul>}
-              </> : '—'}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+              </> : '—' },
+  ]}
+/>
       )}
       {lock && <LocksDialog target={source === 'run' ? { master_run_id: id } : { import_batch_id: id }} locked onClose={() => setLock(false)} testid="import-sites-lock-dialog" count={items.length} />}
     </section>

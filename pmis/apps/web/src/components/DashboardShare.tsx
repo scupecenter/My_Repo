@@ -5,6 +5,7 @@ import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
+import { DataTable } from '@/components/DataTable';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -144,32 +145,28 @@ export function ShareLinksCard() {
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
-        <table className="w-full text-sm" data-testid="dsettings-shares-table">
-          <thead><tr className="text-start text-mute">
-            <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_opens')}</th><th className="p-1 text-start">{t('dashshare.col_state')}</th><th className="p-1" />
-          </tr></thead>
-          <tbody>
-            {links.data.map((l) => (
-              <tr key={l.id} data-testid={`dsettings-share-${l.id}`}>
-                <td className="p-1">{l.label || t('dashshare.untitled')}</td>
-                <td className="p-1">{l.created_by_name}</td>
-                <td className="p-1" dir="ltr">{fmt(l.created_at, locale)}</td>
-                <td className="p-1" dir="ltr">{fmt(l.expires_at, locale)}</td>
-                <td className="p-1">{l.open_count}</td>
-                <td className="p-1">{stateOf(l)}</td>
-                <td className="p-1">
-                  {!l.revoked_at && (
+        <DataTable
+  testid="dsettings-shares-table"
+  headRowClass="text-start text-mute"
+  rows={links.data}
+  rowKey={(l) => l.id}
+  rowTestId={(l) => `dsettings-share-${l.id}`}
+  thClass="p-1"
+  tdClass="p-1"
+  cols={[
+    { id: 'c0', head: t('dashshare.col_label'), th: 'text-start', cell: (l) => l.label || t('dashshare.untitled') },
+    { id: 'c1', head: t('dashshare.col_by'), th: 'text-start', cell: (l) => l.created_by_name },
+    { id: 'c2', head: t('dashshare.col_created'), th: 'text-start', tdAttrs: () => ({ dir: 'ltr' }), cell: (l) => fmt(l.created_at, locale) },
+    { id: 'c3', head: t('dashshare.col_expires'), th: 'text-start', tdAttrs: () => ({ dir: 'ltr' }), cell: (l) => fmt(l.expires_at, locale) },
+    { id: 'c4', head: t('dashshare.col_opens'), th: 'text-start', cell: (l) => l.open_count },
+    { id: 'c5', head: t('dashshare.col_state'), th: 'text-start', cell: (l) => stateOf(l) },
+    { id: 'c6', head: null, cell: (l) => !l.revoked_at && (
                     <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
                       <Trash2 size={14} />
                     </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  ) },
+  ]}
+/>
       )}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
