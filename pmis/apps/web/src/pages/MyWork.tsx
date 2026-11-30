@@ -20,6 +20,7 @@ import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
+import { LoadMore } from '@/components/LoadMore';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -162,6 +163,7 @@ export function MyWork() {
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
                   {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  <LoadMore testid={`my-work-more-${id}`} list={{ data: qs[id].data?.items, total: qs[id].data?.counts?.filtered, hasMore: qs[id].hasMore, loadMore: qs[id].loadMore, loadingMore: qs[id].loadingMore, loadError: qs[id].loadError }} />
                 </section>
               </Fragment>
             );

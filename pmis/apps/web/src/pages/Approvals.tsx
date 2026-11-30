@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { LoadMore } from '@/components/LoadMore';
 import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
@@ -162,6 +163,7 @@ export function Approvals() {
             ))}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
+          <LoadMore testid="approvals-more" list={{ data: list.data?.items, total: list.data?.counts?.filtered, hasMore: list.hasMore, loadMore: list.loadMore, loadingMore: list.loadingMore, loadError: list.loadError }} />
         </section>
         <section className="card self-start" data-testid="approval-detail">
           {current ? <Detail item={current} onAct={act} onReject={() => setRejecting(current)} busy={decide.isPending} /> : <p className="p-6 text-mute">{t('approvals.select_one')}</p>}

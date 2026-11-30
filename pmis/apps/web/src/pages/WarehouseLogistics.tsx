@@ -33,7 +33,7 @@ export function ReorderLimits() {
       onSuccess: () => { toast(t('wh.rl_saved'), 'ok'); setDlg(null); }, onError: (e) => setErr(errText(e, t)),
     });
   };
-  const free = (items.data?.items ?? []).filter((i) => !(lim.data?.items ?? []).some((r) => r.item_id === i.id));
+  const free = (items.data ?? []).filter((i) => !(lim.data?.items ?? []).some((r) => r.item_id === i.id));
   return (
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
@@ -94,7 +94,7 @@ export function SupplierReturns() {
   const [f, setF] = useState({ item_id: '', qty: '', supplier: '' });
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
+  const items = (stock.data ?? []).filter((s) => (s.quarantine ?? 0) > 0);
   const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
   return (
     <div data-testid="wh-rma">

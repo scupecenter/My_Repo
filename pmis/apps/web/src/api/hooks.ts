@@ -1,6 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { api, ApiError, setCsrfToken } from './client';
-import type { ApprovalItem, BulkResult, CountedPage, Me, Notification, Page, Session, StaffCard, TaskDetail, TaskSummary, TransitionResult } from './types';
+import { useCursorList } from './cursorList';
+import type { ApprovalItem, BulkResult, CountedPage, ListCounts, Me, Notification, Page, PastedSearchResult, Session, StaffCard, TaskDetail, TaskSummary, TransitionResult } from './types';
 
 export const useSession = () =>
   useQuery({
@@ -21,17 +23,25 @@ export const useSession = () =>
 
 export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled, queryFn: () => api.get<Me>('/me') });
 
-/** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. */
-export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting', f: { q?: string; filter?: string } = {}) =>
-  useQuery({ queryKey: ['my-work', bucket, f.q ?? '', f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<TaskSummary>>('/me/tasks', { query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }) });
+/** The screens read a counted list as one { items, counts, search } object; the pages underneath drive the Load more control. */
+type CountedData<T> = { items: T[]; counts?: ListCounts; search?: PastedSearchResult };
+type CountedList<T> = ReturnType<typeof useCursorList<T, CountedPage<T>>> & { data?: CountedData<T> };
 
-/** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. */
+const counted = <T,>(l: ReturnType<typeof useCursorList<T, CountedPage<T>>>): CountedList<T> => {
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- one wrapper, always called
+  const data = useMemo<CountedData<T> | undefined>(() => (l.data ? { items: l.data, counts: l.last?.counts, search: l.last?.search } : undefined), [l.data, l.last]);
+  return { ...l, data };
+};
+
+/** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. Read in pages of 200 (keyset cursor). */
+export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting', f: { q?: string; filter?: string } = {}) =>
+  counted(useCursorList<TaskSummary, CountedPage<TaskSummary>>(['my-work', bucket, f.q ?? '', f.filter ?? ''], '/me/tasks',
+    { bucket, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) }, { keepPrevious: true }));
+
+/** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. Read in pages of 200 (keyset cursor). */
 export const useApprovals = (tab: string, q: string, f: { colours?: string[]; stale?: boolean; filter?: string } = {}) =>
-  useQuery({
-    queryKey: ['approvals', tab, q, f.colours?.join(',') ?? '', f.stale ?? null, f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<ApprovalItem>>('/approvals', { query: { tab, q, limit: 200, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
-  });
+  counted(useCursorList<ApprovalItem, CountedPage<ApprovalItem>>(['approvals', tab, q, f.colours?.join(',') ?? '', f.stale ?? null, f.filter ?? ''], '/approvals',
+    { tab, q, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) }, { keepPrevious: true }));
 
 export const useTask = (id: string | null) =>
   useQuery({ queryKey: ['task', id], enabled: !!id, queryFn: () => api.get<TaskDetail>(`/tasks/${id}`) });
@@ -42,17 +52,19 @@ export const useStaffCard = (employeeId: string, enabled: boolean) =>
 export const useNotifications = (enabled: boolean) =>
   useQuery({ queryKey: ['notifications'], enabled, queryFn: () => api.get<Page<Notification> & { unread_count: number }>('/notifications') });
 
-/** Optimistic helper: drop ids from every cached approvals/do_now list, return a rollback. */
+/** Optimistic helper: drop ids from every cached approvals/my-work list, paged (InfiniteData) or not, return a rollback. The counts refresh when the settle invalidates. */
 export function optimisticRemove(qc: QueryClient, ids: string[]) {
   const drop = new Set(ids);
+  type AnyPage = Page<ApprovalItem> | Page<TaskSummary>;
   const snaps = [
-    ...qc.getQueriesData<Page<ApprovalItem>>({ queryKey: ['approvals'] }),
-    ...qc.getQueriesData<Page<TaskSummary>>({ queryKey: ['my-work'] }),
+    ...qc.getQueriesData<AnyPage | InfiniteData<AnyPage>>({ queryKey: ['approvals'] }),
+    ...qc.getQueriesData<AnyPage | InfiniteData<AnyPage>>({ queryKey: ['my-work'] }),
   ];
+  const cut = (items: Array<ApprovalItem | TaskSummary>) => items.filter((i) => !drop.has('task' in i ? i.task.id : i.id));
   for (const [key, data] of snaps) {
     if (!data) continue;
-    const items = (data.items as Array<ApprovalItem | TaskSummary>).filter((i) => !drop.has('task' in i ? i.task.id : i.id));
-    qc.setQueryData(key, { ...data, items });
+    if ('pages' in data) qc.setQueryData(key, { ...data, pages: data.pages.map((p) => ({ ...p, items: cut(p.items as Array<ApprovalItem | TaskSummary>) })) });
+    else qc.setQueryData(key, { ...data, items: cut(data.items as Array<ApprovalItem | TaskSummary>) });
   }
   return () => snaps.forEach(([key, data]) => qc.setQueryData(key, data));
 }
