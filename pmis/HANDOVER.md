@@ -177,3 +177,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 9: Recycle bin, System health jobs, Online sessions on StandardTable. Spec: docs/plans/2026-11-30-table-batch-9.md
 - 2026-11-30 table batch 10: Matrix coverage, GECOL/HLC procurement counts on StandardTable. Spec: docs/plans/2026-11-30-table-batch-10.md
 - 2026-11-30 table batch 11: Number sequences, Sequence versions on StandardTable. Spec: docs/plans/2026-11-30-table-batch-11.md
+- 2026-11-30 table batch 12: Mail delivery outbox, Export log (2 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-12.md
