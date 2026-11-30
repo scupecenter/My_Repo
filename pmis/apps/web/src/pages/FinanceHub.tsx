@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { fmtMoney } from '@/lib/money';
 
 /** One summary card of the Finance hub (the Data hub widget, kept identical in shape). */
 function Card({ id, icon, title, link, children }: { id: string; icon: Concept; title: string; link?: { to: string; label: string }; children: ReactNode }) {
@@ -31,7 +32,6 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
   );
 }
 
-const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
 /**
  * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
@@ -59,7 +59,7 @@ export function FinanceHubPage() {
             <Stat label={t('fhub.adv_open')} value={s.advances.open_count} testid="fh-adv-open" />
             <Stat label={t('fhub.adv_overdue', { days: cfg.settle_warn_days })} value={s.advances.overdue_count} testid="fh-adv-overdue" tone={s.advances.overdue_count > 0 ? 'late' : undefined} />
             {s.advances.open_amount != null
-              ? <Stat label={t('fhub.adv_amount')} value={`${fmtAmount(s.advances.open_amount, i18n.language)} ${s.advances.currency ?? 'LYD'}`} testid="fh-adv-amount" />
+              ? <Stat label={t('fhub.adv_amount')} value={fmtMoney(s.advances.open_amount, i18n.language, s.advances.currency ?? 'LYD')} testid="fh-adv-amount" />
               : <p className="text-xs text-mute" data-testid="fh-adv-amount-hidden">{t('fhub.amounts_hidden')}</p>}
           </Card>
         )}

@@ -21,7 +21,7 @@ describe('Finance hub landing', () => {
     renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-card-advances')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('fh-adv-open')).toHaveTextContent('3'));
-    expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('12,500');
+    expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('LYD 12,500');
     expect(screen.getByTestId('fh-inv-open')).toHaveTextContent('4');
     expect(screen.getByTestId('fh-inv-state-Received')).toHaveTextContent('2');
     expect(screen.getByTestId('fh-inv-age-second')).toHaveTextContent('1');
