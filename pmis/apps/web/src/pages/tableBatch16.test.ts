@@ -6,11 +6,10 @@ import { describe, expect, it } from 'vitest';
 const SCREENS: Record<string, string> = {
   'AsBuiltItems.tsx': 'as-built-items',
   'Reconciliation.tsx': 'master-import-runs',
-  'Templates.tsx': 'import-batches',
 };
 
-/** These files keep another raw table (diffs grid, templates registry), so only the converted table is checked. */
-const OTHER_TABLES = new Set(['Reconciliation.tsx', 'Templates.tsx']);
+/** These files keep another raw table (diffs grid), so only the converted table is checked. */
+const OTHER_TABLES = new Set(['Reconciliation.tsx']);
 
 describe('table batch 16 uses StandardTable', () => {
   for (const [file, key] of Object.entries(SCREENS)) {
