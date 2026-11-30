@@ -50,6 +50,7 @@ export type DocumentFile = S['DocumentFile'];
 export type WorkflowStep = S['WorkflowStep'];
 export type RegisterRecordStep = S['RegisterRecordStep'];
 export type Comment = S['Comment'];
+export type CommentThreadSettings = S['CommentThreadSettings'];
 export type Matrix = S['Matrix'];
 export type MatrixCell = S['MatrixCell'];
 export type MatrixCoverage = S['MatrixCoverage'];
