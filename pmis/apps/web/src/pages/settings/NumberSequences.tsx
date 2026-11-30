@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
@@ -83,7 +84,7 @@ export function NumberSequences() {
             <label className="text-sm font-semibold">{t('seq.region_code')}
               <input className="input mono mt-1" dir="ltr" data-testid="seq-region" value={f.region_code} onChange={(e) => setF({ ...f, region_code: e.target.value })} />
             </label>
-            <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="seq-active" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />{t('seq.col_active')}</label>
+            <SwitchRow label={t('seq.col_active')} checked={f.is_active} testid="seq-active" onChange={(on) => setF({ ...f, is_active: on })} />
           </div>
         </InlinePanel>
       )}
