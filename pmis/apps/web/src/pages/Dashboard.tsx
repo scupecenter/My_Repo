@@ -90,6 +90,7 @@ import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
+import { LazyBlock } from "@/components/LazyBlock";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
@@ -2950,6 +2951,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
+            dashPrefs.lazy && !tvOn,
           )}
         </>
       )}
@@ -3036,13 +3038,16 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  lazy = false,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
+  // DB-P6: the first two cards load at once; the others when they come near the viewport (when the reader keeps the option on)
+  const cardOf = (code: string) => { const i = codes.indexOf(code); return lazy && i >= 2 ? <LazyBlock testid={`dash-lazy-${code}`}>{blocks[code]}</LazyBlock> : blocks[code]; };
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+    return codes.map((code) => <Fragment key={code}>{cardOf(code)}</Fragment>);
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
       {codes.map((code) => (
@@ -3053,7 +3058,7 @@ function orderBlocks(
             </h2>
           )}
           <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {blocks[code]}
+            {cardOf(code)}
           </div>
         </Fragment>
       ))}
