@@ -25,7 +25,7 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick, noHead, before, rowActivate, caption, tableAttrs, rowProps, foot }: {
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, tail, ariaLabel, detail, onRowClick, noHead, before, rowActivate, caption, tableAttrs, rowProps, foot }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
@@ -39,6 +39,8 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   rowClass?: string | ((r: T) => string);
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** rows the screen shows after the items (a totals or no-owner row), when it has them */
+  tail?: ReactNode;
   /** the row the screen shows when there are no items (kept exactly as the screen had it) */
   emptyRow?: ReactNode;
   /** the accessible name of the table, when the screen gave it one */
@@ -79,6 +81,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
             {detail?.(r)}
           </Fragment>
         ))}
+        {tail}
         {rows.length === 0 && emptyRow}
       </tbody>
       {foot}
