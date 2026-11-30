@@ -1,8 +1,8 @@
-# Workspace web (phase 1)
+# Workspace web
 
 React 18, TypeScript, Vite, Tailwind (tokens from `design/tokens.css`), TanStack Query, react-router, react-i18next (EN + AR, RTL by `dir` + logical CSS only). Auth is the backend-for-frontend session cookie (ADR 0002): no MSAL and no tokens in the browser. Sign-in is a local Workspace account now (ADR 0012); Microsoft 365 stays in the code behind `VITE_M365_ENABLED`.
 
-Phase 1 screens: app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
+The first screens (phase 1; the current list of screens is the menu in `src/components/navItems.ts`): app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
 
 ## Run
 
