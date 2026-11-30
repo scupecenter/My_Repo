@@ -175,6 +175,19 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('the board_cards section (0993): a register key to up to 4 field codes, closed, saved on its own, and the other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await putUiFeatures(admin, { sections: { board_cards: { fields: { procurement: ['a', 'b', 'c', 'd', 'e'], 'Bad Key': ['a'], hlc: 'x' }, extra: 1 } }, reason: 'Bad cards' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/board_cards/fields/procurement:out_of_range', '/sections/board_cards/fields/Bad Key:invalid', '/sections/board_cards/fields/hlc:invalid', '/sections/board_cards/extra:unknown_key']));
+    const ok = await putUiFeatures(admin, { sections: { board_cards: { fields: { procurement: ['order_status', 'supplier'] } } }, reason: 'Cards' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.board_cards).toEqual({ fields: { procurement: ['order_status', 'supplier'] } });
+    expect(ok.body.sections.records).toEqual(RECORDS_SEED);
+    const back = await putUiFeatures(admin, { sections: { board_cards: BOARD_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+  });
+
   it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
     for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
       const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
