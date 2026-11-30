@@ -86,6 +86,12 @@ export class P4cController {
     return this.p4c.registerLinkHealth(auth);
   }
 
+  /** L8: the relations map of a site (read only). */
+  @Get('site-relations/:site_id')
+  siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteRelations(auth, siteId);
+  }
+
   /** D60 phase 3: the Linked records view of a site. */
   @Get('site-linked/:site_id')
   siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
