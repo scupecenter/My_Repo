@@ -113,12 +113,12 @@ export function MyWork() {
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">{t('myWork.title')}</h1>
           <p className="text-mute">{t('myWork.hello', { name: me.data?.user.display_name.split(' ')[0] ?? '' })}</p>
         </div>
-        <span className="ms-auto flex items-center gap-2"><Link className="btn" to="/timesheet" data-testid="my-work-timesheet" aria-label={t('time.sheet_title')}><Clock size={14} aria-hidden />{t('time.sheet_title')}</Link><ScreenSettingsLink screen="my_work" /></span>
+        <span className="ms-auto flex items-center gap-2"><Link className="btn" to="/timesheet" data-testid="my-work-timesheet" aria-label={t('time.sheet_title')}><Clock size={14} aria-hidden /><span className="hidden sm:inline">{t('time.sheet_title')}</span></Link><ScreenSettingsLink screen="my_work" /></span>
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
