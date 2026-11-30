@@ -31,6 +31,13 @@ describe('notify (1097)', () => {
   });
 });
 
+/** A statement that must be refused aborts the open transaction: a savepoint keeps the rest of the case running. */
+const refuse = async (text: string, params?: unknown[]): Promise<void> => {
+  await db.query('SAVEPOINT refuse');
+  await expect(db.query(text, params)).rejects.toThrow();
+  await db.query('ROLLBACK TO SAVEPOINT refuse');
+};
+
 describe('scheduler registry (1097)', () => {
   it('seeds the nine named ticks, default ON, and job_enabled reads the switch', async () => {
     const r = await db.query(`SELECT code FROM job_registry ORDER BY code`);
@@ -44,21 +51,21 @@ describe('scheduler registry (1097)', () => {
   });
   it('the reader needs a signed-in actor; the writer needs the settings admin, a reason and the version, and refuses an unknown tick', async () => {
     await db.query('BEGIN');
-    await expect(db.query(`SELECT job_registry_json()`)).rejects.toThrow();
+    await refuse(`SELECT job_registry_json()`);
     await beginAs(db, userId);
     const door = (await db.query(`SELECT job_registry_json() AS r`)).rows[0].r as { version: number; can_edit: boolean; items: unknown[] };
     expect(door.can_edit).toBe(false);
     expect(door.items.length).toBeGreaterThanOrEqual(9);
-    await expect(db.query(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'turn it off for a while', NULL)`)).rejects.toThrow();
+    await refuse(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'turn it off for a while', NULL)`);
     await db.query('ROLLBACK');
 
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const before = (await db.query(`SELECT job_registry_json() AS r`)).rows[0].r as { version: number; can_edit: boolean };
     expect(before.can_edit).toBe(true);
-    await expect(db.query(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'no', NULL)`)).rejects.toThrow();
-    await expect(db.query(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'turn it off for a while', $1)`, [before.version + 1])).rejects.toThrow();
-    await expect(db.query(`SELECT admin_save_job_registry('[{"code":"no_such_tick","is_active":false}]'::jsonb, 'turn it off for a while', NULL)`)).rejects.toThrow();
+    await refuse(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'no', NULL)`);
+    await refuse(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'turn it off for a while', $1)`, [before.version + 1]);
+    await refuse(`SELECT admin_save_job_registry('[{"code":"no_such_tick","is_active":false}]'::jsonb, 'turn it off for a while', NULL)`);
     const after = (await db.query(`SELECT admin_save_job_registry('[{"code":"daily_digest","is_active":false}]'::jsonb, 'turn it off for a while', $1) AS r`, [before.version])).rows[0].r as { version: number };
     expect(after.version).toBeGreaterThan(before.version);
     expect((await db.query(`SELECT is_active FROM job_registry WHERE code = 'daily_digest'`)).rows[0].is_active).toBe(false);
@@ -69,7 +76,7 @@ describe('scheduler registry (1097)', () => {
   it('the settings registry is read only and refuses a caller without the settings view', async () => {
     await db.query('BEGIN');
     await beginAs(db, userId);
-    await expect(db.query(`SELECT settings_registry_json()`)).rejects.toThrow();
+    await refuse(`SELECT settings_registry_json()`);
     await db.query('ROLLBACK');
     await db.query('BEGIN');
     await beginAs(db, adminId);
