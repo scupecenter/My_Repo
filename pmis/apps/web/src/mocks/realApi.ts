@@ -66,6 +66,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
   ['get', '/permission-profiles/:id'],
@@ -108,6 +109,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
+  ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
@@ -174,6 +176,11 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.480 (0621): frozen plans and the variance report.
+  ['get', '/plan-freezes'],
+  ['post', '/plan-freezes'],
+  ['delete', '/plan-freezes/:id'],
+  ['get', '/plan-freezes/:id/report'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
@@ -482,6 +489,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],
+  // Contract 0.15.931 (migration 0931; apps/api: settings): the match engine thresholds of the data intake and a test of written names.
+  ['get', '/settings/imports/match'],
+  ['put', '/settings/imports/match'],
+  ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -589,6 +600,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/site-relations/:site_id'],
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
@@ -608,6 +620,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/risks/:entity_id/issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
+  ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -761,6 +774,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
+  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
+  ['post', '/field-trips'],
+  ['get', '/field-trips/open'],
+  ['get', '/field-trips/status'],
+  ['post', '/field-trips/escalate'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
@@ -790,6 +808,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
@@ -851,6 +871,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
+  ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
   ['post', '/users/:id/mfa-exemption/revoke'],

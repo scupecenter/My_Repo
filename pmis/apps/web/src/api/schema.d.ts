@@ -2160,6 +2160,48 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/users/{user_id}/effective-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What one person can open today (read-only)
+         * @description N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+         */
+        get: operations["getUserEffectiveAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permissions/unopenable-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modules that no active profile gives View to (read-only warning)
+         * @description N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+         */
+        get: operations["getUnopenableModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions/catalogue": {
         parameters: {
             query?: never;
@@ -2950,6 +2992,30 @@ export interface paths {
         /** Workflow steps (timeline), including auto-skips and overrides */
         get: operations["getTaskHistory"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/comment-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comment thread settings (0.15.833)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. Replies and field comments are on by default.
+         */
+        get: operations["getCommentThreadSettings"];
+        /**
+         * Change the comment thread settings (System Admin, reason, step-up, If-Match, audited) (0.15.833)
+         * @description System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `comment_threads_update` with the before and after.
+         */
+        put: operations["setCommentThreadSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7467,6 +7533,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The score thresholds of the data intake match engine (imports.match)
+         * @description 0.15.931. Every signed-in user may read it. `auto` (50 to 100, default 90): the top score at which a name counts as a match. `review` (10 up to `auto`, default 60): the lowest top score that is worth a reviewer. `gap` (0 to 50, default 10): how far the top candidate must lead the second one for a match.
+         */
+        get: operations["getImportsMatch"];
+        /**
+         * Change the thresholds (reason, If-Match, audited)
+         * @description 0.15.931. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range or `review` is above `auto`. Audited `imports_match_update` with before and after.
+         */
+        put: operations["setImportsMatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/match/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try written names against the match engine (writes nothing)
+         * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
+         */
+        post: operations["testImportsMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -8726,6 +8836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/site-relations/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The relations map of a site, from the declared links (0.15.859)
+         * @description 0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+         */
+        get: operations["getSiteRelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -8949,6 +9079,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/{kind}/{id}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+         * @description 0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+         *     group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+         *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+         */
+        get: operations["listEntityRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/car_dispatcher/records/{record_id}/extend": {
         parameters: {
             query?: never;
@@ -9011,6 +9163,100 @@ export interface paths {
          *     count. Needs the Car Dispatcher module. The home region is a warning only (Q510): vehicles of other regions are listed unless `home_region` filters them.
          */
         get: operations["listFleetAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
+         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
+         *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
+         *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
+         *     origin needs the region's Daily Plan entry. `letter` also opens the booking when no vehicle is asked for (the booking is the trip's carrier
+         *     record), opens an `assignment_letter` document slot on it for the signed PMO scan and notifies every picked engineer (`trip_assigned`).
+         *     Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one
+         *     registered access permit or permit request (422 `permit_missing`). Step-up like every financial action. `x-db-path`:
+         *     `field_trip_request(uuid,uuid,uuid[],date,date,boolean,boolean,boolean,text,text)`.
+         */
+        post: operations["requestFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan-row request dots of one site (0.15.803)
+         * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
+         *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
+         *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
+         */
+        get: operations["getFieldTripStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a waiting field trip request one level up (0.15.803)
+         * @description The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
+         *     who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
+         *     level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
+         *     `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
+         */
+        post: operations["escalateFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
+         * @description 0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+         *     Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
+         */
+        get: operations["listFieldTripOpen"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10235,6 +10481,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Does another record already hold this PR / PO number (warn only)
+         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
+         */
+        get: operations["checkRegisterDuplicateNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records": {
         parameters: {
             query?: never;
@@ -11342,7 +11611,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The values of other files that mean a region or a PMIS role (Q8, Q10) */
+        /** The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1) */
         get: operations["listImportAliases"];
         /**
          * Create or change one alias (reason, audited)
@@ -14268,6 +14537,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plan-freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frozen plans (0.15.480)
+         * @description 0.15.480 (migration 0621). The frozen plans that are not hidden, newest first, and whether the caller may freeze (`can_freeze`, a System Admin). Needs `view` on the dashboard module.
+         */
+        get: operations["listPlanFreezes"];
+        put?: never;
+        /**
+         * Freeze the plan now (0.15.480)
+         * @description System Admin only. Copies, for every active site, the approved baseline date of each milestone as it stands now. The official baselines are not changed. Audit `plan_freeze_create`. At most 50 frozen plans (412).
+         */
+        post: operations["createPlanFreeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plan-freezes/{freeze_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a frozen plan (0.15.480)
+         * @description System Admin only. Hides it from the list and the report; the rows are kept. Audit `plan_freeze_hide`.
+         */
+        delete: operations["hidePlanFreeze"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plan-freezes/{freeze_id}/report": {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Variance of what was done against a frozen plan (0.15.480)
+         * @description Per stage, per region and the 50 worst rows. Calendar days, actual minus the frozen date (negative is early); an open row past its frozen date counts as overdue up to today. Needs `view` on the dashboard module; rows are limited to the caller's regions.
+         */
+        get: operations["getPlanFreezeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/record-templates": {
         parameters: {
             query?: never;
@@ -15815,7 +16154,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -17394,8 +17733,98 @@ export interface components {
             /** @description 0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted. */
             reactions?: components["schemas"]["CommentReaction"][];
             resolved?: components["schemas"]["CommentResolved"];
+            /**
+             * Format: uuid
+             * @description 0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.
+             */
+            parent_id?: string | null;
+            /** @description 0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread. */
+            cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        PlanFreeze: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            note?: string | null;
+            site_count: number;
+            row_count: number;
+            /** Format: date-time */
+            frozen_at: string;
+            frozen_by_name?: string | null;
+        };
+        PlanFreezeList: {
+            items: components["schemas"]["PlanFreeze"][];
+            can_freeze: boolean;
+        };
+        PlanFreezeCounts: {
+            rows?: number;
+            done?: number;
+            done_late?: number;
+            open_overdue?: number;
+            avg_days?: number | null;
+        };
+        PlanFreezeReport: {
+            freeze: {
+                /** Format: uuid */
+                id: string;
+                label: string;
+                note?: string | null;
+                /** Format: date-time */
+                frozen_at: string;
+            };
+            /** Format: date */
+            as_of: string;
+            totals: components["schemas"]["PlanFreezeCounts"];
+            stages: (components["schemas"]["PlanFreezeCounts"] & {
+                code: string;
+                name_en?: string | null;
+                name_ar?: string | null;
+                worst_days?: number | null;
+            })[];
+            regions: (components["schemas"]["PlanFreezeCounts"] & {
+                region_id: number;
+            })[];
+            contractors: (components["schemas"]["PlanFreezeCounts"] & {
+                contractor: string | null;
+                worst_days?: number | null;
+            })[];
+            contractor_source: {
+                field: string;
+                source: string;
+            };
+            worst: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                region_id: number;
+                code: string;
+                /** Format: date */
+                base: string;
+                /** Format: date */
+                actual?: string | null;
+                days: number;
+                open: boolean;
+            }[];
+        };
+        /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
+        CommentThreadSettings: {
+            /** @description Replies and field comments are accepted. Off refuses new ones; existing comments read as before. */
+            enabled: boolean;
+            /** @description A reply tells the author of the comment it answers (when that person can read the record). */
+            notify_parent_author: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            notify_parent_author: boolean;
         };
         CommentReactionInput: {
             /**
@@ -19620,11 +20049,11 @@ export interface components {
         };
         ImportAlias: {
             /** @enum {string} */
-            kind: "region" | "role";
-            /** @description The value in lower case. */
+            kind: "region" | "role" | "site" | "contractor" | "user";
+            /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
-            /** @description The region id, or the role code. */
+            /** @description The region id, the role code, the Site ID, the contractor name or the email of the person. */
             target?: string | null;
             target_name?: string | null;
             /** @enum {string} */
@@ -19636,7 +20065,7 @@ export interface components {
         };
         ImportAliasInput: {
             /** @enum {string} */
-            kind: "region" | "role";
+            kind: "region" | "role" | "site" | "contractor" | "user";
             alias: string;
             label?: string;
             target?: string | null;
@@ -20478,8 +20907,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -20505,7 +20934,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -21150,13 +21579,35 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "child_list";
+        /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
+        RegisterColumnAutoNumber: {
+            /** @default  */
+            prefix: string;
+            /** @default 4 */
+            pad: number;
+            /** @default false */
+            yearly: boolean;
+            /** @default 1 */
+            start: number;
+        };
+        /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
             op: "sum" | "diff" | "product" | "ratio" | "days_between";
             a: string;
             b: string;
+        } | {
+            expr: components["schemas"]["RegisterColumnExpr"];
+        };
+        /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
+        RegisterColumnExpr: {
+            field?: string;
+            const?: number;
+            /** @enum {string} */
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            args?: components["schemas"]["RegisterColumnExpr"][];
+            digits?: number;
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -21185,6 +21636,7 @@ export interface components {
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
             system_reason?: string | null;
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -21229,6 +21681,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -21250,6 +21703,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -21774,6 +22228,85 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
+        FieldTripKindStatus: {
+            /** Format: uuid */
+            record_id?: string;
+            /** @enum {string} */
+            state?: "green" | "yellow" | "red";
+            holder?: string | null;
+            /** Format: uuid */
+            engineer?: string | null;
+        };
+        FieldTripStatus: {
+            vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
+            advance?: components["schemas"]["FieldTripKindStatus"] | null;
+            letter?: components["schemas"]["FieldTripKindStatus"] | null;
+        };
+        FieldTripEscalateRequest: {
+            /** Format: uuid */
+            record_id: string;
+            note?: string;
+            /** Format: uuid */
+            recipient_user_id?: string;
+        };
+        FieldTripRequest: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * Format: uuid
+             * @description The origin plan step; null for an ad-hoc request from a plan row or the site page.
+             */
+            task_id?: string | null;
+            /** @description The first is the lead and carries the booking; every engineer carries an individual advance. */
+            engineer_user_ids: string[];
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+            vehicle: boolean;
+            advance: boolean;
+            /** @description Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified. */
+            letter?: boolean;
+            /**
+             * @description List catalogue TripReason (0824; the admin edits the labels).
+             * @enum {string}
+             */
+            reason: "installation" | "handover" | "inspection" | "warranty" | "surprise" | "theft" | "other";
+            note?: string | null;
+        };
+        FieldTripResult: {
+            /** @description One shared id per action; the booking and the advances of one trip carry it. */
+            field_trip_ref: string;
+            bookings: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            advances: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            /** @description Already open and left alone: extend or top up from the registers instead. */
+            existing: {
+                /** @enum {string} */
+                kind?: "booking" | "advance";
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+        };
+        FieldTripOpenItem: {
+            /** @enum {string} */
+            kind: "advance" | "booking";
+            /** Format: uuid */
+            entity_id: string;
+            label: string;
+            state: string;
+            /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
+            amount: number | null;
+        };
         AssignmentReadiness: {
             /** Format: uuid */
             entity_id: string;
@@ -22076,6 +22609,56 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        ImportsMatch: {
+            auto: number;
+            review: number;
+            gap: number;
+            defaults: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsMatchInput: {
+            auto: number;
+            review: number;
+            gap: number;
+            reason: string;
+        };
+        ImportsMatchTestInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: string[];
+        };
+        ImportsMatchTest: {
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            results: {
+                value: string;
+                normalised: string;
+                /** @enum {string} */
+                decision: "match" | "review" | "none";
+                candidates: {
+                    /** Format: uuid */
+                    target_id: string;
+                    code: string;
+                    label: string;
+                    score: number;
+                    /** @enum {string} */
+                    reason: "code" | "alias" | "name" | "similar";
+                }[];
+            }[];
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -31037,6 +31620,69 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getUserEffectiveAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        user_id: string;
+                        effective: components["schemas"]["EffectivePermissions"];
+                        assignments: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getUnopenableModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modules nobody but a System Admin can open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            name_en: string;
+                            suggested_profile: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name_en: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getPermissionCatalogue: {
         parameters: {
             query?: never;
@@ -32519,6 +33165,61 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getCommentThreadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCommentThreadSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentThreadSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listTaskComments: {
         parameters: {
             query?: {
@@ -32564,6 +33265,13 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    /**
+                     * Format: uuid
+                     * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).
+                     */
+                    parent_id?: string;
+                    /** @description 0.15.833. The field of the task this comment is about. */
+                    cell_key?: string;
                 };
             };
         };
@@ -40826,6 +41534,89 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thresholds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchTestInput"];
+            };
+        };
+        responses: {
+            /** @description One result per name, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatchTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPmSchedules: {
         parameters: {
             query?: never;
@@ -42979,6 +43770,47 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes and the edges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nodes: {
+                            register_key: string;
+                            name_en: string;
+                            name_ar?: string | null;
+                            count: number;
+                            linked: boolean;
+                        }[];
+                        edges: {
+                            from: string;
+                            field: string;
+                            to: string;
+                            rows: number;
+                            resolved: number;
+                            broken: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -43292,6 +44124,48 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listEntityRelated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        groups: {
+                            /** @enum {string} */
+                            group: "register" | "task" | "snag" | "document" | "warehouse_movement";
+                            register_key: string | null;
+                            count: number;
+                            truncated: boolean;
+                            items: {
+                                id: string;
+                                title: string;
+                                state: string | null;
+                                href: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     extendCarBooking: {
         parameters: {
             query?: never;
@@ -43394,6 +44268,118 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["FleetVehicleAvailable"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripRequest"];
+            };
+        };
+        responses: {
+            /** @description The trip ref and what was opened or found already open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldTripStatus: {
+        parameters: {
+            query: {
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The per-kind status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    escalateFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripEscalateRequest"];
+            };
+        };
+        responses: {
+            /** @description How many people were notified and the message that went out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified?: number;
+                        message?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listFieldTripOpen: {
+        parameters: {
+            query: {
+                site_id: string;
+                engineer_user_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open advances and bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldTripOpenItem"][];
                     };
                 };
             };
@@ -45611,6 +46597,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    checkRegisterDuplicateNumber: {
+        parameters: {
+            query: {
+                field: "pr_no" | "po_wo_no";
+                value: string;
+                /** @description The record being edited, left out of the count. */
+                entity_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count of other records holding the number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        count: number;
+                        /** @description Site IDs of up to five of those records. */
+                        sites: string[];
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterRecords: {
         parameters: {
             query?: {
@@ -47610,7 +48630,7 @@ export interface operations {
     listImportAliases: {
         parameters: {
             query?: {
-                kind?: "region" | "role";
+                kind?: "region" | "role" | "site" | "contractor" | "user";
             };
             header?: never;
             path?: never;
@@ -51061,6 +52081,13 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    /**
+                     * Format: uuid
+                     * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).
+                     */
+                    parent_id?: string;
+                    /** @description 0.15.833. The field of the record this comment is about. */
+                    cell_key?: string;
                 };
             };
         };
@@ -53052,6 +54079,115 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listPlanFreezes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frozen plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFreezeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPlanFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Frozen. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        sites: number;
+                        rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hidePlanFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPlanFreezeReport: {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFreezeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRecordTemplates: {
