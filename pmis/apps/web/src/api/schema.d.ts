@@ -15882,7 +15882,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -20236,6 +20236,12 @@ export interface components {
                 templates: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
+                /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
+                cost?: boolean;
+            };
+            /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
+            cost_budget?: {
+                [key: string]: number;
             };
             settle_warn_days: number;
             aging_days: number[];
@@ -20288,6 +20294,28 @@ export interface components {
             };
         };
         FinanceHubSummary: {
+            /** @description 0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
+            cost?: {
+                /** @example LYD */
+                currency: string;
+                packages: {
+                    package: string;
+                    /** @description From Settings > Screens > Finance hub; null when none is set. */
+                    budget: number | null;
+                    baseline: number;
+                    committed: number;
+                    invoiced: number;
+                    forecast: number;
+                }[];
+                unassigned_invoiced: number;
+                invoiced_by_region: {
+                    region_id: number | null;
+                    name_en?: string | null;
+                    name_ar?: string | null;
+                    invoiced: number;
+                }[];
+                lines_without_price: number;
+            } | null;
             /** @description Null when the caller cannot view the financial_advances module. */
             advances: {
                 /** @description Latest advances whose state is not settled, closed or cancelled. */
@@ -21221,7 +21249,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq";
         RegisterField: {
             code: string;
             label_en: string;

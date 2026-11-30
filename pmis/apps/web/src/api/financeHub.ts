@@ -8,12 +8,13 @@ export type FinanceHubSummary = components['schemas']['FinanceHubSummary'];
 export type UiFinanceHub = components['schemas']['UiFinanceHub'];
 export type FinanceWidget = keyof UiFinanceHub['widgets'];
 
-export const FINANCE_WIDGETS: readonly FinanceWidget[] = ['advances', 'invoices', 'controls', 'quick_links', 'templates'];
+export const FINANCE_WIDGETS: readonly FinanceWidget[] = ['advances', 'invoices', 'controls', 'cost', 'quick_links', 'templates'];
 export type FinanceControls = components['schemas']['FinanceControls'];
 
 /** The look before anything is saved (the seed of migration 0406). */
 export const FINANCE_HUB_SEED: UiFinanceHub = {
-  widgets: { advances: true, invoices: true, controls: true, quick_links: true, templates: true },
+  widgets: { advances: true, invoices: true, controls: true, cost: true, quick_links: true, templates: true },
+  cost_budget: {},
   settle_warn_days: 30,
   aging_days: [30, 60],
   match_tolerance_pct: 5,
