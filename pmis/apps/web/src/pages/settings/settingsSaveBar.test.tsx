@@ -71,7 +71,7 @@ describe('Save bar on a real Settings page', () => {
 
 describe('changed sections from the server defaults', () => {
   it('a section is changed when one of its setting keys is reported changed', () => {
-    const c = serverChangedSections([{ key: 'dashboard.goals', default: {}, changed: true }, { key: 'pmis.notification_policy', default: {}, changed: false }]);
+    const c = serverChangedSections([{ key: 'dashboard.goals', default: {}, changed: true }, { key: 'notifications.policy', default: {}, changed: false }]);
     expect([...c]).toEqual(['screens/goals']);
     expect(serverChangedSections(undefined).size).toBe(0);
   });
