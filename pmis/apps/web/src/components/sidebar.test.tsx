@@ -357,8 +357,8 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-my_work');
     await u.click(screen.getByTestId('topbar-collapse'));
     const link = screen.getByTestId('nav-my_work');
-    expect(link).toHaveAttribute('aria-label', 'My Work');
-    expect(link).toHaveAttribute('title', 'My Work');
+    expect(link).toHaveAttribute('aria-label', 'My Task');
+    expect(link).toHaveAttribute('title', 'My Task');
     expect(screen.queryByTestId('nav-search')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('topbar-collapse'));
     expect(screen.getByTestId('nav-search')).toBeInTheDocument();
@@ -383,13 +383,13 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-hoto')).toHaveTextContent('التسليم والإغلاق');
     expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-gecol')).toHaveTextContent('كهرباء GECOL');
-    expect(screen.getByTestId('nav-quality')).toHaveTextContent('ضبط الجودة');
+    expect(screen.getByTestId('nav-quality')).toHaveTextContent('الجودة');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('الترددات والتصميم');
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.getByTestId('nav-dismantle')).toHaveTextContent('الفك');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
-    expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات');
+    expect(screen.getByTestId('nav-change_control')).toHaveTextContent('ضبط التغيير');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');
   });
