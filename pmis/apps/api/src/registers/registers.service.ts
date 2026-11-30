@@ -619,6 +619,27 @@ export class RegistersService {
       WHERE ds.register_entity_id = ANY(${entityIds}::uuid[]) AND dt.is_mandatory
       GROUP BY ds.register_entity_id`);
     const docsOf = new Map(docRows.map((d) => [d.entity_id, d]));
+    // L10: the invoiced total of an order (derived, read only, never stored). Only a caller who already has Invoices view sees it, and only over the invoices of the regions that
+    // view covers (the same visibility rule as the Invoices register); anyone else gets no field. No permission is added or changed.
+    const orderRows = rows.filter((r) => r.register_key === 'procurement');
+    const invoiced = new Map<string, number>();
+    if (orderRows.length) {
+      const invRegs = await this.access.regions('invoices', 'view');
+      if (invRegs === null || invRegs.length > 0) {
+        const keys = orderRows.flatMap((r) => [r.id, r.entity_id]);
+        const sums = await this.db.tx.$queryRaw<{ k: string; total: string }[]>(Prisma.sql`
+          SELECT r.data ->> 'procurement_record_id' AS k, sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> 'amount')::numeric END)::text AS total
+          FROM register_records r
+          WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+            AND r.data ->> 'procurement_record_id' = ANY(${keys}::text[]) AND ${this.visibility(invRegs)}
+          GROUP BY 1`);
+        const byKey = new Map(sums.map((x) => [x.k, Number(x.total)]));
+        for (const r of orderRows) {
+          const t = invoicedTotalFor(byKey, r.id, r.entity_id);
+          if (t !== null) invoiced.set(r.id, t);
+        }
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -639,7 +660,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -1062,4 +1083,12 @@ export function withRiskScore(data: Record<string, unknown>): Record<string, unk
   if (score === null) return data;
   const band = riskBand(score);
   return { ...data, risk_score: score, ...(band ? { risk_level: band } : {}) };
+}
+
+/** L10 (0889): the invoiced total of one order from the per-key sums of its invoices (an invoice names the order by record id or entity id); null when no invoice names it. */
+export function invoicedTotalFor(byKey: Map<string, number>, id: string, entityId: string): number | null {
+  const a = byKey.get(id);
+  const b = entityId !== id ? byKey.get(entityId) : undefined;
+  if (a === undefined && b === undefined) return null;
+  return (a ?? 0) + (b ?? 0);
 }
