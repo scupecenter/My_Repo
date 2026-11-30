@@ -1,6 +1,6 @@
 # Architecture
 
-Telecom Site Delivery Workspace manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-28; the table at the end says how to recount them.
+Telecom Site Delivery Workspace manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-30; the table at the end says how to recount them.
 
 ## 1. The system in one picture
 
@@ -57,7 +57,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API has 59 module folders under `pmis/apps/api/src`. They group like this:
+The API has 64 module folders under `pmis/apps/api/src`. They group like this:
 
 | Group | Modules |
 |---|---|
@@ -115,16 +115,16 @@ Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; 
 
 ## 8. Numbers and how to recount them
 
-| Fact | Value on 2026-11-28 | Recount |
+| Fact | Value on 2026-11-30 | Recount |
 |---|---|---|
-| Prisma migrations | 308 folders, highest `0780` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 306 files, highest `779` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 141 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 594 and 754 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
-| API module folders | 61 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 206 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 251 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
-| Web test files | 267 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 393 folders, highest `1290` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 391 files, highest `1290` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 142 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 693 and 884 | paths: `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml`; operations: `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` |
+| API module folders | 64 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 269 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 305 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
+| Web test files | 371 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
