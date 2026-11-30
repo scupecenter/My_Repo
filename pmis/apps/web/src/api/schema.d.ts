@@ -21425,8 +21425,15 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "child_list";
         /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
+        RegisterColumnAutoNumber: {
+            prefix?: string;
+            pad?: number;
+            yearly?: boolean;
+            start?: number;
+        };
         /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
@@ -21472,6 +21479,7 @@ export interface components {
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
             system_reason?: string | null;
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -21516,6 +21524,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -21537,6 +21546,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
