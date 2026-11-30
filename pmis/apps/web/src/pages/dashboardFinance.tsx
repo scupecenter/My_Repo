@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 
-const lyd = (n: number | null | undefined, lang: string): string =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-LY-u-nu-latn" : "en-US", { maximumFractionDigits: 0 }).format(n ?? 0);
+const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math.round(n ?? 0));
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
