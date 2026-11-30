@@ -169,7 +169,7 @@ describe('turned on', () => {
     }
   });
 
-  it('with no mail server the sign-in goes through (nobody is locked out) and the System Log says so', async () => {
+  it('with no mail server the sign-in goes through (nobody is locked out), the System Log says so, an audit row is written and the System Admins are notified', async () => {
     await turn(true);
     const mail = app.get(MailService);
     Object.defineProperty(mail, 'enabled', { get: () => false, configurable: true });
@@ -180,6 +180,14 @@ describe('turned on', () => {
       expect(await mailCount(u.id)).toBe(0);
       const p = await q<{ via: string }>(db, `SELECT via FROM auth_device_pass WHERE user_id = $1`, [u.id]);
       expect(p[0]!.via).toBe('no_mail');
+      // 1360: the fail-open is audited and the System Admins are told (once per hour for the same account)
+      const a = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'new_device_mail_failed' AND entity_id = $1`, [u.id]);
+      expect(a[0]!.n).toBe(1);
+      const note = async (): Promise<number> => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'assignment_request' AND link = $2`,
+        [admin.user.id, `/admin/users/${u.id}`]))[0]!.n;
+      expect(await note()).toBe(1);
+      expect((await signIn(u.email, u.password)).body.authenticated).toBe(true);
+      expect(await note()).toBe(1);
     } finally {
       Object.defineProperty(mail, 'enabled', { get: () => true, configurable: true });
       await off();

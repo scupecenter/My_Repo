@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -48,10 +48,12 @@ export type DeviceGate =
  * The new-device email code (migration 0292, setting security.new_device_code). OFF by default. When it is on, a password-only sign-in from a browser the account has
  * not signed in from needs a 6-digit code mailed to the account's own address. The database enforces it in auth_session_create (a one-minute pass is needed).
  * Never applies to: two-factor accounts, break-glass, System Admins (unless included), accounts without email. If the mail cannot be queued, the sign-in goes
- * through and the System Log says so, so nobody is locked out. A System Admin can also let one account in once (bypass) or turn the feature off.
+ * through so nobody is locked out, the System Log says so, an audit row is written and the System Admins are notified (migration 1360). A System Admin can also let one account in once (bypass) or turn the feature off.
  */
 @Injectable()
 export class NewDeviceService {
+  private readonly log = new Logger('NewDevice');
+
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
@@ -141,6 +143,21 @@ export class NewDeviceService {
       return { kind: 'pass', via: 'no_mail' };
     }
     return { kind: 'challenge', token, expiresAt: until };
+  }
+
+  /**
+   * Fail-open alert (migration 1360): the sign-in was allowed without the code because the mail could not be queued. Writes the audit row and notifies the
+   * System Admins. Inside the sign-in transaction, behind its own savepoint: a failure here is logged and never blocks the sign-in.
+   */
+  async alertMailFailed(userId: string): Promise<void> {
+    await this.db.tx.$executeRaw`SAVEPOINT pmis_device_alert`;
+    try {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_device_mail_alert(${userId}::uuid)`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_device_alert`;
+    } catch (e) {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_device_alert`;
+      this.log.warn(`new-device mail alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+    }
   }
 
   async loadChallenge(token: string | undefined): Promise<{ userId: string } | null> {
