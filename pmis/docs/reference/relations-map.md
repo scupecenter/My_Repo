@@ -264,8 +264,6 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Match engine (0931, DI-2).** `data_match` reads `sites` (code, owner id, name, Arabic name), `external_parties` (name), `users` (email, employee id, display name) and `entity_aliases` (0930), all through the definer, so it sees what row security hides and is not granted to the application role. `data_match_test` is its one API door (templates edit for all regions). Thresholds: the setting `imports.match`. The answer is a label; no table is written.
 
-<<<<<<< HEAD
-**Dashboard card width and no-access line (1165, DB-R, DB-N).** `dash_user_layouts.half` sits beside `card_order` and `hidden` (0717), with the same row level security, version check and Reset; `dash_my_layout_save` gets a form with `half` and `dash_my_layouts()` returns it. Card codes come from the same catalogue as the F20 layout and the personal widgets. No-access is display only: it reads the `available` flags the dashboard already returns and adds nothing to who can read what.
-=======
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
->>>>>>> origin/main
+
+**Dashboard card width and no-access line (1165, DB-R, DB-N).** `dash_user_layouts.half` sits beside `card_order` and `hidden` (0717), with the same row level security, version check and Reset; `dash_my_layout_save` gets a form with `half` and `dash_my_layouts()` returns it. Card codes come from the same catalogue as the F20 layout and the personal widgets. No-access is display only: it reads the `available` flags the dashboard already returns and adds nothing to who can read what.
