@@ -2,7 +2,7 @@
  * Pure rules of GET /entities/{kind}/{id}/related (contract 0.15.904): which regions a caller may read in, and how rows turn into groups.
  * No database access here, so the rules are unit tested on their own.
  */
-export const ENTITY_KINDS = ["site", "company", "task", "snag", "document", "warehouse_item"] as const;
+export const ENTITY_KINDS = ["site", "company", "task", "snag", "document", "warehouse_item", "meeting"] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export const MAX_ITEMS = 5;

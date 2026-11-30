@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
-export type EntityKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'warehouse_item';
+export type EntityKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'warehouse_item' | 'meeting';
 export interface EntityRelatedGroup {
-  group: 'register' | 'task' | 'snag' | 'document' | 'warehouse_movement';
+  group: 'register' | 'task' | 'snag' | 'document' | 'warehouse_movement' | 'meeting' | 'site';
   register_key: string | null;
   count: number;
   truncated: boolean;

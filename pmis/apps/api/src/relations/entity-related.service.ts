@@ -55,6 +55,7 @@ export class EntityRelatedService {
     if (group === 'snag') return 'quality';
     if (group === 'warehouse_movement') return 'warehouse';
     if (group === 'company') return 'contractors';
+    if (group === 'meeting') return 'meetings';
     return 'sites';
   }
 
@@ -77,6 +78,13 @@ export class EntityRelatedService {
         if (u !== null && u.length === 0) throw problems.forbidden('module_forbidden', 'You cannot use Contractors or Procurement.');
         const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM external_parties WHERE id = ${id}::uuid`;
         if (!rows[0]) throw problems.notFound();
+        return {};
+      }
+      case 'meeting': {
+        // L-A2: a meeting (the meetings table: its actions name sites). Region rule of the meeting, as the search group.
+        const r = await this.access.requireRegions('meetings', 'view');
+        const rows = await this.db.tx.$queryRaw<{ region_id: number | null; is_global: boolean }[]>`SELECT region_id, is_global FROM meetings WHERE id = ${id}::uuid`;
+        if (!rows[0] || !regionAllows(r, rows[0].region_id, rows[0].is_global)) throw problems.notFound();
         return {};
       }
       default: {
@@ -105,7 +113,13 @@ export class EntityRelatedService {
       case 'site':
         parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
           Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
-            '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`);
+            '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`,
+          Prisma.sql`SELECT DISTINCT ON (m.id) 'meeting' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS state,
+            '/registers/meetings' AS href FROM meetings m JOIN meeting_actions ma ON ma.meeting_id = m.id WHERE ma.site_id = ${id}::uuid ORDER BY m.id`);
+        break;
+      case 'meeting':
+        parts.push(Prisma.sql`SELECT DISTINCT ON (s.id) 'site' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.id::text AS id, s.site_code || ' - ' || s.name AS title, NULL::text AS state,
+          '/sites/' || s.id::text AS href FROM meeting_actions ma JOIN sites s ON s.id = ma.site_id WHERE ma.meeting_id = ${id}::uuid ORDER BY s.id`);
         break;
       case 'task':
         parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));

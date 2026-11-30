@@ -9492,7 +9492,9 @@
       "task": "المهام",
       "snag": "الملاحظات",
       "document": "المستندات",
-      "warehouse_movement": "حركات المخزن"
+      "warehouse_movement": "حركات المخزن",
+      "meeting": "الاجتماعات",
+      "site": "المواقع"
     },
     "change_pending": "تغيير قيد الاعتماد",
     "title": "السجلات المرتبطة",

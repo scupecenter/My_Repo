@@ -53,3 +53,10 @@ describe('entity related: one group in full (L-A2)', () => {
     expect(g?.count).toBe(12);
   });
 });
+
+describe('entity related: kinds (L-A2)', () => {
+  it('meeting is a kind of its own', async () => {
+    const { ENTITY_KINDS } = await import('../src/relations/entity-related.rules');
+    expect(ENTITY_KINDS).toContain('meeting');
+  });
+});

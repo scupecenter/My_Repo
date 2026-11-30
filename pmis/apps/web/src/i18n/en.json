@@ -9404,7 +9404,9 @@
       "task": "Tasks",
       "snag": "Snags",
       "document": "Documents",
-      "warehouse_movement": "Warehouse movements"
+      "warehouse_movement": "Warehouse movements",
+      "meeting": "Meetings",
+      "site": "Sites"
     },
     "change_pending": "Change pending",
     "title": "Related records",
