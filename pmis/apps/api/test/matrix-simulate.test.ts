@@ -32,7 +32,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query('DELETE FROM matrix_cells WHERE register_key = $1', [REG]);
-  await db.query('DELETE FROM register_definitions WHERE register_key = $1', [REG]);
+  // the register row itself stays: parallel template suites reference it (template_definitions), and the CI database is thrown away with the job
   await db.end();
   await app.close();
 });
