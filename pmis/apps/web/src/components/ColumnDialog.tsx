@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { parseFormula } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number'];
@@ -43,7 +44,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [type, setType] = useState<RegisterColumnType>(column?.type ?? 'text');
   const [required, setRequired] = useState(!!column?.required), [section, setSection] = useState(column?.section ?? '');
   const [catalogue, setCatalogue] = useState(column?.list_catalogue ?? ''), [newList, setNewList] = useState(false), [listName, setListName] = useState(''), [listValues, setListValues] = useState('');
-  const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState('');
+  const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
   const [confirm, setConfirm] = useState(false);
@@ -61,8 +62,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const finalCode = edit ? column!.code : (codeTouched ? code : codeFrom(label_en));
   const codeTaken = !edit && columns.some((c) => c.code === finalCode);
   const listOk = !isList || (newList ? !!listName.trim() && valueList.length > 0 : !!catalogue);
+  const numCodes = useMemo(() => columns.filter((c) => sameKind(c, NUMERIC) && c.type !== 'computed').map((c) => c.code), [columns, column]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
+  const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
-  const formulaOk = type !== 'computed' || (!!fa && !!fb && fa !== fb);
   const convOk = !typeChanged || (!!conv && conv.failed === 0 && (conv.convertible ?? 0) >= 0 && (!(conv.rewritten ?? 0) || confirm));
   const ready = !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && convOk && !(typeChanged && (impact.isLoading || !conv));
   const busy = create.isPending || update.isPending || reorder.isPending;
@@ -73,7 +76,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
     try {
       const names = { label_en: label_en.trim(), label_ar: label_ar.trim() || null };
       const where = { section: section || null };
-      const f = type === 'computed' ? { formula: { op, a: fa, b: fb } } : {};
+      const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
@@ -156,6 +159,14 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'computed' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-3" data-testid="col-formula-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.formula')}</legend>
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" data-testid="col-formula-expr-switch" checked={exprMode} onChange={(e) => setExprMode(e.target.checked)} />{t('regcols.formula_expr_switch')}</label>
+          {exprMode && <>
+            <input className="input mono sm:col-span-3" dir="ltr" data-testid="col-formula-expr" aria-label={t('regcols.formula_expr')} placeholder="(price*qty)-discount" value={exprText} onChange={(e) => setExprText(e.target.value)} />
+            <p className={`text-xs sm:col-span-3 ${parsed && !parsed.ok && parsed.error !== 'empty' ? 'text-lateInk' : 'text-mute'}`} role={parsed && !parsed.ok && parsed.error !== 'empty' ? 'alert' : undefined} data-testid="col-formula-expr-note">
+              {parsed && !parsed.ok && parsed.error !== 'empty' ? t(`regcols.formula_err_${parsed.error}`, { name: parsed.detail ?? '' }) : t('regcols.formula_expr_help', { codes: numCodes.join(', ') })}
+            </p>
+          </>}
+          {!exprMode && <>
           <select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
             {FORMULA_OPS.map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
           </select>
@@ -165,6 +176,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
             <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
           </select>
+          </>}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
       )}
