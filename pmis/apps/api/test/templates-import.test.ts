@@ -40,6 +40,7 @@ afterAll(async () => {
 
 const R = 5;
 const OUT = 3; // a region none of the callers holds
+const colOf = (ws: { getRow: (n: number) => { cellCount: number; getCell: (c: number) => { value: unknown } } }, header: string): number => { for (let c = 1; c <= ws.getRow(1).cellCount; c++) if (String(ws.getRow(1).getCell(c).value) === header) return c; throw new Error('no column ' + header); };
 const H = { site: 'Site ID', pr: 'GECOL PR No.', req: 'GECOL Request Date', remark: 'Remark', recordId: 'Record ID', survey: 'Survey Date', contractor: 'GECOL Contractor' } as const;
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -168,7 +169,7 @@ describe('catalogue and download', () => {
     const row = [...Array(ws.rowCount).keys()].map((i) => i + 1).find((n) => ws.getRow(n).getCell(1).value === s1.code)!;
     expect(ws.getRow(row).getCell(2).value).toBe('GP-1');
     expect(ws.getRow(row).getCell(3).value).toEqual(day('2026-01-05'));
-    expect(String(ws.getRow(row).getCell(17).value)).toMatch(/^[0-9a-f-]{36}$/);        // Record ID
+    expect(String(ws.getRow(row).getCell(colOf(ws, H.recordId)).value)).toMatch(/^[0-9a-f-]{36}$/);        // Record ID
 
     const one = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${s2.id}`);
     const ws1 = (await load(one.buffer)).getWorksheet('Data')!;
@@ -351,7 +352,7 @@ describe('upload: staging, classification and the preview', () => {
       { [H.site]: s2.code, [H.pr]: 'GP-2B', [H.req]: day('2026-01-07') },
     ], { edit: (wb) => {
       const ws = wb.getWorksheet('Data')!;
-      ws.eachRow((row, n) => { if (n > 1 && row.getCell(1).value === s1.code) row.getCell(16).value = 'new remark'; });
+      ws.eachRow((row, n) => { if (n > 1 && row.getCell(1).value === s1.code) row.getCell(colOf(ws, H.remark)).value = 'new remark'; });
     } });
     const up = await uploadFile(t.entry.api, filled, 'gecol.xlsx');
     expect(up.status).toBe(202);
@@ -492,7 +493,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     const filled = await fillTemplate(dl.buffer, [
       { [H.site]: s2.code, [H.pr]: 'GP-2', [H.req]: day('2026-01-06'), [H.contractor]: GECOL_UNIT },
       { [H.site]: s3.code, [H.pr]: 'GP-3', [H.req]: day('2026-01-07'), [H.contractor]: GECOL_UNIT },
-    ], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(2).getCell(16).value = 'changed by file'; } });
+    ], { edit: (wb) => { (() => { const w = wb.getWorksheet('Data')!; return w.getRow(2).getCell(colOf(w, H.remark)); })().value = 'changed by file'; } });
     const up = await uploadFile(t.entry.api, filled, 'flow.xlsx');
     expect(up.body.counts).toMatchObject({ create: 2, update: 1, error: 0 });
     const id = up.body.id as string;
@@ -597,8 +598,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
       const ws = wb.getWorksheet('Data')!;
       ws.eachRow((row, n) => {
         if (n === 1) return;
-        if (row.getCell(1).value === s1.code) row.getCell(16).value = 'from file';
-        if (row.getCell(1).value === s2.code) row.getCell(16).value = 'second';
+        if (row.getCell(1).value === s1.code) row.getCell(colOf(ws, H.remark)).value = 'from file';
+        if (row.getCell(1).value === s2.code) row.getCell(colOf(ws, H.remark)).value = 'second';
       });
     } });
     const up = await uploadFile(t.entry.api, filled);

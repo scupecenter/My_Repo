@@ -192,6 +192,8 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
+    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
@@ -361,7 +363,6 @@ info:
     - 0.2.1 (2026-10-25): additive. `MatrixAssignee.employee_id` and `user_id`, documented `return_to` allowlist, `ApprovalItem.documents_summary` (ADR 0011).
     - 0.2.0 (2026-10-25): additive. No operation or schema of 0.1 was removed or renamed (ADR 0011).
     - 0.1.0 (2026-10-25): first contract for P1. Breaking changes are recorded in `docs/adr/` (ADR 0001 §6).
-    - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.647 (2026-11-28): global search covers risks, issues and invoices as their own groups and finds records through their links (no migration). Additive. `SearchType` gains `risks`, `issues`, `invoices` (the register records of that register, same module right and regions as the register; the generic `registers` group leaves them out so they are not crowded out) and `linked` (records that point, through a Register links field, at a record whose text matches; both ends must be readable by the caller). A register hit now opens the record (`/registers/{key}?record={id}`). Read only, a group the caller may not read is left out as before.
     - 0.15.646 (2026-11-28): the task source rules of the registers (which register record is the source of which task, with an optional order status or other field condition) can be read and edited in Settings (GET and PUT /settings/task-source-rules, reason, If-Match, audited, migration 0770). The workflow path is unchanged: only an open task is linked, an approved task is never reopened or re-dated.
     - 0.15.626 (2026-11-28): Companies K4, onboarding checklist, bulk status and the company templates (migration 0746, mirror `db/sql/745_company_onboarding_templates.sql`). Additive. New tables `company_onboarding_items` (Settings: label EN/AR, the company types it applies to, seeded empty, hide not delete) and `company_onboarding` (Not started, In progress or Approved per company and item, who approved and when, a note). `GET/PUT /settings/company-onboarding-items` (reason, If-Match, audited `company_onboarding_items_update`). `GET /companies/{id}/onboarding` and `PUT /companies/{id}/onboarding/{item}` (one step, audited `company_onboarding_set`; no workflow engine). `GET /companies/onboarding` gives the progress of every active company for the list. `POST /companies/onboarding-bulk` sets one item to one status for up to 200 companies, all or nothing (errors at `/parties/<n>`). Three templates join the catalogue and the Data hub: `TPL-COMPANY-CONTACTS`, `TPL-COMPANY-DOCUMENTS` and `TPL-COMPANY-ONBOARDING` (`Template.template_kind` lists `company_contacts`, `company_documents`, `company_onboarding`). `GET /templates/{id}/download` gives them blank, or filled with `prefill=true` or `party_ids` (the companies picked in the list: this is the export of the bulk bar). `POST /companies/import` (`importCompanyTemplate`) applies a filled file at once, all or nothing, through the doors of K3 and of the checklist (rights and audit per row, errors at `/rows/<line>/<field>`, a blank cell changes nothing, a company is found by name; other files are 422 `template_rejected`). Files are never part of a template. The manual entries, notes and custom factors of a company (K5) are not covered yet: their tables do not exist. The tables are KEEP in the data reset plan. No grant, role or permission change.
@@ -382,9 +383,11 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
+    - 0.15.1080 (2026-11-29): GECOL gets a declared link to the procurement order (LS-1 item 1, migration 1080, mirror `db/sql/1080_gecol_procurement_link.sql`). No new route and no schema change: one optional field `gecol.procurement_record_id` and one row in `register_links` (enforce off), so the generic picker, the Related records panel, the orphan report and the filters cover it. Additive.
     - 0.15.1085 (2026-11-29): more audit entity types get a module in the setting `logs.audit.entity_modules` (migration 1085, mirror `db/sql/1085_audit_entity_modules.sql`). No route and no schema change; the scoped History and Audit Log readers now see the rows of those types. Additive.
     - 0.15.1290 (2026-11-30): DB-R card width and DB-N no-access line on the dashboard (migration 1290, mirror `db/sql/1290_dash_card_widths.sql`). Additive. `UserDashboardTab`, `UserDashboardLayoutSave` and `UserDashboardLayoutSaved` gain optional `half` (cards shown at half width; default none = all full width) and `sections` (card code to heading, at most 20). The database function `dash_my_layout_save` gets a form with `half` and `sections`; the 4 argument form stays. No-access is display only (no schema change).
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1092 (2026-11-30): Settings fix B4 (LS-5, migration 1092, mirror `db/sql/1092_party_type_map.sql`). Additive. The conversion of a Company Type (the editable Settings list of the Contractors register) to the type of the external party was a fixed table only a migration could change (Q110). New `GET/PUT /settings/party-type-map` (`admin.settings` view / edit for all regions, reason, If-Match, audited `party_type_map_update`): every active Company Type value is shown with its party type, and a new list value gets its mapping here. The seven engine types stay code; a mapping is never deleted, a mapping that should not apply is pointed at `other` (the same fallback an unmapped type gets, with the review alert of 0061). No grant, role or permission change; no RLS or matching change.
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
@@ -397,6 +400,7 @@ info:
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
+    - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -10262,6 +10266,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/party-type-map:
+    get:
+      tags: [settings]
+      operationId: getPartyTypeMap
+      summary: The Company Type to party type conversion (Settings-managed, LS-5)
+      description: 0.15.1092 (migration 1092). Needs the Settings screen (`admin.settings` view). Every row of the conversion with the seven engine party types and the active values of the Company Type list. The ETag is the version of the whole map.
+      responses:
+        '200':
+          description: The map.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPartyTypeMap
+      summary: Save the Company Type to party type conversion (reason, If-Match, audited)
+      description: |
+        0.15.1092. System Admin, or a delegation of `admin.settings` edit for all regions. Rows are added or changed and never deleted: a mapping that should not apply is pointed at `other`.
+        Field errors: `invalid`, `duplicate`, `unknown_type`. Audited as `party_type_map_update`.
+      x-db-path: admin_save_party_type_map
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PartyTypeMapInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/company-document-types:
     get:
       tags: [settings]
@@ -15149,6 +15197,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ForecastWindow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/curve-source:
+    get:
+      tags: [settings]
+      operationId: getCurveSource
+      summary: Where the dashboard progress curve reads its figures (0.15.1190)
+      description: |
+        0.15.1190. The setting `dashboard.curve_source`: `snapshots` (the frozen weekly Project Status snapshots, the default and the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The source.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurveSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCurveSource
+      summary: Save where the dashboard progress curve reads its figures (reason, If-Match, audited)
+      description: |
+        0.15.1190. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid` (`source` is `snapshots`, `tasks` or `tasks_reports`). One audit row with before and after values and the reason. Nothing stored is recomputed.
+      x-db-path: admin_save_curve_source
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/CurveSourceInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurveSource'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -21322,6 +21417,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /dashboard/progress-curve:
+    get:
+      tags: [dashboard]
+      operationId: getProgressCurve
+      summary: The progress curve computed from task data (0.15.1190)
+      description: |
+        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26}}
+      responses:
+        '200':
+          description: The points.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressCurve'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/issues-trend:
     get:
       tags: [dashboard]
@@ -25155,7 +25269,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -28829,6 +28943,35 @@ components:
         party_types: {type: array, items: {type: string}}
         version: {type: integer}
         can_edit: {type: boolean}
+    PartyTypeMap:
+      type: object
+      properties:
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string, description: The normalized Company Type value}
+              party_type: {type: string, description: One of the seven engine party types}
+            required: [source, party_type]
+        party_types: {type: array, items: {type: string}}
+        company_types: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+      required: [map, party_types, company_types, version, can_edit]
+    PartyTypeMapInput:
+      type: object
+      properties:
+        reason: {type: string}
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              party_type: {type: string}
+            required: [source, party_type]
+      required: [reason, map]
     CompanyDocumentTypesInput:
       type: object
       required: [types, reason]
@@ -30439,7 +30582,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, warranty_dlp]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -33028,6 +33171,38 @@ components:
       additionalProperties: false
       properties:
         weeks: { type: integer, minimum: 2, maximum: 12, description: 'How many of the last real weeks the forecast averages the weekly gain over.' }
+    CurveSource:
+      description: '0.15.1190. The setting dashboard.curve_source (default snapshots).'
+      allOf:
+      - $ref: '#/components/schemas/CurveSourceInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    CurveSourceInput:
+      type: object
+      required: [source]
+      additionalProperties: false
+      properties:
+        source: { type: string, enum: [snapshots, tasks, tasks_reports], description: 'Where the progress curve reads its figures.' }
+    ProgressCurve:
+      description: '0.15.1190. Weekly points of the progress curve computed from task data.'
+      type: object
+      required: [source, reports_applied, points]
+      properties:
+        source: { type: string, enum: [snapshots, tasks, tasks_reports] }
+        reports_applied: { type: boolean }
+        points:
+          type: array
+          items:
+            type: object
+            required: [date, progress_pct, planned_pct]
+            properties:
+              date: { type: string, format: date }
+              progress_pct: { type: number }
+              planned_pct: { type: [number, 'null'] }
     ForecastMethod:
       description: '0.15.474. The setting dashboard.forecast_method (default mean).'
       allOf:
@@ -36674,7 +36849,7 @@ components:
     AlertsStrip:
       type: object
       description: '0.15.1070: the alerts strip of the dashboard (FINAL-D3).'
-      required: [expiries, failed_jobs, link_health]
+      required: [expiries, failed_jobs, link_health, team_certs]
       properties:
         expiries:
           type: array
@@ -36697,6 +36872,11 @@ components:
           type: [object, 'null']
           required: [links, orphan_rows]
           properties: {links: {type: integer}, orphan_rows: {type: integer}}
+        team_certs:
+          type: [object, 'null']
+          description: "0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due."
+          required: [expired, soon, lead_days]
+          properties: {expired: {type: integer}, soon: {type: integer}, lead_days: {type: integer}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'
