@@ -232,7 +232,26 @@
     "view_table": "Table",
     "view_compact": "Compact list"
   },
+  "fbudget": {
+    "title": "Budgets (planned cost)",
+    "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
+    "empty": "No budget set yet.",
+    "planned": "Planned amount",
+    "add_site": "Add a site",
+    "add_party": "Add a contractor"
+  },
   "fhub": {
+    "budget_title": "Budget and cost",
+    "budget_hint": "The planned budget (Settings, Finance hub) against the invoices of the Invoices register that are not cancelled.",
+    "budget_for": "Site or contractor",
+    "budget_planned": "Planned",
+    "budget_actual": "Actual",
+    "budget_paid": "Paid",
+    "budget_variance": "Left",
+    "budget_used": "Used",
+    "budget_scope_site": "Site",
+    "budget_scope_party": "Contractor",
+    "budget_note": "Amounts in {{currency}}. Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
     "title": "Finance hub",
     "subtitle": "Advances and invoices in one place",
     "all_hidden": "All cards are hidden. Turn them on in Settings > Screens > Finance hub.",
