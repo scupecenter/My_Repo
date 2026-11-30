@@ -179,3 +179,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 11: Number sequences, Sequence versions on StandardTable. Spec: docs/plans/2026-11-30-table-batch-11.md
 - 2026-11-30 table batch 12: Mail delivery outbox, Export log (2 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-12.md
 - 2026-11-30 table batch 13: Contractor performance, Team/scope mismatch, Stage times ranking (3 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-13.md
+- 2026-11-30 table batch 14: Departments, Activity report per-user table (2 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-14.md

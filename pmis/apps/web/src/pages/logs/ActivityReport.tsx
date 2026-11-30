@@ -6,6 +6,7 @@ import { downloadActivityXlsx, useActivityReport, type ActivityReport as Report 
 import { stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { tripoliToday } from '@/lib/today';
 
 export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s; };
@@ -30,7 +31,14 @@ export function ActivityReport() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
-  const th = (k: string) => <th key={k} className="p-2 text-start">{t(`logs.r_${k}`)}</th>;
+  const cols: StdCol<Report['users'][number]>[] = [
+    { id: 'user', label: t('logs.r_user'), w: 220, pinned: true, card: 'title', text: (u) => u.user.display_name, cell: (u) => <Who a={u.user} /> },
+    { id: 'actions', label: t('logs.r_actions'), w: 100, card: 'line', num: (u) => u.actions, text: (u) => String(u.actions), cell: (u) => u.actions },
+    { id: 'field_changes', label: t('logs.r_field_changes'), w: 120, num: (u) => u.field_changes, text: (u) => String(u.field_changes), cell: (u) => u.field_changes },
+    { id: 'approvals', label: t('logs.r_approvals'), w: 110, num: (u) => u.approvals, text: (u) => String(u.approvals), cell: (u) => u.approvals },
+    { id: 'sign_ins', label: t('logs.r_sign_ins'), w: 100, card: 'line', num: (u) => u.sign_ins, text: (u) => String(u.sign_ins), cell: (u) => u.sign_ins },
+    { id: 'failed', label: t('logs.r_failed'), w: 100, card: 'status', num: (u) => u.failed_sign_ins, text: (u) => String(u.failed_sign_ins), cell: (u) => <span className={u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}>{u.failed_sign_ins}</span> },
+  ];
   return (
     <div data-testid="page-activity-report" className="space-y-3">
       <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} />
@@ -42,14 +50,7 @@ export function ActivityReport() {
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>
           <section aria-label={t('logs.r_per_user')} className="card overflow-x-auto">
-            <table className="w-full text-sm"><thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'actions', 'field_changes', 'approvals', 'sign_ins', 'failed'].map(th)}</tr></thead>
-              <tbody data-testid="report-users">
-                {r.data.users.map((u) => (
-                  <tr key={u.user.id} className="border-b border-line" data-testid={`report-user-${u.user.employee_id}`}>
-                    <td className="p-2"><Who a={u.user} /></td><td className="p-2">{u.actions}</td><td className="p-2">{u.field_changes}</td><td className="p-2">{u.approvals}</td><td className="p-2">{u.sign_ins}</td>
-                    <td className={`p-2 ${u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}`}>{u.failed_sign_ins}</td>
-                  </tr>))}
-              </tbody></table>
+            {r.data.users.length > 0 && <div data-testid="report-users"><StandardTable<Report['users'][number]> screen="activity-report" testid="report-table" cols={cols} rows={r.data.users} rowId={(u) => u.user.id} rowTestId={(u) => `report-user-${u.user.employee_id}`} noun="items" exportName="activity-report" /></div>}
             {!r.data.users.length && <EmptyState title={t('logs.empty')} testid="report-empty" />}
           </section>
           <section aria-labelledby="rs-sens" className="card p-3">
