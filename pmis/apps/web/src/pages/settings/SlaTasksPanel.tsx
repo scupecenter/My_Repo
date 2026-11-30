@@ -45,7 +45,7 @@ export function SlaTasksPanel() {
         </label>
       </div>
       <p className="text-sm text-mute">{t('slaTasks.note')}</p>
-      <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
+      <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-openBg text-openInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
       <div className="overflow-x-auto">
