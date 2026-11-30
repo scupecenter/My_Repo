@@ -41,6 +41,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
+- **Print or save as PDF**: any list, view or record prints on an A4 layout from its own screen (More menu or the record's printer button), honouring the export lock; orientation, printed-by line and foot notes in Settings > Screens > Interface. Plan `pmis/docs/plans/specs/print-and-pdf.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
