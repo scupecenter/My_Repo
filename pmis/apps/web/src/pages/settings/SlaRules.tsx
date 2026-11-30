@@ -328,149 +328,14 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </p>
       )}
       <div className="overflow-x-auto" tabIndex={0}>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["task", "min", "max", "start", "calendar", "end", "pending"].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`slaSet.col_${k}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody data-testid="sla-list">
-            {rows.map((r) => {
-              const rowBad =
-                bad(r) ||
-                serverFor(r.task_code, null, "max_working_days") ===
-                  "min_exceeds_max";
-              const startErr = serverFor(r.task_code, null, "start_event");
-              return [
-                <tr
-                  key={r.task_code}
-                  className="border-t border-line align-top"
-                  data-testid={`sla-${r.task_code}`}
-                >
-                  <td className="mono p-2">{r.task_code}</td>
-                  <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      className="input w-20"
-                      aria-invalid={rowBad}
-                      aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
-                      data-testid={`sla-min-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.min_working_days}
-                      onChange={(e) =>
-                        upd(r, { min_working_days: Number(e.target.value) })
-                      }
-                    />
-                  </td>
-                  <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      className="input w-20"
-                      aria-invalid={rowBad}
-                      aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
-                      data-testid={`sla-max-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.max_working_days}
-                      onChange={(e) =>
-                        upd(r, { max_working_days: Number(e.target.value) })
-                      }
-                    />
-                    {rowBad && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-xs text-lateInk"
-                        data-testid={`sla-err-${r.task_code}`}
-                      >
-                        {t("fieldError.min_exceeds_max")}
-                      </p>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <select
-                      className="input w-56"
-                      aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
-                      data-testid={`sla-start-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.start_event}
-                      onChange={(e) => upd(r, { start_event: e.target.value })}
-                    >
-                      {!known.has(r.start_event) && (
-                        <option value={r.start_event}>{r.start_event}</option>
-                      )}
-                      {startOpts.map(([g, o]) => (
-                        <optgroup key={g} label={g}>
-                          {o.map(([c, l]) => (
-                            <option key={c} value={c}>
-                              {l}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                    {startErr && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-xs text-lateInk"
-                        data-testid={`sla-err-start-${r.task_code}`}
-                      >
-                        {t(`fieldError.${startErr}`, {
-                          defaultValue: startErr,
-                        })}
-                      </p>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <select
-                      className="input w-24"
-                      aria-label={`${r.task_code} ${t("slaSet.col_calendar")}`}
-                      data-testid={`sla-cal-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.calendar_code}
-                      onChange={(e) =>
-                        upd(r, { calendar_code: e.target.value })
-                      }
-                    >
-                      <option value="LY">LY</option>
-                    </select>
-                  </td>
-                  {/* 0.12.0 (Q13, Q136): the end event; Q135: Pending SLA Confirmation */}
-                  <td className="p-2">
-                    <select
-                      className="input w-44"
-                      aria-label={`${r.task_code} ${t("slaSet.col_end")}`}
-                      data-testid={`sla-end-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.end_event ?? ""}
-                      onChange={(e) => upd(r, { end_event: (e.target.value || null) as SlaTaskRule["end_event"] })}
-                    >
-                      <option value="">{t("slaSet.end_actual")}</option>
-                      {SLA_END_EVENTS.map((x) => (
-                        <option key={x} value={x}>{t(`slaSet.end_${x.replace(/\./g, "_")}`)}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="p-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
-                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
-                    </label>
-                  </td>
-                </tr>,
+        <DataTable
+          headClass="text-mute"
+          bodyTestId="sla-list"
+          rows={rows}
+          rowKey={(r) => r.task_code}
+          rowClass="border-t border-line align-top"
+          rowTestId={(r) => `sla-${r.task_code}`}
+          detail={(r) => (
                 (draft || (r.overrides ?? []).length > 0) && (
                   <tr
                     key={`${r.task_code}-o`}
@@ -630,11 +495,129 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       )}
                     </td>
                   </tr>
-                ),
-              ];
-            })}
-          </tbody>
-        </table>
+                )
+          )}
+          cols={[
+            { id: "task", head: t("slaSet.col_task"), td: "mono", cell: (r) => r.task_code },
+            { id: "min", head: t("slaSet.col_min"), cell: (r) => { const rowBad = bad(r) || serverFor(r.task_code, null, "max_working_days") === "min_exceeds_max"; return (<>
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      className="input w-20"
+                      aria-invalid={rowBad}
+                      aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
+                      data-testid={`sla-min-${r.task_code}`}
+                      disabled={!draft}
+                      value={r.min_working_days}
+                      onChange={(e) =>
+                        upd(r, { min_working_days: Number(e.target.value) })
+                      }
+                    />
+</>); } },
+            { id: "max", head: t("slaSet.col_max"), cell: (r) => { const rowBad = bad(r) || serverFor(r.task_code, null, "max_working_days") === "min_exceeds_max"; return (<>
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      className="input w-20"
+                      aria-invalid={rowBad}
+                      aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
+                      data-testid={`sla-max-${r.task_code}`}
+                      disabled={!draft}
+                      value={r.max_working_days}
+                      onChange={(e) =>
+                        upd(r, { max_working_days: Number(e.target.value) })
+                      }
+                    />
+                    {rowBad && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-xs text-lateInk"
+                        data-testid={`sla-err-${r.task_code}`}
+                      >
+                        {t("fieldError.min_exceeds_max")}
+                      </p>
+                    )}
+</>); } },
+            { id: "start", head: t("slaSet.col_start"), cell: (r) => { const startErr = serverFor(r.task_code, null, "start_event"); return (<>
+                    <select
+                      className="input w-56"
+                      aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
+                      data-testid={`sla-start-${r.task_code}`}
+                      disabled={!draft}
+                      value={r.start_event}
+                      onChange={(e) => upd(r, { start_event: e.target.value })}
+                    >
+                      {!known.has(r.start_event) && (
+                        <option value={r.start_event}>{r.start_event}</option>
+                      )}
+                      {startOpts.map(([g, o]) => (
+                        <optgroup key={g} label={g}>
+                          {o.map(([c, l]) => (
+                            <option key={c} value={c}>
+                              {l}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    {startErr && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-xs text-lateInk"
+                        data-testid={`sla-err-start-${r.task_code}`}
+                      >
+                        {t(`fieldError.${startErr}`, {
+                          defaultValue: startErr,
+                        })}
+                      </p>
+                    )}
+</>); } },
+            { id: "calendar", head: t("slaSet.col_calendar"), cell: (r) => (<>
+                    <select
+                      className="input w-24"
+                      aria-label={`${r.task_code} ${t("slaSet.col_calendar")}`}
+                      data-testid={`sla-cal-${r.task_code}`}
+                      disabled={!draft}
+                      value={r.calendar_code}
+                      onChange={(e) =>
+                        upd(r, { calendar_code: e.target.value })
+                      }
+                    >
+                      <option value="LY">LY</option>
+                    </select>
+</>) },
+            { id: "end", head: t("slaSet.col_end"), cell: (r) => (<>
+                    <select
+                      className="input w-44"
+                      aria-label={`${r.task_code} ${t("slaSet.col_end")}`}
+                      data-testid={`sla-end-${r.task_code}`}
+                      disabled={!draft}
+                      value={r.end_event ?? ""}
+                      onChange={(e) => upd(r, { end_event: (e.target.value || null) as SlaTaskRule["end_event"] })}
+                    >
+                      <option value="">{t("slaSet.end_actual")}</option>
+                      {SLA_END_EVENTS.map((x) => (
+                        <option key={x} value={x}>{t(`slaSet.end_${x.replace(/\./g, "_")}`)}</option>
+                      ))}
+                    </select>
+</>) },
+            { id: "pending", head: t("slaSet.col_pending"), cell: (r) => (<>
+                    <label className="flex items-center gap-1 text-xs">
+                      <input
+                        type="checkbox"
+                        data-testid={`sla-pending-${r.task_code}`}
+                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
+                        disabled={!draft}
+                        checked={!!r.pending_confirmation}
+                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
+                      />
+                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
+                    </label>
+</>) },
+          ]}
+        />
       </div>
       {dlg === "save" && (
         <FormDialog inline
