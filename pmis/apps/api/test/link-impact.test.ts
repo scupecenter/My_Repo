@@ -38,3 +38,12 @@ describe('siteSpread', () => {
     expect(siteSpread('s1', [{ site_id: 's1' }, { site_id: null }]).crosses_site).toBe(false);
   });
 });
+
+import { successorsOf } from '../src/registers/link-impact';
+describe('successorsOf (L-A6)', () => {
+  it('lists the later definitions once each, with their distance, and survives a cycle', () => {
+    const edges: [string, string][] = [['b', 'a'], ['c', 'b'], ['d', 'b'], ['d', 'c'], ['a', 'd']];
+    expect(successorsOf(edges, 'a')).toEqual([{ def: 'b', depth: 1 }, { def: 'c', depth: 2 }, { def: 'd', depth: 2 }]);
+    expect(successorsOf(edges, 'x')).toEqual([]);
+  });
+});

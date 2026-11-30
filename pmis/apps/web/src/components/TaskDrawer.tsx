@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { EntityRelated } from './EntityRelated';
+import { TaskDelay } from './TaskDelay';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -182,6 +183,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <DocSlots task={task} edit={edit} />
         </section>
         <EntityRelated kind="task" id={task.id} />
+        <TaskDelay taskId={task.id} />
         <div {...panelProps('comments', tab)}><Comments task={task} /></div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>

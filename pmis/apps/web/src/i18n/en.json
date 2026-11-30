@@ -454,6 +454,22 @@
     "qc_absence": "Absence or cover",
     "appearance": "Appearance"
   },
+  "graph": {
+    "title": "Sites sharing a company or order",
+    "error": "The graph could not be loaded.",
+    "empty": "No other site shares a company or an order number with this site.",
+    "companies": "Shared contractor companies (tasks on each site)",
+    "orders": "Shared PO/WO numbers (records on each site)",
+    "company": "Company"
+  },
+  "delay": {
+    "title": "What is affected if late",
+    "error": "Could not be loaded.",
+    "empty": "Nothing else depends on this task.",
+    "later": "{{count}} later tasks of this site",
+    "step": "Step {{n}}",
+    "related": "{{count}} linked records"
+  },
   "impact": {
     "title": "Impact",
     "from": "What this affects",

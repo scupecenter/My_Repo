@@ -57,3 +57,21 @@ export function siteSpread(rootSite: string | null, nodes: Pick<ImpactNode, 'sit
   out.crosses_site = rootSite !== null && out.some((s) => s.site_id !== null && s.site_id !== rootSite);
   return out;
 }
+
+/**
+ * L-A6: the task definitions that come after `start` (transitively), from the predecessor edges [definition, predecessor]; each once, with its distance. Pure.
+ * A cycle in the data cannot loop: a definition is visited once.
+ */
+export function successorsOf(edges: [string, string][], start: string, maxDepth = 10): { def: string; depth: number }[] {
+  const next = new Map<string, string[]>();
+  for (const [def, pred] of edges) next.set(pred, [...(next.get(pred) ?? []), def]);
+  const seen = new Set<string>([start]);
+  const out: { def: string; depth: number }[] = [];
+  let frontier = [start];
+  for (let d = 1; d <= maxDepth && frontier.length > 0; d += 1) {
+    const nf: string[] = [];
+    for (const f of frontier) for (const n of next.get(f) ?? []) if (!seen.has(n)) { seen.add(n); out.push({ def: n, depth: d }); nf.push(n); }
+    frontier = nf;
+  }
+  return out;
+}

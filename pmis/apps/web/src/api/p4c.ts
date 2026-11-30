@@ -156,3 +156,21 @@ export const useLinkImpact = (key: string, entityId: string, direction: 'from' |
     queryKey: ['link-impact', key, entityId, direction], enabled,
     queryFn: () => api.get<LinkImpact>(`/registers/${key}/${entityId}/impact`, { query: { direction, depth: 3 } }),
   });
+
+/** L-A6: GET /registers/site-graph/{site_id}: the other sites that share a contractor company or a PO/WO number with this site. */
+export interface SiteGraph {
+  site_id: string;
+  companies: { company_id: string; name: string | null; sites: { site_id: string; site_code: string; count: number }[] }[];
+  orders: { order_no: string; sites: { site_id: string; site_code: string; count: number }[] }[];
+}
+export const useSiteGraph = (siteId: string, enabled: boolean) =>
+  useQuery({ queryKey: ['site-graph', siteId], enabled, queryFn: () => api.get<SiteGraph>(`/registers/site-graph/${siteId}`) });
+
+/** L-A6: GET /registers/task-delay/{task_id}: what is affected if the task is late. */
+export interface TaskDelay {
+  task_id: string; site_id: string; state: string;
+  later_tasks: { id: string; code: string; name: string; state: string; depth: number; href: string }[];
+  related: { group: string; register_key: string | null; count: number; truncated: boolean; items: { id: string; title: string; state: string | null; href: string | null }[] }[];
+}
+export const useTaskDelay = (taskId: string, enabled: boolean) =>
+  useQuery({ queryKey: ['task-delay', taskId], enabled, queryFn: () => api.get<TaskDelay>(`/registers/task-delay/${taskId}`) });
