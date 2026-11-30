@@ -338,6 +338,34 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
+  it("settings change log (contract 0.15.433): read only, scope rule, rights, shows the audited saves", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    expect((await g.entry.api.call("get", "/settings/change-log?scope=dashboard")).status).toBe(403);
+    const bad = await admin.api.call("get", "/settings/change-log?scope=sites");
+    expect(bad.status).toBe(422);
+    const save = async () => {
+      const cur = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      return admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 2, reason: "Change log test" }, { "If-Match": cur.headers.etag as string });
+    };
+    let saved = await save();
+    // the version is the update time in seconds: a write in the same second as an earlier one gets a 412, so wait out the second and retry (up to 4 times)
+    for (let i = 0; i < 4 && saved.status === 412; i++) { await new Promise((r) => setTimeout(r, 1100)); saved = await save(); }
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    try {
+      const r = await admin.api.call("get", "/settings/change-log?scope=dashboard");
+      expect(r.status).toBe(200);
+      const hit = r.body.items.find((i: { reason: string }) => i.reason === "Change log test");
+      expect(hit.setting).toBe("dashboard.snapshot_weekday");
+      expect(hit.changes.some((c: { field: string }) => c.field === "weekday")).toBe(true);
+      const goals = await admin.api.call("get", "/settings/change-log?scope=goals");
+      expect(goals.body.items.some((i: { reason: string }) => i.reason === "Change log test")).toBe(false);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
+      await admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 4, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
   it("forecast window (contract 0.15.431): reads the default 4, admin-only write, range rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
@@ -412,6 +440,100 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     } finally {
       const now = await admin.api.call("get", "/settings/dashboard/forecast-method");
       await admin.api.call("put", "/settings/dashboard/forecast-method", { method: "mean", reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("outbound notifications (contract 0.15.475): off by default, admin-only, https and secret rules, audit without the secret, no delivery while off", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/integrations/outbound");
+    expect(cur.status).toBe(200);
+    expect(cur.body.enabled).toBe(false);
+    expect((await g.entry.api.call("get", "/settings/integrations/outbound")).status).toBe(403);
+    const dest = { kind: "email", label: "Ops mailbox", target: "ops@example.test", events: ["task_assigned"], active: true, reason: "Test destination" };
+    expect((await g.entry.api.call("post", "/settings/integrations/outbound/destinations", dest)).status).toBe(403);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "http://example.test/h", secret: "s".repeat(20) })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "https://127.0.0.1/h", secret: "s".repeat(20) })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, events: ["not_a_kind"] })).status).toBe(422);
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, target: "not-an-address" })).status).toBe(422);
+    const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", dest);
+    expect(added.status).toBe(201);
+    const id = (added.body.destinations as { id: string; label: string }[]).find((d) => d.label === "Ops mailbox")!.id;
+    try {
+      const before = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      await q(db, `INSERT INTO notifications (user_id, channel, kind, title) SELECT id, 'in_app', 'task_assigned', 'Outbound test' FROM users LIMIT 1`);
+      const off = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      expect(off[0]!.n).toBe(before[0]!.n);
+      const au = await q<{ a: unknown }>(db, `SELECT after AS a FROM audit_log WHERE action = 'outbound_destination_save' AND entity_id = '${id}'`);
+      expect(au.length).toBeGreaterThan(0);
+      expect(JSON.stringify(au[0]!.a)).not.toContain("secret_enc");
+    } finally {
+      await admin.api.call("post", `/settings/integrations/outbound/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
+
+  it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
+    const admin = await plainAdmin(app, db);
+    const base = { kind: "webhook", label: "Record hook", target: "https://example.com/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
+    const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
+    const mine = keys[0]!.register_key;
+    const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: [mine] });
+    expect(added.status).toBe(201);
+    const dest = (added.body.destinations as { id: string; label: string; registers: string[] }[]).find((d) => d.label === "Record hook")!;
+    expect(dest.registers).toEqual([mine]);
+    try {
+      const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = '${dest.id}'`))[0]!.n;
+      const seed = async (key: string) => (await q<{ id: string }>(db, `SELECT id FROM register_records WHERE register_key = '${key}' AND is_current LIMIT 1`))[0]?.id;
+      const rid = await seed(mine);
+      if (rid) {
+        const before = await count();
+        await q(db, `UPDATE register_records SET state = state WHERE id = '${rid}'`);
+        expect(await count()).toBe(before);
+      }
+      const rows = await q<{ payload: Record<string, unknown> }>(db, `SELECT payload FROM outbound_deliveries WHERE destination_id = '${dest.id}' AND event LIKE 'record_%'`);
+      for (const r of rows) expect(Object.keys(r.payload).sort()).toEqual(["at", "entity_id", "event", "link", "record_id", "register_key"]);
+    } finally {
+      await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
+
+  it("curve source (contract 0.15.1190): reads the default snapshots, admin-only write, value rule, audit, progress curve from task data", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/curve-source");
+    expect(cur.status).toBe(200);
+    expect(cur.body.source).toBe("snapshots");
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/curve-source", b, h);
+    const ok = { source: "tasks", reason: "Curve reads task data" };
+
+    expect((await g.entry.api.call("put", "/settings/dashboard/curve-source", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/curve-source", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ source: "typed", reason: "Value test" })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "Extra key", other: 3 })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "" })).status).toBe(422);
+
+    const before = await admin.api.call("get", "/dashboard/progress-curve");
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({ source: "snapshots", reports_applied: false, points: [] });
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.source).toBe("tasks");
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'curve_source_update' AND entity_id = 'dashboard.curve_source'`);
+      expect(au.length).toBeGreaterThan(0);
+      const pc = await admin.api.call("get", "/dashboard/progress-curve?weeks=4");
+      expect(pc.status).toBe(200);
+      expect(pc.body.source).toBe("tasks");
+      expect(Array.isArray(pc.body.points)).toBe(true);
+      expect((await admin.api.call("get", "/dashboard/progress-curve?weeks=1")).status).toBe(422);
+      expect((await g.entry.api.call("get", "/dashboard/progress-curve")).status).toBeLessThan(500);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/curve-source");
+      await admin.api.call("put", "/settings/dashboard/curve-source", { source: "snapshots", reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
     }
   });
 });

@@ -113,6 +113,59 @@ describe('a computed column', () => {
   });
 });
 
+describe('an auto-number column', () => {
+  it('numbers new records, keeps a given value and refuses typing', async () => {
+    const bad = await add({ code: 'an_bad', label_en: 'Bad', field_type: 'auto_number', auto_number: { prefix: 'bad prefix!' } });
+    expect(bad.status).toBe(422);
+    const req = await add({ code: 'an_req', label_en: 'Req', field_type: 'auto_number', required: true });
+    expect(req.status).toBe(422);
+    const r = await add({ code: 'an_no', label_en: 'Number', field_type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('an_no')).toMatchObject({ type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    await clear();
+    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
+    expect(typed.status).toBe(422);
+    const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
+    expect(one.data.an_no).toBe('T-007');
+    const ch = await admin.api.call('patch', `${F}/an_no`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
+describe('a currency code', () => {
+  it('is kept on a currency column and refused elsewhere', async () => {
+    expect((await add({ code: 'cc_bad', label_en: 'Bad', field_type: 'currency', currency: 'usd' })).status).toBe(422);
+    expect((await add({ code: 'cc_num', label_en: 'Num', field_type: 'number', currency: 'USD' })).status).toBe(422);
+    const r = await add({ code: 'cc_amt', label_en: 'Amount', field_type: 'currency', currency: 'LYD' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('cc_amt')).toMatchObject({ type: 'currency', currency: 'LYD' });
+    const ch = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: 'EUR' });
+    expect(ch.status, JSON.stringify(ch.body)).toBe(200);
+    expect(await field('cc_amt')).toMatchObject({ currency: 'EUR' });
+    const clr = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: null });
+    expect(clr.status).toBe(200);
+    expect((await field('cc_amt'))?.currency).toBeUndefined();
+  });
+});
+
+describe('a computed column with an expression', () => {
+  it('fills from a formula tree and refuses a bad one', async () => {
+    expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
+    expect((await add({ code: 'x_q', label_en: 'Qty X', field_type: 'number' })).status).toBe(201);
+    const f = (code: string) => ({ code, label_en: code, field_type: 'computed', in_list: true });
+    const bad = await add({ ...f('x_bad'), formula: { expr: { op: 'add', args: [{ field: 'x_p' }, { field: 'nothing' }] } } });
+    expect(bad.status).toBe(422);
+    const wrongArgs = await add({ ...f('x_bad2'), formula: { expr: { op: 'div', args: [{ field: 'x_p' }] } } });
+    expect(wrongArgs.status).toBe(422);
+    const expr = { op: 'round', digits: 2, args: [{ op: 'div', args: [{ op: 'mul', args: [{ field: 'x_p' }, { field: 'x_q' }] }, { const: 3 }] }] };
+    const r = await add({ ...f('x_calc'), formula: { expr } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await clear();
+    const made = await rec({ pr_no: `GC-X-${Date.now()}`, request_date: '2026-01-05', x_p: 10, x_q: 2 });
+    expect(made.data.x_calc).toBe(6.67);
+  });
+});
+
 describe('a list column', () => {
   it('picks an existing catalogue', async () => {
     expect((await admin.api.call('post', '/list-catalogues', { code: 'ExistingProbe', name_en: 'Existing probe', reason: REASON })).status).toBe(201);
