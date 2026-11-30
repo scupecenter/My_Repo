@@ -21,16 +21,24 @@ type ViewOption = ComponentProps<typeof ExportViewButton>;
 type CsvOption = ComponentProps<typeof ExportCsvButton>;
 type PackOption = ComponentProps<typeof SitePackButton>;
 
+/** A page-specific export that is not a view export, a CSV or a site pack (for example the security-log download). */
+export type ExportExtraItem = { testid: string; label: string; onSelect: () => void; pending?: boolean; disabled?: boolean };
+
 /** The one Export button. A single applicable option renders that option's button unchanged; more than one opens this one menu. */
-export function ExportMenu({ testid, view, csv, sitePack }: { testid: string; view?: ViewOption; csv?: CsvOption; sitePack?: PackOption }) {
+export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: string; view?: ViewOption; csv?: CsvOption; sitePack?: PackOption; extra?: ExportExtraItem[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const many = [view, csv, sitePack, ...(extra ?? [])].filter(Boolean).length > 1;
+  const cls = many ? 'btn w-full justify-start' : 'btn';
   const options = [
-    view ? <ExportViewButton key="view" {...view} className="btn w-full justify-start" /> : null,
-    csv ? <ExportCsvButton key="csv" {...csv} className="btn w-full justify-start" label={t('tstd.export_view')} /> : null,
-    sitePack ? <SitePackButton key="pack" {...sitePack} className="btn w-full justify-start" /> : null,
-  ].filter((x) => x !== null);
+    view ? <ExportViewButton key="view" {...view} className={cls} /> : null,
+    csv ? <ExportCsvButton key="csv" {...csv} className={cls} label={many ? t('tstd.export_view') : csv.label} /> : null,
+    sitePack ? <SitePackButton key="pack" {...sitePack} className={cls} /> : null,
+    ...(extra ?? []).map((x) => (
+      <button key={x.testid} type="button" className={cls} data-testid={x.testid} disabled={x.disabled || x.pending} onClick={x.onSelect}><Download size={16} />{x.label}</button>
+    )),
+  ];
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
