@@ -68,6 +68,7 @@ import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
 import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
+import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
 import { AlertSettingsPanel } from './AlertSettings';
 import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
@@ -84,6 +85,7 @@ import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { DashEmptyStateSettings } from './DashEmptyStateSettings';
+import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
@@ -102,7 +104,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
-  { key: 'alerts', sections: [{ key: 'policy' }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'push', adminOnly: true }] },
+  { key: 'alerts', sections: [{ key: 'policy' }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'sso', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
@@ -263,7 +265,7 @@ export function SettingsRoutes() {
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /></>} />
+          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
           <Route path="records" element={<OpenRecordSettings />} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
@@ -286,6 +288,7 @@ export function SettingsRoutes() {
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />
           <Route path="rules" element={<AlertRules />} />
+          <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
