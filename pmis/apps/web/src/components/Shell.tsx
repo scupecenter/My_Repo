@@ -1,4 +1,5 @@
 import { useExtra } from '@/lib/uiExtras';
+import { DASH_TV_ZOOMS, useDashPrefs } from '@/lib/dashPrefs';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
@@ -216,6 +217,7 @@ function ShellFrame() {
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
+  const { prefs: dashPrefs } = useDashPrefs();
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
   useEffect(() => {
     if (!tv) return;
@@ -226,7 +228,7 @@ function ShellFrame() {
   }, [tv, qc, nav]);
   if (tv) {
     return (
-      <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
+      <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" data-tv-zoom={dashPrefs.tv_zoom} style={{ zoom: DASH_TV_ZOOMS[dashPrefs.tv_zoom] }}>
         <button className="btn fixed end-4 top-4 z-50" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
         <Outlet context={{ items: sideItems }} />
       </div>
