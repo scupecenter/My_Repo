@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { Menu, Tooltip } from '.';
 
@@ -43,6 +44,35 @@ describe('Menu (DS-4 stage 3)', () => {
     await u.click(screen.getByText('Open'));
     await u.keyboard('{Escape}');
     expect(screen.queryByTestId('m')).toBeNull();
+  });
+});
+
+describe('Menu links and grid (DS-4 stage 3)', () => {
+  it('an item with `to` is a router link, closes the menu and runs onSelect', async () => {
+    const u = userEvent.setup();
+    const fn = vi.fn();
+    render(<MemoryRouter><Menu testid="lk" trigger={<button type="button">Open</button>} items={[{ id: 'p', label: 'Page', to: '/somewhere', testid: 'lk-p', onSelect: fn }]} /></MemoryRouter>);
+    await u.click(screen.getByText('Open'));
+    const a = screen.getByTestId('lk-p');
+    expect(a.tagName).toBe('A');
+    expect(a).toHaveAttribute('href', '/somewhere');
+    expect(a).toHaveAttribute('role', 'menuitem');
+    await u.click(a);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('lk')).toBeNull();
+  });
+  it('the grid look filters the items by the search text and shows the none line', async () => {
+    const u = userEvent.setup();
+    render(<Menu testid="gr" dataMode="grid" grid={{ searchLabel: 'Find', none: 'Nothing', searchTestid: 'gr-q', noneTestid: 'gr-none' }} trigger={<button type="button">Open</button>}
+      items={[{ id: 'a', label: 'Alpha', testid: 'gr-a', onSelect: () => undefined }, { id: 'b', label: 'Beta', testid: 'gr-b', onSelect: () => undefined }]} />);
+    await u.click(screen.getByText('Open'));
+    expect(screen.getByTestId('gr')).toHaveAttribute('data-mode', 'grid');
+    await u.type(screen.getByTestId('gr-q'), 'bet');
+    expect(screen.queryByTestId('gr-a')).toBeNull();
+    expect(screen.getByTestId('gr-b')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('gr-q'));
+    await u.type(screen.getByTestId('gr-q'), 'zzz');
+    expect(screen.getByTestId('gr-none')).toHaveTextContent('Nothing');
   });
 });
 
