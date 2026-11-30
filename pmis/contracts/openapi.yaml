@@ -389,6 +389,7 @@ info:
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1291 (2026-11-30): automation rules with actions (FR-10, migration 1170, mirror `db/sql/1169_automation_rules.sql`). Additive. New `GET`, `POST /settings/automation-rules`, `PUT`, `DELETE /settings/automation-rules/{rule_id}`, `GET /settings/automation-rules/{rule_id}/log` and `POST /settings/automation-rules/preview` (System Admin; a reason and an audit row on every save or delete; the version of the rule guards a stale save). A rule is "when a record of a register is created, changes state or changes a field, only if (clauses), then notify / set an empty field / propose a version of a linked record". A rule fires inside the request of the person who saves the record, under that person's own rights and region (the action functions of migration 1169 check both); it never acts on behalf of anyone, and a timer or job never applies a write. The preview is a dry run over the current records of the register: "would fire for N records", with the sentence each effect would produce for the first 20; the dry run of a saved rule is logged and marked as such. The rules are configuration (KEEP in the data reset), the log a journal (LOG). No grant, role, permission or visibility is changed.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -23278,6 +23279,126 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-rules:
+    get:
+      tags: [settings]
+      operationId: getAutomationRules
+      summary: The automation rules, their runs and the enabled registers (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin.
+      responses:
+        '200':
+          description: The rules with their run counts and last runs, the enabled registers and the rule cap.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRulesResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAutomationRule
+      summary: Add an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleSave'}
+      responses:
+        '200':
+          description: The saved rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/preview:
+    post:
+      tags: [settings]
+      operationId: previewAutomationRule
+      summary: Dry run of an automation rule over the current records (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRulePreviewInput'}
+      responses:
+        '200':
+          description: The count and the dry-run sentences.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRulePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/{rule_id}:
+    put:
+      tags: [settings]
+      operationId: updateAutomationRule
+      summary: Change an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleSave'}
+      responses:
+        '200':
+          description: The saved rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteAutomationRule
+      summary: Delete an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Its log goes with it; the delete itself is audited.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleDelete'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/{rule_id}/log:
+    get:
+      tags: [settings]
+      operationId: getAutomationRuleLog
+      summary: The log of one automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The runs, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRuleLogResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -35428,6 +35549,114 @@ components:
         after: {type: string}
         created_at: {type: string, format: date-time}
         closed_at: {type: [string, 'null'], format: date-time}
+    AutomationClause:
+      type: object
+      required: [field, op]
+      additionalProperties: false
+      properties:
+        field: {type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: A field code of the register, or `state`.}
+        op: {type: string, enum: [eq, ne, in, gt, lt, filled, empty, changed]}
+        value: {description: The compared value (of eq, ne, in, gt, lt).}
+    AutomationAction:
+      type: object
+      required: [kind, params]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [notify, set_field, propose_version]}
+        params: {type: object, description: 'notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger.'}
+    AutomationRuleInput:
+      type: object
+      required: [code, name, register_key, on, when, actions]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        enabled: {type: boolean}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+    AutomationRule:
+      type: object
+      required: [id, code, name, enabled, register_key, on, when, actions, version, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        enabled: {type: boolean}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        runs: {type: integer, description: The live runs of the rule (in the list only).}
+        last_run: {type: [string, 'null'], format: date-time, description: In the list only.}
+    AutomationRuleSave:
+      type: object
+      required: [rule, reason]
+      additionalProperties: false
+      properties:
+        rule: {$ref: '#/components/schemas/AutomationRuleInput'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        version: {type: integer, description: The version the screen read; a stale one fails with 409 version_conflict.}
+    AutomationRuleDelete:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    AutomationRulesResponse:
+      type: object
+      required: [rules, registers, max_rules]
+      properties:
+        rules: {type: array, items: {$ref: '#/components/schemas/AutomationRule'}}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: string}
+        max_rules: {type: integer}
+    AutomationRulePreviewInput:
+      type: object
+      required: [register_key, on, when, actions]
+      additionalProperties: false
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: The saved rule this draft belongs to; its dry run is logged, marked as a dry run.}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+    AutomationRulePreview:
+      type: object
+      required: [records, matched, sampled, effects]
+      properties:
+        records: {type: integer, description: The current records considered (at most 200).}
+        matched: {type: integer, description: How many of them the rule would fire for.}
+        sampled: {type: integer, description: How many of the matches got the full dry run (at most 20).}
+        effects: {type: array, items: {type: string}, description: The sentence each planned effect would produce; a failing one is marked.}
+    AutomationRuleLogResponse:
+      type: object
+      required: [rule_id, items]
+      properties:
+        rule_id: {type: string, format: uuid}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, record_id, dry_run, matched, effects, actor, at]
+            properties:
+              id: {type: integer}
+              record_id: {type: string, format: uuid}
+              dry_run: {type: boolean}
+              matched: {type: boolean}
+              effects: {type: array, items: {type: object}}
+              actor: {type: [object, 'null']}
+              at: {type: string, format: date-time}
         new_record: {type: [string, 'null'], format: uuid}
     UserDashboardTab:
       type: object

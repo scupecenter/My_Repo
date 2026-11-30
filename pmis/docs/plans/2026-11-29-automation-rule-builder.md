@@ -13,15 +13,21 @@ Only the seam, so it can merge before the four PRs above:
   a live run would apply. A failing effect is logged and never fails the save. At most 20 effects per event.
 - Tests with fake adapters. It imports nothing from the unmerged branches.
 
-## Data model (next PR, after #575 #652 #654 #766 merge)
+## Data model (migration 1170, built)
 
-- Rules extend the existing `alert_rules` table of #575 rather than add a second store: `register_key`, `on` (created, state_changed, field_changed, idle), `when`
-  (the clause list) and `actions` (the action list, each `{kind, params}`), with the existing code, enabled, version, audit and bilingual template columns. The two
-  kinds that exist today (`weekly_status_missing`, `record_idle`) stay and read as rules with one notify action.
-- The log is `automation_rule_runs` (rule, record, dry run flag, matched, effects as json, time). Keep 90 days (a Setting). KEEP in the data reset plan, like alert_rule_fires.
-- Evaluation point: an AFTER trigger would add to the save cost that docs/ops/trigger-load.md caps, so events are queued from the existing outbound event row (the
-  record event webhooks, 0860) and run by the hourly tick. One tick per hour is the latency a rule gets; a rule that must act inside the save belongs in the
-  existing link triggers, not here.
+- The rules are their own table `automation_rules` (code, name, enabled, register_key, `on_kind` created/state_changed/field_changed, `when_clauses`,
+  `actions`, version, audit), not an extension of `alert_rules`: the alert rules are per-person notices with their own audiences and templates, and mixing
+  the two would widen what an admin edit touches. Edited only by `automation_rule_save` / `automation_rule_delete` (System Admin, reason, audit, version
+  conflict, at most 200 rules). KEEP in the data reset plan (configuration).
+- The log is `automation_rule_log` (rule, record, dry run flag, matched, effects as json, actor, time), written only by `automation_log_write`; a dry run is
+  logged by a System Admin only. Append-only like `job_runs` (LOG in the data reset plan).
+- Evaluation point: a rule fires INSIDE the request of the person who saves the record (create, update, transition of RegistersService), under that person's
+  own rights and region; the action functions of 1169 check both, so a rule never reaches further than the saver, never acts on behalf of anyone, and a rule
+  never fails the save that triggered it (a failing effect is logged, the run itself is isolated by savepoints). No AFTER trigger, so the save cost stays
+  under the cap of docs/ops/trigger-load.md (one indexed read of the enabled rules per save when none apply). The `idle` kind stays out of the editor: a
+  timer or job may only notify, and needs its own approval.
+- The preview is `automation_preview_records` (up to 200 current records, System Admin) plus the same runner in dry run: "would fire for N records", the
+  first 20 matches get the full dry run and, for a saved rule, a logged dry-run entry.
 
 ## Actions and what they call
 

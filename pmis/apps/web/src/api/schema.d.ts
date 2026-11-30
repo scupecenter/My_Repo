@@ -15283,6 +15283,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation rules, their runs and the enabled registers (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin.
+         */
+        get: operations["getAutomationRules"];
+        put?: never;
+        /**
+         * Add an automation rule (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
+         */
+        post: operations["createAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run of an automation rule over the current records (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
+         */
+        post: operations["previewAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an automation rule (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
+         */
+        put: operations["updateAutomationRule"];
+        post?: never;
+        /**
+         * Delete an automation rule (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Its log goes with it; the delete itself is audited.
+         */
+        delete: operations["deleteAutomationRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{rule_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of one automation rule (0.15.1291)
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
+         */
+        get: operations["getAutomationRuleLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -27321,6 +27409,107 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             closed_at?: string | null;
+        };
+        AutomationClause: {
+            /** @description A field code of the register */
+            field: string;
+            /** @enum {string} */
+            op: "eq" | "ne" | "in" | "gt" | "lt" | "filled" | "empty" | "changed";
+            /** @description The compared value (of eq */
+            value?: unknown;
+        };
+        AutomationAction: {
+            /** @enum {string} */
+            kind: "notify" | "set_field" | "propose_version";
+            /** @description notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger. */
+            params: Record<string, never>;
+        };
+        AutomationRuleInput: {
+            code: string;
+            name: string;
+            enabled?: boolean;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+        };
+        AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            enabled: boolean;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The live runs of the rule (in the list only). */
+            runs?: number;
+            /**
+             * Format: date-time
+             * @description In the list only.
+             */
+            last_run?: string | null;
+        };
+        AutomationRuleSave: {
+            rule: components["schemas"]["AutomationRuleInput"];
+            reason: string;
+            /** @description The version the screen read; a stale one fails with 409 version_conflict. */
+            version?: number;
+        };
+        AutomationRuleDelete: {
+            reason: string;
+        };
+        AutomationRulesResponse: {
+            rules: components["schemas"]["AutomationRule"][];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string;
+            }[];
+            max_rules: number;
+        };
+        AutomationRulePreviewInput: {
+            /**
+             * Format: uuid
+             * @description The saved rule this draft belongs to; its dry run is logged
+             */
+            id?: string | null;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+        };
+        AutomationRulePreview: {
+            /** @description The current records considered (at most 200). */
+            records: number;
+            /** @description How many of them the rule would fire for. */
+            matched: number;
+            /** @description How many of the matches got the full dry run (at most 20). */
+            sampled: number;
+            /** @description The sentence each planned effect would produce; a failing one is marked. */
+            effects: string[];
+        };
+        AutomationRuleLogResponse: {
+            /** Format: uuid */
+            rule_id: string;
+            items: {
+                id: number;
+                /** Format: uuid */
+                record_id: string;
+                dry_run: boolean;
+                matched: boolean;
+                effects: Record<string, never>[];
+                actor: Record<string, never> | null;
+                /** Format: date-time */
+                at: string;
+            }[];
             /** Format: uuid */
             new_record?: string | null;
         };
@@ -56319,6 +56508,172 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules with their run counts and last runs, the enabled registers and the rule cap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleSave"];
+            };
+        };
+        responses: {
+            /** @description The saved rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRulePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The count and the dry-run sentences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleSave"];
+            };
+        };
+        responses: {
+            /** @description The saved rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleDelete"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationRuleLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleLogResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMyDashboardLayouts: {
