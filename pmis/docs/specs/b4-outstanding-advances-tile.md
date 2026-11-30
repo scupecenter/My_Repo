@@ -1,6 +1,6 @@
 # B4 Outstanding-advances money tile
 
-Status: BUILT in this PR (migration 0816, contract 0.15.802). The spec below is what was agreed; the build follows it.
+Status: BUILT in this PR (migration 0816, contract 0.15.1004). The spec below is what was agreed; the build follows it.
 
 ## Agreed requirements
 A read-only aggregate tile of the money in the field (outstanding financial advances) per custodian and per site. It respects the register permissions: visible only to the finance officer and the project manager (owner decision 2026-11-26 23:15). Read only: it writes nothing.
