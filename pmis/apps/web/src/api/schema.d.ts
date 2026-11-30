@@ -16226,11 +16226,6 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-        /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
-        UiDashNumberFormat: {
-            grouping?: boolean;
-            arabic_digits?: boolean;
-        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20882,6 +20877,11 @@ export interface components {
             /** @enum {string} */
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
+        };
+        /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
+        UiDashNumberFormat: {
+            grouping?: boolean;
+            arabic_digits?: boolean;
         };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
@@ -52865,6 +52865,9 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardWarehouseStock"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getIssuesTrend: {
