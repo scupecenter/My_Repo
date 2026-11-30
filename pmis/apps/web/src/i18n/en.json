@@ -3833,6 +3833,21 @@
     "reset": "Reset view"
   },
   "dash": {
+    "kpis": {
+      "title": "KPI per discipline",
+      "hint": "Sites that reached the last stage of each stream",
+      "design": "Design",
+      "procurement": "Procurement",
+      "civil": "Civil",
+      "te": "TE",
+      "handover": "Handover",
+      "power": "Power readiness",
+      "fiber": "Fiber readiness",
+      "sites_of": "{{done}} of {{total}} sites",
+      "open_orders": "open orders",
+      "received": "{{pct}}% of materials received",
+      "unavailable": "Not available to you"
+    },
     "custom": {
       "days": "days",
       "of": "{{matching}} of {{total}} records",
