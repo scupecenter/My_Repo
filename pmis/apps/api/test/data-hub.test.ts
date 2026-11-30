@@ -30,13 +30,17 @@ const HUB = { widgets: { quick_bar: true, batches: true, template_changes: false
 
 describe('Data hub', () => {
   it('validates the data_hub section: closed, complete, known views only', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const tag = { 'If-Match': String(cur.headers.etag) };
-    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' }, tag);
+    // Test files run in parallel on one database and several of them write ui-features: read the version right before each write and retry when another file bumped it in between (412).
+    const put = async (body: unknown) => {
+      let res = await admin.api.call('put', '/settings/ui-features', body, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+      for (let i = 0; i < 5 && res.status === 412; i += 1) res = await admin.api.call('put', '/settings/ui-features', body, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+      return res;
+    };
+    const bad = await put({ sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' });
     expect(bad.status).toBe(422);
     expect(codes(bad).every((c) => c.startsWith('/sections/data_hub'))).toBe(true);
     expect(codes(bad).length).toBeGreaterThan(0);
-    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'Hide template changes' }, tag);
+    const ok = await put({ sections: { data_hub: HUB }, reason: 'Hide template changes' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.data_hub).toEqual({ ...HUB, change_days: 45 });
     expect((await plain.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);

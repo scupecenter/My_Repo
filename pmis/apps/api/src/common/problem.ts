@@ -12,7 +12,7 @@ export type ErrorCode =
   | 'scope_scenario_conflict' | 'override_not_revertible'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
-  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan'
+  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
   | 'email_not_verified'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
@@ -56,6 +56,8 @@ const TITLES: Record<string, string> = {
   override_not_revertible: 'This override can no longer be reverted',
   self_approval_forbidden: 'You may not approve this yourself',
   document_rule_pending: 'A document rule cannot be decided yet',
+  procurement_pending: 'Procurement at this site is not approved yet',
+  permit_missing: 'The site has no registered access permit or permit request yet',
   file_pending_scan: 'The file waits for the virus scan',
   list_not_configured: 'A critical list has no value yet',
   confirmation_mismatch: 'The typed confirmation does not match',
