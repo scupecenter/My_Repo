@@ -32,7 +32,7 @@ export function ConfirmationsCard() {
   const defShow = (defs.show_confirmations ?? APPEARANCE_DEFAULTS.show_confirmations) !== 'off';
   const defSecs = defs.confirm_countdown ?? APPEARANCE_DEFAULTS.confirm_countdown;
   const choice = p.identity?.allow_user_choice !== false;
-  const put = (patch: Pick<Appearance, 'show_confirmations'> | Pick<Appearance, 'confirm_countdown'>) => {
+  const put = (patch: Pick<Appearance, 'show_confirmations' | 'confirm_countdown'>) => {
     if (!choice) { toast(t('sui.locked', { name: t('sui.confirm_title') }), 'locked'); return; }
     const own = { ...(p.ui_prefs ?? {}), ...patch } as Appearance;
     save.mutate({ version: p.version, patch: { ui_prefs: own } }, {
