@@ -168,9 +168,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // A10: a shortage row of the dashboard opens a new Procurement record with the site, the request type and a remark that names the item; nothing is saved until the person submits
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
+  const orderId = shortageSp.get('order') ?? '';
+  const fromOrder = !record && !copyOf && shortageSp.get('from') === 'order' && /^[0-9a-f-]{36}$/i.test(orderId) && ['invoices', 'financial_advances'].includes(rawDef.register_key);
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
+    if (fromOrder) {
+      // FINAL-H1: a row of the Finance hub opens a new invoice or advance for the order, with the order and the amount still open; nothing is saved until the person submits
+      const amt = Number(shortageSp.get('amount'));
+      const col = rawDef.register_key === 'invoices' ? 'amount' : 'requested_amount';
+      return { ...base, procurement_record_id: orderId, ...(Number.isFinite(amt) && amt > 0 ? { [col]: amt } : {}) };
+    }
     return fromShortage && remark ? { ...base, remark: remark.slice(0, 500) } : base;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
