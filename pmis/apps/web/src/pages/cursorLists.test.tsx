@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
+import { SiteDocuments } from '@/components/SiteDocuments';
 import { Announcements } from './Announcements';
 
 const row = (n: number) => ({
@@ -44,5 +45,46 @@ describe('lists read in pages (200 at a time)', () => {
     server.use(http.get(`${API_BASE}/announcements`, () => HttpResponse.json({ items: [row(1)], page: { limit: 200, next_cursor: 'c2' } })));
     renderApp(<Announcements />);
     expect(await screen.findByTestId('load-more-count')).toHaveTextContent('Showing 1. More are available.');
+  });
+
+  it('a failed next page keeps the rows already shown, says so, and retries the same cursor', async () => {
+    let fail = true;
+    server.use(http.get(`${API_BASE}/announcements`, ({ request }) => {
+      const second = new URL(request.url).searchParams.get('cursor') === 'c2';
+      if (second && fail) return HttpResponse.json({ type: 'x', title: 'boom', status: 500, code: 'unknown' }, { status: 500, headers: { 'Content-Type': 'application/problem+json' } });
+      return HttpResponse.json({ items: second ? [row(2)] : [row(1)], page: { limit: 200, next_cursor: second ? null : 'c2', total: 2 } });
+    }));
+    await signIn('pm');
+    renderApp(<Announcements />);
+    await screen.findByTestId(`ann-row-${row(1).id}`);
+    await userEvent.click(screen.getByTestId('load-more'));
+    expect(await screen.findByTestId('load-more-error')).toBeInTheDocument();
+    expect(screen.getByTestId(`ann-row-${row(1).id}`)).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByTestId('load-more'));
+    await screen.findByTestId(`ann-row-${row(2).id}`);
+    await waitFor(() => expect(screen.queryByTestId('load-more-bar')).toBeNull());
+  });
+
+  it('the site Documents table uses its own single Load more control and keeps the rows already shown', async () => {
+    const item = (n: number) => ({
+      file: { id: `f${n}`, slot_id: 's', file_group_id: 'g', version: 1, is_current: true, original_name: `file${n}.pdf`, download_name: `file${n}.pdf`, ext: 'pdf', mime_type: 'application/pdf', size_bytes: 1, sha256: 'x', uploaded_by: null, uploaded_at: '2026-11-01T00:00:00Z', approved_date: null },
+      slot_id: 's', slot_status: 'approved', candidate_label: null, doc_code: 'A1', doc_name_en: 'Doc', doc_name_ar: null, kind: 'scanned_document', task_id: null, task_code: null, task_name: null, stage_code: null, stage_name: null,
+      site_id: 'x', site_code: 'S1', site_name: null, region_id: 1, register_key: null, register_entity_id: null,
+    });
+    server.use(http.get(`${API_BASE}/documents`, ({ request }) => {
+      const second = new URL(request.url).searchParams.get('cursor') === 'c2';
+      return HttpResponse.json({ items: second ? [item(2)] : [item(1)], page: { limit: 200, next_cursor: second ? null : 'c2' } });
+    }));
+    await signIn('pm');
+    renderApp(<SiteDocuments siteId="x" stages={[]} />);
+    await screen.findByTestId('doc-row-f1');
+    expect(screen.getAllByTestId('docs-table-more')).toHaveLength(1);
+    expect(screen.queryByTestId('docs-load-more')).toBeNull();
+    expect(screen.getByTestId('docs-more-note')).toHaveTextContent('Showing 1. More are available.');
+    await userEvent.click(screen.getByTestId('docs-table-more'));
+    await screen.findByTestId('doc-row-f2');
+    expect(screen.getByTestId('doc-row-f1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('docs-table-more')).toBeNull());
   });
 });

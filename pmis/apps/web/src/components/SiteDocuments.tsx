@@ -1,5 +1,4 @@
 import { Archive, Download } from 'lucide-react';
-import { LoadMore } from '@/components/LoadMore';
 import { EntityRelatedButton } from './EntityRelated';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -94,9 +93,10 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       {busy && <p role="status" className="mb-2 text-sm text-mute" data-testid="docs-zip-busy">{t('docs.zip_running')}</p>}
       {q.isError && <p role="alert" className="text-lateInk" data-testid="docs-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
       <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`}
-        rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
+        rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} hasMore={q.hasMore} onMore={q.loadMore} loadingMore={q.loadingMore} total={q.hasMore ? q.total : undefined} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
         empty={t('docs.empty')} exportName="site-documents" noun="documents" />
-      <LoadMore list={q} testid="docs-load-more" />
+      {q.hasMore && <p className="mt-1 text-center text-xs text-mute" data-testid="docs-more-note">{t('loadMore.shown_more', { n: rows.length })}</p>}
+      {q.loadError && <p role="alert" className="text-center text-sm text-lateInk" data-testid="docs-more-error">{t('loadMore.failed')}</p>}
     </section>
   );
 }

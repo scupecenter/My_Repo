@@ -23,7 +23,7 @@ export function useCursorList<T>(queryKey: QueryKey, path: string, query: Record
   const total = q.data?.pages[q.data.pages.length - 1]?.page.total;
   return {
     data, total, isSuccess: q.isSuccess, isLoading: q.isLoading, isError: q.isError, error: q.error, refetch: q.refetch,
-    hasMore: !!q.hasNextPage, loadMore: () => void q.fetchNextPage(), loadingMore: q.isFetchingNextPage,
+    hasMore: !!q.hasNextPage, loadMore: () => void q.fetchNextPage(), loadingMore: q.isFetchingNextPage, loadError: q.isFetchNextPageError,
   };
 }
 export type CursorList<T> = ReturnType<typeof useCursorList<T>>;
