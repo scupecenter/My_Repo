@@ -369,6 +369,8 @@ describe('hybrid mode list', () => {
       'GET /dashboard/activity-calendar',
       // contract 0.15.804: the sparklines of the dashboard (item 10)
       'GET /dashboard/sparklines',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
