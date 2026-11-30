@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
-import { addAssignment, makeSite, newRole } from './wf-helpers';
+import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
 
 /**
  * Migration 0342: the generic if/then alert rules, NOTIFICATIONS ONLY. admin_alert_rule_save manages a rule (admin.settings edit for all regions, a
@@ -269,6 +269,27 @@ describe('dlp_ending and result_failed alert rules (1086)', () => {
     expect(await targetFires(r.rows[0].j.id, 'once', fine)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-03-28'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'once', bad)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('task_overdue alert rule (1158)', () => {
+  it('checks its params and fires once per overdue open task and due date, none for a task not late enough or approved', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-to1`, { kind: 'task_overdue', params: { days_late: 0 } }), 'bad'), /days_late/);
+    await fails(() => save(rule(`${PREFIX}-to2`, { kind: 'task_overdue', params: { days_late: 3, task_code: 'NOPE-CODE' } }), 'bad'), /task_code/);
+    await fails(() => save(rule(`${PREFIX}-to3`, { kind: 'task_overdue', params: { days: 3 } }), 'bad'), /params/);
+    const r = await save(rule(`${PREFIX}-od`, { kind: 'task_overdue', params: { days_late: 3 }, title_en: 'Late: {{task}} at {{site}}', body_en: '{{days}} days late, due {{date}}' }), 'add the rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const late = await makeTask(db, site, 'A1', 'open', { dueDate: '2031-03-10' });
+    const recent = await makeTask(db, site, 'A2', 'open', { dueDate: '2031-03-20' });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
+    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-20', recent)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
     await db.query('ROLLBACK');
   });
 });

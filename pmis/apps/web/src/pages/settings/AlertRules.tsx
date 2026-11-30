@@ -75,6 +75,7 @@ const toBody = (f: Form): AlertRuleInput => ({
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
     : f.kind === 'stuck_site' ? { days: Number(f.days) }
     : f.kind === 'dlp_ending' ? { days_before: Number(f.days) }
+    : f.kind === 'task_overdue' ? { days_late: Number(f.days), ...(f.field_code.trim() ? { task_code: f.field_code.trim() } : {}) }
     : f.kind === 'result_failed' ? { register_key: f.register_key, field_code: f.field_code.trim(), fail_values: f.fail_values.split(',').map((x) => x.trim()).filter(Boolean), ...(f.snag_field.trim() ? { snag_field: f.snag_field.trim() } : {}) }
     : f.kind === 'contractor_rejection_spike' ? { days: Number(f.days), min_rejections: Number(f.min_rej), factor: Number(f.factor) }
     : (f.kind === 'advance_unsettled' || f.kind === 'invoice_due_soon') && f.days.trim() !== '' ? { days: Number(f.days) }
@@ -107,6 +108,7 @@ export function AlertRules() {
     || ((v.kind === 'link_orphans' || v.kind === 'link_empty') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
+    || (v.kind === 'task_overdue' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
@@ -244,6 +246,14 @@ export function AlertRules() {
                 <input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
                 <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+            </div>
+          )}
+          {v.kind === 'task_overdue' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.overdue_days')}
+                <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.overdue_task_hint')}>{t('alertRules.overdue_task')}
+                <input className="input mt-1 w-32 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
             </div>
           )}
           {v.kind === 'dlp_ending' && (
