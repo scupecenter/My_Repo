@@ -7,6 +7,7 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
+/** Fallback of the setting calendar.tentative_reminder_days (Settings > Workflow > Calendar, migration 0849). */
 export const REMINDER_DAYS = 14;
 
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
@@ -134,7 +135,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
-        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(${REMINDER_DAYS}::integer) AS n`;
+        // 0849 (B-025): the days come from the setting calendar.tentative_reminder_days (default 14).
+        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14)) AS n`;
         return { slaApplied: Number(applied[0]?.n ?? 0), reminders: Number(reminded[0]?.n ?? 0) };
       }, { maxWait: 10_000, timeout: 60_000 });
       if (result) {
@@ -316,6 +318,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
+      // 0614: the run history and one audit row per rule that fired, written by the system (no actor), in the same transaction
+      await tx.$queryRaw`SELECT alert_rules_runs_record() AS n`;
       return base + kpi;
     });
     if (n === null) {
