@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -102,6 +102,8 @@ describe('Finance hub landing', () => {
     expect(rows[0]).toHaveTextContent('-10,000');
     expect(rows[0].innerHTML).toContain('text-lateInk');
     expect(rows[1]).toHaveTextContent('40,000');
+    expect(within(rows[0]).getByTestId('fh-ord-new-invoices').getAttribute('href')).toMatch(/^\/registers\/invoices\?record=new&from=order&order=[^&]+$/);
+    expect(within(rows[1]).getByTestId('fh-ord-new-financial_advances').getAttribute('href')).toContain('&amount=');
   });
 
   it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {

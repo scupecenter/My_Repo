@@ -200,7 +200,7 @@ export function FinanceHubPage() {
                     <table className="w-full text-xs" data-testid="fh-ord-table">
                       <thead><tr className="text-start text-mute">
                         <th className="py-1 text-start">{t('fhub.ord_order')}</th><th className="text-end">{t('fhub.ord_budget')}</th><th className="text-end">{t('fhub.ord_committed')}</th>
-                        <th className="text-end">{t('fhub.ord_invoiced')}</th><th className="text-end">{t('fhub.ord_advances')}</th><th className="text-end">{t('fhub.ord_remaining')}</th>
+                        <th className="text-end">{t('fhub.ord_invoiced')}</th><th className="text-end">{t('fhub.ord_advances')}</th><th className="text-end">{t('fhub.ord_remaining')}</th><th className="text-end">{t('fhub.ord_new')}</th>
                       </tr></thead>
                       <tbody>
                         {ord.rows.map((r) => {
@@ -212,6 +212,11 @@ export function FinanceHubPage() {
                               <td className="text-end">{fmt(r.budget)}</td><td className="text-end">{fmt(r.committed)}</td>
                               <td className="text-end">{fmt(r.invoiced)}</td><td className="text-end">{fmt(r.advances)}</td>
                               <td className={`text-end font-semibold ${r.remaining != null && r.remaining < 0 ? 'text-lateInk' : ''}`}>{fmt(r.remaining)}</td>
+                              <td className="space-x-2 text-end rtl:space-x-reverse">
+                                {[['invoices', 'ord_new_invoice'], ['financial_advances', 'ord_new_advance']].map(([reg, label]) => (
+                                  <Link key={reg} className="text-link" data-testid={`fh-ord-new-${reg}`} to={`/registers/${reg}?record=new&from=order&order=${r.order_id}${r.remaining != null && r.remaining > 0 ? `&amount=${r.remaining}` : ''}`}>{t(`fhub.${label}`)}</Link>
+                                ))}
+                              </td>
                             </tr>
                           );
                         })}

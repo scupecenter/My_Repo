@@ -20,4 +20,11 @@ describe('Procurement form from a shortage line', () => {
     renderApp(<Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>, { route: `/registers/procurement?${q.toString()}` });
     expect(await screen.findByTestId('reg-field-remark')).toHaveValue('Reorder PWR-001: available 2, level 5, suggested quantity 20');
   }, 30_000);
+
+  it('FINAL-H1: an invoice opened from a Finance hub order row has the order and the open amount filled', async () => {
+    await signIn('pm');
+    const q = new URLSearchParams({ record: 'new', from: 'order', order: '11111111-2222-3333-4444-555555555555', amount: '40000' });
+    renderApp(<Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>, { route: `/registers/invoices?${q.toString()}` });
+    expect(await screen.findByTestId('reg-field-amount')).toHaveValue(40000);
+  }, 30_000);
 });
