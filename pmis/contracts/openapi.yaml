@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
@@ -28534,6 +28535,13 @@ components:
         mode: { type: string, enum: [popover, side_panel] }
         width: { type: string, enum: [narrow, medium, wide] }
         show_tabs: { type: boolean }
+    UiRowQuick:
+      type: object
+      description: '0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface).'
+      additionalProperties: false
+      properties:
+        hover_actions: { type: boolean }
+        add_key: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -28578,12 +28586,13 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
+        row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -28601,6 +28610,7 @@ components:
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
+        row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }

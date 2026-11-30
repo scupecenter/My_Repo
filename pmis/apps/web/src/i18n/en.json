@@ -2768,6 +2768,15 @@
     "processing_started": "The batch is being processed in the background. The bar shows the progress.",
     "processing_busy": "Processing…"
   },
+  "rqk": {
+    "title": "Row quick actions",
+    "note": "For every list and table that has row actions. Nothing new can be done: the buttons are the controls the row already has.",
+    "hover_actions": "Show quick actions when the pointer rests on a row (edit, assign, change status, duplicate)",
+    "add_key": "Key C starts a new row: the inline add row when the screen has one, otherwise its New button"
+  },
+  "rowQuick": {
+    "label": "Quick actions"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
