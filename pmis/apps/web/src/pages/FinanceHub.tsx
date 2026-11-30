@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceControls, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -32,6 +32,41 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 }
 
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
+
+/** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
+function BudgetCard() {
+  const { t, i18n } = useTranslation();
+  const q = useFinanceBudget();
+  const r = q.data;
+  if (!r || !r.available || r.lines.length === 0) return null;
+  const cur = r.currency;
+  return (
+    <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
+      <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" data-testid="fh-budget-table">
+          <thead><tr className="text-start text-xs text-mute">
+            <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
+            <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
+          </tr></thead>
+          <tbody>
+            {r.lines.map((l) => (
+              <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
+                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
+    </section>
+  );
+}
 
 /**
  * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
@@ -112,6 +147,7 @@ export function FinanceHubPage() {
               </div>)}
           </Card>
         )}
+        {w.invoices && s?.invoices && <BudgetCard />}
         {w.quick_links && (s?.advances != null || s?.invoices != null) && (
           <Card id="links" icon="link" title={t('fhub.links_title')}>
             <nav className="flex flex-col gap-1" aria-label={t('fhub.links_title')}>

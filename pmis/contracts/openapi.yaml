@@ -79,6 +79,7 @@ info:
     - 0.15.333 (2026-11-27): the link declaration learns the filters and labels of the hand-coded pickers (D60, phase 2; migration 0410, mirror `db/sql/409_register_links_filters.sql`). Additive, no new path. `GET /registers/{key}/link-options/{field}` applies the link's data filters (for example advances in disbursed or settlement, orders not cancelled) and labels items with the PO / WO No. and the contractor; the web register drawer uses it instead of the hand-coded order and advance pickers. Links stay declared with the check off.
     - 0.15.322 (2026-11-27): the upload policy of the imports, Enforce or Accept incomplete (owner decision D49 part 3, 2026-11-27; migration 0492, mirror `db/sql/491_upload_policy.sql`). Additive; the default is `enforce`, which is today's behaviour. (1) `GET /settings/imports/upload-policy` (every signed-in user) and `PUT /settings/imports/upload-policy` (a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `imports_upload_policy_update` with before and after): the setting `imports.upload_policy`, `enforce` or `accept_incomplete`. (2) `POST /master-import/runs/{run_id}/apply` reads it. With `accept_incomplete` (and no historical-load option, which opens its sites itself) the sites of the file are opened first through the same door as `POST /sites/workflow-locks`: the unlock right of each region (403 `action_forbidden` otherwise), a step-up (401 `step_up_required`), an audit row per site; the tasks approved on an open site while a lock would have held them are flagged `lock_bypassed` (Admin override). Sites that a `create_sites` apply creates are not in the file yet and keep their locks. No right, role or grant changes. (3) `SiteImportStatus` (`GET /master-import/runs/{run_id}/sites`, `GET /import-batches/{batch_id}/sites`) gains `data_gap_items`: the items of `site_data_gaps` of each site, the per-row missing-data indicator. The third mode (valid rows only) is not part of this change.
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
+    - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
@@ -98,6 +99,7 @@ info:
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
+    - 0.15.488 (2026-11-28): cross-module triggers on the register links, proposals only (migration 0629, mirror `db/sql/628_link_triggers.sql`). Additive. A System Admin switches on, per declared link (`register_links`), the copy of a date or list field of the source register to a field of the same type in the linked register (`GET`, `POST`, `PUT /settings/link-triggers`; off by default; a reason and an audit row on every change) and can run a dry run (`POST /settings/link-triggers/{id}/preview`, writes nothing). The daily job never writes a record: when an approved source row differs from the approved row it links to, it writes one proposal with the before and after value (unique per trigger and source version), one in-app notice to the entry holders of the target row and one audit row. `GET /me/link-proposals` lists the caller's proposals (entry holders of the target row, or an admin); `POST /link-proposals/{id}/apply` makes a new version of the approved target record with the proposed value, through the existing new-version and edit calls as the caller (grants, Matrix and approval chain apply; the approved version stays in force until the new one is approved); `POST /link-proposals/{id}/dismiss` closes it. No record is changed in place, and no grant, role, permission or visibility is changed. Changed Automation centre contract: until now every automatic rule was notification-only; a link trigger is the first one whose outcome can become a new version of a record, and only when a holder applies it.
     - 0.15.533 (2026-11-28): admin-defined custom registers (migration 0592, mirror `db/sql/591_custom_registers.sql`): `GET/POST /custom-registers`, `GET/PATCH /custom-registers/{key}` and `POST /custom-registers/{key}/enable`. System Admin or an all-regions delegate of the custom fields; step-up on create, enable, hide and show; reason; If-Match on PATCH and enable. A new register is created disabled; its columns use the existing `/registers/{register_key}/fields`; enable adds the menu key, the upload and download template and the permission module. Nothing is deleted (hide only). New ops limit `registers.custom_max`.
     - 0.15.240 (2026-11-27): intake triage for the Issue Log and the Change Control Log (owner request 2026-11-27; migration 0340, mirror `db/sql/339_register_triage.sql`; CHANGELOG RegisterTriage). Additive. (1) `RegisterDefinition.triage_enabled` (true for `issues` and `change_control`): a record of such a register enters an intake queue (`RegisterRecord.triage.state` `pending`) on every insert, a new version included (the old decision is cleared). (2) New `POST /registers/{register_key}/records/{record_id}/triage` (`triageRegisterRecord`): one decision of the register's Matrix L2 holders of the record's region (a System Admin only when the row has no holder, exactly like an approval): `accept` (the record proceeds to its normal flow), `defer` (stays in the queue, with a note), `reject` (note and step-up required; the record is `voided`) and `merge` (`duplicate_of`, note and step-up; the record is `voided`, links the surviving record `triage.duplicate_of`, and the decision is noted on the surviving record's comment thread). `If-Match` is the record's version; `allowed_actions` gains `triage` while a record is pending or deferred and the caller may decide. `GET /registers/{register_key}/records` takes `triage` (one of `TriageState`). (3) Audited as `register_record_triage` with before and after; `RegisterRecordStep.action` gains `triage_accept`, `triage_reject`, `triage_merge`, `triage_defer`; the creator is notified (`NotificationKind` gains `triage_decision`). No grant, role or default changes.
     - 0.15.266 (2026-11-27): an archive before the project data reset deletes (Data entry proposal P2, approved by the owner 2026-11-27; migration 0371, mirror `db/sql/370_data_reset_archive.sql`). Additive and backward compatible: a request without `archive` is mode none as before. `POST /settings/data-reset/requests` takes optional `archive` (none, download, keep_90), stored and immutable with the request (not part of `scope_hash`). New `POST .../requests/{request_id}/archive` (make, async) and `GET .../archive/download` (System Admin, step-up, a security-log entry per download). `DataResetRequest.archive` (`DataResetArchiveInfo`). `POST .../run` is 409 `archive_required` until the archive is ready (download, and downloaded once). Kept 7 days at most (download) or 90 days (keep_90), then removed. New `ErrorCode` `archive_required`, `archive_expired`.
@@ -195,6 +197,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1234_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
@@ -220,6 +223,7 @@ info:
     - 0.15.71 (2026-11-24): the project data reset becomes selectable (owner decision 2026-11-24; migration 0152, mirror `db/sql/151_data_reset_scope.sql`; CHANGELOG 207). Additive and backward compatible: a request without `parts` is everything as before. New path `GET /settings/data-reset/plan?parts=...` (`data_reset_dry_run`): the counts of a chosen scope per part and per table, the closure and its hash. `POST /settings/data-reset/requests` takes optional `parts` (codes of the catalogue `DataResetPart`); the database adds every dependent part (`depends_on`) and stores the normalised closure and its SHA-256 on the request (`DataResetRequest.scope`, `scope_hash`). `POST .../approve` takes optional `scope_hash` (the scope the approver saw): a different hash, or a request whose closure would be different today, is 409 `scope_changed`; the approval stores `approved_scope_hash`, and start and execute check it again. `DataResetState.plan` is a `DataResetPlan` (now with `parts`, the catalogue with labels EN/AR, `depends_on`, `dependents` and rows, `scope`, `accounts_to_deactivate`) and `everything` (the parts of "everything"). Three optional identity parts, never in everything: `users` (deactivate every account but the System Admins, the break-glass account, the requester, the approver and the runner), `roles` (assignments, groups but the System Admins group, delegations), `staff` (staff registry, absences). `DataResetPlanTable` gains `part` and the action `optional`. New `ErrorCode` `scope_changed`.
     - 0.15.70 (2026-11-24): W5 of plan `docs/plans/2026-11-23-next-ui-cleanup.md`, the Library menu with Forms and Archive (migration 0151, mirror `db/sql/150_library.sql`; CHANGELOG 205; 0.15.69 is reserved for W2). Additive. (1) Library > Forms: `GET /library/forms` (the approved forms and the uploaded blank forms), `POST /library/forms/{template_id}/preview` (auto-filled, no number) and `POST /library/forms/{template_id}/generate` (numbered by the existing numbering service, kept, audited; the copy is "generated" in the Archive), `GET /library/generated/{doc_id}/download` (`purpose` download, print or view; audited) and `POST /library/generated/{doc_id}/void` (step-up). Who generates: the L1 holder of the task the document belongs to, or a holder of "Documents: generate" (grant `library.forms` `create`) for the region, while that task is open; the L2 holder approves the signed upload with the task, as before. (2) Library > Archive: `GET /library/archive` (one card per Document Library type with a file or a generated document, grouped by stream, counts approved, waiting review and missing), `GET /library/archive/rows` (the list: lifecycle `LibraryDocStatus`, the W8 search, the filter tree of the screen `library-archive`, server counts) and `POST /library/archive/zip` (bulk zip of the filtered files through the existing zip export, limit from the setting). Previews and version history reuse `GET /files/{file_id}/download` and `GET /documents?file_group_id=`. (3) Settings > Documents > Form templates: `GET`/`POST /library/form-templates`, `GET .../{template_id}/html`, `POST .../{template_id}/approve` and `.../retire` (System Admin or an all-regions delegate of `document_types` edit, reason, step-up for approve and retire, audited). (4) Settings > Documents > Archive: `GET`/`PUT /settings/library-archive` (guarded key `library.archive`). (5) Saved views and the filter builder accept the screen `library-archive` (module `sites.documents`). The CW warehouse forms of `/generated-forms` and `/form-templates` (DN, RN, PAC, FAC, snag list with warehouse lines) are served through the Library forms since 0.15.583 (migration 0712).
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
+    - 0.15.673 (2026-11-28): budget and cost tracking (migration 0673, mirror `db/sql/672_budget_cost.sql`). Additive. New setting `finance.budgets` (planned amount per site and per contractor or supplier; `GET`/`PUT /settings/finance-budgets`, reason, If-Match, audited as `finance_budgets_update`) and `GET /finance-hub/budget` (`getFinanceBudget`): planned against the actual cost read from the Invoices register, by the invoice's site and by its supplier company. No table, no grant, no permission change.
     - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
     - 0.15.828 (2026-11-29): the sign-in screen (migration 0828). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields: `layout` (single or split) and `panel_side` (start or end); an info panel (`panel_title_*`, `panel_text_*`, up to 4 `panel_bullets_*`, English and Arabic); `bg_mode` (graphic or images), `bg_transition` (fade, slide, zoom), `bg_interval_s` (3 to 60), `overlay_color` (a colour of the accent palette) and `overlay_opacity` (0 to 80); and the system-frozen notice `frozen`, `frozen_until`, `frozen_contact_url` (the message is the announcement of kind maintenance). Up to 6 background images are written with the new `PUT/PATCH /settings/login-page/background/{slot}` (same audited door and limits as the workspace logo: PNG, JPEG, SVG or WebP, 256 KiB, hide never delete) and read with the public `GET /settings/login-page/background/{slot}`. A PUT body without the new fields keeps the stored values; resetting is a normal PUT with the default values and a reason. No authentication, limit, session or permission change: frozen is a message and a screen only.
@@ -7686,6 +7690,20 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubSummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /finance-hub/budget:
+    get:
+      tags: [templates]
+      operationId: getFinanceBudget
+      summary: Planned versus actual cost per site and per contractor (0.15.673)
+      description: |
+        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /exports/schedules:
     get:
       tags: [exports]
@@ -10187,6 +10205,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/finance-budgets:
+    get:
+      tags: [settings]
+      operationId: getFinanceBudgets
+      summary: The planned budgets (0.15.673)
+      description: 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The budgets.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setFinanceBudgets
+      summary: Save the planned budgets (reason, If-Match, audited)
+      description: |
+        0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+      x-db-path: admin_set_finance_budgets
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, budgets]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                budgets: {$ref: '#/components/schemas/FinanceBudgets'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/contractor-performance:
     get:
       tags: [settings]
@@ -23325,6 +23387,144 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/link-triggers:
+    get:
+      tags: [settings]
+      operationId: getLinkTriggers
+      summary: The link triggers and the declared links with their copyable fields (0.15.488)
+      description: 0.15.488 (migration 0629). System Admin. Date and list fields only, same type on both sides, never derived.
+      responses:
+        '200':
+          description: The triggers and the links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkTriggersResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createLinkTrigger
+      summary: Declare a link trigger (0.15.488)
+      description: 0.15.488 (migration 0629). System Admin, with a reason. Off unless `enabled` is true. One trigger per link and target field (422 `duplicate`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkTriggerInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-triggers/{trigger_id}:
+    put:
+      tags: [settings]
+      operationId: updateLinkTrigger
+      summary: Change or switch a link trigger (0.15.488)
+      description: 0.15.488 (migration 0629). System Admin, with a reason. The link and the target field of a trigger never change.
+      parameters:
+        - {name: trigger_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkTriggerInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-triggers/{trigger_id}/preview:
+    post:
+      tags: [settings]
+      operationId: previewLinkTrigger
+      summary: Dry run of a link trigger (0.15.488)
+      description: 0.15.488 (migration 0629). System Admin. What a run would propose now (at most 200 rows shown, the total counted). Writes nothing.
+      parameters:
+        - {name: trigger_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The proposals a run would write.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkTriggerPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/link-proposals:
+    get:
+      tags: [settings]
+      operationId: getLinkProposals
+      summary: The caller's proposed updates from link triggers (0.15.488)
+      description: 0.15.488 (migration 0629). Entry holders of the target row of the Matrix, or an admin of settings. `status` is open (default), applied, dismissed or all.
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [open, applied, dismissed, all]}}
+      responses:
+        '200':
+          description: The proposals, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/LinkProposal'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /link-proposals/{proposal_id}/apply:
+    post:
+      tags: [settings]
+      operationId: applyLinkProposal
+      summary: Make the proposed new version (0.15.488)
+      description: >-
+        0.15.488 (migration 0629). Makes a new version of the approved target record with the proposed value through the existing new-version and edit
+        calls, as the caller; it stays in entry and goes through the approval chain. 404 for a proposal the caller may not see, 409 when it is closed.
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, new_record]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [applied]}
+                  new_record: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /link-proposals/{proposal_id}/dismiss:
+    post:
+      tags: [settings]
+      operationId: dismissLinkProposal
+      summary: Dismiss a proposed update (0.15.488)
+      description: 0.15.488 (migration 0629). Closes the proposal without changing any record.
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Dismissed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [dismissed]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -24151,6 +24351,8 @@ components:
             parts: { type: array, maxItems: 40, items: { type: string } }
             regions: { type: array, minItems: 1, maxItems: 7, items: { type: integer, minimum: 1, maximum: 99 } }
             view: { type: object, description: '0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts).' }
+            pack: { type: string, enum: [weekly], description: '0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).' }
+            format: { type: string, enum: [xlsx, pdf], description: '0.15.861. File form of the weekly pack (default xlsx); needs pack.' }
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584. Mail the owner when the export is done or failed.' }
         unattended: { type: boolean, description: '0.15.584. Start it when due without the owner signed in (only while the system switch is ON).' }
@@ -24169,6 +24371,8 @@ components:
             parts: { type: array, items: { type: string } }
             regions: { type: array, items: { type: integer } }
             view: { type: object }
+            pack: { type: string, enum: [weekly] }
+            format: { type: string, enum: [xlsx, pdf] }
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584.' }
         unattended: { type: boolean, description: '0.15.584.' }
@@ -25395,6 +25599,8 @@ components:
         field-level rules as the read paths: custom fields and restricted staff fields (phone and email visibility) the
         caller cannot read are omitted or nulled; System Admin is the only exception.
       properties:
+        pack: { type: string, enum: [weekly], description: '0.15.861. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.' }
+        format: { type: string, enum: [xlsx, pdf], description: '0.15.861. With pack: the file form (default xlsx). pdf needs the PDF engine on the server.' }
         parts:
           type: array
           uniqueItems: true
@@ -29293,6 +29499,67 @@ components:
         snag_return_pct: {$ref: '#/components/schemas/PerfPair'}
         quality_fail_pct: {$ref: '#/components/schemas/PerfPair'}
         contract_expiry_days: {$ref: '#/components/schemas/PerfPair'}
+    FinanceBudgetLine:
+      type: object
+      required: [scope, ref, planned]
+      properties:
+        scope: { type: string, enum: [site, party] }
+        ref: { type: string, format: uuid, description: 'The site id (scope site) or the external party id (scope party).' }
+        planned: { type: number, minimum: 0, maximum: 1000000000000 }
+        note: { type: string, maxLength: 200 }
+    FinanceBudgets:
+      type: object
+      required: [currency, lines]
+      properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        lines: { type: array, maxItems: 500, items: {$ref: '#/components/schemas/FinanceBudgetLine'} }
+    FinanceBudgetsSetting:
+      type: object
+      required: [budgets, version, can_edit]
+      properties:
+        budgets: {$ref: '#/components/schemas/FinanceBudgets'}
+        version: { type: integer, minimum: 1 }
+        can_edit: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    FinanceBudgetReportLine:
+      type: object
+      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over]
+      properties:
+        scope: { type: string, enum: [site, party] }
+        ref: { type: string, format: uuid }
+        label: { type: string }
+        note: { type: [string, 'null'] }
+        planned: { type: number }
+        actual: { type: number }
+        paid: { type: number }
+        open: { type: number }
+        variance: { type: number }
+        used_pct: { type: [number, 'null'] }
+        invoices: { type: integer }
+        over: { type: boolean }
+    FinanceBudgetTotals:
+      type: object
+      required: [planned, actual, paid]
+      properties:
+        planned: { type: number }
+        actual: { type: number }
+        paid: { type: number }
+    FinanceBudgetReport:
+      type: object
+      required: [available, currency, lines, totals]
+      properties:
+        available: { type: boolean }
+        currency: { type: string }
+        lines: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetReportLine'} }
+        totals:
+          anyOf:
+          - type: object
+            required: [site, party]
+            properties:
+              site: {$ref: '#/components/schemas/FinanceBudgetTotals'}
+              party: {$ref: '#/components/schemas/FinanceBudgetTotals'}
+          - type: 'null'
     ContractorPerformanceThresholds:
       type: object
       required: [thresholds, version, can_edit]
@@ -35503,6 +35770,86 @@ components:
         screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
         filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view (hidden fields left out).' }
         position: {type: integer, minimum: 1}
+    LinkTriggerInput:
+      type: object
+      required: [register_key, field_code, source_field, target_field, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        field_code: {type: string, description: The declared link (a field of register_key).}
+        source_field: {type: string}
+        target_field: {type: string}
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    LinkTriggerField:
+      type: object
+      required: [code, field_type]
+      properties:
+        code: {type: string}
+        field_type: {type: string}
+    LinkTriggersResponse:
+      type: object
+      required: [links, triggers]
+      properties:
+        links:
+          type: array
+          items:
+            type: object
+            required: [register_key, field_code, target_register, source_fields, target_fields]
+            properties:
+              register_key: {type: string}
+              field_code: {type: string}
+              target_register: {type: string}
+              source_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}}
+              target_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}}
+        triggers:
+          type: array
+          items:
+            type: object
+            required: [id, register_key, field_code, target_register, source_field, target_field, enabled, rev, open_proposals]
+            properties:
+              id: {type: string, format: uuid}
+              register_key: {type: string}
+              field_code: {type: string}
+              target_register: {type: string}
+              source_field: {type: string}
+              target_field: {type: string}
+              enabled: {type: boolean}
+              rev: {type: integer}
+              open_proposals: {type: integer}
+    LinkTriggerPreview:
+      type: object
+      required: [dry_run, total, items]
+      properties:
+        dry_run: {type: boolean, enum: [true]}
+        total: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [target_register]
+            properties:
+              source_code: {type: [string, 'null']}
+              target_register: {type: string}
+              target_code: {type: [string, 'null']}
+              before: {type: [string, 'null']}
+              after: {type: [string, 'null']}
+    LinkProposal:
+      type: object
+      required: [id, status, target_register, target_record, target_field, after, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [open, applied, dismissed]}
+        target_register: {type: string}
+        target_record: {type: string, format: uuid}
+        target_version: {type: integer}
+        target_code: {type: [string, 'null']}
+        target_field: {type: string}
+        before: {type: [string, 'null']}
+        after: {type: string}
+        created_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        new_record: {type: [string, 'null'], format: uuid}
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'
