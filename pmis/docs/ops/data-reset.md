@@ -516,6 +516,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
+| plan_freezes | Frozen plans (a named copy of the baseline dates). |
+| plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
