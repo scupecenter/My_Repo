@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,8 @@ import type { TaskSummary } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
-import { apiSender, syncOutbox } from '@/lib/fieldSync';
+import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
+import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -19,6 +20,8 @@ import { apiSender, syncOutbox } from '@/lib/fieldSync';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
+type FieldTab = 'tasks' | 'snags' | 'queue';
+
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
@@ -55,6 +58,7 @@ export function Field() {
   useFieldWorker(cfg.enabled);
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
+  const [tab, setTab] = useState<FieldTab>('tasks');
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
@@ -98,6 +102,30 @@ export function Field() {
     (tasks.data?.data ?? []).forEach((x) => m.set(x.site_id, x.site_code));
     return [...m.entries()].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code));
   }, [tasks.data]);
+  // N-099: the distance to each site, nearest first. The device position is read only when the button is pressed and is not kept.
+  const showDistance = cfg.show_distance !== false && sites.length > 1;
+  const [here, setHere] = useState<LatLon | null>(null);
+  const [locating, setLocating] = useState(false);
+  const coordsKey = sites.map((x) => x.id).join(',');
+  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && showDistance, async () => {
+    const out: Record<string, LatLon | null> = {};
+    await Promise.all(sites.map(async (x) => {
+      const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${x.id}`);
+      out[x.id] = typeof d.latitude === 'number' && typeof d.longitude === 'number' ? { lat: d.latitude, lon: d.longitude } : null;
+    }));
+    return out;
+  });
+  const sitesByDistance = useMemo(() => (here && coords.data ? nearestFirst(sites, coords.data.data, here) : sites.map((x) => ({ ...x, km: null as number | null }))), [here, coords.data, sites]);
+  const findNearest = async () => {
+    if (!coords.data || !Object.values(coords.data.data).some(Boolean)) { toast(t('field.nearest_none')); return; }
+    setLocating(true);
+    const p = await geo();
+    setLocating(false);
+    if (!p) { toast(t('field.nearest_denied'), 'err'); return; }
+    setHere(p);
+    const first = nearestFirst(sites, coords.data.data, p)[0];
+    if (first && first.km !== null) setSiteId(first.id);
+  };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
 
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
@@ -112,6 +140,8 @@ export function Field() {
     if (online) void sync();
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
+  /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
+  async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
 
   if (!cfg.enabled) {
     return (
@@ -122,13 +152,19 @@ export function Field() {
     );
   }
   const pendingOf = (id: string) => queue.filter((a) => a.snagId === id && a.state !== 'done');
+  const attention = queue.filter((a) => a.state === 'attention').length;
+  const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
+    { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
+    { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
+  ];
   return (
-    <div className="space-y-4" data-testid="page-field">
+    <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
       {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
 
-      <section className="card space-y-2 p-4" data-testid="field-queue">
+      {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">
           <h2 className="font-bold">{t('field.queue_title')}</h2>
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
@@ -141,12 +177,13 @@ export function Field() {
             <span className="text-mute">{a.snagLabel}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
-            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
           </div>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-2 p-4" data-testid="field-tasks">
+      {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>
         {tasks.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {tasks.data && (tasks.data.data.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
@@ -160,15 +197,16 @@ export function Field() {
             ))}
           </ul>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-3 p-4" data-testid="field-snags">
+      {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
           <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
             <option value="">{t('field.pick_site')}</option>
-            {sites.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
+            {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
           </select>
+          {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').map((s) => {
@@ -178,6 +216,7 @@ export function Field() {
             <article key={s.id} className="space-y-2 border-t border-line pt-2" data-testid="field-snag">
               <div className="flex flex-wrap items-center gap-2"><b>{s.title ?? s.snag_type.code}</b><span className="chip bg-card text-ink">{s.state}</span>{mine.length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: mine.length })}</span>}</div>
               {(s.photos_missing ?? []).length > 0 && <p className="text-sm text-mute">{t('field.photos_missing', { count: (s.photos_required ?? 0) - (s.photos?.length ?? 0) })}</p>}
+              {can && <p className="text-xs text-mute" data-testid="field-photo-limits">{t('field.photo_limits', { mb: cfg.max_photo_mb })}</p>}
               {can ? (
                 <div className="flex flex-wrap gap-2">
                   <label className="btn cursor-pointer" data-testid="field-take"><Camera size={14} aria-hidden />{t('field.take_photo')}
@@ -191,7 +230,22 @@ export function Field() {
           );
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
-      </section>
+      </section>}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+        <div className="mx-auto flex max-w-lg">
+          {tabs.map((x) => (
+            <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}
+              className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${tab === x.key ? 'font-bold text-accent' : 'text-mute'}`} data-testid={`field-tab-${x.key}`}>
+              <span className="relative">
+                <x.icon size={18} aria-hidden />
+                {x.badge > 0 && <span className="absolute -end-2 -top-1 rounded-full bg-accent px-1 text-[10px] leading-3 text-white" data-testid={`field-tab-badge-${x.key}`}>{x.badge}</span>}
+              </span>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }
