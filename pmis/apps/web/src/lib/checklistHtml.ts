@@ -21,11 +21,11 @@ export function checklistHtml(title: string, items: string[], opts: { rtl?: bool
 <html lang="${opts.rtl ? 'ar' : 'en'}" dir="${dir}"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>body{font-family:sans-serif;margin:24px}h1{font-size:20px}table{border-collapse:collapse;width:100%}td{border:1px solid #888;padding:6px;vertical-align:top}.n{width:32px;text-align:center}.b{width:32px;text-align:center;font-size:18px}.r{width:30%}.meta td{border:0;padding:2px 6px}.sig{margin-top:32px}</style></head>
 <body><h1>${esc(title)}</h1>
-<table class="meta"><tr><td>Site: {{site_code}} {{site_name}}</td></tr></table>
+<table class="meta"><tr><td>${opts.rtl ? 'الموقع' : 'Site'}: {{site_code}} {{site_name}}</td></tr></table>
 <table>
 ${rows}
 </table>
-<p class="sig">Name and signature: ______________________ &nbsp; Date: ____________</p>
+<p class="sig">${opts.rtl ? 'الاسم والتوقيع' : 'Name and signature'}: ______________________ &nbsp; ${opts.rtl ? 'التاريخ' : 'Date'}: ____________</p>
 </body></html>
 `;
 }

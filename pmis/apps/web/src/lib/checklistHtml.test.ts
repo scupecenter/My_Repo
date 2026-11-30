@@ -15,4 +15,13 @@ describe('N-067 checklist as a form file', () => {
     expect((html.match(/&#9744;/g) ?? []).length).toBe(2);
     expect(html).not.toMatch(/<script/i);
   });
+  it('labels the site and the signature line in Arabic for the right-to-left layout and in English otherwise', () => {
+    const ar = checklistHtml('t', ['a'], { rtl: true });
+    expect(ar).toContain('الموقع');
+    expect(ar).toContain('الاسم والتوقيع');
+    expect(ar).not.toContain('Name and signature');
+    const en = checklistHtml('t', ['a']);
+    expect(en).toContain('Name and signature');
+    expect(en).not.toContain('الموقع');
+  });
 });
