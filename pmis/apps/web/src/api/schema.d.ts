@@ -3633,6 +3633,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matrix/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every kind of record is approved, in one shape (read only, admin)
+         * @description 0.15.1172 (FR-7 phase 1, migration 1167). The two fixed levels and, for the workflow tasks and each register, the number of active matrix cells that use each rule at the entry and approve level. Read only. Same gate as `GET /matrix/simulate`.
+         */
+        get: operations["getLevelOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matrix/coverage": {
         parameters: {
             query?: never;
@@ -26497,6 +26517,34 @@ export interface components {
                 te?: components["schemas"]["UserDashboardTab"];
             };
         };
+        LevelRuleCounts: {
+            any_one: number;
+            all_members: number;
+        };
+        LevelOverviewRow: {
+            kind?: string;
+            label_en?: string;
+            label_ar?: string;
+            rows?: number;
+            register_key?: string;
+            name_en?: string;
+            name_ar?: string;
+            enabled?: boolean;
+            entry: components["schemas"]["LevelRuleCounts"];
+            approve: components["schemas"]["LevelRuleCounts"];
+        };
+        LevelOverview: {
+            fixed_levels: number;
+            levels: {
+                level: number;
+                /** @enum {string} */
+                kind: "entry" | "approve";
+                label_en: string;
+                label_ar: string;
+            }[];
+            tasks: components["schemas"]["LevelOverviewRow"];
+            registers: components["schemas"]["LevelOverviewRow"][];
+        };
         /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
         UserDashboardLayoutSave: {
             order: string[];
@@ -34412,6 +34460,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLevelOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMatrixCoverage: {

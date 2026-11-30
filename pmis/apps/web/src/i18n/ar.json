@@ -1606,6 +1606,7 @@
     "section_security_newdevice": "رمز الجهاز الجديد",
     "section_security_passkeys": "مفاتيح المرور",
     "section_workflow_simulate": "من يعتمد؟",
+    "section_workflow_levels": "مستويات الاعتماد",
     "section_alerts_rules": "قواعد التنبيه",
     "section_documents_media": "الوسائط",
     "section_security_limits": "الحدود",
@@ -8065,6 +8066,19 @@
     "sla_none": "بلا مهلة",
     "filtered": "المعروض فقط: {{label}}",
     "clear": "عرض الكل"
+  },
+  "levelsOv": {
+    "title": "مستويات الاعتماد",
+    "note": "كل مهمة وكل سجل يُعتمد على {{n}} مستويين ثابتين. هذه صفحة واحدة للقراءة فقط توضح إعداد كل نوع. القواعد تُعدَّل في مصفوفة المسؤوليات.",
+    "kind": "النوع",
+    "entry": "إدخال البيانات (L1)",
+    "approve": "المراجع والمعتمد (L2)",
+    "tasks": "مهام سير العمل",
+    "task_rows": "{{n}} مهمة",
+    "any_one": "أي واحد",
+    "all_members": "كل الأعضاء",
+    "disabled": "(معطل)",
+    "edit_in_matrix": "افتح مصفوفة المسؤوليات لتغيير من يعتمد"
   },
   "threads": {
     "title": "سلاسل التعليقات",
