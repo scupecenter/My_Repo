@@ -1,10 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Return-with-note dialog: the note is mandatory (client check mirrors the server's 422 note_required). */
-export function RejectDialog({ open, title, onClose, onSend }: { open: boolean; title: string; onClose: () => void; onSend: (note: string) => void }) {
+export function RejectDialog({ open, title, onClose, onSend, children }: { open: boolean; title: string; onClose: () => void; onSend: (note: string) => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
   const [err, setErr] = useState(false);
@@ -15,6 +15,7 @@ export function RejectDialog({ open, title, onClose, onSend }: { open: boolean; 
         <Dialog.Content data-testid="reject-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
           <Dialog.Title className="font-bold">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('approvals.note_required')}</Dialog.Description>
+          {children}
           <label htmlFor="reject-note" className="text-sm font-semibold">{t('approvals.note')}<RequiredMark /></label>
           <textarea id="reject-note" data-testid="reject-note" className="input min-h-24" value={note} onChange={(e) => { setNote(e.target.value); setErr(false); }} />
           {err && <p role="alert" data-testid="reject-error" className="text-lateInk">{t('approvals.note_required')}</p>}

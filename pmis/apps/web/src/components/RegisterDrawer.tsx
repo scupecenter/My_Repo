@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useVoidLinkCheck, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -184,6 +184,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [rejecting, setRejecting] = useState(false);
   const [triaging, setTriaging] = useState<TriageOp | null>(null);
   const [voiding, setVoiding] = useState(false);
+  const linkCheck = useVoidLinkCheck(key, record?.id ?? null, voiding);
   const [cancelling, setCancelling] = useState(false);
   const [tab, setTab] = useState('data');
   useReportDirty(dirty);
@@ -517,7 +518,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       </footer>
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}
       {record && <TriageDialog open={!!triaging} op={triaging} registerKey={key} selfId={record.id} onClose={() => setTriaging(null)} onSend={(note, dup) => triaging && triageRun(triaging, note, dup)} />}
-      {record && <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
+      {record && (
+        <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)}>
+          {(linkCheck.data?.length ?? 0) > 0 && (
+            <p role="alert" data-testid="reg-void-link-note" className={linkCheck.data!.some((x) => x.policy === 'block') ? 'text-lateInk' : 'text-waitInk'}>
+              {linkCheck.data!.some((x) => x.policy === 'block')
+                ? t('registers.void_link_block')
+                : t('registers.void_link_warn', { count: linkCheck.data!.reduce((n, x) => n + x.rows, 0) })}
+            </p>
+          )}
+        </RejectDialog>
+      )}
       {record && <RejectDialog open={cancelling} title={t('registers.cancel_snag_title')} onClose={() => setCancelling(false)}
         onSend={(reason) => cancelSnag.mutate({ record, reason }, { onSuccess: () => { toast(t('registers.cancel_snag_done')); setCancelling(false); }, onError: (e) => { setCancelling(false); fail(e); } })} />}
     </div>

@@ -73,6 +73,9 @@ export function mapWfError(message: string): ProblemException | null {
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
         extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
       });
+    case 'link_target_blocked':
+      // 1099 (0.15.1099): a declared link with the on_target_void policy 'block' has a current row pointing at the record
+      return new ProblemException(409, 'link_target_blocked', { detail: detail ?? 'A declared link points at this record; the pointing rows are settled first.' });
     case 'register_locked':
       // 0103 (0.15.22): a locked register record or column: only a System Admin changes it until it is unlocked
       return new ProblemException(403, 'register_locked', { detail: detail ?? 'This is locked: only a System Admin can change it.', extra: typeof extra.field === 'string' ? { field: extra.field } : undefined });

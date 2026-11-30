@@ -110,6 +110,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.transfer(auth, key, id, ifMatch, body));
   }
 
+  /** 1099 (contract 0.15.1099): the preflight of the void dialog - per active non-'allow' link targeting this record's register, how many
+   * current rows point at it (counts only, never which rows). The void itself enforces the 'block' policy in the database. */
+  @Get(':key/records/:id/void-link-check')
+  async voidLinkCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
+    return this.registers.voidLinkCheck(auth, key, id);
+  }
+
   @Post(':key/records/:id/void')
   @HttpCode(200)
   async void(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {

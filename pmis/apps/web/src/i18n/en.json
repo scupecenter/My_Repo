@@ -2496,6 +2496,8 @@
     "voided": "Record voided.",
     "void": "Void",
     "void_title": "Void this record",
+    "void_link_warn": "{{count}} record(s) point at this record through declared links.",
+    "void_link_block": "A declared link blocks the void while rows point at this record.",
     "cancel_snag": "Cancel snag record",
     "cancel_snag_title": "Cancel this approved snag record (entered by mistake)",
     "cancel_snag_done": "Snag record cancelled; its QC snag was cancelled with it.",
@@ -5280,7 +5282,12 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
-    "toggle_title": "Change a link"
+    "toggle_title": "Change a link",
+    "on_target_void": "If the target is voided",
+    "policy_title": "Change the void policy",
+    "policy_allow": "Nothing is said",
+    "policy_warn": "Warn in the void dialog",
+    "policy_block": "Refuse the void"
   },
   "regstate": {
     "title": "Register state",

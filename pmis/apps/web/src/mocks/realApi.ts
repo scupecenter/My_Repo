@@ -120,6 +120,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/:key/records/:id/reject'],
   ['post', '/registers/:key/records/:id/claim'],
   ['post', '/registers/:key/records/:id/release'],
+  ['get', '/registers/:key/records/:id/void-link-check'],
   ['post', '/registers/:key/records/:id/void'],
   ['get', '/registers/:key/records/:id/history'],
   ['get', '/registers/:key/records/:id/versions'],
