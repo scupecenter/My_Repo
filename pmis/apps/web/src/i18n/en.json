@@ -3223,6 +3223,14 @@
     "deactivate_title": "Deactivate this item?",
     "back": "Back to the register"
   },
+  "pagehelp": {
+    "label": "What is this page",
+    "title": "{{title}}",
+    "what": "This page is {{title}}.",
+    "find": "Use the search and the filters above the content to find what you need. A click on a row or card opens it.",
+    "settings": "The gear next to the title opens the settings of this page, when you are allowed to change them.",
+    "hover": "Hold the pointer over any icon to see its name."
+  },
   "states": {
     "request_access": "Request access",
     "request_sent": "Request sent to the administrators.",
@@ -5684,6 +5692,8 @@
     "link_note": "The column stays a Text column; the link is declared in Settings > Register links (picker, Related records panel, orphan report). The check on save stays off until you switch it on there.",
     "type_link": "Link",
     "type_document": "Document",
+    "currency_code": "Currency code (optional)",
+    "currency_note": "Three letters such as USD or LYD. A label only: values stay plain numbers and nothing is converted.",
     "type_auto_number": "Auto-number (read-only)",
     "autonum": "Numbering",
     "autonum_prefix": "Prefix",
