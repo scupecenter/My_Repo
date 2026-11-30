@@ -38,7 +38,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
       testid="dash-ops-scorecard"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <Link to="/reports/contractors" className="text-sm text-accent underline">
+        <Link to="/companies?tab=ranking" className="text-sm text-accent underline">
           {t("dash.ops.open_performance")}
         </Link>
       }
@@ -107,6 +107,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
               <thead className="text-mute">
                 <tr>
@@ -137,6 +138,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

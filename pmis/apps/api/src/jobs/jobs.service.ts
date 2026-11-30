@@ -8,6 +8,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
+/** Fallback of the setting calendar.tentative_reminder_days (Settings > Workflow > Calendar, migration 0849). */
 export const REMINDER_DAYS = 14;
 
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
@@ -29,14 +30,18 @@ export interface DailyJobResult {
   slaEscalations?: number;
   /** 0166: weekly digest notifications (in-app only) written by this run; only on the week's Sunday */
   digests?: number;
+  /** 0714: daily digest notifications (in-app only) written by this run */
+  dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
+  noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
-  /** 0822 (K7): company score rows frozen for the month just ended by this run */
+  /** 1181 (K7): company score rows frozen for the month just ended by this run */
   scoreFrozen?: number;
 }
 
@@ -134,7 +139,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
-        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(${REMINDER_DAYS}::integer) AS n`;
+        // 0849 (B-025): the days come from the setting calendar.tentative_reminder_days (default 14).
+        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14)) AS n`;
         return { slaApplied: Number(applied[0]?.n ?? 0), reminders: Number(reminded[0]?.n ?? 0) };
       }, { maxWait: 10_000, timeout: 60_000 });
       if (result) {
@@ -148,6 +154,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (escalated > 0) result.slaEscalations = escalated;
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
+        const noGrants = await this.noGrantNotices();
+        if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
         const frozen = await this.companyScoreFreeze();
@@ -194,6 +202,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
+      // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
+      const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
+      if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -207,8 +218,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (approvals > 0) result.approvalDigests = approvals;
       const digests = await this.weeklyDigest();
       if (digests > 0) result.digests = digests;
+      const daily = await this.dailyDigest();
+      if (daily > 0) result.dailyDigests = daily;
     }
     return result;
+  }
+  /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
+  private async dailyDigest(): Promise<number> {
+    const n = await this.runs.run('daily_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('daily digest failed');
+      await this.syslog.write('error', 'daily digest failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
@@ -237,7 +260,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
-        return Number(r[0]?.n ?? 0);
+        // 0745: the same alert for the documents and certificates of a company (company_documents_daily_alerts)
+        const d = await tx.$queryRaw<{ n: number }[]>`SELECT company_documents_daily_alerts() AS n`;
+        return Number(r[0]?.n ?? 0) + Number(d[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 60_000 });
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
@@ -247,7 +272,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** 0822 (K7): freezes the company scores of the month that just ended, once (a month already frozen is left alone); its own job run, transaction and lock, so a failure leaves the other steps alone. */
+  /** 1181 (K7): freezes the company scores of the month that just ended, once (a month already frozen is left alone); its own job run, transaction and lock, so a failure leaves the other steps alone. */
   private async companyScoreFreeze(): Promise<number> {
     const z = zoneParts(new Date(), JOB_TIME_ZONE);
     const prev = z.m === 1 ? `${z.y - 1}-12-01` : `${z.y}-${String(z.m - 1).padStart(2, '0')}-01`;
@@ -311,11 +336,24 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
+      // 0614: the run history and one audit row per rule that fired, written by the system (no actor), in the same transaction
+      await tx.$queryRaw`SELECT alert_rules_runs_record() AS n`;
       return base + kpi;
     });
     if (n === null) {
       this.log.warn('alert rules failed');
       await this.syslog.write('error', 'alert rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 0702 (L8): one in-app notice per System Admin and module, the first time a module with registers has no permission grant. Notify only; grants nothing. A failure is logged and leaves the other steps alone. */
+  private async noGrantNotices(): Promise<number> {
+    const n = await this.runs.run('module_no_grants', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT modules_no_grants_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('module no-grants notice failed');
+      await this.syslog.write('error', 'module no-grants notice failed', {});
       return 0;
     }
     return n;

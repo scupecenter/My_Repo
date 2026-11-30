@@ -1,5 +1,5 @@
 /**
- * Company score engine (K5, migration 0820): pure functions, no database, nothing typed. Each factor gives 0 to 100 (higher is better) or null when there
+ * Company score engine (K5, migration 0878): pure functions, no database, nothing typed. Each factor gives 0 to 100 (higher is better) or null when there
  * is no data; factors without data are left out and the others are re-weighted. The total is the weighted mean plus the bounded manual adjustment
  * (a reason is required), kept between 0 and 100.
  *   schedule         share of the company's SLA tasks that are on time (finished by the due date; open past it counts as late)
@@ -31,7 +31,7 @@ export interface ManualAdjustment { party_id: string; points: number; reason: st
 export interface FactorLine { factor: string; weight: number; value: number | null; source: 'computed' | 'custom' | 'none'; used_weight: number; label_en?: string; label_ar?: string }
 
 /**
- * K8 (migration 0821): custom factors. Each reads one measure from a closed list of numbers the engine already computes from existing records (nothing typed,
+ * K8 (migration 1180): custom factors. Each reads one measure from a closed list of numbers the engine already computes from existing records (nothing typed,
  * no formula, no query built from text). `good` maps to 100 and `bad` to 0, linear between and clamped, in either direction. The weights of the custom factors
  * (at most 50 points together) are taken from the built-in factors in proportion, so the built-in weights still add up to 100 in the settings.
  */

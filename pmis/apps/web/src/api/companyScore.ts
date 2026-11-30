@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** K5 (migration 0820): the company score, computed on read; the settings and the bounded adjustment. */
+/** K5 (migration 0878): the company score, computed on read; the settings and the bounded adjustment. */
 export const FACTORS = ['schedule', 'quality', 'snags', 'delays', 'cost_of_delay', 'completed_work', 'compliance', 'responsiveness'] as const;
 export type ScoreFactor = (typeof FACTORS)[number];
 export interface ScoreLine { factor: string; weight: number; value: number | null; source: 'computed' | 'custom' | 'none'; used_weight: number; label_en?: string; label_ar?: string }
@@ -41,7 +41,7 @@ export const useSetCompanyScoreAdjustment = () => {
   });
 };
 
-/** K8 (migration 0821): custom factors that read one measure of a closed list; weights come out of the built-in ones in proportion. */
+/** K8 (migration 1180): custom factors that read one measure of a closed list; weights come out of the built-in ones in proportion. */
 export interface CustomFactor { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
 export interface CustomFactors { factors: CustomFactor[]; measures: string[]; version: number; can_edit: boolean }
 export const useCustomFactors = () =>
@@ -54,7 +54,7 @@ export const useSetCustomFactors = () => {
   });
 };
 
-/** K7 (migration 0822): the scores frozen at the end of each month, and their trend. */
+/** K7 (migration 1181): the scores frozen at the end of each month, and their trend. */
 export interface HistoryRow {
   party_id: string; name: string; period: string; total: number | null; rank: number | null; rank_of: number | null;
   change?: number | null; direction?: 'up' | 'down' | 'flat' | 'none'; previous_period?: string | null;

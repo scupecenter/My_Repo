@@ -5,7 +5,7 @@ import { monthStart, withTrend, type HistoryRow } from '../src/contractors/compa
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** K7 (migration 0822): a month of scores is frozen once, never changed, and read back with its trend. */
+/** K7 (migration 1181): a month of scores is frozen once, never changed, and read back with its trend. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

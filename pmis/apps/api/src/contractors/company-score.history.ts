@@ -1,5 +1,5 @@
 /**
- * Company score history (K7, migration 0822): pure helpers, no database. A frozen row keeps what the K5 score said at the end of a month; the trend of a company is
+ * Company score history (K7, migration 1181): pure helpers, no database. A frozen row keeps what the K5 score said at the end of a month; the trend of a company is
  * the change of its total against the previous frozen month (up, down or flat; none when either month has no total).
  */
 export interface HistoryRow {

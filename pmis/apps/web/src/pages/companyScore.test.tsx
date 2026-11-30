@@ -5,7 +5,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ContractorsReports } from './ContractorsReports';
 import { SettingsRoutes } from './settings/Settings';
 
-/** K5 (migration 0820): the company score is computed; only the weights, the limits and a bounded adjustment with a reason are typed. */
+/** K5 (migration 0878): the company score is computed; only the weights, the limits and a bounded adjustment with a reason are typed. */
 describe('company score', () => {
   it('shows the ranking with the computed factors, a missing factor without data, and a bounded manual adjustment with a reason', async () => {
     await signIn('pm');
@@ -40,7 +40,7 @@ describe('company score', () => {
   });
 });
 
-/** K8 (migration 0821) and K7 (migration 0822): custom factors from a closed list of measures; frozen months with a trend. */
+/** K8 (migration 1180) and K7 (migration 1181): custom factors from a closed list of measures; frozen months with a trend. */
 describe('company score, custom factors and history', () => {
   it('adds a custom factor from the measure list, over 50 weight is refused, and it shows in the score', async () => {
     await signIn('pm');

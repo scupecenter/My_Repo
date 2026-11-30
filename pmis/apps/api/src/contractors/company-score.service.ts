@@ -15,7 +15,7 @@ import { ContractorPerformanceService } from './contractor-performance.service';
 const uuid = z.string().uuid();
 const weightsSchema = z.object(Object.fromEntries(FACTORS.map((f) => [f, z.number().int().min(0).max(100)])) as Record<string, z.ZodNumber>).strict();
 const configBody = z.object({
-  reason: z.string().trim().min(3).max(1000), weights: weightsSchema, adjust_bound: z.number().int().min(0).max(50), delay_ceiling: z.number().int().min(1).max(3650),
+  reason: z.string().trim().min(3).max(1000), weights: weightsSchema, adjust_bound: z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(100)]), delay_ceiling: z.number().int().min(1).max(3650),
   grace_days: z.number().int().min(0).max(365), cost_ceiling_pct: z.number().int().min(1).max(100),
 }).strict();
 const customBody = z.object({
@@ -27,13 +27,13 @@ const customBody = z.object({
   }).strict()).max(20),
 }).strict();
 const freezeBody = z.object({ period: z.string().refine((v) => monthStart(v) !== null, 'YYYY-MM'), reason: z.string().trim().min(3).max(1000) }).strict();
-const adjustBody = z.object({ points: z.number().int().min(-50).max(50), reason: z.string().trim().min(3).max(1000) }).strict();
+const adjustBody = z.object({ points: z.number().int().min(-100).max(100), reason: z.string().trim().min(3).max(1000) }).strict();
 
 interface CustomJson { factors: CustomFactor[]; version: number; updated_at: string; can_edit: boolean }
 interface ConfigJson { weights: Weights; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number; version: number; updated_at: string; can_edit: boolean }
 
 /**
- * Company score (K5, migration 0820), computed on read from the contractor performance report and the manual input. The ranking and the page of one company
+ * Company score (K5, migration 0878), computed on read from the contractor performance report and the manual input. The ranking and the page of one company
  * read the same engine, so the dashboard scorecard and this screen never disagree.
  *   GET /reports/company-score, GET /companies/{party_id}/score   contractors view
  *   GET/PUT /settings/company-score                               weights, adjustment bound, delay ceiling (settings edit, all regions, reason, If-Match)

@@ -1,11 +1,11 @@
 # Spec: monthly frozen company score history and trend (K7)
 
-Status: Built in this PR (API; web trend card and the daily-job hook follow). Owner approval: the integrated companies proposal, item 5 ("a frozen monthly record of the scores for comparison"), approved by Ahmed on WhatsApp 2026-11-28 14:00. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K7 and automation item 8.
+Status: Built in this PR (API; web trend card and the daily-job hook follow). Source: the integrated companies proposal, item 5 ("a frozen monthly record of the scores for comparison"). Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K7 and automation item 8.
 
 ## Depends on
-K5 (#651, migration 0820) and K8 (#670, 0821) in this stack. K7 keeps what the K5 score said; it does not compute a second score.
+K5 (#651, migration 0878) and K8 (#670, 1180) in this stack. K7 keeps what the K5 score said; it does not compute a second score.
 
-## Design as built (additive, migration 0822, mirror db/sql/821)
+## Design as built (additive, migration 1181, mirror db/sql/1181)
 1. Table `company_score_history`: one row per company and month (`period` = first day), total, base, rank, rank_of, the factor lines (custom ones included) and the manual adjustment as frozen. Append only: no grant to the app role, the definer role has SELECT and INSERT only. A month already frozen for a company is skipped.
 2. Freeze: `POST /reports/company-score/freeze {period, reason}` computes the K5 score of every active company and stores it through `admin_company_score_freeze` (System Admin or all-regions settings delegate, reason, audited as `company_score_freeze`, month not in the future). It is a manual admin call in this PR. "Built from the daily site snapshots" is read as the data as it stands when the freeze runs; no new snapshot table.
 3. Read: `GET /companies/{id}/score/history?months=` (newest first, `change` and `direction` against the previous frozen month) and `GET /reports/company-score/history?period=YYYY-MM` (that month's ranking). Needs `contractors` view; no new right.
