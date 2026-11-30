@@ -3333,6 +3333,11 @@
     "filter_cluster": "Cluster: {{v}}",
     "normal": "Normal"
   },
+  "loadMore": {
+    "shown_of": "Showing {{n}} of {{total}}",
+    "shown_more": "Showing {{n}}. More are available.",
+    "button": "Load more"
+  },
   "twoFactor": {
     "badge_label": "2FA",
     "badge_on": "on",

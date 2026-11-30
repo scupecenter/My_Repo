@@ -1,4 +1,5 @@
 import { Archive, Download } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { EntityRelatedButton } from './EntityRelated';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -95,6 +96,7 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`}
         rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
         empty={t('docs.empty')} exportName="site-documents" noun="documents" />
+      <LoadMore list={q} testid="docs-load-more" />
     </section>
   );
 }

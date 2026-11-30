@@ -3349,6 +3349,11 @@
     "filter_cluster": "المجموعة: {{v}}",
     "normal": "عادي"
   },
+  "loadMore": {
+    "shown_of": "المعروض {{n}} من {{total}}",
+    "shown_more": "المعروض {{n}}. يوجد المزيد.",
+    "button": "تحميل المزيد"
+  },
   "twoFactor": {
     "badge_label": "التحقق الثنائي",
     "badge_on": "مفعّل",
