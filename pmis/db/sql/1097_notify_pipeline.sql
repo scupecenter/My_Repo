@@ -121,8 +121,8 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('job_registry' IN def) = 0 THEN
-    IF position('contractor_rules' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no contractor_rules anchor'; END IF;
-    def := replace(def, 'contractor_rules', 'contractor_rules, job_registry');
+    IF position('''contractor_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no contractor_rules anchor'; END IF;
+    def := replace(def, '''contractor_rules''', '''contractor_rules'', ''job_registry''');
     EXECUTE def;
   END IF;
 END $$;
