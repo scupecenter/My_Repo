@@ -51,12 +51,14 @@ describe('TogglesSync (UX-13 phase 4)', () => {
   });
 
   it('precedence: the saved server value decides; the browser key is never a fallback (phase 6 hardening)', () => {
-    // The server value arrives through the cached effective appearance (pmis.appearance), written when /me answers.
+    // The server value arrives through the cached effective appearance (pmis.appearance.<userId> + pointer), written when /me answers.
     localStorage.setItem('pmis.swipe', 'false');
     expect(toggleOn('swipe')).toBe(true); // the key carries no user id: reading it would expose one account's switch to another
-    localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'on' }));
+    localStorage.setItem('pmis.appearance.u1', JSON.stringify({ swipe: 'on' }));
+    localStorage.setItem('pmis.appearance.user', 'u1');
     expect(toggleOn('swipe')).toBe(true);
-    localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'off' }));
+    localStorage.setItem('pmis.appearance.u1', JSON.stringify({ swipe: 'off' }));
+    localStorage.setItem('pmis.appearance.user', 'u1');
     expect(toggleOn('swipe')).toBe(false);
     expect(toggleOn('celebrate')).toBe(true); // neither set: default on
   });

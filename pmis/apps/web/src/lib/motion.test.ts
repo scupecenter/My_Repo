@@ -9,6 +9,7 @@ describe('motion preference', () => {
   it('defaults to auto; a saved choice goes to the profile, and the browser key is written alongside only after confirmed ownership', () => {
     const push = vi.fn();
     setTogglePush(push);
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any choice is made
     expect(currentMotion()).toBe('auto');
     applyMotion('reduced', true);
     expect(currentMotion()).toBe('reduced'); // the optimistic appearance cache carries it
@@ -32,7 +33,8 @@ describe('motion preference', () => {
     markMigration('u1', { state: 'imported', at: Date.now() });
     expect(currentMotion()).toBe('reduced');
     expect(localStorage.getItem('pmis.motion')).toBe('reduced');
-    localStorage.setItem('pmis.appearance', JSON.stringify({ motion: 'reduced' }));
+    localStorage.setItem('pmis.appearance.u1', JSON.stringify({ motion: 'reduced' }));
+    localStorage.setItem('pmis.appearance.user', 'u1');
     expect(currentMotion()).toBe('reduced');
   });
   it('applying without save only paints the page (the boot path writes nothing)', () => {

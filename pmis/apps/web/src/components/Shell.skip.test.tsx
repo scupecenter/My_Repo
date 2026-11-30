@@ -17,6 +17,7 @@ describe('N-069 skip link and announcer (switch: skip_link)', () => {
     const { UI_EXTRAS, getExtra, setExtra } = await import('@/lib/uiExtras');
     expect(UI_EXTRAS).toContain('skip_link');
     expect(getExtra('skip_link')).toBe(true);
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any switch flips
     setExtra('skip_link', false);
     expect(getExtra('skip_link')).toBe(false);
     setExtra('skip_link', true);
