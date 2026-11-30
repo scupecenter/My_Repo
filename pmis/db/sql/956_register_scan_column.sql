@@ -23,7 +23,7 @@ CREATE OR REPLACE FUNCTION admin_reg_field_save(p_register text, p_code text, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE old_f public.register_fields%ROWTYPE; res jsonb;
 BEGIN
-  IF p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR NOT (p_patch ->> 'field_type' = 'scan'
+  IF p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR NOT (coalesce(p_patch ->> 'field_type', '') = 'scan'
      OR (NOT p_create AND p_patch ? 'field_type' AND EXISTS (SELECT 1 FROM public.register_fields x WHERE x.register_key = p_register AND x.code = p_code
                                                               AND public.rcol_eff_type(x.field_type, x.options) = 'scan'))) THEN
     RETURN public.admin_reg_field_save_cur(p_register, p_code, p_create, p_patch, p_reason, p_version, p_confirm_conversion);

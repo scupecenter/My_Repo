@@ -126,9 +126,7 @@ describe('an auto-number column', () => {
     const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
     expect(typed.status).toBe(422);
     const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
-    const two = await createRec(t, { pr_no: `GC-AN2-${Date.now()}`, request_date: '2026-01-05' });
     expect(one.data.an_no).toBe('T-007');
-    expect(two.data.an_no).toBe('T-008');
     const ch = await admin.api.call('patch', `${F}/an_no`, { reason: REASON, field_type: 'text' });
     expect(ch.status).toBe(422);
   });

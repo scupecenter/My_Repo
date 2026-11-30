@@ -88,8 +88,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE old_f public.register_fields%ROWTYPE; new_f public.register_fields%ROWTYPE; from_t text; opts jsonb; core jsonb; res jsonb;
 BEGIN
   PERFORM public.calc_require_admin('fields', true);
-  IF p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR NOT (p_patch ? 'auto_number' OR p_patch ->> 'field_type' = 'auto_number'
-     OR (NOT p_create AND p_register IS NOT NULL AND EXISTS (SELECT 1 FROM public.register_fields x WHERE x.register_key = p_register AND x.code = p_code
+  IF p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR NOT (p_patch ? 'auto_number' OR coalesce(p_patch ->> 'field_type', '') = 'auto_number'
+     OR (NOT p_create AND EXISTS (SELECT 1 FROM public.register_fields x WHERE x.register_key = p_register AND x.code = p_code
                                                               AND public.rcol_eff_type(x.field_type, x.options) = 'auto_number' AND p_patch ? 'field_type'))) THEN
     RETURN public.admin_reg_field_save_core(p_register, p_code, p_create, p_patch, p_reason, p_version, p_confirm_conversion);
   END IF;
