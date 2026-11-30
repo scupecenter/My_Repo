@@ -6525,6 +6525,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/party-type-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Company Type to party type conversion (Settings-managed, LS-5)
+         * @description 0.15.1092 (migration 1092). Needs the Settings screen (`admin.settings` view). Every row of the conversion with the seven engine party types and the active values of the Company Type list. The ETag is the version of the whole map.
+         */
+        get: operations["getPartyTypeMap"];
+        /**
+         * Save the Company Type to party type conversion (reason, If-Match, audited)
+         * @description 0.15.1092. System Admin, or a delegation of `admin.settings` edit for all regions. Rows are added or changed and never deleted: a mapping that should not apply is pointed at `other`.
+         *     Field errors: `invalid`, `duplicate`, `unknown_type`. Audited as `party_type_map_update`.
+         */
+        put: operations["setPartyTypeMap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/company-document-types": {
         parameters: {
             query?: never;
@@ -10130,6 +10155,26 @@ export interface paths {
          * @description 0.15.261. Field errors (422 `validation_failed`): `/enabled`, `/mode`, `/internal_domains[/i]`, `/kinds[/kind]` (`unknown_kind`, `invalid`), `unknown_key`. Audited as `mail_policy_update`.
          */
         put: operations["setMailPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/start-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The project start checklist (0.15.660)
+         * @description 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
+         */
+        get: operations["getStartChecklist"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -15247,6 +15292,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StartChecklist: {
+            done: number;
+            total: number;
+            items: {
+                /** @enum {string} */
+                key: "calendar" | "holidays" | "sla_rules" | "weights" | "mail_kinds" | "alert_rules" | "register_links" | "budgets" | "staff";
+                done: boolean;
+                count: number;
+                link: string;
+            }[];
+        };
         Label: {
             /** Format: uuid */
             id: string;
@@ -20625,6 +20681,23 @@ export interface components {
                 label_ar?: string | null;
                 expr_cols?: string[];
                 is_active?: boolean;
+        PartyTypeMap: {
+            map: {
+                /** @description The normalized Company Type value */
+                source: string;
+                /** @description One of the seven engine party types */
+                party_type: string;
+            }[];
+            party_types: string[];
+            company_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
+        PartyTypeMapInput: {
+            reason: string;
+            map: {
+                source: string;
+                party_type: string;
             }[];
         };
         CompanyDocumentTypes: {
@@ -27020,6 +27093,12 @@ export interface components {
             order: string[];
             /** @description The hidden cards. */
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -27034,6 +27113,12 @@ export interface components {
         UserDashboardLayoutSave: {
             order: string[];
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -27042,6 +27127,10 @@ export interface components {
             tab: "pmo" | "cw" | "te";
             order: string[];
             hidden: string[];
+            half?: string[];
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         UserDashboardTemplateTab: {
@@ -28590,6 +28679,12 @@ export interface components {
             link_health: {
                 links: number;
                 orphan_rows: number;
+            } | null;
+            /** @description 0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due. */
+            team_certs: {
+                expired: number;
+                soon: number;
+                lead_days: number;
             } | null;
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
@@ -40316,6 +40411,7 @@ export interface operations {
         };
     };
     getScopeFlags: {
+    getPartyTypeMap: {
         parameters: {
             query?: never;
             header?: never;
@@ -40329,6 +40425,11 @@ export interface operations {
                 headers: { [name: string]: unknown };
                 content: {
                     "application/json": components["schemas"]["ScopeFlags"];
+            /** @description The map. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["PartyTypeMap"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -40336,6 +40437,7 @@ export interface operations {
         };
     };
     setScopeFlags: {
+    setPartyTypeMap: {
         parameters: {
             query?: never;
             header?: never;
@@ -40345,6 +40447,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScopeFlagsInput"];
+                "application/json": components["schemas"]["PartyTypeMapInput"];
             };
         };
         responses: {
@@ -40353,6 +40456,7 @@ export interface operations {
                 headers: { [name: string]: unknown };
                 content: {
                     "application/json": components["schemas"]["ScopeFlags"];
+                    "application/json": components["schemas"]["PartyTypeMap"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -46526,6 +46630,28 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStartChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMailNotificationKinds: {
