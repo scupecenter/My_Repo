@@ -3,6 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
+import { customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -251,6 +252,19 @@ export const dashboardHandlers = [
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
+  // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
+  http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const w = customWidgetItems().find((x) => x.code === params.code);
+    if (!w) return problem(404, 'not_found', 'There is no such widget');
+    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
+    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
+    return HttpResponse.json({
+      code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+    });
+  }),
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

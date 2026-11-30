@@ -262,6 +262,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
+  ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
@@ -757,6 +758,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
+  ['get', '/settings/dashboard/custom-widgets'],
+  ['put', '/settings/dashboard/custom-widgets'],
+  ['get', '/dashboard/custom-widgets/:code'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],

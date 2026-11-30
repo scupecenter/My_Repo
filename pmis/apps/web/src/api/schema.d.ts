@@ -5879,6 +5879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alert-rules/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last runs of the alert rules, run by the system (0.15.473)
+         * @description 0.15.473 (migration 0614): System Admin. The last 50 runs, newest first: the rule (`rule_id`, `rule_code`, `kind`), `run_at` and `fired` (the targets the rule fired for in that run, 0 when nothing was found). A run that fired is also an audit row `alert_rule_run` with no actor (the system), via job, job_name `alert_rules`.
+         */
+        get: operations["getAlertRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/link-orphans": {
         parameters: {
             query?: never;
@@ -9739,6 +9759,31 @@ export interface paths {
          *     The stored weekly and month-end snapshots are not rewritten.
          */
         put: operations["setHealthBands"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/custom-widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The custom metric widgets of the dashboard (0.15.594)
+         * @description 0.15.594. The setting `dashboard.custom_widgets`. `version` is 0 until the first save. Needs `dashboard.view`.
+         */
+        get: operations["getCustomWidgets"];
+        /**
+         * Save the custom metric widgets (reason, If-Match, audited)
+         * @description 0.15.594. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Replaces the list (at most 30; codes `custom_<n>`).
+         *     422 when a filter or a date field is not one of the register's fields. One audit row `custom_widgets_update` with before and after values and the reason.
+         */
+        put: operations["setCustomWidgets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13715,6 +13760,28 @@ export interface paths {
          *     422 `invalid_range` when `from` is after `to`.
          */
         get: operations["getDashboardWarehouseStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/custom-widgets/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The value of one custom metric widget (0.15.594)
+         * @description 0.15.594. Needs `dashboard.view`. The value is read from the register with the filter of the register list, limited to the caller's regions on the register's module and to the latest version of each record.
+         *     `share` is the matching records over all records the caller sees, in percent; `avg_days` is the average of date_to minus date_from over matching records with both dates. `available` is false (with a `reason`)
+         *     when the register is switched off, the caller has no access to it or a date field is hidden; the value is then null. 404 for an unknown code.
+         */
+        get: operations["getCustomWidget"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21134,6 +21201,22 @@ export interface components {
                     direction: "higher" | "lower";
                 }[];
                 audiences: ("system_admin" | "module")[];
+                /** @description 0.15.473: the ready-made rules of the Automation centre. They only fill the form; the save is the create call. */
+                templates: {
+                    id: string;
+                    kind: string;
+                    params: {
+                        [key: string]: unknown;
+                    };
+                    audience: {
+                        [key: string]: unknown;
+                    };
+                    title_en: string;
+                    title_ar: string;
+                    body_en: string;
+                    body_ar: string;
+                    link: string | null;
+                }[];
                 registers: {
                     register_key: string;
                     name_en: string;
@@ -24399,6 +24482,58 @@ export interface components {
         SnapshotScheduleInput: {
             /** @description The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday. */
             weekday: number;
+        };
+        CustomWidget: {
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            register_key: string;
+            /** @description The saved-views filter tree (AND/OR groups of conditions) of the register screen. */
+            filter?: unknown;
+            /** @enum {string} */
+            measure: "count" | "share" | "avg_days";
+            /** @description A date field of the register (measure avg_days). */
+            date_from?: string | null;
+            /** @description A date field of the register (measure avg_days). */
+            date_to?: string | null;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            chart: "none" | "bar" | "donut";
+        };
+        CustomWidgetsInput: {
+            items: components["schemas"]["CustomWidget"][];
+        };
+        /** @description 0.15.594. The setting dashboard.custom_widgets. */
+        CustomWidgets: {
+            version: number;
+            items: components["schemas"]["CustomWidget"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        CustomWidgetValue: {
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            register_key: string;
+            /** @enum {string} */
+            measure: "count" | "share" | "avg_days";
+            /** @enum {string} */
+            chart: "none" | "bar" | "donut";
+            available: boolean;
+            /** @enum {string|null} */
+            reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
+            value: number | null;
+            /** @enum {string|null} */
+            unit: "count" | "pct" | "days" | null;
+            matching: number;
+            total: number;
+            by_state: {
+                state: string;
+                count: number;
+            }[];
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -38815,6 +38950,39 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAlertRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs: {
+                            id: number;
+                            /** Format: uuid */
+                            rule_id: string;
+                            rule_code: string;
+                            kind: string;
+                            /** Format: date-time */
+                            run_at: string;
+                            fired: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getLinkOrphans: {
         parameters: {
             query?: never;
@@ -45526,6 +45694,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthBands"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCustomWidgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCustomWidgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CustomWidgetsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgets"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -53066,6 +53290,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCustomWidget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgetValue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getIssuesTrend: {

@@ -36,6 +36,7 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -1450,6 +1451,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [c.code, <CustomWidgetCard key={c.code} code={c.code} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
