@@ -5,7 +5,7 @@ While the first answer of `GET /dashboard` is on its way, the page shows a skele
 ## Status of the other D5 parts (checked on main)
 - Dark look: the dashboard uses the theme tokens; the screen gate (DS-8) walks it in dark. Nothing missing.
 - Print: the dashboard has print rules (`page-dashboard`, one card printed alone, notes). Nothing missing.
-- Role views: roles already choose their dashboard tabs (contract 0.15.80) and people arrange their own cards (0.15.585). Role presets are in an open PR (1221).
+- Role views: each role chooses the dashboard tabs it opens (contract 0.15.80, set in Roles), the admin chooses the cards of each tab (Settings, Screens, Dashboard) and people arrange their own cards (0.15.585). Nothing is missing for a per-role dashboard at tab level.
 - Scheduled PDF or e-mail of the executive page: PR #792 (executive weekly pack through the scheduled export) and the Report Center PRs.
 - Read-only client view: PR #661 (guest tier, spec first).
 No permission change in this PR.
