@@ -29,3 +29,14 @@ Status of the redesign on every Settings tab. Updated with each Settings UI PR.
 | Historical load: approve directly | Shared yellow banner |
 | Approve and reject on records | Not suitable: no reverse action on the server, and delaying the action would change what approval means |
 | Maintenance message and frozen screen | Not suitable: part of the sign-in screen, which this work does not touch |
+
+## Layout (phase 6)
+
+| Piece | Status |
+|---|---|
+| Grouped sidebar (Core, Experience, Administration) with section counts, search on top, key "/" | Done |
+| Start page (variant B): large search, starred sections, changed by others this week, recently changed | Done |
+| "What do you want to change?" strip (variant C) on the start page | Done |
+| Cards with live values (variant A) on a page per group | Done for sections whose value is a short fact (Field mode, Map, Data hub, Finance hub, Interface); the others show the where-used line |
+| Dot on a sidebar item when it holds non-default values | Not done: needs each section's default read from the server |
+| Usage-count "popular" list | Not done on purpose (needs usage counting, not approved) |
