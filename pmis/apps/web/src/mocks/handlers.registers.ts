@@ -505,6 +505,13 @@ export const registerHandlers = [
     tolerance_pct: 5, grace_days: 30, currency: 'LYD',
     match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
   })),
+  http.get(`${B}/finance-hub/orders`, () => HttpResponse.json({
+    currency: 'LYD', orders: 2, flagged: 1, truncated: false,
+    rows: [
+      { order_id: 'o-1', po_wo_no: 'PO-7', supplier: 'Acme', budget: 90000, committed: 100000, invoiced: 70000, advances: 40000, spent: 110000, remaining: -10000, flags: ['committed_over_budget', 'spent_over_committed'] },
+      { order_id: 'o-2', po_wo_no: 'PO-8', supplier: null, budget: null, committed: 50000, invoiced: 10000, advances: 0, spent: 10000, remaining: 40000, flags: [] },
+    ],
+  })),
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD', advances_included: true, committed_included: true, labor_included: true,
     by_category: [{ category: 'Labor', planned: 100000, actual: 82500, paid: 40000 }, { category: '', planned: 50000, actual: 61000, paid: 61000 }],

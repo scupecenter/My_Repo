@@ -254,3 +254,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Budget category (DB-F6).** Migration 1056: list `BudgetCategory` (Settings > Lists); `finance.budgets` lines take an optional `category` (validated against the list in `admin_set_finance_budgets`). Budget report: `category` per line and `by_category`. Same rules as the budgets setting.
 
 **Labor cost (DB-F7).** Migration 1057: setting `finance.rates` (role code -> hourly, active; Settings > Finance hub) and `time_cost_by_site()` = hours of `time_entries` (0830) x rate of the primary role, per site, totals only, bounded by the Invoices view regions. Budget report `labor_*`. Not added to actual cost. One extra SELECT policy on `time_entries` for the definer role only.
+
+**Finance per order (FINAL-H1).** Contract 0.15.1066, no migration. `GET /finance-hub/orders` joins Procurement orders (`po_value`) with the Contract Quantities lines, invoices (`procurement_record_id`, not Cancelled) and approved advances (`procurement_record_id`, net of returns). Each column follows the region rule of its own register; the Finance controls card shows it. Read only.

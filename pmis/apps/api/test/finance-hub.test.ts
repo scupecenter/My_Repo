@@ -100,6 +100,18 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
+  it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
+    const c = await admin.api.call('get', '/finance-hub/orders');
+    expect(c.status).toBe(200);
+    expect(c.body.currency).toBe('LYD');
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.orders);
+    expect(Array.isArray(c.body.rows)).toBe(true);
+    for (const r of c.body.rows) {
+      if (r.committed !== null && r.spent !== null) expect(r.remaining).toBeCloseTo(r.committed - r.spent, 2);
+    }
+    expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
   it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);

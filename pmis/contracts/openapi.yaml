@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1066 (2026-11-30): FINAL-H1, the finance of each order. Additive, no migration. `GET /finance-hub/orders` (budget, committed, invoiced and net advances per Procurement order, remaining and flags; derived, read only, null without the Procurement register). Shown inside the Finance controls card of the Finance hub.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
     - 0.15.1062 (2026-11-29): hourly rate per role (`GET`/`PUT /settings/finance-rates`, setting finance.rates, System Admin or settings delegate, reason, If-Match, audited) and the labor cost of time entries per site as totals only (`labor_hours`, `labor_cost`, `labor_unpriced_hours`, `labor_included` of the budget report; migration 1057, mirror `db/sql/1057_time_cost_rates.sql`). One policy added on time_entries for the owner role of the totals function. Additive.
@@ -7191,6 +7192,23 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceControls'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/orders:
+    get:
+      tags: [finance]
+      operationId: getFinanceOrders
+      summary: Budget, committed, invoiced and advances per order (0.15.1066)
+      description: FINAL-H1. For each approved, not Cancelled order of the Procurement register, the budget (its Contract Quantities lines), the committed value (po_value), the invoiced amount and the net advances, with the remaining amount and flags. Derived and read only. Null when the caller cannot view the Procurement register; a column is null when its register is not viewable.
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/FinanceOrders'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
@@ -26447,6 +26465,33 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+    FinanceOrders:
+      type: object
+      description: 0.15.1066 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null.
+      required: [currency, orders, flagged, rows, truncated]
+      properties:
+        currency: { type: string }
+        orders: { type: integer }
+        flagged: { type: integer }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [order_id, po_wo_no, supplier, budget, committed, invoiced, advances, spent, remaining, flags]
+            properties:
+              order_id: { type: string }
+              po_wo_no: { type: [string, 'null'] }
+              supplier: { type: [string, 'null'] }
+              budget: { type: [number, 'null'] }
+              committed: { type: [number, 'null'] }
+              invoiced: { type: [number, 'null'] }
+              advances: { type: [number, 'null'] }
+              spent: { type: [number, 'null'] }
+              remaining: { type: [number, 'null'] }
+              flags:
+                type: array
+                items: { type: string, enum: [committed_over_budget, spent_over_committed, no_order_value] }
     FinanceControls:
       type: object
       description: 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register.
