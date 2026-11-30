@@ -69,7 +69,7 @@ export class NewDeviceService {
   async setSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<NewDeviceSettingDto> {
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
-    const wait = this.limiter.hit(`new-device-setting:${auth.user.id}`, SETTING_PER_MINUTE);
+    const wait = await this.limiter.hit(`new-device-setting:${auth.user.id}`, SETTING_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     if (b.enabled && !this.mail.enabled) {
@@ -83,7 +83,7 @@ export class NewDeviceService {
   /** POST /settings/new-device-code/bypass: one account may sign in once from any browser for a few minutes (recovery path). */
   async bypass(auth: AuthContext, raw: unknown): Promise<{ until: string }> {
     const b = parse(bypassBody, raw);
-    const wait = this.limiter.hit(`new-device-bypass:${auth.user.id}`, BYPASS_PER_MINUTE);
+    const wait = await this.limiter.hit(`new-device-bypass:${auth.user.id}`, BYPASS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ until: Date }[]>(Prisma.sql`SELECT admin_new_device_bypass(${b.user_id}::uuid, ${b.minutes ?? 30}::int, ${b.reason}::text) AS until`);
