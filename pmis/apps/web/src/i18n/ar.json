@@ -8478,8 +8478,27 @@
       "planned_work": "العمل المخطط",
       "actual_work": "العمل المنجز",
       "reason": "السبب (إن لم يتحقق الهدف)",
-      "remark": "ملاحظة"
-    }
+      "remark": "ملاحظة",
+      "plan_type": "النوع",
+      "assignee": "المهندس",
+      "company": "الشركة",
+      "overall_status": "الحالة",
+      "delivery_scenario": "السيناريو",
+      "plan_type_other": "أخرى، اكتبها"
+    },
+    "create_plan": "إنشاء خطة",
+    "create_plan_hint": "كل موقع يحتاج عملاً. يغادر الموقع القائمة عند تنفيذ عمله أو إغلاق مشاكله.",
+    "create_add": "أضف إلى الخطة",
+    "create_added": "أُضيف",
+    "why_open_work": "عمل مفتوح",
+    "why_open_problem": "مشكلة مفتوحة",
+    "discipline_view": "العرض",
+    "discipline_all": "الكل",
+    "discipline_cw": "مدني",
+    "discipline_te": "TE",
+    "open_problems": "مشاكل مفتوحة",
+    "no_candidates": "لا موقع يحتاج عملاً اليوم.",
+    "company_unavailable": "قائمة الشركات تحتاج صلاحية الاطلاع على المشتريات أو GECOL أو HLC."
   },
   "dailyPlanSettings": {
     "title": "الخطة اليومية",
@@ -8494,7 +8513,9 @@
     "reminder": "التذكير إن كانت خطة الغد فارغة",
     "no_reminder": "بلا تذكير",
     "reminder_hint": "تنبيه داخل التطبيق لأصحاب المستوى الأول في المنطقة، مرة في اليوم.",
-    "defaults": "أعمدة جدول المالك"
+    "defaults": "أعمدة جدول المالك",
+    "discipline_view": "عرض التخصص الافتراضي (مدني/TE)",
+    "discipline_view_hint": "تفتح نافذة إنشاء الخطة على تخصص المستخدم (عرض افتراضي، ليست صلاحية)."
   },
   "lib": {
     "from_record": "معبأ من هذا السجل المعتمد وموقعه. النسخة غير موقّعة؛ ارفع النسخة الموقعة في مستندات السجل.",

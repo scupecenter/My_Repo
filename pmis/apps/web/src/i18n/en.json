@@ -8394,8 +8394,27 @@
       "planned_work": "Planned Work",
       "actual_work": "Actual Work",
       "reason": "Reason (if not reach target)",
-      "remark": "Remark"
-    }
+      "remark": "Remark",
+      "plan_type": "Type",
+      "assignee": "Engineer",
+      "company": "Company",
+      "overall_status": "Status",
+      "delivery_scenario": "Scenario",
+      "plan_type_other": "Other, write it"
+    },
+    "create_plan": "Create plan",
+    "create_plan_hint": "Every site that needs action. A site leaves the list when its work is executed or its problems close.",
+    "create_add": "Add to the plan",
+    "create_added": "Added",
+    "why_open_work": "Open work",
+    "why_open_problem": "Open problem",
+    "discipline_view": "View",
+    "discipline_all": "All",
+    "discipline_cw": "CW",
+    "discipline_te": "TE",
+    "open_problems": "Open problems",
+    "no_candidates": "No site needs action today.",
+    "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",
@@ -8410,7 +8429,9 @@
     "reminder": "Reminder when Tomorrow is empty",
     "no_reminder": "No reminder",
     "reminder_hint": "In-app notice to the L1 holders of the region, once a day.",
-    "defaults": "Columns of the owner sheet"
+    "defaults": "Columns of the owner sheet",
+    "discipline_view": "Discipline default view (CW/TE)",
+    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission)."
   },
   "lib": {
     "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
