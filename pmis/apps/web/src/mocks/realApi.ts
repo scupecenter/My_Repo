@@ -265,6 +265,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
+  // Contract 0.15.488 (0629): link triggers propose, never write.
+  ['get', '/settings/link-triggers'],
+  ['post', '/settings/link-triggers'],
+  ['put', '/settings/link-triggers/:id'],
+  ['post', '/settings/link-triggers/:id/preview'],
+  ['get', '/me/link-proposals'],
+  ['post', '/link-proposals/:id/apply'],
+  ['post', '/link-proposals/:id/dismiss'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
   ['get', '/me/profile'],
   ['get', '/me/sessions'],
@@ -473,6 +481,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Contract 0.15.660: project start checklist
+  ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
@@ -486,6 +496,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
+  ['get', '/dashboard/alerts-strip'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -558,6 +570,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/support-access'],
   ['post', '/support-access/revoke-all'],
   ['post', '/support-access/:id/revoke'],
+  // Contract 0.15.730 (migration 0872; apps/api: security): guest access (Settings, Security, Guest access).
+  ['get', '/settings/guest-access'],
+  ['put', '/settings/guest-access'],
+  ['get', '/guests'],
+  ['post', '/guests'],
+  ['post', '/guests/:user_id/expiry'],
+  ['post', '/guests/:user_id/end'],
   // Contract 0.15.192 (migration 0292; apps/api: security): the new-device email code (Settings, Security, New-device code).
   ['get', '/settings/new-device-code'],
   ['put', '/settings/new-device-code'],
@@ -594,6 +613,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+  ['get', '/tasks/:task_id/checklist'],
+  ['post', '/tasks/:task_id/checklist'],
+  ['patch', '/tasks/:task_id/checklist/:item_id'],
+  ['delete', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/matrix/cells/:id'],
   ['put', '/registers/hlc/records/:id/purchase-requests'],
   ['get', '/registers/dismantle/order-options'],
@@ -743,6 +766,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/outbound/deliveries'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/dashboard/curve-source'],
+  ['put', '/settings/dashboard/curve-source'],
+  ['get', '/dashboard/progress-curve'],
   ['get', '/settings/dashboard/forecast-method'],
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
@@ -758,6 +784,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
+  ['get', '/settings/dashboard/custom-widgets'],
+  ['put', '/settings/dashboard/custom-widgets'],
+  ['get', '/dashboard/custom-widgets/:code'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
@@ -929,6 +959,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
   // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/party-type-map'],
+  ['put', '/settings/party-type-map'],
   ['get', '/settings/company-document-types'],
   ['put', '/settings/company-document-types'],
   ['get', '/companies/compliance'],
