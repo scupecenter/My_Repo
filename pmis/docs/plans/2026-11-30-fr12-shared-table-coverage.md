@@ -38,9 +38,9 @@ dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashbo
 
 other pages (18): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/Delegation.tsx, pages/ManualItems.tsx, pages/NewSite.tsx, pages/Profiles.tsx, pages/Reconciliation.tsx, pages/RegisterBatch.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Users.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx, pages/library/Forms.tsx
 
-## Converted (54, batches 4-18)
+## Converted (55, batches 4-19)
 
-components: BatchEditBar, CompanyScoreCard,, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
+components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
 pages/logs: ActivityReport, JobRuns, MailDelivery, OnlineSessions
 pages/settings: AlertRules, Calendar, CustomRegisters, DashboardSettings, DataReset, DocumentLibrary, ExportSchedules, FormTemplates, GecolHlcCounts, GoalsSettings, IssueTaskMap, ItemColumns, KanbanWip, MatrixCoverage, Notifications, NumberSequences, OutboundSettings, RecycleBin, RegisterColumns, RegisterLinksPanel, RegisterStatePanel, Rules, SequenceSettings, SiteMasterColumns, SlaRuleAdmin (batch 19: row checkboxes as a first action column with an sr-only header; the original header has no select-all), SlaRules, SlaTasksPanel, StreamColumns, SystemHealth, TaskSourceRules, TeamScopeMatch, WeightSets
