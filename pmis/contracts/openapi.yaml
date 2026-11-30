@@ -10210,6 +10210,9 @@ paths:
           description: Saved.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/company-score/custom-factors:
     get:
       tags: [settings]
