@@ -6,7 +6,6 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -44,25 +43,24 @@ export function TaskSourceRules() {
       <h2 className="font-bold">{t('taskSrc.title')}</h2>
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
       <div className="overflow-x-auto">
-        <DataTable
-  rows={list}
-  rowKey={(x) => key(x)}
-  rowTestId={(x) => `tsr-row-${key(x)}`}
-  rowAttrs={(x) => ({ className: x.is_active ? '' : 'opacity-60' })}
-  thClass="text-start"
-  tdClass=""
-  cols={[
-    { id: 'c0', head: t('taskSrc.register'), cell: (x) => regName(x.register_key) },
-    { id: 'c1', head: t('taskSrc.task'), cell: (x) => taskName(x.task_code) },
-    { id: 'c2', head: t('taskSrc.when'), td: 'text-mute', cell: (x) => condText(x) },
-    { id: 'c3', head: t('taskSrc.date_field'), cell: (x) => (
-<select className="input" disabled={!can} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
+        <table className="w-full text-sm">
+          <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('taskSrc.active')}</th></tr></thead>
+          <tbody>
+            {list.map((x) => (
+              <tr key={key(x)} data-testid={`tsr-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
+                <td>{regName(x.register_key)}</td>
+                <td>{taskName(x.task_code)}</td>
+                <td className="text-mute">{condText(x)}</td>
+                <td>
+                  <select className="input" disabled={!can} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
                     {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
                   </select>
-) },
-    { id: 'c4', head: t('taskSrc.active'), cell: (x) => <input type="checkbox" disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
-  ]}
-/>
+                </td>
+                <td><input type="checkbox" disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>
