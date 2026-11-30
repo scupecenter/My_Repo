@@ -11,6 +11,17 @@ import { gridOf, siteIndex, siteMeta, SITE_COUNT, TODAY } from './sites';
  * has GECOL = Yes in the mock, so it shows the Q3 conflict until a scope exception is approved.
  */
 const B = API_BASE;
+// LS-6 (0.15.1093): the Settings-managed scope flag list
+const SCOPE_COLS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
+const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_site_adaption'], tower: ['scope_tower_erection'], adaption_only: ['scope_site_adaption'], gecol: ['scope_gecol_power'], hlc: ['scope_hlc_fiber'], rfi: ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber'], te: ['scope_te_full', 'scope_te_ip_router_only'], hub_terminal: [] };
+type ScopeFlagRow = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
+let scopeFlags: ScopeFlagRow[] = [
+  ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['gecol', 'GECOL power', 'كهرباء الشركة العامة'],
+  ['hlc', 'HLC fiber', 'ألياف HLC'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
+].map(([code, label_en, label_ar]) => ({ code, label_en, label_ar, is_system: true, expr_cols: SYS_DEF[code], is_active: true }));
+let scopeFlagsVersion = 1;
+const sfJson = () => ({ flags: scopeFlags, site_columns: SCOPE_COLS, version: scopeFlagsVersion, can_edit: true });
+
 const SWAP = new Set(['hot_swap', 'cold_swap']);
 const RULES: ScenarioRule[] = [
   ...(['hot_swap', 'cold_swap'] as const).flatMap((sc) => [
@@ -123,6 +134,32 @@ export const scenarioHandlers = [
          { id: '1', gate_code: 'G2', event: 'opened', status: 'open', gate_date: TODAY, previous_date: null, shifted: false, cause: [], at: `${TODAY}T07:00:00Z` }]
       : [];
     return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/settings/scope-flags`, () => { const g = guard(); if (g) return g; return HttpResponse.json(sfJson(), { headers: { ETag: `W/"${scopeFlagsVersion}"` } }); }),
+  http.put(`${B}/settings/scope-flags`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const im = request.headers.get('If-Match');
+    if (!im) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    if (Number(im.replace(/\D/g, '')) !== scopeFlagsVersion) return problem(412, 'precondition_failed', 'The list changed since you read it.');
+    const b = (await request.json()) as { reason?: string; flags?: ScopeFlagRow[] };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters.', { errors: [{ path: '/reason', code: 'required', message: 'Required.' }] });
+    if (!Array.isArray(b.flags)) return problem(422, 'validation_failed', 'A list of flags.', { errors: [{ path: '/flags', code: 'invalid', message: 'A list.' }] });
+    const seen = new Set<string>();
+    for (const [i, f] of b.flags.entries()) {
+      if (!/^[a-z][a-z0-9_]{1,40}$/.test(f?.code ?? '')) return problem(422, 'validation_failed', 'A code of lower-case letters, digits and underscores.', { errors: [{ path: `/flags/${i + 1}/code`, code: 'invalid', message: 'A code.' }] });
+      if (seen.has(f.code)) return problem(422, 'validation_failed', 'One entry per code.', { errors: [{ path: `/flags/${i + 1}`, code: 'duplicate', message: 'Duplicate.' }] });
+      seen.add(f.code);
+      const sys = scopeFlags.find((x) => x.code === f.code && x.is_system);
+      if (sys && (f.expr_cols !== undefined || f.is_active !== undefined)) return problem(422, 'validation_failed', 'The code and the definition of an engine flag are fixed.', { errors: [{ path: `/flags/${i + 1}/code`, code: 'system_flag', message: 'Engine flag.' }] });
+      if (!sys && (!Array.isArray(f.expr_cols) || f.expr_cols.length === 0 || f.expr_cols.some((c) => !SCOPE_COLS.includes(c)))) return problem(422, 'validation_failed', 'One to six site scope columns.', { errors: [{ path: `/flags/${i + 1}/expr_cols`, code: 'invalid', message: 'The columns.' }] });
+    }
+    for (const f of b.flags) {
+      const row = scopeFlags.find((x) => x.code === f.code);
+      if (row) { row.label_en = f.label_en.trim(); if (f.label_ar !== undefined) row.label_ar = f.label_ar?.trim() || null; if (!row.is_system) { if (f.expr_cols) row.expr_cols = [...new Set(f.expr_cols)]; if (f.is_active !== undefined) row.is_active = f.is_active; } }
+      else scopeFlags.push({ code: f.code, label_en: f.label_en.trim(), label_ar: f.label_ar?.trim() || null, is_system: false, expr_cols: [...new Set(f.expr_cols)], is_active: f.is_active ?? true });
+    }
+    scopeFlagsVersion += 1;
+    return HttpResponse.json(sfJson(), { headers: { ETag: `W/"${scopeFlagsVersion}"` } });
   }),
   http.get(`${B}/settings/scenario-rules`, () => {
     const g = guard(); if (g) return g;

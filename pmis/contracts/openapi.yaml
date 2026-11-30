@@ -370,6 +370,7 @@ info:
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1093 (2026-11-30): Settings fix B5 (LS-6, migration 1093, mirror `db/sql/1093_scope_flags.sql`). Additive. The workflow scope flags were a fixed list in the code (the CHECK of `scenario_task_rules`, the CASE of `site_flag`): a new flag needed a migration. New table `scope_flags` (KEEP in the data reset plan) and `GET/PUT /settings/scope-flags` (`admin.settings` view / `task_definitions` edit for all regions, reason, If-Match, audited `scope_flags_update`). The eight engine flags keep their code and definition; only labels are editable. A new flag is an OR over the six site scope columns and evaluates through the same `site_flag` door; the flag rule of the Scenario rules accepts every active flag of the list. A flag is hidden, never deleted. No RLS or team_scope_match change.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -9814,6 +9815,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/scope-flags:
+    get:
+      tags: [settings]
+      operationId: getScopeFlags
+      summary: The workflow scope flags (Settings-managed, LS-6)
+      description: 0.15.1093 (migration 1093). Needs the Settings screen (`admin.settings` view). The flags with the six site scope columns a new flag can read. The ETag is the version of the whole list.
+      responses:
+        '200':
+          description: The flags.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeFlags'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setScopeFlags
+      summary: Save the scope flags (reason, If-Match, audited)
+      description: |
+        0.15.1093. System Admin, or a delegation of `task_definitions` edit for all regions. The eight engine flags take new labels only (`system_flag`); a new flag names one to six site scope columns (`unknown_column`) and is hidden with `is_active` false, never deleted.
+        Field errors: `invalid`, `duplicate`, `system_flag`, `unknown_column`. Audited as `scope_flags_update`.
+      x-db-path: admin_save_scope_flags
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopeFlagsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeFlags'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -26776,7 +26821,7 @@ components:
         task_code: { type: string, maxLength: 40 }
         scenario: { oneOf: [{ $ref: '#/components/schemas/DeliveryScenario' }, { type: 'null' }], description: 'Null = every scenario. A rule for the site''s scenario wins over the rule for every scenario.' }
         rule: { type: string, enum: [applies, na, sla_not_measured, flag], description: '`na` makes the task N/A unless a scope exception enables it; `sla_not_measured` keeps the task but measures no SLA; `flag` follows a scope flag expression.' }
-        flag_expr: { type: [string, 'null'], enum: [cw, tower, adaption_only, gecol, hlc, rfi, te, hub_terminal, null], description: 'Only with `flag` (Master AA:AF). 0.15.37: `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type.' }
+        flag_expr: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,40}$', description: 'Only with `flag` (Master AA:AF). One of the Settings scope flag list (0.15.1093, LS-6); the eight engine flags (`cw`, `tower`, `adaption_only`, `gecol`, `hlc`, `rfi`, `te`, `hub_terminal`) keep their meaning, and `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type.' }
         reason: { type: string, minLength: 3, maxLength: 500 }
         version: { type: integer }
         created_at: { type: string, format: date-time }
@@ -28342,6 +28387,41 @@ components:
         party_types: {type: array, items: {type: string}}
         version: {type: integer}
         can_edit: {type: boolean}
+    ScopeFlags:
+      type: object
+      properties:
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string, nullable: true}
+              is_system: {type: boolean, description: Engine flag: code and definition fixed, labels editable}
+              expr_cols: {type: array, items: {type: string}}
+              is_active: {type: boolean}
+            required: [code, label_en, is_system, expr_cols, is_active]
+        site_columns: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+      required: [flags, site_columns, version, can_edit]
+    ScopeFlagsInput:
+      type: object
+      properties:
+        reason: {type: string}
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string, nullable: true}
+              expr_cols: {type: array, items: {type: string}}
+              is_active: {type: boolean}
+            required: [code, label_en]
+      required: [reason, flags]
     CompanyDocumentTypesInput:
       type: object
       required: [types, reason]

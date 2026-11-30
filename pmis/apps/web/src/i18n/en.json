@@ -1539,6 +1539,7 @@
     "tab_screens": "Screens",
     "section_sla_calendar": "Calendar",
     "section_sla_weights": "Weights",
+      "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_alerts_policy": "Notification policy",
     "section_alerts_threads": "Comment threads",
@@ -5998,6 +5999,13 @@
     "contract_expiry_days": "Contract end (days left)",
     "amber": "Amber",
     "red": "Red"
+  },
+  "scopeFlags": {
+    "title": "Scope flags",
+    "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
+    "code": "Code", "reads": "Reads", "add": "Add a flag", "engine": "(engine)",
+    "cols": { "scope_tower_erection": "Tower erection", "scope_site_adaption": "Site adaption", "scope_gecol_power": "GECOL power", "scope_hlc_fiber": "HLC fiber", "scope_te_full": "TE full", "scope_te_ip_router_only": "TE IP router only" },
+    "sysdef": { "cw": "Tower erection or site adaption", "tower": "Tower erection", "adaption_only": "Site adaption without tower", "gecol": "GECOL power", "hlc": "HLC fiber", "rfi": "Any site work", "te": "TE full or IP router", "hub_terminal": "Site type HUB or Terminal" }
   },
   "contractorRules": {
     "title": "Contractor rules",

@@ -1539,6 +1539,7 @@
     "tab_screens": "الشاشات",
     "section_sla_calendar": "التقويم",
     "section_sla_weights": "الأوزان",
+      "section_sla_scope-flags": "أعلام النطاق",
     "section_registers_lists": "القوائم",
     "section_alerts_policy": "سياسة الإشعارات",
     "section_alerts_threads": "سلاسل التعليقات",
@@ -6038,6 +6039,13 @@
     "contract_expiry_days": "نهاية العقد (الأيام المتبقية)",
     "amber": "برتقالي",
     "red": "أحمر"
+  },
+  "scopeFlags": {
+    "title": "أعلام النطاق",
+    "note": "أعلام النطاق التي تقرأها قواعد السيناريو في سير العمل. أعلام النظام تحتفظ برمزها وتعريفها، وتُعدَّل تسمياتها فقط. والعلم الجديد (أو) بين أعمدة نطاق الموقع ويعمل في قواعد السيناريو فورًا. يُخفى العلم ولا يُحذف.",
+    "code": "الرمز", "reads": "يقرأ", "add": "أضف علمًا", "engine": "(النظام)",
+    "cols": { "scope_tower_erection": "نصب البرج", "scope_site_adaption": "تأهيل الموقع", "scope_gecol_power": "كهرباء الشركة العامة", "scope_hlc_fiber": "ألياف HLC", "scope_te_full": "اتصالات كاملة", "scope_te_ip_router_only": "راوتر IP فقط" },
+    "sysdef": { "cw": "نصب البرج أو تأهيل الموقع", "tower": "نصب البرج", "adaption_only": "تأهيل الموقع دون البرج", "gecol": "كهرباء الشركة العامة", "hlc": "ألياف HLC", "rfi": "أي عمل بالموقع", "te": "اتصالات كاملة أو راوتر IP", "hub_terminal": "نوع الموقع HUB أو Terminal" }
   },
   "contractorRules": {
     "title": "قواعد المقاولين",
