@@ -236,6 +236,10 @@ describe('save warnings (migration 0858, L7)', () => {
     const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
     expect(other.warnings).toEqual([]);
     expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('remaining register links (migration 0888, L10)', () => {
   it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
