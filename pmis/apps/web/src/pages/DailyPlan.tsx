@@ -7,7 +7,7 @@ import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow } from '@/api/dailyPlan';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
-import { HistoryDialog } from '@/components/HistoryDialog';
+import { HistoryPanel } from '@/components/RecordTools';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
@@ -261,7 +261,7 @@ export function DailyPlan() {
         onSave={(body) => { const p = planOf(edit.region_id); if (p) ops.save.mutate({ date: shownDate, region: edit.region_id, site: edit.site_id, version: p.version, body }, { onSuccess: () => { setEdit(null); toast(t('dailyPlan.saved')); } }); }} />}
       {adding && <AddDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setAdding(false)} busy={ops.add.isPending} error={ops.add.isError ? errText(ops.add.error, t) : null}
         onAdd={(region, code) => { const p = planOf(region); if (p) ops.add.mutate({ date: shownDate, region, version: p.version, site_code: code }, { onSuccess: () => { setAdding(false); toast(t('dailyPlan.added')); } }); }} />}
-      {hist && <HistoryDialog testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
+      {hist && <HistoryPanel testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
       {locking && (
         <FormDialog open withReason={false} onClose={() => setLocking(null)} testid="daily-plan-lock-dialog" title={t('dailyPlan.lock_title', { region: regionName(locking), date: shownDate })}
           submitLabel={t('dailyPlan.lock')} busy={ops.lock.isPending} error={ops.lock.isError ? errText(ops.lock.error, t) : null}

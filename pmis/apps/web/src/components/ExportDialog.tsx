@@ -88,7 +88,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 /** "Export current view": sends exactly the filters and columns the list shows. */
-export function ExportViewButton({ source, filters, columns, sort, testid }: { source: ExportPartKey; filters: Record<string, unknown>; columns: string[]; sort?: string; testid: string }) {
+export function ExportViewButton({ source, filters, columns, sort, testid, className = 'btn' }: { source: ExportPartKey; filters: Record<string, unknown>; columns: string[]; sort?: string; testid: string; className?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const start = useStartExport();
@@ -96,19 +96,19 @@ export function ExportViewButton({ source, filters, columns, sort, testid }: { s
   // Send only column codes the part really offers (GET /exports/parts?include_columns=true); a code outside it would be a 422.
   const offered = useExportColumns(source);
   return (
-    <button className="btn" data-testid={testid} disabled={start.isPending} onClick={() => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
+    <button className={className} data-testid={testid} disabled={start.isPending} onClick={() => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
       onSuccess: () => toast(t('export.view_started')), onError: (e) => toast(exportError(e, t, label), 'err'),
     })}><Download size={16} />{t('export.view')}</button>
   );
 }
 
 /** D5 (0.15.461): "Site pack" starts a zip of this site (one workbook per part you may export, only the columns you may read). The file lands in the export log like any export. */
-export function SitePackButton({ siteId, testid }: { siteId: string; testid: string }) {
+export function SitePackButton({ siteId, testid, className = 'btn' }: { siteId: string; testid: string; className?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const start = useStartExport();
   return (
-    <button className="btn" data-testid={testid} title={t('export.pack_hint')} aria-label={t('export.pack')} disabled={start.isPending} onClick={() => start.mutate({ site_pack: { site_id: siteId } }, {
+    <button className={className} data-testid={testid} title={t('export.pack_hint')} aria-label={t('export.pack')} disabled={start.isPending} onClick={() => start.mutate({ site_pack: { site_id: siteId } }, {
       onSuccess: () => toast(t('export.pack_started')), onError: (e) => toast(exportError(e, t, (k) => k), 'err'),
     })}><Download size={16} />{t('export.pack')}</button>
   );
