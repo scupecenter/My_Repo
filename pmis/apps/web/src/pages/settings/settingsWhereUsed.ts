@@ -50,6 +50,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'alerts/outbound': { en: 'Sends chosen notifications to a webhook or an email address (kind, title, ids and link only). Off until turned on. System administrators only.', ar: 'يرسل إشعارات مختارة إلى webhook أو بريد إلكتروني (النوع والعنوان والمعرّفات والرابط فقط). متوقف حتى يُشغَّل. لمسؤولي النظام فقط.' },
   'alerts/access-requests': { en: 'The wording shown to a person who asks for access to a page, and the texts of the decision notice. System administrators only.', ar: 'الصياغة التي تظهر لمن يطلب الوصول إلى صفحة، ونصوص إشعار القرار. لمديري النظام فقط.' },
   'alerts/rules': { en: 'Alert rules that watch the data and notify people when a condition holds.', ar: 'قواعد تنبيه تراقب البيانات وتُبلغ الناس عند تحقق شرط.' },
+  'alerts/automation': { en: 'Ready-made "when ... then" automations over the alert rules, with a log of each run. The only action is a notification. System administrators only.', ar: 'أتمتة جاهزة بصيغة «عندما ... إذن» فوق قواعد التنبيه مع سجل لكل تشغيل. الإجراء الوحيد إشعار. مديرو النظام فقط.' },
   'alerts/push': { en: 'Web push: the keys and whether browsers can subscribe.', ar: 'الدفع عبر المتصفح: المفاتيح وإمكانية اشتراك المتصفحات.' },
   'security/staff': { en: 'Which staff fields each role can see on people screens.', ar: 'حقول الموظفين التي يراها كل دور في شاشات الأشخاص.' },
   'security/retention': { en: 'How long logs are kept before they are cleared.', ar: 'مدة حفظ السجلات قبل مسحها.' },
