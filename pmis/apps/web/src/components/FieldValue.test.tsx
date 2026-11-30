@@ -37,6 +37,15 @@ describe('FieldValue', () => {
     expect(screen.getByTestId('fv')).toHaveTextContent('12500');
     expect(screen.getByTestId('fv')).not.toHaveTextContent('LYD');
   });
+  it('truncation guard: a currency cell keeps the full amount on hover/focus (title) when it ellipsizes', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500.5} testid="cur-cell" />);
+    const el = screen.getByTestId('cur-cell');
+    expect(el.className).toContain('truncate');
+    expect(el.getAttribute('title')).toBe(el.textContent);
+    expect(el.textContent).toContain('12,500.5');
+  });
+
   it('export regression: the CSV (plain) cell of a currency column stays the raw number, no locale text', () => {
     const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
     const tt = ((k: string) => k) as never;
