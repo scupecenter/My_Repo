@@ -12,6 +12,7 @@ import {
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { DataTable } from '@/components/DataTable';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -309,10 +310,20 @@ function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; t
   return (
     <div className="overflow-x-auto">
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
-      <table className="w-full text-sm" data-testid={testid}>
-        <thead className="text-mute"><tr><th className="p-1 text-start">{t('dr.col_table')}</th><th className="p-1 text-end">{t('dr.col_rows')}</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.table} className="border-t border-line" data-testid={`dr-row-${r.table}`}><td className="mono p-1 text-xs" dir="ltr">{r.table}</td><td className="p-1 text-end">{col(r)}</td></tr>)}</tbody>
-      </table>
+      <DataTable
+  testid={testid}
+  headClass="text-mute"
+  rows={rows}
+  rowKey={(r) => r.table}
+  rowClass="border-t border-line"
+  rowTestId={(r) => `dr-row-${r.table}`}
+  thClass="p-1"
+  tdClass="p-1"
+  cols={[
+    { id: 'c0', head: t('dr.col_table'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ 'dir': "ltr" }), cell: (r) => r.table },
+    { id: 'c1', head: t('dr.col_rows'), th: 'text-end', td: 'text-end', cell: (r) => col(r) },
+  ]}
+/>
     </div>
   );
 }

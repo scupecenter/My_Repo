@@ -19,7 +19,7 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail }: {
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
@@ -39,6 +39,8 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   ariaLabel?: string;
   /** a full-width row under an item (an opened detail), when the screen has one; nothing when it returns null */
   detail?: (r: T) => ReactNode;
+  /** a click on an item's row (the screen's own row-select) */
+  onRowClick?: (r: T) => void;
 }) {
   const j = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ') || undefined;
   return (
@@ -49,7 +51,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
       <tbody data-testid={bodyTestId}>
         {rows.map((r) => (
           <Fragment key={rowKey(r)}>
-            <tr className={rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)}>
+            <tr className={rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}>
               {cols.map((c) => <td key={c.id} className={j(tdClass, c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>)}
             </tr>
             {detail?.(r)}

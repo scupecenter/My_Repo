@@ -17,6 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { DataTable } from '@/components/DataTable';
 
 const split = (s: string) =>
   s
@@ -126,28 +127,20 @@ export function Lists() {
         </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="lists-table">
-            <thead className="text-mute">
-              <tr>
-                <th className="p-2 text-start">{t("lists.code")}</th>
-                <th className="p-2 text-start">{t("lists.name")}</th>
-                <th className="p-2 text-start">{t("lists.status")}</th>
-                <th className="p-2 text-end">{t("lists.values")}</th>
-                <th className="p-2 text-start">{t("lists.used_by")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((c) => (
-                <tr
-                  key={c.code}
-                  className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
-                  data-testid={`lists-row-${c.code}`}
-                  onClick={() => setSel(c.code)}
-                >
-                  <td className="p-2 mono">{c.code}</td>
-                  <td className="p-2">{nameOf(c, lang)}</td>
-                  <td className="p-2">
-                    <span
+          <DataTable
+  testid="lists-table"
+  headClass="text-mute"
+  rows={items}
+  rowKey={(c) => c.code}
+  rowTestId={(c) => `lists-row-${c.code}`}
+  rowAttrs={(c) => ({ className: `cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}` })}
+  onRowClick={(c) => setSel(c.code)}
+  thClass="p-2"
+  cols={[
+    { id: 'c0', head: t("lists.code"), th: 'text-start', td: 'mono', cell: (c) => c.code },
+    { id: 'c1', head: t("lists.name"), th: 'text-start', cell: (c) => nameOf(c, lang) },
+    { id: 'c2', head: t("lists.status"), th: 'text-start', cell: (c) => (
+<><span
                       className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
                       data-testid={`lists-status-${c.code}`}
                     >
@@ -191,23 +184,17 @@ export function Lists() {
                       <span className="chip ms-1 bg-lockBg text-lockInk">
                         {t("lists.inactive")}
                       </span>
-                    )}
-                  </td>
-                  <td className="p-2 text-end mono">
-                    {c.values.filter((v) => v.is_active).length}
-                  </td>
-                  <td className="p-2 text-mute">
-                    {c.used_by
+                    )}</>
+) },
+    { id: 'c3', head: t("lists.values"), th: 'text-end', td: 'text-end mono', cell: (c) => c.values.filter((v) => v.is_active).length },
+    { id: 'c4', head: t("lists.used_by"), th: 'text-start', td: 'text-mute', cell: (c) => c.used_by
                       .map(
                         (u) =>
                           `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`,
                       )
-                      .join(", ") || "-"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      .join(", ") || "-" },
+  ]}
+/>
         </div>
       </div>
 
