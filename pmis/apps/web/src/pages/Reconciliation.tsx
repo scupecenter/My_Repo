@@ -15,6 +15,7 @@ import { BatchProgress } from '@/components/BatchProgress';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalChoice } from '@/components/HistoricalLoadOption';
 import { PageHeader } from '@/components/PageHeader';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -38,6 +39,16 @@ export function ReconciliationPage() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string } | null>(null);
   const open = (id: string) => setSp((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true });
+  type ImportRun = MasterImportRun;
+  const runCols: StdCol<ImportRun>[] = [
+    { id: 'file', label: t('mi.col_file'), w: 240, pinned: true, card: 'title', text: (r) => r.file_name, cell: (r) => <span className="font-semibold">{r.file_name}</span> },
+    { id: 'hash', label: t('mi.col_hash'), w: 130, text: (r) => r.file_sha256.slice(0, 12), cell: (r) => <span className="mono text-mute">{r.file_sha256.slice(0, 12)}</span> },
+    { id: 'status', label: t('mi.col_status'), w: 130, card: 'status', text: (r) => t(`mi.status_${r.status}`), cell: (r) => <span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span> },
+    { id: 'rows', label: t('mi.col_rows'), w: 80, card: 'line', num: (r) => num(r.summary, 'rows'), text: (r) => String(num(r.summary, 'rows')), cell: (r) => num(r.summary, 'rows') },
+    { id: 'diffs', label: t('mi.col_diffs'), w: 80, card: 'line', num: (r) => num(r.summary, 'diffs'), text: (r) => String(num(r.summary, 'diffs')), cell: (r) => num(r.summary, 'diffs') },
+    { id: 'exceptions', label: t('mi.col_exceptions'), w: 100, num: (r) => num(r.summary, 'exceptions'), text: (r) => String(num(r.summary, 'exceptions')), cell: (r) => num(r.summary, 'exceptions') },
+    { id: 'uploaded', label: t('mi.col_uploaded'), w: 200, text: (r) => `${r.created_by?.display_name ?? '—'} · ${r.created_at.slice(0, 10)}`, cell: (r) => <span className="text-mute">{r.created_by?.display_name ?? '—'} · {r.created_at.slice(0, 10)}</span> },
+  ];
   const send = () => {
     if (!file) return;
     setError(null);
@@ -84,23 +95,7 @@ export function ReconciliationPage() {
           <section className="mb-4" aria-labelledby="mi-runs">
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
             <div className="card overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
-                <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
-                <tbody>
-                  {(runs.data?.items ?? []).map((r) => (
-                    <tr key={r.id} data-testid={`mi-run-${r.id}`} data-status={r.status} tabIndex={0} className={`cursor-pointer border-t border-line hover:bg-hover ${r.id === runId ? 'bg-accentSoft' : ''}`}
-                      onClick={() => open(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(r.id); }}>
-                      <td className="p-2 font-semibold">{r.file_name}</td>
-                      <td className="mono p-2 text-mute">{r.file_sha256.slice(0, 12)}</td>
-                      <td className="p-2"><span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span></td>
-                      <td className="p-2">{num(r.summary, 'rows')}</td>
-                      <td className="p-2">{num(r.summary, 'diffs')}</td>
-                      <td className="p-2">{num(r.summary, 'exceptions')}</td>
-                      <td className="p-2 text-mute">{r.created_by?.display_name ?? '—'} · {r.created_at.slice(0, 10)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {(runs.data?.items ?? []).length > 0 && <StandardTable<ImportRun> screen="master-import-runs" testid="mi-runs-table" cols={runCols} rows={runs.data?.items ?? []} rowId={(r) => r.id} rowTestId={(r) => `mi-run-${r.id}`} rowAttrs={(r) => ({ 'data-status': r.status })} onOpen={(r) => open(r.id)} activeId={runId} noun="items" exportName="master-import-runs" />}
               {runs.isLoading && <LoadingSkeleton />}
               {runs.isSuccess && !runs.data.items.length && <EmptyState testid="mi-no-runs" title={t('mi.no_runs')} />}
               {runs.isError && !forbidden && <ErrorState onRetry={() => void runs.refetch()} />}
