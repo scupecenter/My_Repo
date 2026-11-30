@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceControls, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { IndexReading } from './dashboardIndexReading';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -32,6 +33,84 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 }
 
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
+
+/** Planned against actual cost per site and per contractor (0.15.593): the actual is the Invoices register, the planned is the setting finance.budgets. */
+function BudgetCard() {
+  const { t, i18n } = useTranslation();
+  const q = useFinanceBudget();
+  const r = q.data;
+  if (!r || !r.available || r.lines.length === 0) return null;
+  const cur = r.currency;
+  return (
+    <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
+      <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" data-testid="fh-budget-table">
+          <thead><tr className="text-start text-xs text-mute">
+            <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
+            <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
+            <th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_progress')}</th><th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_ev')}</th>
+            <th className="p-1 text-end" title={t('fhub.cpi_hint')}>{t('fhub.ev_cpi')}</th><th className="p-1 text-end" title={t('fhub.eac_hint')}>{t('fhub.ev_eac')}</th>
+          </tr></thead>
+          <tbody>
+            {r.lines.map((l) => (
+              <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
+                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}{l.category && <span className="chip ms-1" title={t('fbudget.category')} data-testid={`fh-budget-category-${l.scope}-${l.ref}`}>{l.category}</span>}{l.contract_value != null && <span className="ms-2 text-xs text-mute" data-testid={`fh-budget-contract-${l.ref}`}>{t('fhub.contract_value', { value: fmtAmount(l.contract_value, i18n.language) })}</span>}{l.contract_other_currency > 0 && <span className="ms-2 text-xs text-mute">{t('fhub.contract_other_cur', { n: l.contract_other_currency })}</span>}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}{l.committed != null && <div className="text-xs text-mute" title={t('fhub.committed_hint')} data-testid={`fh-budget-committed-${l.scope}-${l.ref}`}>{t('fhub.committed', { value: fmtAmount(l.committed, i18n.language) })}</div>}{l.committed_other_currency > 0 && <div className="text-xs text-mute">{t('fhub.committed_other_cur', { n: l.committed_other_currency })}</div>}{l.labor_cost != null && l.labor_hours != null && l.labor_hours > 0 && <div className="text-xs text-mute" title={t('fhub.labor_hint')} data-testid={`fh-budget-labor-${l.scope}-${l.ref}`}>{t('fhub.labor', { value: fmtAmount(l.labor_cost, i18n.language), hours: l.labor_hours })}{(l.labor_unpriced_hours ?? 0) > 0 && ` ${t('fhub.labor_unpriced', { hours: l.labor_unpriced_hours })}`}</div>}</td>
+                <td className="p-1 text-end tnum" title={t('fhub.budget_actual_split', { invoiced: fmtAmount(l.invoiced, i18n.language), advances: fmtAmount(l.advances, i18n.language) })} data-testid={`fh-budget-actual-${l.scope}-${l.ref}`}>{fmtAmount(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}><IndexReading kind="cpi" value={l.cpi} compact testid={`fh-budget-cpi-reading-${l.scope}-${l.ref}`} /></td>
+                <td className={`p-1 text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {r.by_category.some((c) => c.category !== '') && (
+        <div className="overflow-x-auto" data-testid="fh-by-category">
+          <h3 className="mt-2 text-sm font-bold" title={t('fhub.cat_hint')}>{t('fhub.cat_title')}</h3>
+          <table className="w-full text-sm">
+            <thead><tr className="text-xs text-mute"><th className="p-1 text-start">{t('fbudget.category')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th><th className="p-1 text-end">{t('fhub.budget_paid')}</th></tr></thead>
+            <tbody>
+              {r.by_category.map((c) => (
+                <tr key={c.category} className="border-t border-line" data-testid={`fh-cat-row-${c.category || 'none'}`}>
+                  <td className="p-1">{c.category || t('fbudget.no_category')}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.planned, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.actual, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.paid, i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.equipment.length > 0 && (
+        <div className="overflow-x-auto" data-testid="fh-equipment">
+          <h3 className="mt-2 text-sm font-bold" title={t('fhub.equip_hint')}>{t('fhub.equip_title')}</h3>
+          <table className="w-full text-sm" data-testid="fh-equipment-table">
+            <thead><tr className="text-xs text-mute"><th className="p-1 text-start">{t('fhub.equip_item')}</th><th className="p-1 text-end">{t('fhub.equip_purchase')}</th><th className="p-1 text-end">{t('fhub.equip_invoiced')}</th><th className="p-1 text-end">{t('fhub.equip_total')}</th></tr></thead>
+            <tbody>
+              {r.equipment.map((e) => (
+                <tr key={e.entity_id} className="border-t border-line" data-testid={`fh-equipment-row-${e.entity_id}`}>
+                  <td className="p-1"><Link className="underline" to={`/registers/tools_equipment?record=${e.entity_id}`}>{e.equipment_no} {e.name}</Link></td>
+                  <td className="p-1 text-end tnum">{e.purchase_cost != null ? fmtAmount(e.purchase_cost, i18n.language) : '—'}{e.purchase_other_currency && <span className="ms-1 text-xs text-mute">{t('fhub.equip_other_cur')}</span>}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(e.invoiced, i18n.language)}</td>
+                  <td className="p-1 text-end tnum font-semibold">{fmtAmount(e.total, i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-mute" data-testid="fh-budget-cpi-explain">{t('dash.index.cpi.explain')}</p>
+      <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
+    </section>
+  );
+}
 
 /**
  * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
@@ -153,6 +232,7 @@ export function FinanceHubPage() {
             )}
           </Card>
         )}
+        {w.invoices && s?.invoices && <BudgetCard />}
         {w.quick_links && (s?.advances != null || s?.invoices != null) && (
           <Card id="links" icon="link" title={t('fhub.links_title')}>
             <nav className="flex flex-col gap-1" aria-label={t('fhub.links_title')}>

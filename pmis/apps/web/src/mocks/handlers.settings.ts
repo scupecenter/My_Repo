@@ -22,7 +22,7 @@ const B = API_BASE;
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
-const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true }, version: 0 } as TableDisplaySetting);
+const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
@@ -43,6 +43,8 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
+let frate: { rates: { role: string; hourly: number; active: boolean }[]; version: number } = { rates: [], version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
@@ -122,6 +124,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
+let reminderDays = 14;
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -477,6 +480,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
     { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_cpi', label_en: 'CPI: earned value against actual cost', label_ar: 'CPI: القيمة المنجزة مقابل التكلفة الفعلية' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -525,6 +529,9 @@ let fmState = { version: 0, method: 'mean', updated_at: null as string | null, u
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
+/** The SPI and CPI band edges and wording (contract 0.15.1054): the setting dashboard.index_texts, 0.95 and 1.05, built-in wording, version 0 until the first save. */
+let itState = { version: 0, lower: 0.95, upper: 1.05, texts_en: {} as Record<string, string>, texts_ar: {} as Record<string, string>, updated_at: null as string | null, updated_by: null as null };
+const itView = () => ({ ...itState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
@@ -588,7 +595,90 @@ const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOG
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+/** 0.15.830: time tracking, in memory. Off by default; the entries are the signed-in person's own. */
+const timeCfg: { enabled: boolean; edit_days: number; max_day_minutes: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, edit_days: 14, max_day_minutes: 960, version: 1, updated_at: null, updated_by: null };
+type TimeRow = { id: string; task_id: string; work_date: string; started_at: string | null; ended_at: string | null; minutes: number | null; note: string; source: 'timer' | 'manual'; running: boolean; hidden: boolean };
+const timeRows: TimeRow[] = [];
+const timeView = (r: TimeRow) => { const x: Partial<TimeRow> = { ...r }; delete x.hidden; return x; };
+const timeCfgView = () => ({ ...timeCfg, can_edit: isAdmin() });
+const dayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+const timeRunning = () => timeRows.find((r) => r.running && !r.hidden);
+const dayUsed = (d: string, except?: string) => timeRows.filter((r) => !r.hidden && r.work_date === d && r.id !== except).reduce((a, r) => a + (r.minutes ?? 0), 0);
+const timeGate = () => (timeCfg.enabled ? null : problem(409, 'invalid_transition', 'Time tracking is off.'));
+const newTimeId = () => `00000000-0000-4000-8000-${String(timeRows.length + 1).padStart(12, '0')}`;
 export const settingsHandlers = [
+  http.get(`${B}/settings/time-tracking`, () => { const g = guard(); if (g) return g; const j = timeCfgView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/time-tracking`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; edit_days?: unknown; max_day_minutes?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'edit_days', 'max_day_minutes', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Number.isInteger(b.edit_days) || (b.edit_days as number) < 1 || (b.edit_days as number) > 90) errs.push({ path: '/edit_days', code: 'out_of_range' });
+    if (!Number.isInteger(b.max_day_minutes) || (b.max_day_minutes as number) < 60 || (b.max_day_minutes as number) > 1440) errs.push({ path: '/max_day_minutes', code: 'out_of_range' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, timeCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (timeCfg.enabled === b.enabled && timeCfg.edit_days === b.edit_days && timeCfg.max_day_minutes === b.max_day_minutes) return problem(409, 'invalid_transition', 'These are already the time tracking settings in force.');
+    const v = viewer()!;
+    Object.assign(timeCfg, { enabled: b.enabled as boolean, edit_days: b.edit_days as number, max_day_minutes: b.max_day_minutes as number, version: timeCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = timeCfgView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/time-entries`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const from = u.searchParams.get('from') ?? '', to = u.searchParams.get('to') ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return fields({ path: '/from', code: 'invalid' });
+    return HttpResponse.json({ items: timeRows.filter((r) => !r.hidden && (r.running || (r.work_date >= from && r.work_date <= to))).map(timeView).reverse() });
+  }),
+  http.post(`${B}/time-entries/start`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ task_id?: string; work_date?: string; note?: string }>(request);
+    const off = timeGate(); if (off) return off;
+    if (!b.task_id || !b.work_date) return fields({ path: '/task_id', code: 'required' });
+    if (timeRunning()) return problem(409, 'invalid_transition', 'A timer is already running. Stop it first.');
+    const r: TimeRow = { id: newTimeId(), task_id: b.task_id, work_date: b.work_date, started_at: new Date().toISOString(), ended_at: null, minutes: null, note: (b.note ?? '').trim(), source: 'timer', running: true, hidden: false };
+    timeRows.push(r);
+    return HttpResponse.json(timeView(r), { status: 201 });
+  }),
+  http.post(`${B}/time-entries/stop`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ note?: string }>(request);
+    const r = timeRunning(); if (!r) return problem(404, 'not_found', 'No timer is running.');
+    const mins = Math.min(timeCfg.max_day_minutes, Math.max(1, Math.ceil((Date.now() - new Date(r.started_at as string).getTime()) / 60000)));
+    Object.assign(r, { ended_at: new Date().toISOString(), minutes: mins, running: false, note: (b.note ?? '').trim() || r.note });
+    return HttpResponse.json(timeView(r));
+  }),
+  http.post(`${B}/time-entries`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ task_id?: string; work_date?: string; minutes?: unknown; note?: string }>(request);
+    const off = timeGate(); if (off) return off;
+    if (!b.task_id || !b.work_date || !Number.isInteger(b.minutes) || (b.minutes as number) < 1 || (b.minutes as number) > 1440) return fields({ path: '/minutes', code: 'out_of_range' });
+    if (b.work_date > dayIso()) return fields({ path: '/work_date', code: 'future' });
+    if (dayUsed(b.work_date) + (b.minutes as number) > timeCfg.max_day_minutes) return fields({ path: '/minutes', code: 'day_full' });
+    const r: TimeRow = { id: newTimeId(), task_id: b.task_id, work_date: b.work_date, started_at: null, ended_at: null, minutes: b.minutes as number, note: (b.note ?? '').trim(), source: 'manual', running: false, hidden: false };
+    timeRows.push(r);
+    return HttpResponse.json(timeView(r), { status: 201 });
+  }),
+  http.patch(`${B}/time-entries/:id`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ minutes?: unknown; note?: string }>(request);
+    const r = timeRows.find((x) => x.id === params.id && !x.hidden); if (!r) return problem(404, 'not_found', 'The entry does not exist.');
+    if (r.running) return problem(409, 'invalid_transition', 'Stop the timer first.');
+    if (!Number.isInteger(b.minutes) || (b.minutes as number) < 1 || (b.minutes as number) > 1440) return fields({ path: '/minutes', code: 'out_of_range' });
+    if (dayUsed(r.work_date, r.id) + (b.minutes as number) > timeCfg.max_day_minutes) return fields({ path: '/minutes', code: 'day_full' });
+    Object.assign(r, { minutes: b.minutes as number, note: (b.note ?? '').trim() });
+    return HttpResponse.json(timeView(r));
+  }),
+  http.post(`${B}/time-entries/:id/void`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = timeRows.find((x) => x.id === params.id && !x.hidden); if (!r) return problem(404, 'not_found', 'The entry does not exist.');
+    if (r.running) return problem(409, 'invalid_transition', 'Stop the timer first.');
+    r.hidden = true;
+    return HttpResponse.json(timeView(r));
+  }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
   http.post(`${B}/recycle-bin/:id/restore`, ({ params }) => { const g = guard(); if (g) return g; const i = BIN.items.findIndex((x) => x.id === params.id); if (i < 0) return HttpResponse.json({ code: 'not_found' }, { status: 404 }); const [r] = BIN.items.splice(i, 1); return HttpResponse.json({ id: r!.id, register_key: r!.register_key, state: 'entry', version: r!.version + 1 }); }),
@@ -778,6 +868,22 @@ export const settingsHandlers = [
     bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
     return HttpResponse.json(bandsView(), tag(bandsState.version));
   }),
+  // ------------------------------------------------------------------ SPI and CPI wording (contract 0.15.1054)
+  http.get(`${B}/settings/dashboard/index-texts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(itView(), tag(itState.version)); }),
+  http.put(`${B}/settings/dashboard/index-texts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, itState.version); if (p) return p;
+    const b = (await request.json()) as { lower?: number; upper?: number; texts_en?: Record<string, string>; texts_ar?: Record<string, string>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!(b.lower! > 0) || b.lower! > 10) errs.push({ path: '/lower', code: 'invalid' });
+    if (!(b.upper! > 0) || b.upper! > 10) errs.push({ path: '/upper', code: 'invalid' });
+    if (!errs.length && b.lower! >= b.upper!) errs.push({ path: '/lower', code: 'invalid_order' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    itState = { ...itState, version: itState.version + 1, lower: b.lower!, upper: b.upper!, texts_en: b.texts_en ?? {}, texts_ar: b.texts_ar ?? {}, updated_at: new Date().toISOString() };
+    return HttpResponse.json(itView(), tag(itState.version));
+  }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
   http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
   http.put(`${B}/settings/goals`, async ({ request }) => {
@@ -854,6 +960,18 @@ export const settingsHandlers = [
     return changed(h);
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
+  // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['reminder_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    reminderDays = b.reminder_days as number;
+    return HttpResponse.json({ reminder_days: reminderDays });
+  }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1697,13 +1815,14 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
+    if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
@@ -1745,8 +1864,12 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: o[k] === undefined ? 'required' : 'invalid' });
       } else if (name === 'data_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'badge', 'default_view', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.badge !== 'boolean') errs.push({ path: `${path}/badge`, code: 'invalid' });
+        if (o.change_days !== undefined) {
+          if (typeof o.change_days !== 'number' || !Number.isInteger(o.change_days)) errs.push({ path: `${path}/change_days`, code: 'invalid' });
+          else if ((o.change_days as number) < 7 || (o.change_days as number) > 365) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
+        }
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
@@ -1796,6 +1919,27 @@ export const settingsHandlers = [
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
         if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+      } else if (name === 'polling') {
+        for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
+          const n = o[k];
+          if (n === undefined) continue;
+          if (typeof n !== 'number' || !Number.isInteger(n)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if (n < 5 || n > 600) errs.push({ path: `${path}/${k}`, code: 'out_of_range' });
+        }
+      } else if (name === 'records') {
+        for (const k of Object.keys(o)) if (k !== 'recent_max') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.recent_max !== undefined) {
+          if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
+          else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
+        }
+      } else if (name === 'charts') {
+        for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const tn = o.tones;
+        if (tn !== undefined) {
+          if (!Array.isArray(tn) || tn.some((x) => typeof x !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(x))) errs.push({ path: `${path}/tones`, code: 'invalid' });
+          else if (tn.length < 4 || tn.length > 12) errs.push({ path: `${path}/tones`, code: 'out_of_range' });
+        }
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -1877,6 +2021,36 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     perf = { thresholds: b.thresholds, version: perf.version + 1 };
     return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
+  }),
+  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(fbud.version)); }),
+  http.put(`${B}/settings/finance-budgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, fbud.version); if (p) return p;
+    const b = await body<{ reason?: string; budgets: typeof fbud.budgets }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, l] of b.budgets.lines.entries()) {
+      if (seen.has(`${l.scope}:${l.ref}`)) return problem(422, 'validation_failed', 'One line per site or contractor.', { errors: [{ path: `/budgets/lines/${i + 1}/ref`, code: 'duplicate' }] });
+      seen.add(`${l.scope}:${l.ref}`);
+    }
+    fbud = { budgets: b.budgets, version: fbud.version + 1 };
+    return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+  }),
+  http.get(`${B}/settings/finance-rates`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: null, updated_by: null }, tag(frate.version)); }),
+  http.put(`${B}/settings/finance-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, frate.version); if (p) return p;
+    const b = await body<{ reason?: string; rates: { rates: typeof frate.rates } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, x] of b.rates.rates.entries()) {
+      if (seen.has(x.role)) return problem(422, 'validation_failed', 'One row per role.', { errors: [{ path: `/rates/${i + 1}/role`, code: 'duplicate' }] });
+      seen.add(x.role);
+    }
+    frate = { rates: b.rates.rates, version: frate.version + 1 };
+    return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(frate.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
   http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
