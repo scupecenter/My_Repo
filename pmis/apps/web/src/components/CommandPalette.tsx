@@ -111,6 +111,10 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    const direct = term.length >= 2 && !scope ? search.data?.direct : null;
+    if (direct) {
+      sections.push({ key: 'direct', heading: t('palette.direct'), options: [{ testid: 'palette-direct', run: () => go(direct.href), content: <span className="mono font-semibold">{direct.title}</span> }] });
+    }
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
