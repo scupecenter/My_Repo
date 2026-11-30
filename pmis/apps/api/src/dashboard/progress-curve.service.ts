@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
+import { applyReports } from './curve-reports';
 import { DashboardService } from './dashboard.service';
 
 type Json = Record<string, unknown>;
@@ -71,15 +72,9 @@ export class ProgressCurveService {
                    AND (rr.data ->> 'actual_progress') ~ '^[0-9]+(\\.[0-9]+)?$' AND (rr.data ->> 'report_date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
                    AND (rr.data ->> 'report_date')::date <= ${r[0]!.ref}::date
                  ORDER BY (rr.data ->> 'report_date')::date DESC, rr.created_at DESC LIMIT 1) x ON true`;
-          let delta = 0;
-          for (const row of rows) {
-            const hit = rep.find((x) => x.code === row.key);
-            if (!hit || row.progress_pct === null || row.progress_pct === undefined) continue;
-            if (hit.last_task !== null && hit.rdate <= hit.last_task) continue;
-            delta += Math.min(100, Math.max(0, Number(hit.pct))) - Number(row.progress_pct);
-            fed += 1;
-          }
-          if (rows.length > 0 && fed > 0) progress = Math.min(100, Math.max(0, progress + delta / rows.length));
+          const applied = applyReports(progress, rows, rep);
+          progress = applied.progress;
+          fed = applied.fed;
         }
         points.push({ date: r[0]!.ref, progress_pct: Math.round(progress * 1000) / 1000, planned_pct: card.planned_pct === null || card.planned_pct === undefined ? null : Number(card.planned_pct), source: fed > 0 ? 'tasks_reports' : 'tasks', report_sites: fed });
       }

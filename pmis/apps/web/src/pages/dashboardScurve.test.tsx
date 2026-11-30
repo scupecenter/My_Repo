@@ -53,4 +53,15 @@ describe('Dashboard progress curve card (dashboard proposals item 2)', () => {
     await waitFor(() => expect(screen.getByTestId('dash-scurve-source')).toHaveTextContent('2 site(s) taken from a daily report'), { timeout: 8000 });
     await waitFor(() => expect(screen.getByTestId('dash-scurve-actual')).toHaveTextContent('19%'), { timeout: 8000 });
   }, 30_000);
+  it('with the source at task data it draws the computed weeks instead of the saved snapshots (0.15.1190)', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ version: number }>('/settings/dashboard/curve-source');
+    await api.put('/settings/dashboard/curve-source', { version: cur.version, body: { source: 'tasks', reason: 'Curve reads task data' } });
+    dashPage();
+    await screen.findByTestId('dash-scurve', {}, { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId('dash-scurve-actual')).toHaveTextContent('19%'), { timeout: 8000 });
+    expect(screen.getByTestId('dash-scurve-planned')).toHaveTextContent('24%');
+    const back = await api.get<{ version: number }>('/settings/dashboard/curve-source');
+    await api.put('/settings/dashboard/curve-source', { version: back.version, body: { source: 'snapshots', reason: 'Back to the snapshots' } });
+  }, 30_000);
 });
