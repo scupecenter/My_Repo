@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
+import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue } from '@/api/registerLinks';
+import { useRegisterDefs } from '@/api/registers';
 import { ApiError } from '@/api/client';
 import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -40,12 +42,16 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const locked = !!column?.is_system;
   const create = useCreateColumn(registerKey), update = useUpdateColumn(registerKey), reorder = useReorderColumns(registerKey);
   const lists = useListCatalogues(false);
+  // "Link to register" (LS-3): a text column plus one declaration in Settings > Register links, in one step (no new column type, the link catalogue stays the one place)
+  const linkCat = useRegisterLinkCatalogue(), saveLinks = useSaveRegisterLinkCatalogue(), regDefs = useRegisterDefs();
+  const [linkOn, setLinkOn] = useState(false), [linkTo, setLinkTo] = useState('');
   const [label_en, setEn] = useState(column?.label_en ?? ''), [label_ar, setAr] = useState(column?.label_ar ?? ''), [code, setCode] = useState(''), [codeTouched, setCodeTouched] = useState(false);
   const [type, setType] = useState<RegisterColumnType>(column?.type ?? 'text');
   const [required, setRequired] = useState(!!column?.required), [section, setSection] = useState(column?.section ?? '');
   const [catalogue, setCatalogue] = useState(column?.list_catalogue ?? ''), [newList, setNewList] = useState(false), [listName, setListName] = useState(''), [listValues, setListValues] = useState('');
   const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
+  const [cur, setCur] = useState(column?.currency ?? '');
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -66,9 +72,12 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
   const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
+  const curOk = type !== 'currency' || /^([A-Z]{3})?$/.test(cur);
   const convOk = !typeChanged || (!!conv && conv.failed === 0 && (conv.convertible ?? 0) >= 0 && (!(conv.rewritten ?? 0) || confirm));
-  const ready = !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && convOk && !(typeChanged && (impact.isLoading || !conv));
-  const busy = create.isPending || update.isPending || reorder.isPending;
+  const linkOk = !linkOn || !!linkTo;
+  const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && curOk && convOk && !(typeChanged && (impact.isLoading || !conv));
+  const busy = create.isPending || update.isPending || reorder.isPending || saveLinks.isPending;
+  const canLink = !edit && !!linkCat.data?.can_edit;
 
   const newListBody = newList && isList ? { name_en: listName.trim(), values: valueList.map((v) => ({ label_en: v })) } : undefined;
   const submit = async (reason: string) => {
@@ -78,10 +87,14 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       const where = { section: section || null };
       const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
+      const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
-        const body: RegisterColumnCreate = { code: finalCode, field_type: type, required, ...names, ...where, ...f, ...f2, ...lst, ...vis, reason };
+        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, reason };
         const r = await create.mutateAsync(body);
+        if (linkOn && linkTo) {
+          await saveLinks.mutateAsync({ version: linkCat.data?.version, links: [...(linkCat.data?.links ?? []), { from_register: registerKey, field: r.code, to_register: linkTo, enabled: true, enforce: false, same_site: false }], reason });
+        }
         if (place) {
           const codes = columns.map((c) => c.code).filter((c) => c !== r.code);
           const i = codes.indexOf(place.code);
@@ -95,6 +108,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
           else if (type === 'auto_number') Object.assign(patch, f2);
+          if (type === 'currency') Object.assign(patch, f3);
           else if (isList && (newListBody || catalogue !== (column!.list_catalogue ?? ''))) Object.assign(patch, lst);
         }
         const r = await update.mutateAsync({ code: column!.code, version: column!.version, patch });
@@ -129,6 +143,18 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <select id="col-type" data-testid="col-type" className="input mt-1" value={type} disabled={locked} onChange={(e) => { setType(e.target.value as RegisterColumnType); setConfirm(false); }}>
             {[...new Set([...(edit && !COLUMN_TYPES.includes(column!.type) ? [column!.type] : []), ...COLUMN_TYPES])].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
           </select></div>
+        {canLink && (
+          <div className="sm:col-span-2" data-testid="col-link-box">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
+            {linkOn && (
+              <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
+                <option value="">{t('regcols.link_target')}</option>
+                {(regDefs.data ?? []).filter((d) => d.register_key !== registerKey).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === 'ar' && d.name_ar) || d.name_en}</option>)}
+              </select>
+            )}
+            <p className="mt-1 text-xs text-mute">{t('regcols.link_note')}</p>
+          </div>
+        )}
         <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
           <select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
@@ -179,6 +205,11 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           </>}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
+      )}
+      {type === 'currency' && (
+        <div><label className="text-sm font-semibold" htmlFor="col-currency">{t('regcols.currency_code')}</label>
+          <input id="col-currency" className="input mt-1 mono w-32" dir="ltr" maxLength={3} placeholder="USD" data-testid="col-currency" value={cur} onChange={(e) => setCur(e.target.value.toUpperCase())} />
+          <p className="text-xs text-mute">{t('regcols.currency_note')}</p></div>
       )}
       {type === 'auto_number' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-4" data-testid="col-autonum-box">
