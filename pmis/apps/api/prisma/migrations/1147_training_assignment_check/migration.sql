@@ -5,7 +5,7 @@
 --   2. training_gaps(user): the required types for which the person has no valid record. Valid means a current, approved Training & Competency record of that
 --      type whose expiry date is empty or not before today. Empty when the register is switched off or no type is required.
 -- Rollout (decRC-1): applies to the lead decision "reassign a task" (single task, site or person scope). Not applied: the automatic first holder of a task
--- (workflow engine), the Matrix, and site or region assignments. Named follow-up for those paths, to be built after Ahmed sees the warning in use.
+-- (workflow engine), the Matrix, and site or region assignments. Named follow-up for those paths, to be built after the warning has been in use.
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('training.assignment', '{"warn": true, "block": false, "required_types": ["Induction"]}'::jsonb,

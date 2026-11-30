@@ -1,7 +1,7 @@
 -- 1133_training_records_register: the Training and Competency register: induction and certificates per person with an expiry date and an expiry alert through the expiry radar.
 -- Mirror: db/sql/1132_training_records_register.sql (kept identical).
 -- Row G-8 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
--- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. The expiry date feeds the expiry radar (30, 14, 7 days). Follow-up named on this row (needs Ahmed to confirm because it touches task assignment rules): refuse assigning a task to a person whose certificate is expired. No permission change: no grant seeded, Matrix row empty. No security settings touched.
+-- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. The expiry date feeds the expiry radar (30, 14, 7 days). Follow-up named on this row (needs the owner to confirm because it touches task assignment rules): refuse assigning a task to a person whose certificate is expired. No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
