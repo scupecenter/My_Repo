@@ -15,8 +15,9 @@ export const uiLang = (): string => i18n.language || 'en';
 export const getFormatPolicy = (): FormatPolicy => policy;
 
 /** The locale for a screen language: Arabic with Latin or native digits by the policy, English for the rest. */
-export function localeOf(lang: string, kind: 'date' | 'number' = 'date'): string {
-  if (lang.startsWith('ar')) return policy.digits === 'native' ? 'ar-LY-u-nu-arab' : 'ar-LY-u-nu-latn';
+export function localeOf(lang: string | undefined, kind: 'date' | 'number' = 'date'): string {
+  const l = lang || uiLang();
+  if (l.startsWith('ar')) return policy.digits === 'native' ? 'ar-LY-u-nu-arab' : 'ar-LY-u-nu-latn';
   return kind === 'number' ? 'en-US' : 'en-GB';
 }
 
