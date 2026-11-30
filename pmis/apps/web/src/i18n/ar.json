@@ -2837,6 +2837,8 @@
     "selection": "الصفوف المحددة",
     "selected": "تم تحديد {{count}} صف",
     "clear": "إلغاء التحديد",
+    "partial_note": "الصفوف الصالحة: {{valid}}، والصفوف التي فيها أخطاء: {{invalid}}. اعتمد الصفوف الصالحة الآن وصحّح الباقي في الملف.",
+    "accept_valid": "اعتماد الصفوف الصالحة ({{count}})",
     "approve_selected": "اعتماد المحدد ({{count}})",
     "return_selected": "إرجاع المحدد",
     "return_selected_title": "إرجاع {{count}} صف محدد إلى المُرسِل",
