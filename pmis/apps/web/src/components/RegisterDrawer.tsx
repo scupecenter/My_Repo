@@ -535,7 +535,9 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
   useEffect(() => { if (!isNew) clearDuplicateSource(); }, [isNew]);
   // R3-25 (LH-10): a record named by this one opens in the same panel; the trail keeps the way back. It starts again whenever the drawer opens another record.
   const [trail, setTrail] = useState<PeekTarget[]>([]);
-  useEffect(() => { setTrail([]); }, [recordId, def.register_key]);
+  const trailFor = `${def.register_key}/${recordId ?? ''}`;
+  const [trailOf, setTrailOf] = useState(trailFor);
+  if (trailOf !== trailFor) { setTrailOf(trailFor); setTrail([]); }
   const defs = useRegisterDefs();
   const peek = trail.length > 0 ? trail[trail.length - 1] : null;
   const peekDef = peek ? defs.data?.find((d) => d.register_key === peek.key) : undefined;
