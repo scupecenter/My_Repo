@@ -10327,6 +10327,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Does another record already hold this PR / PO number (warn only)
+         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
+         */
+        get: operations["checkRegisterDuplicateNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records": {
         parameters: {
             query?: never;
@@ -46125,6 +46148,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkRegisterDuplicateNumber: {
+        parameters: {
+            query: {
+                field: "pr_no" | "po_wo_no";
+                value: string;
+                /** @description The record being edited, left out of the count. */
+                entity_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count of other records holding the number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        count: number;
+                        /** @description Site IDs of up to five of those records. */
+                        sites: string[];
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterRecords: {
