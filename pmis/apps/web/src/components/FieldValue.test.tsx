@@ -25,6 +25,17 @@ describe('FieldValue', () => {
     expect(screen.getByTestId('fv')).toHaveTextContent('Open');
     expect(screen.getByTestId('fv')).not.toHaveAttribute('data-colour');
   });
+  it('0956: a number column that names its currency shows the shared currency format', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500} testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('LYD 12,500');
+  });
+  it('a plain number column keeps its plain text (no currency named)', () => {
+    const f = { code: 'qty', label_en: 'Qty', type: 'number' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500} testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('12500');
+    expect(screen.getByTestId('fv')).not.toHaveTextContent('LYD');
+  });
   it('A2: the derived risk level shows as a translated word', () => {
     const f = { code: 'risk_level', label_en: 'Risk level', type: 'text' } as unknown as RegisterField;
     render(<FieldValue f={f} v="critical" testid="fv" />);

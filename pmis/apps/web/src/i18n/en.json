@@ -4495,10 +4495,10 @@
       "finance_advances": "Advances",
       "finance_open": "Open",
       "finance_hidden": "Amounts hidden: {{n}}",
-      "finance_approved": "Approved (LYD)",
-      "finance_disbursed": "Disbursed (LYD)",
-      "finance_returned": "Returned (LYD)",
-      "finance_open_disbursed": "Disbursed, still open (LYD)",
+      "finance_approved": "Approved",
+      "finance_disbursed": "Disbursed",
+      "finance_returned": "Returned",
+      "finance_open_disbursed": "Disbursed, still open",
       "finance_open_age": "Open advances by age since disbursement",
       "finance_invoices": "Invoices",
       "finance_invoices_open": "Open invoices",
@@ -4507,8 +4507,8 @@
       "finance_achievement": "Disbursed against completion",
       "finance_assignments": "Assignments with an advance",
       "finance_completed": "Completed",
-      "finance_on_done": "Disbursed on completed work (LYD)",
-      "finance_on_open": "Disbursed on open work (LYD)"
+      "finance_on_done": "Disbursed on completed work",
+      "finance_on_open": "Disbursed on open work"
     },
     "scurve": {
       "title": "Progress curve",

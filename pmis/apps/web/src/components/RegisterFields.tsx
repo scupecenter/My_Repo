@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
+import { fmtMoney } from '@/lib/money';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 
@@ -106,6 +107,8 @@ export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnT
   if (v === undefined || v === null || v === '') return '—';
   const typed = showTyped(f, v, lang, t, ctx);
   if (typed !== null) return typed;
+  // 0956: a number column that names its currency shows through the shared currency formatter (screens and the export, which reads this same text)
+  if (f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) return fmtMoney(v, lang, f.currency);
   if (f.code === 'risk_level' && typeof v === 'string') return t(`registers.risk_level_${v}`, { defaultValue: v });
   if (f.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (f.type === 'user') return typeof v === 'string' ? (ctx?.refs?.users?.[v]?.display_name ?? v) : ((v as Person).display_name ?? '—');

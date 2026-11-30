@@ -4511,10 +4511,10 @@
       "finance_advances": "السلف",
       "finance_open": "مفتوحة",
       "finance_hidden": "مبالغ مخفية: {{n}}",
-      "finance_approved": "المعتمد (دينار)",
-      "finance_disbursed": "المنصرف (دينار)",
-      "finance_returned": "المرتجع (دينار)",
-      "finance_open_disbursed": "منصرف ولم يُسوَّ (دينار)",
+      "finance_approved": "المعتمد",
+      "finance_disbursed": "المنصرف",
+      "finance_returned": "المرتجع",
+      "finance_open_disbursed": "منصرف ولم يُسوَّ",
       "finance_open_age": "السلف المفتوحة حسب العمر منذ الصرف",
       "finance_invoices": "الفواتير",
       "finance_invoices_open": "فواتير مفتوحة",
@@ -4523,8 +4523,8 @@
       "finance_achievement": "المنصرف مقابل الإنجاز",
       "finance_assignments": "مهام لها سلفة",
       "finance_completed": "مكتملة",
-      "finance_on_done": "منصرف على أعمال مكتملة (دينار)",
-      "finance_on_open": "منصرف على أعمال مفتوحة (دينار)"
+      "finance_on_done": "منصرف على أعمال مكتملة",
+      "finance_on_open": "منصرف على أعمال مفتوحة"
     },
     "scurve": {
       "title": "منحنى التقدم",

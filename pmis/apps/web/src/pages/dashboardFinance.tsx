@@ -1,13 +1,15 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
-import { fmtNum } from "@/lib/dashFormat";
+import { dashFormat } from "@/lib/dashFormat";
+import { fmtMoney } from "@/lib/money";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 
-const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math.round(n ?? 0));
+/** Money of the card through the shared currency formatter, in the dashboard's own digits and grouping (DB-P12); the whole-dinar rounding stays as it was. */
+const lyd = (n: number | null | undefined, lang: string): string => fmtMoney(Math.round(n ?? 0), lang, 'LYD', dashFormat());
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The

@@ -22,6 +22,13 @@ describe('fmtMoney (shared currency formatter)', () => {
     expect(flat(fmtMoney(0.5, 'en'))).toBe('LYD 0.5');
   });
 
+  it('follows the dashboard number setting when a caller passes it (Arabic-Indic digits, grouping off)', () => {
+    const s = fmtMoney(12500, 'ar', 'LYD', { arabicDigits: true, grouping: false });
+    expect(s).toContain('د.ل');
+    expect(s).toMatch(/[٠-٩]/);
+    expect(s).not.toMatch(/[٠-٩][٬.,][٠-٩]/);
+  });
+
   it('formats negative amounts (a settlement balance can be owed back)', () => {
     expect(fmtMoney(-250, 'en')).toContain('250');
     expect(fmtMoney(-250, 'en')).toMatch(/-|−/);
