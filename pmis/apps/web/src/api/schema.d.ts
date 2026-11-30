@@ -23470,7 +23470,7 @@ export interface components {
             /** @enum {string} */
             source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
             is_active: boolean;
-            /** @description Refuse a link field that holds the record itself (LH-11, 0.15.1190). */
+            /** @description Refuse a link field that holds the record itself (LH-11, 0.15.1292). */
             block_self: boolean;
             /** @description Refuse the same record in two link fields to the same register. */
             block_duplicate: boolean;

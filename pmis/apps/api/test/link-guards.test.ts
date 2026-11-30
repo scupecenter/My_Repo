@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** LH-11 (migration 1190): a link field cannot hold the record itself, the same record twice, or (when switched on) close a loop. Settings carry the three switches. */
+/** LH-11 (migration 1292): a link field cannot hold the record itself, the same record twice, or (when switched on) close a loop. Settings carry the three switches. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

@@ -1,4 +1,4 @@
--- 1190 (LH-11, R3-26): guards against a link to itself, the same link twice and a loop, set per link type in Settings > Registers > Link types.
+-- 1292 (LH-11, R3-26): guards against a link to itself, the same link twice and a loop, set per link type in Settings > Registers > Link types.
 -- Additive. Stacked on 0922 (record_links, link_types). No permission, RLS or grant change on an existing table; the enforce switch of register_links is untouched.
 --   * link_types gains block_self (default on), block_duplicate (default on) and block_loop (default off: a loop is only refused for a type an admin marks so).
 --   * register_link_guard(): a BEFORE trigger on register_records, entry only and only for a link value that changed (old data are never refused later), for
