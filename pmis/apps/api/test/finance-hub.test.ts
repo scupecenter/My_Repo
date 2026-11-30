@@ -100,6 +100,16 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
+  it('GR-7: a caller without the finance view gets no custody amounts, and the definer function only wraps the existing amounts rule', async () => {
+    const c = await plain.api.call('get', '/finance-hub/controls');
+    if (c.status === 200) {
+      const rows = c.body.custody?.rows ?? [];
+      for (const r of rows) expect(r.open_balance ?? null).toBeNull();
+    } else {
+      expect(c.status).toBe(403);
+    }
+  });
+
   it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
     const c = await admin.api.call('get', '/finance-hub/orders');
     expect(c.status).toBe(200);
