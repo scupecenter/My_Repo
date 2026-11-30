@@ -144,6 +144,16 @@ describe('the whitelist and the limits', () => {
     expect((await none.api.call('get', '/saved-views/filter-fields?screen_key=sites')).status).toBe(403);
   });
 
+  it('L-A7: a register offers has / has no link fields and roll-up counts from the declared links, and the list accepts them', async () => {
+    const a = await actor(app, db, { grants: [['procurement', 'view']] });
+    const f = await a.api.call('get', '/saved-views/filter-fields?screen_key=register-procurement');
+    expect(f.body.items.find((x: { key: string }) => x.key === 'lnk_in_all')).toMatchObject({ type: 'number' });
+    const none = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'eq', value: 0 }] };
+    expect((await a.api.call('get', `/registers/procurement/records?${q(none)}`)).status).toBe(200);
+    const has = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'gt', value: 0 }] };
+    expect((await a.api.call('get', `/registers/procurement/records?${q(has)}`)).status).toBe(200);
+  });
+
   it('a saved view with a tree is checked on save: shape, fields and values', async () => {
     const a = await actor(app, db, { grants: SITES });
     const save = (advanced: unknown) => a.api.call('post', '/saved-views', { screen_key: 'sites', name: `T ${TAG} ${randomBytes(2).toString('hex')}`, filters: { advanced } });
