@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1239, contract 0.15.1097: the team safety certificates in the dashboard alerts strip. The counts are those of the daily contractor alert (active teams,
+ * Migration 1239, contract 0.15.1239: the team safety certificates in the dashboard alerts strip. The counts are those of the daily contractor alert (active teams,
  * certificate expired or within the lead time); a caller without the Contractors view gets null, never a number. The test files share one database, so the
  * counts are compared before and after this test's own rows.
  */

@@ -28528,7 +28528,7 @@ export interface components {
                 links: number;
                 orphan_rows: number;
             } | null;
-            /** @description 0.15.1097: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due. */
+            /** @description 0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due. */
             team_certs: {
                 expired: number;
                 soon: number;
