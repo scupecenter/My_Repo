@@ -189,6 +189,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
     - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
@@ -21657,6 +21658,22 @@ paths:
               schema: {$ref: '#/components/schemas/Sparklines'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/alerts-strip:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardAlertsStrip
+      summary: The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+      description: |
+        FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+        Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+      responses:
+        '200':
+          description: The strip.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -36546,6 +36563,32 @@ components:
             properties:
               region_id: {$ref: '#/components/schemas/RegionId'}
               points: {type: array, items: {type: object, required: [date, actual_pct], properties: {date: {type: string, format: date}, actual_pct: {type: number}}}}
+    AlertsStrip:
+      type: object
+      description: '0.15.1070: the alerts strip of the dashboard (FINAL-D3).'
+      required: [expiries, failed_jobs, link_health]
+      properties:
+        expiries:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, field, expired, soon, lead_days]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              field: {type: string}
+              expired: {type: integer}
+              soon: {type: integer}
+              lead_days: {type: integer, description: 'The longest lead time of the setting.'}
+        failed_jobs:
+          type: [object, 'null']
+          required: [count, names]
+          properties: {count: {type: integer}, names: {type: array, items: {type: string}}}
+        link_health:
+          type: [object, 'null']
+          required: [links, orphan_rows]
+          properties: {links: {type: integer}, orphan_rows: {type: integer}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'

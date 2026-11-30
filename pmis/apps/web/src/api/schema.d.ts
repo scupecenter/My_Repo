@@ -14105,6 +14105,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/alerts-strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+         * @description FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+         *     Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+         */
+        get: operations["getDashboardAlertsStrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -28486,6 +28507,27 @@ export interface components {
                     actual_pct: number;
                 }[];
             }[];
+        };
+        /** @description 0.15.1070: the alerts strip of the dashboard (FINAL-D3). */
+        AlertsStrip: {
+            expiries: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                field: string;
+                expired: number;
+                soon: number;
+                /** @description The longest lead time of the setting. */
+                lead_days: number;
+            }[];
+            failed_jobs: {
+                count: number;
+                names: string[];
+            } | null;
+            link_health: {
+                links: number;
+                orphan_rows: number;
+            } | null;
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -53803,6 +53845,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sparklines"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardAlertsStrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsStrip"];
                 };
             };
             401: components["responses"]["Unauthorized"];
