@@ -6,6 +6,7 @@ CREATE OR REPLACE FUNCTION imp_fix_batch_row(p_batch uuid, p_row uuid, p_patch j
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   actor uuid := public.app_actor(); b public.import_batches%ROWTYPE; r public.import_batch_rows%ROWTYPE; d public.template_definitions%ROWTYPE; v public.template_versions%ROWTYPE;
+  kept jsonb; patched text[];
   rd public.register_definitions%ROWTYPE; errs jsonb := '[]'::jsonb; k text; el jsonb; res jsonb; cells text[] := ARRAY[]::text[]; dup int;
   r_import int[]; r_view int[]; r_create int[]; r_edit int[]; pdata jsonb := coalesce(p_patch -> 'data', '{}'::jsonb); pcustom jsonb := coalesce(p_patch -> 'custom', '{}'::jsonb);
 BEGIN
@@ -55,6 +56,15 @@ BEGIN
       res := res || jsonb_build_object('action', 'error', 'diff', '{}'::jsonb, 'decision', 'pending', 'hold_reason', NULL,
         'errors', coalesce(res -> 'errors', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('code', 'duplicate_in_file', 'message', 'Another row of this file is the same record.')));
     END IF;
+  END IF;
+  -- a cell of the row that is still refused (for example a date that could not be read) stays an error until its own cell is corrected
+  SELECT coalesce(array_agg(q.k), ARRAY[]::text[]) INTO patched FROM (SELECT jsonb_object_keys(pdata) AS k UNION SELECT jsonb_object_keys(pcustom)
+    UNION SELECT x FROM unnest(ARRAY['site_code', 'record_type']) x WHERE p_patch ? x) q;
+  SELECT coalesce(jsonb_agg(e), '[]'::jsonb) INTO kept FROM jsonb_array_elements(coalesce(r.errors, '[]'::jsonb)) e
+   WHERE e ->> 'field' IS NOT NULL AND NOT (e ->> 'field' = ANY(patched))
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(res -> 'errors', '[]'::jsonb)) y WHERE y ->> 'field' = e ->> 'field' AND y ->> 'code' = e ->> 'code');
+  IF jsonb_array_length(kept) > 0 THEN
+    res := res || jsonb_build_object('action', 'error', 'diff', '{}'::jsonb, 'decision', 'pending', 'hold_reason', NULL, 'errors', coalesce(res -> 'errors', '[]'::jsonb) || kept);
   END IF;
   UPDATE public.import_batch_rows SET site_code = res ->> 'site_code', region_id = (res ->> 'region_id')::int, target_id = (res ->> 'matched_entity_id')::uuid, action = res ->> 'action',
     payload = res -> 'payload', diff = res -> 'diff', errors = res -> 'errors', decision = res ->> 'decision', row_key = res ->> 'key', site_id = (res ->> 'site_id')::uuid,
