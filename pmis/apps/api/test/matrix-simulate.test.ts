@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor, makeSite } from './wf-helpers';
 
@@ -8,18 +8,29 @@ import { actor, makeSite } from './wf-helpers';
 let app: NestExpressApplication;
 let db: PgClient;
 
+/**
+ * Deterministic fixture: a private register key no other suite knows. The gecol cells of region 7 are shared - reg-helpers regCell, matrix.test and
+ * others delete and rewrite them, not all under the advisory lock - and the holder and count assertions here broke whenever one of them ran in
+ * parallel. With a key only this file writes, no lock is needed and every assertion is scoped to rows this file created.
+ */
+const REG = 'zz_sim_probe';
+
+async function probeRegister() {
+  await db.query(
+    `INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, enabled, sort_order)
+     VALUES ($1, 'Sim Probe', 'مسبار المحاكاة', $1, true, 9990)
+     ON CONFLICT (register_key) DO NOTHING`,
+    [REG],
+  );
+}
+
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
 });
-// the register cells are rewritten by several suites: one test at a time (same lock)
-beforeEach(async () => {
-  await db.query('SELECT pg_advisory_lock(770101)');
-});
-afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(770101)');
-});
 afterAll(async () => {
+  await db.query('DELETE FROM matrix_cells WHERE register_key = $1', [REG]);
+  await db.query('DELETE FROM register_definitions WHERE register_key = $1', [REG]);
   await db.end();
   await app.close();
 });
@@ -36,15 +47,16 @@ describe('GET /matrix/simulate', () => {
   });
 
   it('answers L1 and L2 for a register, lists the named holder, falls back to the admins when a cell is empty, and writes nothing', async () => {
+    await probeRegister();
     const site = await makeSite(db, 7);
-    const l1 = await actor(app, db, { level: 'entry', regions: [7], grants: [['gecol', 'view']] });
-    await db.query(`DELETE FROM matrix_cells WHERE register_key = 'gecol' AND region_id = 7`);
-    const c = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ('gecol', 1, 'any_one', 7, false, now()) RETURNING id`);
+    const l1 = await actor(app, db, { level: 'entry', regions: [7], grants: [['sites', 'view']] });
+    await db.query('DELETE FROM matrix_cells WHERE register_key = $1', [REG]);
+    const c = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, 1, 'any_one', 7, false, now()) RETURNING id`, [REG]);
     await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2)`, [c.rows[0].id, l1.user.id]);
     const admin = await makeAdmin(db);
     const api = await loggedIn(app, admin);
     const before = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE id = $2)::int AS m`, [admin.id, c.rows[0].id]);
-    const r = await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=gecol`);
+    const r = await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=${REG}`);
     expect(r.status).toBe(200);
     const lv = r.body.levels as { level_code: string; source: string; holders: { user_id: string; via: string[] }[]; fallback: { user_id: string; via: string }[] }[];
     expect(lv.map((x) => x.level_code)).toEqual(['L1', 'L2']);
