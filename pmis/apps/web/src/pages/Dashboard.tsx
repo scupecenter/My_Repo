@@ -6,6 +6,8 @@ import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
+import { useDashPrefs } from "@/lib/dashPrefs";
+import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
@@ -585,6 +587,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
+  const { prefs: dashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -1076,7 +1079,7 @@ export function Dashboard() {
   };
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard">
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
       {userId && <CardToolsHost userId={userId} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
@@ -1241,6 +1244,7 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <DashViewMenu />
         <button
           type="button"
           className="btn"
