@@ -3,7 +3,7 @@ import { useMaterialsFlow } from '@/api/warehouse';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 3 }).format(n);
 
-/** FINAL-H4: the materials flow per item (BOQ, received, issued, returned, installed) with the differences. Derived and read only. */
+/** FINAL-H4: the materials flow per item (BOQ, ordered, received, issued, returned, installed) with the differences. Derived and read only. */
 export function MaterialsFlowTab() {
   const { t, i18n } = useTranslation();
   const q = useMaterialsFlow();
@@ -21,7 +21,7 @@ export function MaterialsFlowTab() {
         <div className="overflow-x-auto" role="group" aria-label={t('wh.tab_flow')} tabIndex={0}>
           <table className="w-full text-sm" data-testid="wh-flow-table">
             <thead><tr className="text-start text-xs text-mute">
-              <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.flow_boq')}</th><th className="text-end">{t('wh.flow_received')}</th>
+              <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.flow_boq')}</th><th className="text-end">{t('wh.flow_ordered')}</th><th className="text-end">{t('wh.flow_received')}</th>
               <th className="text-end">{t('wh.flow_issued')}</th><th className="text-end">{t('wh.flow_returned')}</th><th className="text-end">{t('wh.flow_on_site')}</th><th className="text-end">{t('wh.flow_installed')}</th>
             </tr></thead>
             <tbody>
@@ -31,7 +31,7 @@ export function MaterialsFlowTab() {
                 return (
                   <tr key={r.item_id} className="border-t border-line" data-testid={`wh-flow-${r.item_code}`} title={hint || undefined}>
                     <td className="py-1"><span className="mono">{r.item_code}</span> {(i18n.language === 'ar' && r.name_ar) || r.name}</td>
-                    <td className="text-end">{n(r.boq)}</td><td className={`text-end ${bad('received_over_boq')}`}>{n(r.received)}</td>
+                    <td className="text-end">{n(r.boq)}</td><td className="text-end">{n(r.ordered)}</td><td className={`text-end ${bad('received_over_boq') || bad('received_over_ordered') || bad('received_short')}`}>{n(r.received)}</td>
                     <td className={`text-end ${bad('issued_over_received')}`}>{n(r.issued)}</td><td className="text-end">{n(r.returned)}</td>
                     <td className="text-end">{n(r.on_hand_site)}</td><td className={`text-end ${bad('installed_over_issued') || bad('not_installed')}`}>{n(r.installed)}</td>
                   </tr>

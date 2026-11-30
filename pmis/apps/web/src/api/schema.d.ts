@@ -21614,13 +21614,15 @@ export interface components {
                 name_ar: string | null;
                 unit: string | null;
                 boq: number | null;
+                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+                ordered: number | null;
                 received: number;
                 issued: number;
                 returned: number;
                 installed: number | null;
                 /** @description Issued minus returned. */
                 on_hand_site: number;
-                flags: ("received_over_boq" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
             }[];
         };
         /** @description 0.15.1066 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null. */
