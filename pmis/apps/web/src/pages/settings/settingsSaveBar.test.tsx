@@ -7,7 +7,8 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Route, Routes } from 'react-router-dom';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
-import { changedSections, tabHasChanged } from './settingsDefaults';
+import { changedSections, SECTION_KEYS, serverChangedSections, tabHasChanged } from './settingsDefaults';
+import { sectionInfo } from './SettingsHome';
 import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
 
 const onSave = vi.fn(async (_reason: string) => true);
@@ -65,5 +66,16 @@ describe('Save bar on a real Settings page', () => {
     expect(row).toHaveTextContent(/Off/);
     expect(row).toHaveTextContent(/On/);
     expect(document.querySelector('[data-sui-bar] [data-sui-save]')).not.toBeNull();
+  });
+});
+
+describe('changed sections from the server defaults', () => {
+  it('a section is changed when one of its setting keys is reported changed', () => {
+    const c = serverChangedSections([{ key: 'dashboard.goals', default: {}, changed: true }, { key: 'pmis.notification_policy', default: {}, changed: false }]);
+    expect([...c]).toEqual(['screens/goals']);
+    expect(serverChangedSections(undefined).size).toBe(0);
+  });
+  it('every section named in the key table exists', () => {
+    for (const id of Object.keys(SECTION_KEYS)) expect(sectionInfo(id, true), id).not.toBeNull();
   });
 });
