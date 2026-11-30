@@ -41,7 +41,7 @@ export function setToggle(k: ToggleKey, on: boolean): void {
   push?.(k, on);
 }
 
-/** The switches this browser still holds as off (the only value worth moving: on is the default). */
+/** The switches this browser still holds as off. Never sent automatically (the keys carry no user id); for the future explicit migration choice. */
 export function legacyOffToggles(): ToggleKey[] {
   return (Object.keys(TOGGLE_LEGACY) as ToggleKey[]).filter((k) => loadPref<boolean>(TOGGLE_LEGACY[k], true) === false);
 }
