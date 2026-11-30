@@ -1,5 +1,5 @@
 -- 1140_regulatory_permit_types: three regulatory permit types (frequency license, aviation height clearance, environmental permit) in Permits & HSE, and RF & Design fields that link to the permit record that holds each approval.
--- Mirror: db/sql/1140_regulatory_permit_types.sql (kept identical).
+-- Mirror: db/sql/1139_regulatory_permit_types.sql (kept identical).
 -- Row GR-9 of the build list. Additive only; no permission or security logic changes, no grant seeded.
 -- Rollout (decRC-1): Applies to: Permits & HSE (new types, usable like every permit type) and RF & Design (three link fields, declared links with same-site check, enforce off). The old text fields frequency_license_ref and hld_ref are kept. NOT applied here, named follow-up: making each approval a condition of a phase gate. Gate conditions live in the workflow rules (phase_gate_rules.conditions) and change the workflow definition; the follow-up needs the choice of which gate each type blocks (default proposal: the gate before On-Air) and goes through the Settings gate editor, not a code change.
 SELECT set_config('app.region_ids', '*', true);
