@@ -160,6 +160,24 @@ describe('a scan column', () => {
   });
 });
 
+describe('a computed column with an expression', () => {
+  it('fills from a formula tree and refuses a bad one', async () => {
+    expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
+    expect((await add({ code: 'x_q', label_en: 'Qty X', field_type: 'number' })).status).toBe(201);
+    const f = (code: string) => ({ code, label_en: code, field_type: 'computed', in_list: true });
+    const bad = await add({ ...f('x_bad'), formula: { expr: { op: 'add', args: [{ field: 'x_p' }, { field: 'nothing' }] } } });
+    expect(bad.status).toBe(422);
+    const wrongArgs = await add({ ...f('x_bad2'), formula: { expr: { op: 'div', args: [{ field: 'x_p' }] } } });
+    expect(wrongArgs.status).toBe(422);
+    const expr = { op: 'round', digits: 2, args: [{ op: 'div', args: [{ op: 'mul', args: [{ field: 'x_p' }, { field: 'x_q' }] }, { const: 3 }] }] };
+    const r = await add({ ...f('x_calc'), formula: { expr } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await clear();
+    const made = await rec({ pr_no: `GC-X-${Date.now()}`, request_date: '2026-01-05', x_p: 10, x_q: 2 });
+    expect(made.data.x_calc).toBe(6.67);
+  });
+});
+
 describe('a list column', () => {
   it('picks an existing catalogue', async () => {
     expect((await admin.api.call('post', '/list-catalogues', { code: 'ExistingProbe', name_en: 'Existing probe', reason: REASON })).status).toBe(201);

@@ -326,7 +326,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0}>
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>
@@ -461,6 +461,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <input
                         type="checkbox"
                         data-testid={`sla-pending-${r.task_code}`}
+                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
                         disabled={!draft}
                         checked={!!r.pending_confirmation}
                         onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
