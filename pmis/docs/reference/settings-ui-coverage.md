@@ -19,3 +19,13 @@ Status of the redesign on every Settings tab. Updated with each Settings UI PR.
 | Radio groups with two or more named options | A switch is on/off only. They stay radios. |
 | Workflow editor canvas (Studio) | It is an editor with its own undo and publish step, not a list of settings. |
 | Data reset and imports run buttons | They are actions, not settings. They get the countdown (high-risk) or a normal confirmation. |
+
+## Outside Settings (phase 5)
+
+| Place | Status |
+|---|---|
+| Label assign and unassign on a record | Toast with Undo (does the opposite change) |
+| My profile: fields owned by the administrator | Shared yellow banner |
+| Historical load: approve directly | Shared yellow banner |
+| Approve and reject on records | Not suitable: no reverse action on the server, and delaying the action would change what approval means |
+| Maintenance message and frozen screen | Not suitable: part of the sign-in screen, which this work does not touch |
