@@ -187,7 +187,8 @@ export const registerColumnHandlers = [
       is_active: true,
       is_system: false,
       system_reason: null,
-      derived: b.field_type === "computed",
+      derived: b.field_type === "computed" || b.field_type === "auto_number",
+      ...(b.field_type === "auto_number" ? { auto_number: { prefix: "", pad: 4, yearly: false, start: 1, ...b.auto_number } } : {}),
       usage: {
         records_with_value: 0,
         records_missing_value: 3,
