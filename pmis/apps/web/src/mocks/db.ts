@@ -188,10 +188,19 @@ function initLoginPage() {
   };
 }
 /** 0658: the render-only card fields and their defaults. */
-const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar'] as const;
+export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
+  // 0828: layout, info panel, background, overlay and the frozen notice
+  'layout', 'panel_side', 'panel_title_en', 'panel_title_ar', 'panel_text_en', 'panel_text_ar', 'panel_bullets_en', 'panel_bullets_ar', 'bg_mode', 'bg_transition', 'bg_interval_s', 'overlay_color', 'overlay_opacity', 'frozen', 'frozen_until', 'frozen_contact_url'] as const;
 export function initLoginCard() {
-  return { show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '' };
+  return {
+    show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '',
+    layout: 'split' as 'single' | 'split', panel_side: 'start' as 'start' | 'end', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [] as string[], panel_bullets_ar: [] as string[],
+    bg_mode: 'graphic' as 'graphic' | 'images', bg_transition: 'fade' as 'fade' | 'slide' | 'zoom', bg_interval_s: 8, overlay_color: 'default', overlay_opacity: 40,
+    frozen: false, frozen_until: null as string | null, frozen_contact_url: '',
+  };
 }
+/** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
+export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
 /** 0.15.97: the login page settings (older saved mock states have none). */
 export const loginPage = () => { const c = (db().loginPage ??= initLoginPage()); for (const [k, v] of Object.entries(initLoginCard())) if (!(k in c)) (c as Record<string, unknown>)[k] = v; return c; };
 /** 0.15.97: the public door answers only what the signed-out pages render (login_page_public). */
@@ -201,6 +210,8 @@ export const loginPagePublic = () => {
     announcement: c.announcement_en === '' && c.announcement_ar === '' ? null : { en: c.announcement_en, ar: c.announcement_ar, kind: c.announcement_kind },
     animation: c.animation, default_locale: c.default_locale, support_links: c.support_links,
     ...Object.fromEntries(CARD_KEYS.map((k) => [k, c[k]])),
+    frozen: c.frozen && (!c.frozen_until || new Date(c.frozen_until) > new Date()),
+    bg_images: c.bg_mode === 'images' ? loginBgSlots().filter((s) => s.enabled).map(({ slot, version, mime }) => ({ slot, version, mime })) : [],
   };
 };
 /** 0243: the bytes of the identity images (ui_assets); the mock keeps them in memory only. */

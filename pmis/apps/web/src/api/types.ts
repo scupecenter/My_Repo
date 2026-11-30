@@ -50,6 +50,7 @@ export type DocumentFile = S['DocumentFile'];
 export type WorkflowStep = S['WorkflowStep'];
 export type RegisterRecordStep = S['RegisterRecordStep'];
 export type Comment = S['Comment'];
+export type CommentThreadSettings = S['CommentThreadSettings'];
 export type Matrix = S['Matrix'];
 export type MatrixCell = S['MatrixCell'];
 export type MatrixCoverage = S['MatrixCoverage'];
@@ -125,6 +126,8 @@ export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type LoginPageInput = Omit<S['LoginPageInput'], never>;
+export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
 export type NavHeadingT = S['NavHeading'];
@@ -281,6 +284,8 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
+export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
+export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
 
