@@ -28,6 +28,8 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
+interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
+const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'gecol', party_type: 'gecol' }, { source: 'gecolcontractor', party_type: 'gecol' }, { source: 'hlc', party_type: 'hlc' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'GECOL Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
 const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
@@ -1857,6 +1859,11 @@ export const settingsHandlers = [
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'dash_empty_state') {
+        for (const k of Object.keys(o)) {
+          if (!['na_label', 'empty_actions'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
@@ -1954,6 +1961,32 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ contractor rules and the two reports (0.12.9, P4b: Q142, Q145, Q147, D145b)
+  // LS-5 (0.15.1092): the Company Type to party type conversion, a Settings-managed list
+  http.get(`${B}/settings/party-type-map`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PTM(), tag(PTM().version)); }),
+  http.put(`${B}/settings/party-type-map`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, PTM().version); if (p) return p;
+    const b = await body<{ reason?: string; map?: { source: string; party_type: string }[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!Array.isArray(b.map)) return fields({ path: '/map', code: 'invalid' });
+    const seen = new Set<string>();
+    for (const [i, m] of b.map.entries()) {
+      const src = String(m?.source ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      if (!src) return fields({ path: `/map/${i + 1}/source`, code: 'invalid' });
+      if (seen.has(src)) return fields({ path: `/map/${i + 1}`, code: 'duplicate' });
+      seen.add(src);
+      if (!PTM().party_types.includes(String(m?.party_type))) return fields({ path: `/map/${i + 1}/party_type`, code: 'unknown_type' });
+    }
+    for (const m of b.map) {
+      const src = String(m.source).toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const row = PTM().map.find((x) => x.source === src);
+      if (row) row.party_type = String(m.party_type); else PTM().map.push({ source: src, party_type: String(m.party_type) });
+    }
+    PTM().version += 1;
+    save();
+    return HttpResponse.json(PTM(), tag(PTM().version));
+  }),
   http.get(`${B}/settings/contractor-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CR(), tag(CR().version)); }),
   http.put(`${B}/settings/contractor-rules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2018,6 +2051,11 @@ export const settingsHandlers = [
     return HttpResponse.json({ ok: true });
   }),
 
+  http.get(`${B}/settings/start-checklist`, () => {
+    const g = needAdmin(); if (g) return g;
+    const items = [['calendar', true, 1, 'sla/calendar'], ['holidays', true, 9, 'sla/calendar'], ['sla_rules', false, 0, 'sla/rules'], ['weights', false, 0, 'sla/weights'], ['mail_kinds', false, 0, 'alerts/mail'], ['alert_rules', false, 0, 'alerts/rules'], ['register_links', false, 0, 'registers/columns'], ['budgets', false, 0, 'screens/finance-hub'], ['staff', false, 1, 'security/staff']] as const;
+    return HttpResponse.json({ items: items.map(([key, done, count, l]) => ({ key, done, count, link: `/admin/settings/${l}` })), done: 2, total: items.length });
+  }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
 
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
