@@ -80,7 +80,8 @@ const EXACT: Record<string, string> = {
   "Your assignment letter is issued: open it and see the copy": "t_your_assignment_letter_is_issued_open_it_and_see_the_copy",
   "The assignment letter of the field trip is issued": "t_the_assignment_letter_of_the_field_trip_is_issued",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
-  "Your photo export is ready": "t_your_photo_export_is_ready"
+  "Your photo export is ready": "t_your_photo_export_is_ready",
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
 };
 
 const PATTERNS: [RegExp, string][] = [
