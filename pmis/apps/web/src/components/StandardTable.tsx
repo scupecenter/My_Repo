@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -33,7 +33,7 @@ export type StdCol<T> = {
   head?: ReactNode;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowClass, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowHandlers, rowClass, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -41,6 +41,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** event handlers of the screen on the row (the row is the drop target of its drag-and-drop); nothing added when omitted */
+  rowHandlers?: (r: T) => HTMLAttributes<HTMLDivElement>;
   /** extra classes on a row (a dimmed inactive row); nothing added when omitted */
   rowClass?: (r: T) => string;
   /** a full-width header row before the rows whose group key changed (a grouped matrix); nothing is rendered when omitted */
@@ -125,7 +127,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
             return (
               <Fragment key={id}>
               {head}
-              <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
+              <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)} {...rowHandlers?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'} ${rowClass?.(r) ?? ''}`}>

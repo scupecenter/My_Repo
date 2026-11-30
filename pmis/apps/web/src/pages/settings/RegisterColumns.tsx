@@ -9,6 +9,7 @@ import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterS
 import { FieldInput, showValue } from '@/components/RegisterFields';
 import { ColumnDialog, type Place } from '@/components/ColumnDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
@@ -192,48 +193,53 @@ function RegisterColumnsOf() {
           ))}
         </ul>}
 
-        <div className="overflow-x-auto">
           <div className="mb-2 flex flex-wrap items-end gap-2 text-sm" data-testid="regcols-inline-bar">
             <label className="flex-1">{t('regcols.inline_reason')}<input className="input w-full" data-testid="regcols-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
-          <table className="w-full text-sm" data-testid="regcols-table">
-            <thead className="text-mute"><tr>
-              <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
-            </tr></thead>
-            <tbody>
-              {fields.map((c, i) => (
-                <tr key={c.code} className={`border-t border-line ${c.is_active ? '' : 'opacity-60'} ${drag === c.code ? 'bg-hover' : ''}`} data-testid={`regcols-row-${c.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={() => dropOn(c.code)} onDragEnd={() => setDrag(null)}>
-                  <td className="mono p-2"><span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`regcols-grip-${c.code}`} title={t('regcols.drag')} onDragStart={(e) => { setDrag(c.code); const tr = e.currentTarget.closest('tr'); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>{c.code}</td>
-                  <td className="p-2"><span className="inline-block min-w-32">{lang === 'ar' && c.label_ar
-                    ? <InlineCell value={c.label_ar} dir="rtl" label={t('regcols.label_ar')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => saveCol(c, { label_ar: v.trim() || null })} />
-                    : <InlineCell value={c.label_en} label={t('regcols.label_en')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveCol(c, { label_en: v.trim() }) : Promise.reject(new Error(t('regcols.inline_need_name')))} />}</span>{c.is_active && isHidden(c) && <span className="chip ms-2" data-testid={`regcols-hidden-${c.code}`}>{t('regcols.hidden')}</span>}{c.is_system && <span className="chip ms-2" data-testid={`regcols-protected-${c.code}`} title={c.system_reason ?? ''}>{t('regcols.protected')}</span>}</td>
-                  <td className="p-2">{!c.is_system && c.is_active && SIMPLE.includes(c.type) && (c.usage?.records_with_value ?? 0) === 0
-                    ? <InlineCell kind="select" value={c.type} display={t(`regcols.type_${c.type}`)} options={SIMPLE.map((x) => ({ value: x, label: t(`regcols.type_${x}`) }))} label={t('regcols.type')} testid={`regcols-cell-type-${c.code}`} onCommit={(v) => saveCol(c, { field_type: v as RegisterColumnType })} />
-                    : t(`regcols.type_${c.type}`)}</td>
-                  <td className="p-2"><InlineCell kind="select" value={c.section ?? ''} display={secName(c.section)} options={[{ value: '', label: '—' }, ...sections.map((x) => ({ value: x.name_en, label: (lang === 'ar' && x.name_ar) || x.name_en }))]} label={t('regcols.section')} testid={`regcols-cell-section-${c.code}`} onCommit={(v) => saveCol(c, { section: v || null })} /></td>
-                  <td className="p-2" data-testid={`regcols-aliases-${c.code}`}>
-                    <InlineCell value={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ')} display={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ') || '—'} label={t('regcols.import_aliases')} testid={`regcols-cell-aliases-${c.code}`}
-                      onCommit={(v) => saveCol(c, { import_aliases: v.split(/[;\u061B|]/).map((x) => x.trim()).filter((x) => x !== '') })} />
-                  </td>
-                  <td className="p-2" data-testid={`regcols-default-${c.code}`}>
-                    {(() => { const rf = regDefs.data?.find((d) => d.register_key === key)?.fields.find((x) => x.code === c.code);
-                      const dv = (c as { default_value?: unknown }).default_value;
-                      return (
-                        <span className="inline-flex items-center gap-1">
-                          <span className={dv == null ? 'text-mute' : ''}>{dv == null || !rf ? '—' : showValue(rf, dv, lang, t)}</span>
-                          {c.is_active && DEFAULTABLE.includes(c.type) && rf && !rf.read_only
-                            ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-default-edit-${c.code}`} aria-label={t('regcols.default_edit', { code: c.code })} title={t('regcols.default_edit', { code: c.code })}
-                                onClick={() => { setDval(dv ?? ''); setDlg({ k: 'default', c }); }}><TextCursorInput size={14} /></button>
-                            : null}
-                        </span>
-                      ); })()}
-                  </td>
-                  <td className="p-2">{c.usage?.records_with_value ?? 0}</td>
-                  <td className="p-2">{c.is_active ? t('regcols.active') : t('regcols.inactive')}</td>
-                  <td className="whitespace-nowrap p-2 text-end">
+          <StandardTable screen={`register-columns-${key}`} testid="regcols-table" ariaLabel={t('regcols.title')} noun="items" loading={scr.isLoading} exportName="register-columns"
+            rowTestId={(c) => `regcols-row-${c.code}`}
+            rowClass={(c) => `${c.is_active ? '' : 'opacity-60'} ${drag === c.code ? 'bg-hover' : ''}`}
+            rowHandlers={(c) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => dropOn(c.code), onDragEnd: () => setDrag(null) })}
+            cols={[
+              { id: 'code', label: t('regcols.code'), w: 200, pinned: true, text: (c) => c.code,
+                cell: (c) => <span className="mono"><span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`regcols-grip-${c.code}`} title={t('regcols.drag')} onDragStart={(e) => { setDrag(c.code); const row = e.currentTarget.closest('[role="row"]'); if (row) e.dataTransfer.setDragImage?.(row as HTMLElement, 0, 0); }}><GripVertical size={14} aria-hidden /></span>{c.code}</span> },
+              { id: 'name', label: t('regcols.label_en'), w: 300, multi: true, text: (c) => `${c.label_en} ${c.label_ar ?? ''}`,
+                cell: (c) => <span><span className="inline-block min-w-32">{lang === 'ar' && c.label_ar
+                  ? <InlineCell value={c.label_ar} dir="rtl" label={t('regcols.label_ar')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => saveCol(c, { label_ar: v.trim() || null })} />
+                  : <InlineCell value={c.label_en} label={t('regcols.label_en')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveCol(c, { label_en: v.trim() }) : Promise.reject(new Error(t('regcols.inline_need_name')))} />}</span>{c.is_active && isHidden(c) && <span className="chip ms-2" data-testid={`regcols-hidden-${c.code}`}>{t('regcols.hidden')}</span>}{c.is_system && <span className="chip ms-2" data-testid={`regcols-protected-${c.code}`} title={c.system_reason ?? ''}>{t('regcols.protected')}</span>}</span> },
+              { id: 'type', label: t('regcols.type'), w: 150, text: (c) => t(`regcols.type_${c.type}`),
+                cell: (c) => (!c.is_system && c.is_active && SIMPLE.includes(c.type) && (c.usage?.records_with_value ?? 0) === 0
+                  ? <InlineCell kind="select" value={c.type} display={t(`regcols.type_${c.type}`)} options={SIMPLE.map((x) => ({ value: x, label: t(`regcols.type_${x}`) }))} label={t('regcols.type')} testid={`regcols-cell-type-${c.code}`} onCommit={(v) => saveCol(c, { field_type: v as RegisterColumnType })} />
+                  : t(`regcols.type_${c.type}`)) },
+              { id: 'section', label: t('regcols.section'), w: 170, text: (c) => secName(c.section),
+                cell: (c) => <InlineCell kind="select" value={c.section ?? ''} display={secName(c.section)} options={[{ value: '', label: '—' }, ...sections.map((x) => ({ value: x.name_en, label: (lang === 'ar' && x.name_ar) || x.name_en }))]} label={t('regcols.section')} testid={`regcols-cell-section-${c.code}`} onCommit={(v) => saveCol(c, { section: v || null })} /> },
+              { id: 'aliases', label: t('regcols.import_aliases'), w: 200, action: true, text: () => '',
+                cell: (c) => <span data-testid={`regcols-aliases-${c.code}`}>
+                  <InlineCell value={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ')} display={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ') || '—'} label={t('regcols.import_aliases')} testid={`regcols-cell-aliases-${c.code}`}
+                    onCommit={(v) => saveCol(c, { import_aliases: v.split(/[;\u061B|]/).map((x) => x.trim()).filter((x) => x !== '') })} />
+                </span> },
+              { id: 'default', label: t('regcols.default_value'), w: 220, action: true, text: () => '',
+                cell: (c) => <span data-testid={`regcols-default-${c.code}`}>
+                  {(() => { const rf = regDefs.data?.find((d) => d.register_key === key)?.fields.find((x) => x.code === c.code);
+                    const dv = (c as { default_value?: unknown }).default_value;
+                    return (
+                      <span className="inline-flex items-center gap-1">
+                        <span className={dv == null ? 'text-mute' : ''}>{dv == null || !rf ? '—' : showValue(rf, dv, lang, t)}</span>
+                        {c.is_active && DEFAULTABLE.includes(c.type) && rf && !rf.read_only
+                          ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-default-edit-${c.code}`} aria-label={t('regcols.default_edit', { code: c.code })} title={t('regcols.default_edit', { code: c.code })}
+                              onClick={() => { setDval(dv ?? ''); setDlg({ k: 'default', c }); }}><TextCursorInput size={14} /></button>
+                          : null}
+                      </span>
+                    ); })()}
+                </span> },
+              { id: 'usage', label: t('regcols.usage'), w: 90, text: (c) => String(c.usage?.records_with_value ?? 0), cell: (c) => c.usage?.records_with_value ?? 0 },
+              { id: 'status', label: t('lists.status'), w: 110, text: (c) => t(c.is_active ? 'regcols.active' : 'regcols.inactive'), cell: (c) => (c.is_active ? t('regcols.active') : t('regcols.inactive')) },
+              { id: 'actions', label: '', w: 380, multi: true, action: true, text: () => '',
+                cell: (c) => {
+                  const i = fields.findIndex((f) => f.code === c.code);
+                  return (
+                  <span className="flex flex-wrap justify-end">
                     <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.move_up', { code: c.code })} disabled={i === 0} onClick={() => move(c, -1)}><ArrowUp size={14} /></button>
                     <button type="button" className="btn btn-ghost p-1" aria-label={t('regcols.move_down', { code: c.code })} disabled={i === fields.length - 1} onClick={() => move(c, 1)}><ArrowDown size={14} /></button>
                     <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-before-${c.code}`} aria-label={t('regcols.add_before', { code: c.code })} title={t('regcols.add_before', { code: c.code })} onClick={() => setDlg({ k: 'add', place: { code: c.code, side: 'before' } })}><Plus size={14} /><ArrowUp size={10} /></button>
@@ -243,13 +249,11 @@ function RegisterColumnsOf() {
                     {c.is_active
                       ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-delete-${c.code}`} aria-label={t('regcols.delete_title', { code: c.code })} disabled={c.is_system} title={c.is_system ? t('regcols.protected_note', { reason: c.system_reason ?? '' }) : undefined} onClick={() => setDlg({ k: 'delete', c })}><Trash2 size={14} /></button>
                       : <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-reactivate-${c.code}`} aria-label={t('regcols.reactivate', { code: c.code })} onClick={() => setDlg({ k: 'react', c })}><Undo2 size={14} /></button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  </span>
+                  );
+                } },
+            ]}
+            rows={fields} rowId={(c) => c.code} />      </div>
 
       <ColumnDialog open={dlg?.k === 'add' || dlg?.k === 'edit'} onClose={close} registerKey={key} column={dlg?.k === 'edit' ? dlg.c : undefined} columns={fields} sections={sections} place={dlg?.k === 'add' ? dlg.place : null} />
 
