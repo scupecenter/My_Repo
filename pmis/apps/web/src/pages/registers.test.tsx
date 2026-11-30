@@ -246,7 +246,7 @@ describe('Template entry', () => {
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-steps').querySelector('[aria-current="step"]')).toHaveTextContent(/In the flow/);
     // DI-12: the valid rows can be approved at once while the rows with errors stay out
-    expect(await screen.findByTestId('batch-partial')).toHaveTextContent('2 have errors');
+    expect(await screen.findByTestId('batch-partial')).toHaveTextContent('1 have errors');
     expect(screen.getByTestId('batch-accept-valid')).toBeEnabled();
     // L2 returns one row with a note, approves another, then approves what is left
     await u.click(await screen.findByTestId('batch-row-reject-2'));

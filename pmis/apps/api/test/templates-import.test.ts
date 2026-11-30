@@ -439,8 +439,8 @@ describe('upload: staging, classification and the preview', () => {
     const half = await t.entry.api.call('patch', path, body);
     expect(half.status).toBe(200);
     expect(half.body.action).toBe('error');
-    expect(half.body.errors.map((e: { field?: string }) => e.field)).toContain('survey_date');
-    expect(half.body.errors.map((e: { field?: string }) => e.field)).not.toContain('request_date');
+    expect(half.body.errors.map((e: { field?: string; path?: string }) => e.field ?? String(e.path ?? '').split('/').pop())).toContain('survey_date');
+    expect(half.body.errors.map((e: { field?: string; path?: string }) => e.field ?? String(e.path ?? '').split('/').pop())).not.toContain('request_date');
     // both fixed: the row is a create, the batch counts follow, and the audit row names the cells, not the values
     const done = await t.entry.api.call('patch', path, { patch: { data: { survey_date: '2026-01-05' } }, reason: 'typed again' });
     expect(done.status).toBe(200);
