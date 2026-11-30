@@ -1,13 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 /** S-13: tools/check-rls.mjs, run on a scratch tree (it reads migrations and the allowlist relative to its own location). */
-const here = dirname(fileURLToPath(import.meta.url));
-const script = join(here, '../../../tools/check-rls.mjs');
+const script = join(__dirname, '../../../tools/check-rls.mjs');
 const dirs: string[] = [];
 
 function run(migrations: Record<string, string>, allow = ''): { code: number; out: string } {
