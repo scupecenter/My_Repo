@@ -236,6 +236,13 @@ export const registerHandlers = [
     }) });
   }),
 
+  // B2: how many other current records of the register hold the typed PR / PO number (warn only)
+  http.get(`${B}/registers/:key/duplicate-check`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, field = u.get('field') ?? '', value = (u.get('value') ?? '').trim().toLowerCase(), self = u.get('entity_id');
+    const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
+    return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
+  }),
   http.get(`${B}/registers/:key/records`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
@@ -504,6 +511,7 @@ export const registerHandlers = [
     tolerance_pct: 5, grace_days: 30, currency: 'LYD',
     match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
   })),
+  http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;
