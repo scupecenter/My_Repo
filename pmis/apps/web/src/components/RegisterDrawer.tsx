@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useRelatedRecords } from '@/api/p4c';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -184,6 +185,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [rejecting, setRejecting] = useState(false);
   const [triaging, setTriaging] = useState<TriageOp | null>(null);
   const [voiding, setVoiding] = useState(false);
+  // R3-18: the void warning counts only the records the caller can read that still link to this one (the existing related reader); nothing is blocked
+  const linkers = useRelatedRecords(voiding ? rk : null, voiding ? (record?.entity_id as string | undefined) : null).data?.filter((g) => g.direction === 'from').reduce((n, g) => n + g.items.length, 0) ?? 0;
   const [cancelling, setCancelling] = useState(false);
   const [tab, setTab] = useState('data');
   useReportDirty(dirty);
@@ -517,7 +520,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       </footer>
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}
       {record && <TriageDialog open={!!triaging} op={triaging} registerKey={key} selfId={record.id} onClose={() => setTriaging(null)} onSend={(note, dup) => triaging && triageRun(triaging, note, dup)} />}
-      {record && <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
+      {record && <RejectDialog open={voiding} title={t('registers.void_title')} notice={linkers > 0 ? t('registers.void_linked', { count: linkers }) : undefined} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
       {record && <RejectDialog open={cancelling} title={t('registers.cancel_snag_title')} onClose={() => setCancelling(false)}
         onSend={(reason) => cancelSnag.mutate({ record, reason }, { onSuccess: () => { toast(t('registers.cancel_snag_done')); setCancelling(false); }, onError: (e) => { setCancelling(false); fail(e); } })} />}
     </div>

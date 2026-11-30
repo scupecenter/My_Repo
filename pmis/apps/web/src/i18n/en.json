@@ -2610,6 +2610,7 @@
     "voided": "Record voided.",
     "void": "Void",
     "void_title": "Void this record",
+    "void_linked": "Other records you can see still link to this record ({{count}}). Voiding keeps them, and records you cannot see may link to it too.",
     "cancel_snag": "Cancel snag record",
     "cancel_snag_title": "Cancel this approved snag record (entered by mistake)",
     "cancel_snag_done": "Snag record cancelled; its QC snag was cancelled with it.",
@@ -9586,6 +9587,8 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "no_access": "Linked record not available to you",
+    "merged": "Merged duplicate, showing the surviving record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
