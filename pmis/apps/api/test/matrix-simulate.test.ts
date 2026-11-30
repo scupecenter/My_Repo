@@ -43,7 +43,7 @@ describe('GET /matrix/simulate', () => {
     await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2)`, [c.rows[0].id, l1.user.id]);
     const admin = await makeAdmin(db);
     const api = await loggedIn(app, admin);
-    const before = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE register_key = 'gecol' AND region_id = 7)::int AS m`, [admin.id]);
+    const before = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE id = $2)::int AS m`, [admin.id, c.rows[0].id]);
     const r = await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=gecol`);
     expect(r.status).toBe(200);
     const lv = r.body.levels as { level_code: string; source: string; holders: { user_id: string; via: string[] }[]; fallback: { user_id: string; via: string }[] }[];
@@ -53,7 +53,7 @@ describe('GET /matrix/simulate', () => {
     expect(lv[0]?.holders[0]?.via).toEqual(['named']);
     expect(lv[0]?.fallback).toEqual([]);
     if (lv[1]?.holders.length === 0) expect(lv[1].fallback.some((f) => f.user_id === admin.id && f.via === 'system_admin')).toBe(true);
-    const after = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE register_key = 'gecol' AND region_id = 7)::int AS m`, [admin.id]);
+    const after = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE id = $2)::int AS m`, [admin.id, c.rows[0].id]);
     expect(after.rows[0]).toEqual(before.rows[0]);
   });
 });
