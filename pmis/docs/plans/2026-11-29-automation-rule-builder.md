@@ -53,3 +53,7 @@ sentence each effect would produce; nothing is written. The Log tab shows the ru
 
 Applies to every register (the rule names the register). The existing alert rules and task source rules keep working unchanged. Not covered until their PRs merge:
 the notify, set_field and propose_version adapters. Follow-ups, built after the merges: the adapters, the table and tick, the Settings screen.
+
+## The create_task action
+
+Workflow tasks exist only as per-site workflow instances, so the create_task action opens a record in the Issues register instead. This is one adapter behind the action seam: if the owner later wants a different target, only that adapter changes, and the rules that use it do not.
