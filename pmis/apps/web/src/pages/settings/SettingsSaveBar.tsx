@@ -11,7 +11,7 @@ import { useDirtyKey, useGuardApi } from '@/lib/unsavedGuard';
  * their own save. One summary toast ("N settings saved") after the saves, an error toast when one fails. Discard puts the page back as loaded (the
  * page is opened again). The Security tab is never given this bar: it keeps its own controls.
  */
-export function SettingsSaveBar({ onDiscard }: { onDiscard: () => void }) {
+export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => void; getRecorded?: () => PendingChange[] }) {
   const { t } = useTranslation();
   const toast = useToast();
   const api = useGuardApi();
@@ -19,7 +19,10 @@ export function SettingsSaveBar({ onDiscard }: { onDiscard: () => void }) {
   const [busy, setBusy] = useState(false);
   const list = api.dirtyList('settings');
   if (list.length === 0) return null;
-  const changes: PendingChange[] = list.flatMap((s, i) => (s.changes?.length ? s.changes : [{ id: `s${i}`, label: s.label ?? t('settings.this_page') }]));
+  // a page that supplies its own list wins; else what was changed in the page's controls (old and new value); else the page by name (rows added, removed or moved)
+  const recorded = getRecorded?.() ?? [];
+  const own = list.flatMap((s) => s.changes ?? []);
+  const changes: PendingChange[] = own.length ? own : recorded.length ? recorded : list.map((s, i) => ({ id: `s${i}`, label: s.label ?? t('settings.this_page') }));
   const needsReason = list.some((s) => s.needsReason);
   const save = async (reason: string) => {
     setBusy(true);
@@ -29,15 +32,25 @@ export function SettingsSaveBar({ onDiscard }: { onDiscard: () => void }) {
         if (!s.onSave) continue;
         const r = await s.onSave(reason);
         if (r === false) { toast(t('unsaved.save_failed'), 'err'); return; }
-        saved += s.changes?.length || 1;
+        saved += 1;
       }
-      if (saved > 0) toast(t('sui.n_saved', { count: saved }), 'ok');
+      const n = Math.max(saved, changes.length);
+      if (n > 0) toast(t('sui.n_saved', { count: n }), 'ok');
     } catch { toast(t('unsaved.save_failed'), 'err'); } finally { setBusy(false); }
   };
   return (
     <>
-      <InfoBanner tone="notice" testid="settings-unsaved-banner">{needsReason ? t('settings.banner_unsaved_admin') : t('settings.banner_unsaved')}</InfoBanner>
       <SaveBar changes={changes} needsReason={needsReason} busy={busy} onSave={(r) => void save(r)} onDiscard={onDiscard} testid="settings-save-bar" />
     </>
   );
+}
+
+/** The yellow note at the top of the page while something is not saved. For a system setting it also says the change applies to everyone and needs a reason. */
+export function SettingsUnsavedBanner() {
+  const { t } = useTranslation();
+  const api = useGuardApi();
+  useDirtyKey();
+  const list = api.dirtyList('settings');
+  if (list.length === 0) return null;
+  return <InfoBanner tone="notice" testid="settings-unsaved-banner">{list.some((s) => s.needsReason) ? t('settings.banner_unsaved_admin') : t('settings.banner_unsaved')}</InfoBanner>;
 }

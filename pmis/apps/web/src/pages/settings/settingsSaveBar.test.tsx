@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { UI_FEATURES_SEED } from '@/api/uiFeatures';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Route, Routes } from 'react-router-dom';
 import { renderApp, signIn } from '@/test/utils';
+import { SettingsRoutes } from './Settings';
 import { changedSections, tabHasChanged } from './settingsDefaults';
 import { SettingsSaveBar } from './SettingsSaveBar';
 
-const onSave = vi.fn(async () => true);
+const onSave = vi.fn(async (_reason: string) => true);
 function Page() {
   const [dirty, setDirty] = useState(false);
   return (
@@ -45,5 +47,22 @@ describe('changed sections', () => {
     expect([...c]).toEqual(['screens/map']);
     expect(tabHasChanged(c, 'screens')).toBe(true);
     expect(tabHasChanged(c, 'alerts')).toBe(false);
+  });
+});
+
+describe('Save bar on a real Settings page', () => {
+  it('lists the old and the new value of the control that was changed, and hides the page\'s own Save button', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/field-mode' });
+    const sw = await screen.findByTestId('fps-enabled');
+    expect(screen.queryByTestId('settings-save-bar')).toBeNull();
+    await u.click(sw);
+    expect(await screen.findByTestId('settings-save-bar')).toBeInTheDocument();
+    await u.click(screen.getByTestId('settings-save-bar-review-btn'));
+    const row = await screen.findByTestId('settings-save-bar-change');
+    expect(row).toHaveTextContent(/Off/);
+    expect(row).toHaveTextContent(/On/);
+    expect(document.querySelector('[data-sui-bar] [data-sui-save]')).not.toBeNull();
   });
 });

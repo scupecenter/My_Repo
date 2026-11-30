@@ -37,7 +37,7 @@ export function SettingsHome() {
   const [now] = useState(() => Date.now());
   const log = useSettingChanges('');
   const name = (tab: string, section: string | null) => (section ? `${t(`settings.tab_${tab}`)} > ${t(`settings.section_${tab}_${section}`)}` : t(`settings.tab_${tab}`));
-  const mineId = me.data?.id;
+  const mineId = me.data?.user.id;
   const rows = log.isError ? [] : log.items;
   const attention = rows.filter((r) => now - Date.parse(r.at) < WEEK_MS && (r.actor as { id?: string } | null | undefined)?.id !== mineId).slice(0, 5);
   const recent = rows.slice(0, 8);
@@ -91,7 +91,7 @@ export function SettingsHome() {
   );
 }
 
-function ChangeList({ rows, lang }: { rows: { id: string; entity_id?: string | null; at: string; reason?: string | null; actor?: { display_name?: string } | null }[]; lang: 'ar' | 'en' }) {
+function ChangeList({ rows, lang }: { rows: { id: string | number; entity_id?: string | null; at: string; reason?: string | null; actor?: { display_name?: string } | null }[]; lang: 'ar' | 'en' }) {
   const { t } = useTranslation();
   return (
     <ul className="space-y-1.5 text-sm">

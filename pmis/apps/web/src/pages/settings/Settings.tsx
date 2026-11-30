@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -89,7 +89,9 @@ import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsSidebar } from './SettingsSidebar';
-import { SettingsSaveBar } from './SettingsSaveBar';
+import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
+import { createRecorder } from '@/lib/controlChanges';
+import { useDirtyKey } from '@/lib/unsavedGuard';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { useSettingsStars } from '@/lib/settingsStars';
@@ -174,6 +176,19 @@ function Layout() {
   const { pathname } = useLocation();
   const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
   const [epoch, setEpoch] = useState(0);
+  const [, setTick] = useState(0);
+  const body = useRef<HTMLDivElement>(null);
+  const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
+  const dirtyKey = useDirtyKey();
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return undefined;
+    const r = createRecorder(el, [t('settings.val_on'), t('settings.val_off')], () => setTick((n) => n + 1));
+    rec.current = r;
+    return () => { r.stop(); rec.current = null; };
+  }, [t]);
+  // nothing dirty any more (saved, discarded or left): the old values start again from the next change
+  useEffect(() => { if (!dirtyKey) rec.current?.clear(); }, [dirtyKey]);
   const onSecurity = /^\/admin\/settings\/security(\/|$)/.test(pathname);
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
   const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
@@ -200,9 +215,10 @@ function Layout() {
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="min-w-0 flex-1 space-y-3">
+        <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+          {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
-          {!onSecurity && <SettingsSaveBar onDiscard={() => setEpoch((n) => n + 1)} />}
+          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
     </div>

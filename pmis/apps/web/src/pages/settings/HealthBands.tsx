@@ -113,7 +113,7 @@ export function HealthBands() {
       />
       <button
         className="btn btn-accent"
-        data-testid="health-bands-save"
+        data-testid="health-bands-save" data-sui-save=""
         disabled={!draft || !changed || invalid}
         onClick={() => setOpen(true)}
       >
