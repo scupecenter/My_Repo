@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { loadPref, savePref } from './localPref';
 
 /**
- * Item 5: pinned and recently opened records (sites), and "changed since your last visit". Local to the browser like the menu favourites and recent pages
- * (lib/localPref). A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record and shows a dot
+ * Item 5: pinned and recently opened records (sites), and "changed since your last visit". UX-13 phase 3: kept on the server per user (`records` of GET /me/memory), so it follows the user to another device; the browser copy is the fallback
+ * until the migration window ends (phase 5). A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record and shows a dot
  * when status, milestone, late or waiting counts, data gaps or locks differ. Nothing here widens access: the sidebar reads the same site endpoint the Site page uses.
  */
 export type RecRef = { kind: 'site'; id: string; code: string; name: string; path: string };
@@ -25,11 +25,25 @@ const SEEN_MAX = 60;
 const read = (): Memory => ({ pins: loadPref<RecRef[]>(K.pins, []), recent: loadPref<RecRef[]>(K.recent, []), seen: loadPref<Record<string, string>>(K.seen, {}) });
 let mem: Memory = read();
 const subs = new Set<() => void>();
-const commit = (next: Memory) => {
+/** UX-13 phase 3: set by the signed-in shell; called with the memory after every change so it is kept on the server (per user). */
+let persist: ((m: Memory) => void) | null = null;
+export function setRecordMemoryPersist(fn: ((m: Memory) => void) | null): void { persist = fn; }
+const commit = (next: Memory, remote = true) => {
   mem = next;
   savePref(K.pins, next.pins); savePref(K.recent, next.recent); savePref(K.seen, next.seen);
   subs.forEach((f) => f());
+  if (remote) persist?.(next);
 };
+const isRef = (r: unknown): r is RecRef => !!r && typeof r === 'object' && (r as RecRef).kind === 'site' && typeof (r as RecRef).id === 'string' && typeof (r as RecRef).path === 'string';
+/** The memory as the server stores it (`records`); null when this browser holds nothing. */
+export function exportRecordMemory(): Memory | null { const m = read(); return m.pins.length || m.recent.length || Object.keys(m.seen).length ? m : null; }
+/** Takes the server's memory as the truth (cleaned: only well-formed records), without sending it back. */
+export function hydrateRecordMemory(raw: unknown): void {
+  if (!raw || typeof raw !== 'object') return;
+  const r = raw as Partial<Memory>;
+  const seen = r.seen && typeof r.seen === 'object' && !Array.isArray(r.seen) ? Object.fromEntries(Object.entries(r.seen).filter(([, v]) => typeof v === 'string')) : {};
+  commit({ pins: (Array.isArray(r.pins) ? r.pins : []).filter(isRef).slice(0, PINNED_RECORDS_MAX), recent: (Array.isArray(r.recent) ? r.recent : []).filter(isRef).slice(0, recentMax), seen }, false);
+}
 
 /** What the person would notice on a site: change any part and the dot shows. Pure. */
 export function siteSignature(s: { overall_status?: string; current_milestone?: string | null; late_task_count?: number; waiting_approval_count?: number; data_gaps?: number; workflow_locks?: boolean }): string {

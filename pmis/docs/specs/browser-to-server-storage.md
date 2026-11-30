@@ -28,3 +28,8 @@ Session scroll positions, the maintenance-notice session flag, the offline outbo
 - One place in the web (`useTablePrefs` in `TableKit`) serves every table, so no screen changes. Reads: server prefs of the screen, else the browser copy. Writes: the browser copy (fallback until phase 5) and the server (400 ms after the last change, and on leaving the screen).
 - The import sends only the screens the server does not have yet. The stored columns are always reconciled with the columns the user may see, so a column hidden by permission never appears.
 - Saved views (`SavedViews`) are unchanged: they already live on the server and stamp the screen key.
+
+## Phase 3 details
+- Table `user_memory` (user, kind, data jsonb up to 16 kB), migration 1402. Kinds: `records` (pins, recent, seen, from `pmis.records.*`) and `recent_filters.<screen>` (from `pmis.recentfilters.<screen>`). `GET /me/memory`, `PUT /me/memory/{kind}` (an empty value removes it), `POST /me/memory/import`.
+- `MemorySync` in the signed-in shell does the work once per page load: import what the server lacks, then take the server's record memory as the truth and save each change 400 ms after the last one. `lib/recordMemory` keeps its API, so the sidebar and the site page are unchanged.
+- A record in the memory is only a link and a signature. The sidebar reads the same site endpoint as before, so a record the user may no longer see shows nothing new.

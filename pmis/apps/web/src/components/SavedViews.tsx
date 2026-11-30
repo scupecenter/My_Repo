@@ -6,7 +6,9 @@ import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { useMemoryOps, useMyMemory } from '@/api/userMemory';
 import { loadPref, savePref } from '@/lib/localPref';
+import { recentKind } from '@/lib/recentFilters';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
 import type { Prefs } from '@/lib/tablePrefs';
@@ -65,6 +67,11 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const [folder, setFolder] = useState('');
   const recentKey = `pmis.recentfilters.${screen}`;
   const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
+  // UX-13 phase 3: the recent filters are kept on the server; the browser list is the fallback until it answers
+  const mem = useMyMemory(true);
+  const memOps = useMemoryOps();
+  const serverRecent = mem.data?.[recentKind(screen)];
+  useEffect(() => { if (Array.isArray(serverRecent)) setRecent(serverRecent as F[]); }, [serverRecent]); // eslint-disable-line react-hooks/set-state-in-effect
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);
   const imported = useRef(false);
@@ -120,7 +127,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   useEffect(() => {
     if (valueKey === emptyKey) return;
     const id = window.setTimeout(() => {
-      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) savePref(recentKey, next); return next; });
+      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) { savePref(recentKey, next); void memOps.save(recentKind(screen), next); } return next; });
     }, 1500);
     return () => window.clearTimeout(id);
   }, [valueKey, emptyKey, recentKey]);

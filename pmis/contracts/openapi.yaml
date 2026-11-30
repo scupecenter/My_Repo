@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1402 (2026-11-30): UX-13 phase 3, record memory and recent filters on the server (migration 1402, mirror `db/sql/1402_user_memory.sql`). Additive. `GET /me/memory`, `PUT /me/memory/{kind}` and `POST /me/memory/import`: the caller's own pinned, recent and seen records (`records`) and the recent filters of each list screen (`recent_filters.<screen>`) replace the browser keys `pmis.records.*` and `pmis.recentfilters.*`; the import is one-time and idempotent (a kind that already exists is kept). Own rows only, no permission change.
     - 0.15.1401 (2026-11-30): UX-13 phase 2, table preferences on the server (migration 1401, mirror `db/sql/1401_user_table_prefs.sql`). Additive. `GET /me/table-prefs`, `PUT /me/table-prefs/{screen}` and `POST /me/table-prefs/import`: the caller's own column order, hidden columns, widths, density and display options per screen replace the browser keys `pmis.table.<screen>.<user>`; the import is one-time and idempotent (a screen that already has server preferences is kept). Own rows only, no permission change.
     - 0.15.1400 (2026-11-30): UX-13 phase 1, card notes on the server (migration 1400, mirror `db/sql/1400_dash_card_notes.sql`). Additive. `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}` and `POST /me/dashboard-card-notes/import`: the caller's own note per Dashboard card (1 to 500 characters, an empty text removes it) replaces the browser key `pmis.dash.card_notes`; the import is one-time and idempotent (a server note is never overwritten). dashboard.view only, own rows, no permission change.
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
@@ -23511,6 +23512,87 @@ paths:
                   reset: {type: boolean, enum: [true]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/memory:
+    get:
+      tags: [me]
+      operationId: getMyMemory
+      summary: The caller's own record memory and recent filters (0.15.1402)
+      description: "0.15.1402 (migration 1402, UX-13 phase 3). `records` (pins, recent, seen) and `recent_filters.<screen>`. Personal: only the caller's rows."
+      x-db-path: my_memory
+      responses:
+        '200':
+          description: Memory by kind.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/memory/import:
+    post:
+      tags: [me]
+      operationId: importMyMemory
+      summary: One-time move of the memory kept in the browser (0.15.1402)
+      description: "0.15.1402 (UX-13 phase 3). Idempotent: a kind that already exists is skipped (the server copy wins); unknown kinds and empty values are skipped and counted. At most 200 kinds."
+      x-db-path: my_memory_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              additionalProperties: false
+              properties:
+                data: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Counts and the memory after the import.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, data]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  data: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/memory/{kind}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, maxLength: 80}}
+    put:
+      tags: [me]
+      operationId: saveMyMemory
+      summary: Save or remove one kind of the caller's memory (0.15.1402)
+      description: "0.15.1402 (UX-13 phase 3). An empty object or array removes the kind. At most 16 kB; an unknown kind or a larger value answers 422 `validation_failed`."
+      x-db-path: my_memory_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              additionalProperties: false
+              properties:
+                data: {description: An object or an array.}
+      responses:
+        '200':
+          description: The saved memory (null after a removal).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, data]
+                properties:
+                  kind: {type: string}
+                  data: {}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /me/table-prefs:
     get:
