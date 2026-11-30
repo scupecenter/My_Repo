@@ -68,6 +68,7 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
+import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
@@ -1569,6 +1570,17 @@ export function Dashboard() {
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
 
+              kpi_disciplines: (
+                <>
+                  {/* DB-K, DB-X: one tile per discipline, counted in sites that reached the last stage of the stream */}
+                  <KpiDisciplinesCard
+                    streams={d.streams.items}
+                    ops={ops.data}
+                    siteLink={(stream) => sites({ stream })}
+                    basisNote={basisNote("headline")}
+                  />
+                </>
+              ),
               warehouse_stock: (
                 <>
                   {/* 0.15.593: received, issued, returned, on hand and available per item group */}
