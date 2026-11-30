@@ -239,7 +239,7 @@ export function Field() {
               className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${tab === x.key ? 'font-bold text-accent' : 'text-mute'}`} data-testid={`field-tab-${x.key}`}>
               <span className="relative">
                 <x.icon size={18} aria-hidden />
-                {x.badge > 0 && <span className="absolute -end-2 -top-1 rounded-full bg-accent px-1 text-[10px] leading-3 text-white" data-testid={`field-tab-badge-${x.key}`}>{x.badge}</span>}
+                {x.badge > 0 && <span className="absolute -end-2 -top-1 rounded-full bg-accent px-1 text-3xs leading-3 text-white" data-testid={`field-tab-badge-${x.key}`}>{x.badge}</span>}
               </span>
               {x.label}
             </button>

@@ -34,7 +34,7 @@ export function TripDots({ siteId, testid }: { siteId: string; testid?: string }
           <span key={kind} className="inline-flex items-center">
             <EvidenceDot state={d.state} hint={why} testid={`${testid ?? 'trip-dots'}-${kind}`} />
             {d.state === 'red' && (
-              <button type="button" className="ms-0.5 text-[10px] font-semibold text-lateInk underline" title={t('trip.escalate_hint')}
+              <button type="button" className="ms-0.5 text-3xs font-semibold text-lateInk underline" title={t('trip.escalate_hint')}
                 aria-label={t('trip.escalate', { kind: t(`trip.dot.kind.${kind}`) })}
                 data-testid={`${testid ?? 'trip-dots'}-escalate-${kind}`}
                 onClick={() => { setEsc({ kind, d }); setNote(''); setExtra([]); }}>
