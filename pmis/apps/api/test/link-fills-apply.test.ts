@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, superDb } from './helpers';
+import { makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
 /**
@@ -29,14 +29,13 @@ describe('link fill trigger', () => {
     expect(pair, 'a declared link with two text fields').toBeTruthy();
     const p = pair!;
     await db.query('BEGIN');
-    await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: 'LFA' });
     const ins = (key: string, data: Record<string, unknown>, state = 'entry') => db.query(
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), $1, $2, $3, false, true, $4, 1, 3, 0, $5, $6::jsonb) RETURNING id, entity_id`,
       [key, site.id, REGION, state, adminId, JSON.stringify(data)]);
-    await db.query('SELECT admin_save_register_link_fills($1::jsonb, $2, NULL)',
-      [JSON.stringify([{ register_key: p.register_key, link_field: p.link_field, source_field: p.source_field, target_field: p.target_field }]), 'Test the fill trigger']);
+    // no signed-in actor here: the trigger is data-level and the rule row is seeded directly (the Settings save is covered in link-fills.test.ts)
+    await db.query(`INSERT INTO register_link_fills (register_key, link_field, target_field, source_field) VALUES ($1, $2, $3, $4)`, [p.register_key, p.link_field, p.target_field, p.source_field]);
     const empty = (await ins(p.target_register, {})).rows[0];
     const full = (await ins(p.target_register, { [p.target_field]: 'kept' })).rows[0];
     const src = (await ins(p.register_key, { [p.link_field]: empty.entity_id, [p.source_field]: 'copied' })).rows[0];
