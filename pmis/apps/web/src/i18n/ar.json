@@ -6064,7 +6064,13 @@
       "cpi.ahead": "CPI، تحت الميزانية",
       "cpi.on": "CPI، ضمن الميزانية",
       "cpi.behind": "CPI، فوق الميزانية",
-      "cpi.explain": "CPI، الشرح"
+      "cpi.explain": "CPI، الشرح",
+      "score.green.label": "الدرجة، جيد، التسمية",
+      "score.green.explain": "الدرجة، جيد، الشرح",
+      "score.amber.label": "الدرجة، متابعة، التسمية",
+      "score.amber.explain": "الدرجة، متابعة، الشرح",
+      "score.red.label": "الدرجة، ضعيف، التسمية",
+      "score.red.explain": "الدرجة، ضعيف، الشرح"
     }
   },
   "scoreReading": {
