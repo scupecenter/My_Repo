@@ -37,6 +37,7 @@ import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
@@ -1092,6 +1093,7 @@ export function Dashboard() {
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
