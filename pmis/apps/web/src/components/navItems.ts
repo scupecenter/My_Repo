@@ -81,3 +81,6 @@ export const BY_MODULE_VIEW: Record<string, string> = { 'logs.system': 'admin.sy
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
+
+/** The pages that belong to the Data hub but sit outside /data-hub (a template batch opened from its tab): the menu keeps Data hub highlighted. */
+export const isDataHubPath = (pathname: string): boolean => pathname === '/templates/batches' || pathname.startsWith('/templates/batches/');
