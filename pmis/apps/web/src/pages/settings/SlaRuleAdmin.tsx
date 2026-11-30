@@ -6,6 +6,7 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
+import { DataTable } from '@/components/DataTable';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -238,61 +239,30 @@ export function SlaBulkAdmin() {
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="sla-admin-table">
-          <thead>
-            <tr>
-              <th className="p-2">
-                <span className="sr-only">{t("sla_admin.select")}</span>
-              </th>
-              {[
-                "col_task",
-                "col_min",
-                "col_max",
-                "col_unit",
-                "col_start",
-                "col_calendar",
-                "col_warning",
-                "col_owner",
-                "col_escalation",
-                "col_pause",
-                "col_open",
-              ].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`sla_admin.${k}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr
-                key={r.task_code}
-                data-testid="sla-admin-row"
-                className="border-t"
-              >
-                <td className="p-2">
-                  <input
-                    type="checkbox"
-                    aria-label={r.task_code}
-                    checked={picked.has(r.task_code)}
-                    onChange={() => toggle(r.task_code)}
-                  />
-                </td>
-                <td className="mono p-2 text-xs">{r.task_code}</td>
-                <td className="p-2"><InlineCell kind="number" min={0} max={365} value={r.min_working_days} label={t("sla_admin.col_min")} testid={`sla-cell-min-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { min_working_days: num(v) })} /></td>
-                <td className="p-2"><InlineCell kind="number" min={0} max={365} value={r.max_working_days} label={t("sla_admin.col_max")} testid={`sla-cell-max-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { max_working_days: num(v) })} /></td>
-                <td className="p-2"><InlineCell kind="select" value={r.unit ?? "working"} options={[{ value: "working", label: t("wfe.sla_section.unit_working") }, { value: "calendar", label: t("wfe.sla_section.unit_calendar") }]} label={t("sla_admin.col_unit")} testid={`sla-cell-unit-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { unit: v as "working" | "calendar" })} /></td>
-                <td className="mono p-2 text-xs">{r.start_event}</td>
-                <td className="p-2">{r.calendar_code}</td>
-                <td className="p-2"><InlineCell kind="number" min={0} max={100} value={r.warning_pct} label={t("sla_admin.col_warning")} testid={`sla-cell-warn-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { warning_pct: v === "" ? null : num(v) })} /></td>
-                <td className="p-2">{r.breach_owner_role ?? "-"}</td>
-                <td className="p-2">{r.escalation_role ?? "-"}</td>
-                <td className="p-2"><InlineCell kind="select" value={(r.pause_on_client_wait ?? false) ? "yes" : "no"} options={[{ value: "no", label: t("common.no") }, { value: "yes", label: t("common.yes") }]} display={(r.pause_on_client_wait ?? false) ? t("common.yes") : t("common.no")} label={t("sla_admin.col_pause")} testid={`sla-cell-pause-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { pause_on_client_wait: v === "yes" })} /></td>
-                <td className="p-2">{r.open_task_count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          testid="sla-admin-table"
+          thClass="p-2 text-start"
+          rowClass="border-t"
+          rows={rows}
+          rowKey={(r) => r.task_code}
+          rowTestId={() => "sla-admin-row"}
+          cols={[
+            { id: "pick", head: <span className="sr-only">{t("sla_admin.select")}</span>, th: "p-2", cell: (r) => (
+              <input type="checkbox" aria-label={r.task_code} checked={picked.has(r.task_code)} onChange={() => toggle(r.task_code)} />
+            ) },
+            { id: "col_task", head: t("sla_admin.col_task"), td: "mono text-xs", cell: (r) => r.task_code },
+            { id: "col_min", head: t("sla_admin.col_min"), cell: (r) => <InlineCell kind="number" min={0} max={365} value={r.min_working_days} label={t("sla_admin.col_min")} testid={`sla-cell-min-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { min_working_days: num(v) })} /> },
+            { id: "col_max", head: t("sla_admin.col_max"), cell: (r) => <InlineCell kind="number" min={0} max={365} value={r.max_working_days} label={t("sla_admin.col_max")} testid={`sla-cell-max-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { max_working_days: num(v) })} /> },
+            { id: "col_unit", head: t("sla_admin.col_unit"), cell: (r) => <InlineCell kind="select" value={r.unit ?? "working"} options={[{ value: "working", label: t("wfe.sla_section.unit_working") }, { value: "calendar", label: t("wfe.sla_section.unit_calendar") }]} label={t("sla_admin.col_unit")} testid={`sla-cell-unit-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { unit: v as "working" | "calendar" })} /> },
+            { id: "col_start", head: t("sla_admin.col_start"), td: "mono text-xs", cell: (r) => r.start_event },
+            { id: "col_calendar", head: t("sla_admin.col_calendar"), cell: (r) => r.calendar_code },
+            { id: "col_warning", head: t("sla_admin.col_warning"), cell: (r) => <InlineCell kind="number" min={0} max={100} value={r.warning_pct} label={t("sla_admin.col_warning")} testid={`sla-cell-warn-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { warning_pct: v === "" ? null : num(v) })} /> },
+            { id: "col_owner", head: t("sla_admin.col_owner"), cell: (r) => r.breach_owner_role ?? "-" },
+            { id: "col_escalation", head: t("sla_admin.col_escalation"), cell: (r) => r.escalation_role ?? "-" },
+            { id: "col_pause", head: t("sla_admin.col_pause"), cell: (r) => <InlineCell kind="select" value={(r.pause_on_client_wait ?? false) ? "yes" : "no"} options={[{ value: "no", label: t("common.no") }, { value: "yes", label: t("common.yes") }]} display={(r.pause_on_client_wait ?? false) ? t("common.yes") : t("common.no")} label={t("sla_admin.col_pause")} testid={`sla-cell-pause-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { pause_on_client_wait: v === "yes" })} /> },
+            { id: "col_open", head: t("sla_admin.col_open"), cell: (r) => r.open_task_count },
+          ]}
+        />
       </div>
       <fieldset
         className="space-y-2 rounded border p-2"
