@@ -158,7 +158,6 @@ export function useSettingsMode() {
 
 /**
  * SL-9: the left menu groups the tabs. Same routes, nothing moves: a tab only sits under a heading. A tab the list does not name falls under System.
- * (Group names approved by Ahmed 2026-11-29.)
  */
 export const SETTINGS_GROUPS: readonly { key: string; tabs: readonly string[] }[] = [
   { key: 'work', tabs: ['sla', 'workflow', 'registers'] },
