@@ -425,6 +425,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -3818,6 +3819,15 @@
     "no_templates": "No templates yet.",
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
+  "dashView": {
+    "title": "View",
+    "density": "Density",
+    "density_comfortable": "Comfortable",
+    "density_compact": "Compact",
+    "density_hint": "Compact fits more cards on the screen. Only the spacing changes, not the numbers.",
+    "saved_here": "These settings are saved in this browser and change only your own view.",
+    "reset": "Reset view"
+  },
   "dash": {
     "custom": {
       "days": "days",
@@ -6316,6 +6326,14 @@
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
+  "curveSource": {
+    "title": "Progress curve source",
+    "note": "Where the progress curve (planned against actual, weekly velocity and forecast) reads its figures. Snapshots: the saved weekly Project Status snapshots (default). Task data: computed from the tasks, planned dates against approved dates. Task data and daily reports: the same, with the Site Daily Reports added once that register exists. Values typed by hand in Project Status stay there as an override and are not part of the curve unless the source is Snapshots.",
+    "source": "Source",
+    "snapshots": "Saved weekly snapshots",
+    "tasks": "Task data",
+    "tasks_reports": "Task data and daily reports"
+  },
   "forecastMethod": {
     "title": "Forecast method",
     "note": "How the progress curve forecast takes the weekly pace from the saved weekly snapshots: the mean weekly gain of the last weeks (default), or the slope of a straight line fitted through the actual points of the same weeks, which is steadier when one week jumped. The forecast date and the dashed forecast line are drawn when the card opens, so nothing stored is recomputed or rewritten.",
@@ -6815,6 +6833,7 @@
     }
   },
   "siteMap": {
+    "map_empty": "No site on the map has coordinates yet. Use the list layout to see them, or add coordinates in Site Master.",
     "title": "Sites on the map",
     "forbidden": "The map needs the view right on the Site Master.",
     "count": "{{shown}} drawn of {{total}} sites",
