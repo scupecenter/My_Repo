@@ -425,3 +425,19 @@ describe('Navigation: Logs & monitoring', () => {
     cleanup();
   });
 });
+
+describe('Navigation: Online now (FINAL-N2a item 3)', () => {
+  it('Online now sits once, under Admin, not under Logs', async () => {
+    const { NAV } = await import('@/components/navItems');
+    const online = NAV.filter((n) => n.key.endsWith('online'));
+    expect(online.filter((n) => n.to === '/admin/logs/online')).toHaveLength(1);
+    expect(NAV.find((n) => n.key === 'logs.online')?.group).toBe('admin');
+  });
+
+  it('puts each hub first in its menu group', async () => {
+    const { NAV } = await import('@/components/navItems');
+    for (const [key, group] of [['finance_hub', 'registers'], ['data_hub', 'data']] as const) {
+      expect(NAV.filter((n) => n.group === group)[0].key).toBe(key);
+    }
+  });
+});
