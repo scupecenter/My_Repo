@@ -5,7 +5,6 @@ import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -40,23 +39,23 @@ export function RecycleBinScreen() {
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
-        <DataTable
-          testid="rb-table"
-          headRowClass="text-mute"
-          thClass="text-start"
-          tdClass=""
-          rows={items}
-          rowKey={(i) => i.id}
-          rowTestId={(i) => `rb-row-${i.id}`}
-          cols={[
-            { id: 'record', head: t('recycleBin.record'), cell: (i) => i.label },
-            { id: 'voided', head: t('recycleBin.voided'), cell: (i) => <>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</> },
-            { id: 'reason', head: t('recycleBin.reason'), cell: (i) => i.void_reason },
-            { id: 'until', head: t('recycleBin.until'), cell: (i) => new Date(i.restorable_until).toLocaleDateString() },
-            { id: 'act', head: '', td: 'text-end', cell: (i) => (i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
-              : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>) },
-          ]}
-        />
+        <table className="w-full text-sm" data-testid="rb-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} data-testid={`rb-row-${i.id}`}>
+                <td>{i.label}</td>
+                <td>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</td>
+                <td>{i.void_reason}</td>
+                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
+                <td className="text-end">
+                  {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
+                    : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
