@@ -161,6 +161,19 @@ describe('extra register links (migration 0596, L10)', () => {
   });
 });
 
+describe('audit entity modules (migration 1085)', () => {
+  it('adds the missing types, keeps existing entries, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1085_audit_entity_modules.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(`UPDATE settings SET value = value || '{"document": "keepme"}'::jsonb WHERE key = 'logs.audit.entity_modules'`);
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT value ->> 'company' AS company, value ->> 'document' AS document, value ->> 'site' AS site, value ->> 'wh_rma' AS wh FROM settings WHERE key = 'logs.audit.entity_modules'`);
+    expect(r.rows[0]).toEqual({ company: 'contractors', document: 'keepme', site: 'sites', wh: 'warehouse' });
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('contractor links (migration 1082)', () => {
   it('declares the six links, no check yet, and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');

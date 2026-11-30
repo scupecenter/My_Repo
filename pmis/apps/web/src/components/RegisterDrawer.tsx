@@ -25,7 +25,7 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
-import { RecordDocuments } from './RecordDocuments';
+import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
@@ -453,7 +453,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
         {record && (
           <div {...panelProps('documents', tab)}>
-            {tab === 'documents' && <RecordDocuments record={record} />}
+            {tab === 'documents' && <DocumentsPanel target={{ kind: 'record', record }} />}
           </div>
         )}
         {record && (
