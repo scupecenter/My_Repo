@@ -39,6 +39,7 @@ info:
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
+    - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -3503,6 +3504,148 @@ paths:
                             name_en: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /access-requests/texts:
+    get:
+      tags: [permissions]
+      operationId: getAccessRequestTexts
+      summary: Notice texts of access requests
+      description: '0.15.873 (migration 0873, `access_request_texts_json`): System Admin only. An empty text means the built-in default.'
+      x-db-path: access_request_texts_json
+      responses:
+        '200':
+          description: The texts.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessRequestTexts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [permissions]
+      operationId: putAccessRequestTexts
+      summary: Save the notice texts of access requests
+      description: '0.15.873 (migration 0873, `admin_save_access_request_texts`): System Admin only, a reason and If-Match (the setting version). Audited. Plain text, no markup.'
+      x-db-path: admin_save_access_request_texts
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body, granted, declined, reason]
+              properties:
+                title: { type: string, maxLength: 200 }
+                body: { type: string, maxLength: 300 }
+                granted: { type: string, maxLength: 200 }
+                declined: { type: string, maxLength: 200 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessRequestTexts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /access-requests:
+    post:
+      tags: [permissions]
+      operationId: createAccessRequest
+      summary: Ask for access to the page you are on (N-045 option B)
+      description: 'Migration 0873. Any signed-in active person. `area` is the page path (starts with /), `module_key` and `note` (plain text, 300 characters) are optional. One open request per person and area: a second call returns the open one. Every active System Admin gets an in-app notice. It grants nothing.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [area]
+              properties:
+                area: {type: string, minLength: 1, maxLength: 200}
+                module_key: {type: string, maxLength: 80}
+                note: {type: string, maxLength: 300}
+      responses:
+        '201':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [permissions]
+      operationId: listAccessRequests
+      summary: Access requests (for someone who may edit permission profiles)
+      description: 'Migration 0873. Needs `permission_profiles` edit for all regions (403 otherwise). Newest first, at most 200. `status` filters (open, granted, declined).'
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, granted, declined]}}
+      responses:
+        '200':
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, user_id, user_name, area, status, created_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        user_id: {type: string, format: uuid}
+                        user_name: {type: string}
+                        area: {type: string}
+                        module_key: {type: [string, 'null']}
+                        note: {type: [string, 'null']}
+                        status: {type: string, enum: [open, granted, declined]}
+                        created_at: {type: string, format: date-time}
+                        decided_at: {type: [string, 'null'], format: date-time}
+                        decision_reason: {type: [string, 'null']}
+                        profile_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /access-requests/{request_id}/decision:
+    post:
+      tags: [permissions]
+      operationId: decideAccessRequest
+      summary: Record the decision on an access request (no grant is made here)
+      description: 'Migration 0873. Needs `permission_profiles` edit for all regions and the acting admin''s step-up. `granted` or `declined` with a reason (3 to 1000 characters); `profile_id` names the profile that was given View through the profile editor (PUT /permission-profiles/{id}). Nobody decides their own request (403). An already decided request is 409 `invalid_transition`. The requester gets an in-app notice. Audited (`access_request_decided`).'
+      parameters:
+      - {name: request_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, reason]
+              properties:
+                status: {type: string, enum: [granted, declined]}
+                profile_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '204': {description: Decision recorded.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /permissions/catalogue:
     get:
       tags: [permissions]
@@ -34915,6 +35058,17 @@ components:
       type: string
       enum: [A, B]
       description: '0.12.7 (Q116): A = progress rings (default), B = flat segmented track.'
+    AccessRequestTexts:
+      type: object
+      required: [title, body, granted, declined, version, updated_at, updated_by]
+      properties:
+        title: { type: string }
+        body: { type: string }
+        granted: { type: string }
+        declined: { type: string }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     PartialCreditSettings:
       type: object
       required: [enabled, version, updated_at, updated_by]

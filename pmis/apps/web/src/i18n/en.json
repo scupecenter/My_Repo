@@ -1544,6 +1544,7 @@
     "section_alerts_threads": "Comment threads",
     "section_alerts_push": "Web push",
     "section_alerts_mail": "Mail kinds",
+    "section_alerts_access-requests": "Access request notices",
     "section_alerts_outbound": "Outbound",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
@@ -1700,6 +1701,24 @@
     "unknown_role": "Not a role code.",
     "unknown_field": "Not a field that can be used here.",
     "in_the_future": "The cutoff date cannot be in the future."
+  },
+  "accessReq": {
+    "title": "{{n}} open access requests",
+    "approve": "Approve",
+    "decline": "Decline",
+    "approve_title": "Approve access for {{name}}",
+    "decline_title": "Decline the request of {{name}}",
+    "profile": "Profile that gets View",
+    "module": "Module",
+    "choose": "Choose…",
+    "decided": "Decision saved.",
+    "texts_title": "Access request notices",
+    "texts_note": "The title and text of the notices sent to the admins and to the requester. Leave a field blank to keep the built-in text.",
+    "texts_edit": "Edit texts",
+    "text_title": "Notice title (admins)",
+    "text_body": "Notice text (admins)",
+    "text_granted": "Notice to the requester: granted",
+    "text_declined": "Notice to the requester: declined"
   },
   "calview": {
     "views": "View",
@@ -3168,6 +3187,10 @@
     "back": "Back to the register"
   },
   "states": {
+    "request_access": "Request access",
+    "request_sent": "Request sent to the administrators.",
+    "request_wait": "A request was sent a moment ago. Please wait before asking again.",
+    "request_failed": "The request could not be sent. Try again later.",
     "no_results": "No results match these filters",
     "clear_filters": "Clear filters",
     "no_permission": "You do not have access to this",
@@ -3551,6 +3574,9 @@
     "t_a_running_order_no_longer_matches_its_team_or_contract": "A running order no longer matches its team or contract",
     "t_an_email_could_not_be_delivered": "An email could not be delivered",
     "t_assignment_requested": "Assignment requested",
+    "t_access_requested": "Access requested",
+    "t_access_granted": "Access granted",
+    "t_access_request_declined": "Access request declined",
     "t_confirm_a_tentative_holiday": "Confirm a tentative holiday",
     "t_email_change_to_approve": "Email change to approve",
     "t_phone_change_to_approve": "Phone change to approve",

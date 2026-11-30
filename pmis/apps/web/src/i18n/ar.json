@@ -1544,6 +1544,7 @@
     "section_alerts_threads": "سلاسل التعليقات",
     "section_alerts_push": "الإشعار الفوري",
     "section_alerts_mail": "أنواع البريد",
+    "section_alerts_access-requests": "نصوص طلب الصلاحية",
     "section_alerts_outbound": "الصادر",
     "section_security_locks": "مفاتيح القفل",
     "section_security_support": "وصول الدعم",
@@ -1700,6 +1701,24 @@
     "unknown_role": "ليس رمز دور.",
     "unknown_field": "ليس حقلًا يمكن استخدامه هنا.",
     "in_the_future": "تاريخ القطع لا يكون في المستقبل."
+  },
+  "accessReq": {
+    "title": "{{n}} طلبات صلاحية مفتوحة",
+    "approve": "موافقة",
+    "decline": "رفض",
+    "approve_title": "الموافقة على صلاحية {{name}}",
+    "decline_title": "رفض طلب {{name}}",
+    "profile": "الملف الذي يحصل على العرض",
+    "module": "الوحدة",
+    "choose": "اختر…",
+    "decided": "حُفظ القرار.",
+    "texts_title": "نصوص إشعارات طلب الصلاحية",
+    "texts_note": "عنوان ونص الإشعارات المرسلة للمشرفين ولصاحب الطلب. اترك الحقل فارغاً لاستخدام النص الافتراضي.",
+    "texts_edit": "تعديل النصوص",
+    "text_title": "عنوان الإشعار (للمشرفين)",
+    "text_body": "نص الإشعار (للمشرفين)",
+    "text_granted": "إشعار صاحب الطلب: تمت الموافقة",
+    "text_declined": "إشعار صاحب الطلب: تم الرفض"
   },
   "calview": {
     "views": "العرض",
@@ -3172,6 +3191,10 @@
     "back": "العودة إلى السجل"
   },
   "states": {
+    "request_access": "طلب صلاحية",
+    "request_sent": "أُرسل الطلب إلى المسؤولين.",
+    "request_wait": "أُرسل طلب قبل قليل. انتظر قبل إعادة الطلب.",
+    "request_failed": "تعذّر إرسال الطلب. حاول لاحقاً.",
     "no_results": "لا توجد نتائج مطابقة",
     "clear_filters": "مسح التصفية",
     "no_permission": "ليست لديك صلاحية الوصول",
@@ -3563,6 +3586,9 @@
     "t_a_running_order_no_longer_matches_its_team_or_contract": "أمر جارٍ لم يعد يطابق فريقه أو عقده",
     "t_an_email_could_not_be_delivered": "تعذّر تسليم رسالة بريد",
     "t_assignment_requested": "طُلب إسناد",
+    "t_access_requested": "طلب صلاحية",
+    "t_access_granted": "مُنحت الصلاحية",
+    "t_access_request_declined": "رُفض طلب الصلاحية",
     "t_confirm_a_tentative_holiday": "أكّد عطلة مبدئية",
     "t_email_change_to_approve": "تغيير بريد بانتظار الاعتماد",
     "t_phone_change_to_approve": "تغيير هاتف بانتظار الاعتماد",
