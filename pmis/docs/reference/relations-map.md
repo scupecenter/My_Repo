@@ -271,3 +271,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard keyboard and still page (Settings > Screens > Dashboard, migration 1075).** No table or column. `ui.features.dash_keyboard` {`card_keys`, `still`} is display only. It reuses the reduced-motion rule of styles/motion.css and `motionReduced()` (EChart), and the J / K keys of the shortcuts help.
 
 **Dashboard print and export (Settings > Screens > Dashboard, migration 1076).** No table or column, no new endpoint. `ui.features.dash_print` {`filter_header`, `card_csv`} is display only. The whole-page Print and the whole-dashboard Export keep their rules (export right, download gate); the one-card CSV is the data already on the screen.
+
+**Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.

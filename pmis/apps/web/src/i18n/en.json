@@ -2905,6 +2905,43 @@
     "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
     "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
   },
+  "dsc": {
+    "title": "Dashboard screen",
+    "note": "Where the display options of the dashboard are gathered: what they do now, their state, and a reset. The cards below change each option. A reset needs a reason and is recorded in the settings history.",
+    "preview": "Preview with the saved options (a count, a percentage and a missing figure)",
+    "on": "On",
+    "off": "Off",
+    "reset": "Reset dashboard options to defaults",
+    "reset_mine": "Reset my dashboard choices in this browser ({{n}})",
+    "confirm": "Yes, reset",
+    "mine_done": "Your dashboard choices in this browser are reset",
+    "opt": {
+      "dash_number_format": {
+        "grouping": "Thousands separator",
+        "arabic_digits": "Arabic-Indic digits"
+      },
+      "dash_empty_state": {
+        "na_label": "Show n/a for a missing figure",
+        "empty_actions": "Empty result with Clear filters"
+      },
+      "dash_default_filter": {
+        "enabled": "Default filter per person",
+        "banner": "Default filter label"
+      },
+      "dash_compare_all": {
+        "all_cards": "Compare with on every headline card",
+        "remember": "Remember the compared period"
+      },
+      "dash_keyboard": {
+        "card_keys": "J / K between cards",
+        "still": "Still dashboard"
+      },
+      "dash_print": {
+        "filter_header": "Filter on printed pages and cards",
+        "card_csv": "One-card CSV"
+      }
+    }
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
