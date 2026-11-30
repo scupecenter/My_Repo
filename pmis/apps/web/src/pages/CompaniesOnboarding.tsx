@@ -7,7 +7,6 @@ import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * The Onboarding tab of the Companies page (Companies K4): the list of companies with the document and onboarding chips, the pick-and-act bar (set one checklist item to one status for the companies
@@ -53,22 +52,23 @@ export function CompaniesOnboarding() {
       </div>
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">
-        <DataTable
-          testid="companies-table"
-          thClass="text-start"
-          tdClass=""
-          rowClass="border-t"
-          rows={rows}
-          rowKey={(c) => c.id}
-          rowTestId={(c) => `company-row-${c.id}`}
-          cols={[
-            { id: 'pick', head: '', th: 'w-8', cell: (c) => <input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /> },
-            { id: 'company', head: t('companyDocs.company'), cell: (c) => <Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link> },
-            { id: 'type', head: t('companyOnb.type'), td: 'text-mute', cell: (c) => c.type },
-            { id: 'docs', head: t('companyOnb.docs'), cell: (c) => { const d = docs.get(c.id); return d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>; } },
-            { id: 'progress', head: t('companyOnb.title'), cell: (c) => { const p = progress.get(c.id); return p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>; } },
-          ]}
-        />
+        <table className="w-full text-sm" data-testid="companies-table">
+          <thead><tr><th className="w-8" /><th className="text-start">{t('companyDocs.company')}</th><th className="text-start">{t('companyOnb.type')}</th><th className="text-start">{t('companyOnb.docs')}</th><th className="text-start">{t('companyOnb.title')}</th></tr></thead>
+          <tbody>
+            {rows.map((c) => {
+              const p = progress.get(c.id), d = docs.get(c.id);
+              return (
+                <tr key={c.id} data-testid={`company-row-${c.id}`} className="border-t">
+                  <td><input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /></td>
+                  <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
+                  <td className="text-mute">{c.type}</td>
+                  <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>
+                  <td>{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
         {rows.length === 0 && <p className="p-3 text-mute" data-testid="companies-none">{t('companyOnb.no_companies')}</p>}
       </div>
       <div className="card p-3"><CompanyTemplatesBar parties={picked} canEdit /></div>
