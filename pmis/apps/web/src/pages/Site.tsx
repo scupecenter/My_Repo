@@ -18,7 +18,6 @@ import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteHeaderCard } from '@/components/SiteHeaderCard';
 import { SiteShareButton } from '@/components/SiteShareButton';
-import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteRelationsMap } from '@/components/SiteRelationsMap';
@@ -142,7 +141,6 @@ export function Site() {
           <SiteGantt site={s} />
           <SiteHeaderCard site={s} />
           <SitePendingChanges siteId={s.id} />
-          <SiteAdminEdit site={s} />
           <EntityRelated kind="site" id={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
