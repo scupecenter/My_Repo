@@ -182,3 +182,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 14: Departments, Activity report per-user table (2 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-14.md
 - 2026-11-30 table batch 15: Announcements list, Announcement results (2 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-15.md
 - 2026-11-30 table batch 16: As-built items, Master import runs, Import batches list (3 tables). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-16.md
+- 2026-11-30 table batch 17: Settings > Lists catalogue table (1 table; its own filter box is now the table search, same testid). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-17.md
