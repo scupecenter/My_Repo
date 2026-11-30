@@ -245,7 +245,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition', 'quality', 'permits_hse', 'incidents', 'lessons_learned', 'risks', 'issues', 'change_control', 'meetings', 'warehouse', 'tools_equipment', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'invoices'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition', 'warranty_dlp', 'quality', 'permits_hse', 'incidents', 'lessons_learned', 'risks', 'issues', 'change_control', 'meetings', 'warehouse', 'tools_equipment', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'invoices'].map((k) => `nav-${k}`));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control');
   });
 

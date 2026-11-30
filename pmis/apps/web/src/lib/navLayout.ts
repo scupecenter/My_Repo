@@ -47,7 +47,7 @@ const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav
  */
 const SUBS: Record<string, [string, string[]][]> = {
   registers: [
-    ['delivery', ['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition']],
+    ['delivery', ['dismantle', 'procurement', 'gecol', 'hlc', 'deliverables', 'readiness', 'as_built', 'rf_design', 'acquisition', 'warranty_dlp']],
     ['qc', ['quality', 'permits_hse', 'incidents', 'lessons_learned']],
     ['governance', ['risks', 'issues', 'change_control', 'meetings']],
     ['resource', ['warehouse', 'tools_equipment', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'invoices']],
