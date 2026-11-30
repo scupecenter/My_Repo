@@ -105,9 +105,9 @@ describe('the layout model (lib/navLayout)', () => {
     const sub = (l.headings[6]!.children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('admin.users'), `end:${sub}`)!;
     l = removeHeading(l, sub)!;
-    expect(l.headings[6]!.children).toEqual(['admin.settings', 'announcements', 'admin.users']);
+    expect(l.headings[6]!.children).toEqual(['admin.settings', 'announcements', 'logs.online', 'admin.users']);
     l = removeHeading(l, 'admin')!;
-    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'announcements', 'admin.users'] });
+    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'announcements', 'logs.online', 'admin.users'] });
     expect(removeHeading(l, OTHER_ID)).toBeNull(); // Other with screens stays
     expect(addMain(l, { name_en: 'X', name_ar: 'س', icon: null }).headings.at(-1)!.id).toMatch(/^h\d+$/);
   });
