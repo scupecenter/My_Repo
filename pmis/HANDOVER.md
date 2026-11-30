@@ -197,3 +197,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 29: Manual items list converted (add value, plan and history panels unchanged, edit rights untouched). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-29.md
 - 2026-11-30 table batch 30: Custom registers list and Issue to task map converted (actions unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-30.md
 - 2026-11-30 table batch 31: Form templates versions list converted (preview, approve, retire, new version unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-31.md
+- 2026-11-30 table batch 32: Library forms list converted (generate and blank download unchanged; its own search kept). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-32.md

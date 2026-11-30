@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useDownloadGate } from '@/lib/downloadGate';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
@@ -134,6 +135,46 @@ export function LibraryForms() {
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
   const setParam = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const formCols: StdCol<(typeof items)[number]>[] = [
+    { id: 'n', label: '#', w: 60, pinned: true, card: 'line', text: (f) => String(items.indexOf(f) + 1), cell: (f) => (
+<>
+{items.indexOf(f) + 1}
+</>) },
+    { id: 'name', label: t('lib.col_name'), w: 260, card: 'title', text: (f) => (ar && f.name_ar) || f.name_en, cell: (f) => (
+<>
+{(ar && f.name_ar) || f.name_en}<span className="chip ms-2 bg-card2 text-mute">{t(f.kind === 'html' ? 'lib.kind_html' : 'lib.kind_blank')}</span>
+</>) },
+    { id: 'code', label: t('lib.col_code'), w: 120, card: 'line', text: (f) => f.code, cell: (f) => (
+<>
+{f.code}
+</>) },
+    { id: 'version', label: t('lib.col_version'), w: 90, card: 'status', text: (f) => f.version ? `v${f.version}` : '', cell: (f) => (
+<>
+{f.version ? <span className="chip bg-accentSoft text-accentText">v{f.version}</span> : ''}
+</>) },
+    { id: 'doc', label: t('lib.col_doc'), w: 240, card: 'line', text: (f) => `${f.doc_code} ${(ar && f.doc_name_ar) || f.doc_name_en}`, cell: (f) => (
+<>
+<span className="mono">{f.doc_code}</span> {(ar && f.doc_name_ar) || f.doc_name_en}
+</>) },
+    { id: 'trigger', label: t('lib.col_trigger'), w: 240, card: 'line', text: (f) => f.trigger_task_code ? `${f.trigger_task_code} ${(ar && f.trigger_task_name_ar) || f.trigger_task_name_en}` : '', cell: (f) => (
+<>
+{f.trigger_task_code ? <><span className="mono">{f.trigger_task_code}</span> {(ar && f.trigger_task_name_ar) || f.trigger_task_name_en}</> : ''}
+</>) },
+    { id: 'numbering', label: t('lib.col_numbering'), w: 160, card: 'line', text: (f) => f.numbering_pattern ?? '', cell: (f) => (
+<>
+{f.numbering_pattern ?? ''}
+</>) },
+    { id: 'updated', label: t('lib.col_updated'), w: 200, card: 'line', text: (f) => `${f.updated_at ? f.updated_at.slice(0, 10) : ''}${f.owner ? ` · ${f.owner.display_name}` : ''}`, cell: (f) => (
+<>
+{f.updated_at ? f.updated_at.slice(0, 10) : ''}{f.owner ? ` · ${f.owner.display_name}` : ''}
+</>) },
+    { id: 'actions', label: '', w: 200, card: 'line', action: true, text: () => '', cell: (f) => (
+<>
+{f.kind === 'html'
+                    ? <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
+                    : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lib-form-blank-${f.code}`} onClick={() => void downloadFile(`/document-library/${f.doc_type_id}/blank-form`).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.blank_download')}</button>}
+</>) },
+  ];
   return (
     <div data-testid="page-library-forms">
       <PageHeader title={t('lib.forms_title')} subtitle={t('lib.forms_sub')} settings="library_forms" context={forms.data?.can_configure ? (
@@ -148,28 +189,7 @@ export function LibraryForms() {
         <span className="ms-auto"><TableCount testid="lib-forms-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setParam({ q: '' })} /></span>
       </div>
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm" data-testid="lib-forms-table">
-            <thead className="bg-card2 text-mute"><tr>{['#', 'name', 'code', 'version', 'doc', 'trigger', 'numbering', 'updated', ''].map((c) => <th key={c} className="p-2 text-start">{c === '#' ? '#' : c ? t(`lib.col_${c}`) : ''}</th>)}</tr></thead>
-            <tbody>
-              {items.map((f, i) => (
-                <tr key={`${f.kind}-${f.id}`} className="border-t border-line" data-testid={`lib-form-${f.code}`} data-kind={f.kind}>
-                  <td className="mono p-2 text-mute">{i + 1}</td>
-                  <td className="p-2 font-semibold">{(ar && f.name_ar) || f.name_en}<span className="chip ms-2 bg-card2 text-mute">{t(f.kind === 'html' ? 'lib.kind_html' : 'lib.kind_blank')}</span></td>
-                  <td className="mono p-2">{f.code}</td>
-                  <td className="p-2">{f.version ? <span className="chip bg-accentSoft text-accentText">v{f.version}</span> : ''}</td>
-                  <td className="p-2"><span className="mono">{f.doc_code}</span> {(ar && f.doc_name_ar) || f.doc_name_en}</td>
-                  <td className="p-2">{f.trigger_task_code ? <><span className="mono">{f.trigger_task_code}</span> {(ar && f.trigger_task_name_ar) || f.trigger_task_name_en}</> : ''}</td>
-                  <td className="mono p-2 text-xs">{f.numbering_pattern ?? ''}</td>
-                  <td className="p-2 text-mute">{f.updated_at ? f.updated_at.slice(0, 10) : ''}{f.owner ? ` · ${f.owner.display_name}` : ''}</td>
-                  <td className="p-2">{f.kind === 'html'
-                    ? <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
-                    : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lib-form-blank-${f.code}`} onClick={() => void downloadFile(`/document-library/${f.doc_type_id}/blank-form`).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.blank_download')}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StandardTable<(typeof items)[number]> screen="library-forms" testid="lib-forms-table" cols={formCols} rows={items} rowId={(f) => `${f.kind}-${f.id}`} rowTestId={(f) => `lib-form-${f.code}`} rowAttrs={(f) => ({ 'data-kind': f.kind })} noun="items" exportName="library-forms" />
       )}
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
     </div>
