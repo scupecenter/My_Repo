@@ -29,16 +29,16 @@ DECLARE
             IF length(kk) < 1 OR length(kk) > 60 THEN errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk, 'invalid', 'A role code of 1 to 60 characters.');
             ELSIF jsonb_typeof(s -> 'roles' -> kk) <> 'object' THEN errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk, 'invalid', 'An object.');
             ELSE
-              IF EXISTS (SELECT 1 FROM jsonb_object_keys(s -> 'roles' -> kk) k WHERE k NOT IN ('tabs', 'hidden')) THEN errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk, 'unknown_key', 'Only tabs and hidden.'); END IF;
+              IF EXISTS (SELECT 1 FROM jsonb_object_keys(s -> 'roles' -> kk) AS ek(kname) WHERE ek.kname NOT IN ('tabs', 'hidden')) THEN errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk, 'unknown_key', 'Only tabs and hidden.'); END IF;
               IF NOT (s -> 'roles' -> kk ? 'tabs') OR jsonb_typeof(s -> 'roles' -> kk -> 'tabs') <> 'array'
                  OR jsonb_array_length(s -> 'roles' -> kk -> 'tabs') < 1
-                 OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'roles' -> kk -> 'tabs') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') NOT IN ('pmo', 'cw', 'te')) THEN
+                 OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'roles' -> kk -> 'tabs') AS te(tv) WHERE jsonb_typeof(te.tv) <> 'string' OR (te.tv #>> '{}') NOT IN ('pmo', 'cw', 'te')) THEN
                 errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk || '/tabs', 'invalid', 'One or more of pmo, cw, te.');
               END IF;
               IF s -> 'roles' -> kk ? 'hidden' THEN
                 IF jsonb_typeof(s -> 'roles' -> kk -> 'hidden') <> 'object'
-                   OR EXISTS (SELECT 1 FROM jsonb_each(s -> 'roles' -> kk -> 'hidden') h WHERE h.key NOT IN ('pmo', 'cw', 'te') OR jsonb_typeof(h.value) <> 'array' OR jsonb_array_length(h.value) > 60
-                              OR EXISTS (SELECT 1 FROM jsonb_array_elements(h.value) c WHERE jsonb_typeof(c) <> 'string' OR length(c #>> '{}') < 1 OR length(c #>> '{}') > 60)) THEN
+                   OR EXISTS (SELECT 1 FROM jsonb_each(s -> 'roles' -> kk -> 'hidden') AS hh(hk, hv) WHERE hh.hk NOT IN ('pmo', 'cw', 'te') OR jsonb_typeof(hh.hv) <> 'array' OR jsonb_array_length(hh.hv) > 60
+                              OR EXISTS (SELECT 1 FROM jsonb_array_elements(hh.hv) AS cc(cv) WHERE jsonb_typeof(cc.cv) <> 'string' OR length(cc.cv #>> '{}') < 1 OR length(cc.cv #>> '{}') > 60)) THEN
                   errs := errs || public.reg_err_item('/sections/dash_role_views/roles/' || kk || '/hidden', 'invalid', 'Card codes per tab (pmo, cw, te).');
                 END IF;
               END IF;
