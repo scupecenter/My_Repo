@@ -922,6 +922,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
   // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/party-type-map'],
+  ['put', '/settings/party-type-map'],
   ['get', '/settings/company-document-types'],
   ['put', '/settings/company-document-types'],
   ['get', '/companies/compliance'],
