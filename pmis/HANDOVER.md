@@ -205,3 +205,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 37: Master import reconciliation differences list converted (resolve button unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-37.md
 - 2026-11-30 table batch 38: Structure by template: the three display lists converted. Approve, reject, revert buttons and the two-person rule are unchanged. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-38.md
 - 2026-11-30 table batch 39: Workflow migration preview and migration log converted (revert button unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-39.md
+- 2026-11-30 table batch 40: Dashboard settings KPI thresholds grid converted (edit columns, same save flow). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-40.md

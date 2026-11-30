@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -106,6 +107,53 @@ export function DashboardSettings() {
     return k.direction === "higher" ? th.green < th.amber : th.green > th.amber;
   });
 
+  const thCols: StdCol<(typeof s.catalogue.kpis)[number]>[] = [
+    { id: 'kpi', label: t("dashSettings.kpi"), w: 260, pinned: true, card: 'title', text: (k) => `${label(k)} ${t(`dashSettings.unit_${k.unit}`)}`, cell: (k) => (
+<>
+{label(k)}{" "}
+                  <span className="text-xs text-mute">
+                    ({t(`dashSettings.unit_${k.unit}`)})
+                  </span>
+</>) },
+    { id: 'direction', label: t("dashSettings.direction"), w: 140, card: 'line', text: (k) => t(`dashSettings.dir_${k.direction}`), cell: (k) => (
+<>
+{t(`dashSettings.dir_${k.direction}`)}
+</>) },
+    { id: 'green', label: t("dashSettings.green"), w: 120, card: 'line', edit: true, text: (k) => String(cur.thresholds[k.code]?.green ?? ""), cell: (k) => (
+<>
+<input
+                    type="number"
+                    aria-label={`${label(k)} ${t("dashSettings.green")}`}
+                    className="input w-24"
+                    data-testid={`dsettings-green-${k.code}`}
+                    value={
+                      Number.isFinite(cur.thresholds[k.code]?.green)
+                        ? cur.thresholds[k.code]!.green
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setThreshold(k.code, "green", e.target.value)
+                    }
+                  />
+</>) },
+    { id: 'amber', label: t("dashSettings.amber"), w: 120, card: 'line', edit: true, text: (k) => String(cur.thresholds[k.code]?.amber ?? ""), cell: (k) => (
+<>
+<input
+                    type="number"
+                    aria-label={`${label(k)} ${t("dashSettings.amber")}`}
+                    className="input w-24"
+                    data-testid={`dsettings-amber-${k.code}`}
+                    value={
+                      Number.isFinite(cur.thresholds[k.code]?.amber)
+                        ? cur.thresholds[k.code]!.amber
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setThreshold(k.code, "amber", e.target.value)
+                    }
+                  />
+</>) },
+  ];
   return (
     <>
     <section
@@ -173,71 +221,8 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-start text-mute">
-              <th className="text-start font-semibold">
-                {t("dashSettings.kpi")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.direction")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.green")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.amber")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.catalogue.kpis.map((k) => (
-              <tr key={k.code} data-testid={`dsettings-kpi-${k.code}`}>
-                <td className="py-1 pe-2">
-                  {label(k)}{" "}
-                  <span className="text-xs text-mute">
-                    ({t(`dashSettings.unit_${k.unit}`)})
-                  </span>
-                </td>
-                <td className="py-1 pe-2 text-mute">
-                  {t(`dashSettings.dir_${k.direction}`)}
-                </td>
-                <td className="py-1 pe-2">
-                  <input
-                    type="number"
-                    aria-label={`${label(k)} ${t("dashSettings.green")}`}
-                    className="input w-24"
-                    data-testid={`dsettings-green-${k.code}`}
-                    value={
-                      Number.isFinite(cur.thresholds[k.code]?.green)
-                        ? cur.thresholds[k.code]!.green
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setThreshold(k.code, "green", e.target.value)
-                    }
-                  />
-                </td>
-                <td className="py-1">
-                  <input
-                    type="number"
-                    aria-label={`${label(k)} ${t("dashSettings.amber")}`}
-                    className="input w-24"
-                    data-testid={`dsettings-amber-${k.code}`}
-                    value={
-                      Number.isFinite(cur.thresholds[k.code]?.amber)
-                        ? cur.thresholds[k.code]!.amber
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setThreshold(k.code, "amber", e.target.value)
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<(typeof s.catalogue.kpis)[number]> screen="dashboard-thresholds" testid="dsettings-thresholds" cols={thCols} rows={s.catalogue.kpis} rowId={(k) => k.code} rowTestId={(k) => `dsettings-kpi-${k.code}`} noun="items" exportName="dashboard-thresholds" />
+
       </fieldset>
 
       {TABS.map((tab) => {
