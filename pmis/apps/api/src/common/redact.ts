@@ -22,7 +22,7 @@ export function redact<T>(value: T): T {
 
 const KEY = "[A-Za-z_]*(?:password|secret|token|api_?key|apikey|authorization|cookie|otp|totp|code|private_?key)[A-Za-z_]*";
 const KV_QUOTED = new RegExp(`("?${KEY}"?\\s*[:=]\\s*")([^"]*)(")`, 'gi');
-const KV_BARE = new RegExp(`(\\b${KEY}"?\\s*[:=]\\s*)([^\\s,;&]+)`, 'gi');
+const KV_BARE = new RegExp(`(\\b${KEY}"?\\s*[:=]\\s*)([^\\s,;&"]+)`, 'gi');
 
 /** Masks sensitive key/value pairs inside a free-text line (for example an exception message that quotes input). */
 export function redactString(line: string): string {
