@@ -32,15 +32,17 @@ describe('lists read in pages (200 at a time)', () => {
     await screen.findByTestId(`ann-row-${row(3).id}`);
     expect(calls[1]).toEqual({ limit: '200', cursor: 'c2' });
     expect(within(screen.getByTestId('ann-list')).getAllByRole('row')).toHaveLength(3);
-    await waitFor(() => expect(screen.queryByTestId('load-more-bar')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('load-more')).toBeNull());
+    expect(screen.getByTestId('load-more-count')).toHaveTextContent('Showing 3 of 3');
   });
 
-  it('shows no control when the whole list fits in one page, and says "more available" when the server sends no total', async () => {
+  it('shows no button when the whole list fits in one page, keeps the count, and says "more available" when the server sends no total', async () => {
     server.use(http.get(`${API_BASE}/announcements`, () => HttpResponse.json({ items: [row(1)], page: { limit: 200, next_cursor: null } })));
     await signIn('pm');
     const a = renderApp(<Announcements />);
     await screen.findByTestId(`ann-row-${row(1).id}`);
     expect(screen.queryByTestId('load-more')).toBeNull();
+    expect(screen.getByTestId('load-more-count')).toHaveTextContent('Showing all 1');
     a.unmount();
     server.use(http.get(`${API_BASE}/announcements`, () => HttpResponse.json({ items: [row(1)], page: { limit: 200, next_cursor: 'c2' } })));
     renderApp(<Announcements />);
@@ -63,7 +65,9 @@ describe('lists read in pages (200 at a time)', () => {
     fail = false;
     await userEvent.click(screen.getByTestId('load-more'));
     await screen.findByTestId(`ann-row-${row(2).id}`);
-    await waitFor(() => expect(screen.queryByTestId('load-more-bar')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('load-more')).toBeNull());
+    expect(screen.getByTestId('load-more-count')).toHaveTextContent('Showing 2 of 2');
+    expect(screen.queryByTestId('load-more-error')).toBeNull();
   });
 
   it('the site Documents table uses its own single Load more control and keeps the rows already shown', async () => {
@@ -86,5 +90,7 @@ describe('lists read in pages (200 at a time)', () => {
     await screen.findByTestId('doc-row-f2');
     expect(screen.getByTestId('doc-row-f1')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('docs-table-more')).toBeNull());
+    expect(screen.queryByTestId('docs-more-note')).toBeNull();
+    expect(screen.getByTestId('docs-table-count')).toHaveTextContent('2');
   });
 });
