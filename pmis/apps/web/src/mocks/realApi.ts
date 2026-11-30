@@ -596,13 +596,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
-<<<<<<< HEAD
   ['get', '/checklists/:kind/:entity_id'],
   ['post', '/checklists/:kind/:entity_id'],
   ['patch', '/checklists/:kind/:entity_id/:item_id'],
   ['delete', '/checklists/:kind/:entity_id/:item_id'],
-=======
->>>>>>> refs/remotes/o/main
   ['get', '/tasks/:task_id/checklist'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],

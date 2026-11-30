@@ -601,7 +601,6 @@ export const dashboardHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-<<<<<<< HEAD
   // ---------------------------------------------------------------- UX-6 step 1: the checklist of a snag or a register record (the same edit right as the task above)
   http.get(`${B}/checklists/:kind/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
@@ -648,8 +647,6 @@ export const dashboardHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-=======
->>>>>>> refs/remotes/o/main
   // ---------------------------------------------------------------- Q122
   http.get(`${B}/tasks/:id/delay-periods`, ({ params }) => {
     const g = guard(); if (g) return g;
