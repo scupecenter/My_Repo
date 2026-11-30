@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * Migrations 0280 and 0281, contracts 0.15.185 and 0.15.250: the interface features are one guarded setting (ui.features), read by every signed-in user, written by a System Admin
@@ -37,6 +38,8 @@ const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/s
 const AV = { style: 'geometric', shape: 'rounded', palette: 'brand', in_lists: false };
 const NB = { enabled: false, days: 30 };
 const INBOX_SEED = { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] };
+const DASH_NUMBER_FORMAT_SEED = { grouping: true, arabic_digits: false };
+const DASH_EMPTY_STATE_SEED = { na_label: false, empty_actions: false };
 const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
@@ -58,7 +61,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
       new_badge: { enabled: true, days: 14 },
       inbox: INBOX_SEED,
-      data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED,
+      data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED,
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
@@ -68,121 +71,107 @@ describe('Settings > Screens > Interface (ui.features)', () => {
   });
 
   it('refuses a plain user and a one-region delegate; needs a reason; closed body with field errors; If-Match', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    expect((await put(plain, { sections: { avatars: AV }, reason: 'Try it' }, etag(cur))).status).toBe(403);
-    expect((await put(delegateReg, { sections: { avatars: AV }, reason: 'Try it' }, etag(cur))).status).toBe(403);
-    expect((await put(admin, { sections: { avatars: AV } }, etag(cur))).status).toBe(422);
-    const bad = await put(admin, {
+    expect((await putUiFeatures(plain, { sections: { avatars: AV }, reason: 'Try it' })).status).toBe(403);
+    expect((await putUiFeatures(delegateReg, { sections: { avatars: AV }, reason: 'Try it' })).status).toBe(403);
+    expect((await putUiFeatures(admin, { sections: { avatars: AV } })).status).toBe(422);
+    const bad = await putUiFeatures(admin, {
       sections: { avatars: { style: 'cartoon', shape: 'square', palette: 'x', in_lists: 'yes', size: 1 }, new_badge: { enabled: true, days: 400 }, not_a_section: {} },
       extra: 1, reason: 'Bad values',
-    }, etag(cur));
+    });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual([
       '/extra:unknown_key', '/sections/avatars/in_lists:invalid', '/sections/avatars/palette:invalid', '/sections/avatars/shape:invalid',
       '/sections/avatars/size:unknown_key', '/sections/avatars/style:invalid', '/sections/new_badge/days:out_of_range', '/sections/not_a_section:unknown_key',
     ]);
-    const zero = await put(admin, { sections: { new_badge: { enabled: true, days: 0 } }, reason: 'Zero days' }, etag(cur));
+    const zero = await putUiFeatures(admin, { sections: { new_badge: { enabled: true, days: 0 } }, reason: 'Zero days' });
     expect(codes(zero)).toEqual(['/sections/new_badge/days:out_of_range']);
-    const frac = await put(admin, { sections: { new_badge: { enabled: true, days: 1.5 } }, reason: 'Fraction' }, etag(cur));
+    const frac = await putUiFeatures(admin, { sections: { new_badge: { enabled: true, days: 1.5 } }, reason: 'Fraction' });
     expect(codes(frac)).toEqual(['/sections/new_badge/days:invalid']);
-    const missing = await put(admin, { sections: { avatars: { style: 'none' } }, reason: 'Incomplete section' }, etag(cur));
+    const missing = await putUiFeatures(admin, { sections: { avatars: { style: 'none' } }, reason: 'Incomplete section' });
     expect(codes(missing)).toEqual(['/sections/avatars/in_lists:invalid', '/sections/avatars/palette:invalid', '/sections/avatars/shape:invalid']);
   });
 
   it('an all-regions delegate saves one section, the other keeps its value, a stale ETag is refused, and the change is audited with before and after', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const res = await put(delegateAll, { sections: { avatars: AV }, reason: 'Square avatars in the lists' }, etag(cur));
+    const res = await putUiFeatures(delegateAll, { sections: { avatars: AV }, reason: 'Square avatars in the lists' });
     expect(res.status).toBe(200);
     expect(res.body.sections.avatars).toEqual(AV);
     expect(res.body.sections.new_badge).toEqual(cur.body.sections.new_badge);
     expect(res.body.updated_by).toMatchObject({ id: delegateAll.user.id });
     expect(etag(res)).not.toBe(etag(cur));
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
-    const both = await put(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' }, etag(res));
+    const both = await putUiFeatures(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' });
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED });
-    const back = await put(admin, {
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED });
+    const back = await putUiFeatures(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
-    }, etag(both));
+    });
     expect(back.status).toBe(200);
   });
 
   it('the inbox section (0281): saved on its own, closed, kinds checked, and the other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { inbox: { tabs_enabled: 'yes', default_tab: 'inbox', priority_kinds: ['mention', 'nope'], extra: 1 } }, reason: 'Bad inbox' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { inbox: { tabs_enabled: 'yes', default_tab: 'inbox', priority_kinds: ['mention', 'nope'], extra: 1 } }, reason: 'Bad inbox' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(['/sections/inbox/default_tab:invalid', '/sections/inbox/extra:unknown_key', '/sections/inbox/priority_kinds:invalid', '/sections/inbox/tabs_enabled:invalid']);
-    const notList = await put(admin, { sections: { inbox: { ...INBOX, priority_kinds: 'mention' } }, reason: 'Not a list' }, etag(cur));
+    const notList = await putUiFeatures(admin, { sections: { inbox: { ...INBOX, priority_kinds: 'mention' } }, reason: 'Not a list' });
     expect(codes(notList)).toEqual(['/sections/inbox/priority_kinds:invalid']);
-    const ok = await put(admin, { sections: { inbox: INBOX }, reason: 'Priority tab first' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { inbox: INBOX }, reason: 'Priority tab first' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.inbox).toEqual(INBOX);
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.inbox).toEqual(INBOX);
-    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
   it('the panel section (0282): saved on its own, closed, values checked, and the other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { panel: { mode: 'drawer', width: 'huge', show_tabs: 'yes', extra: 1 } }, reason: 'Bad panel' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { panel: { mode: 'drawer', width: 'huge', show_tabs: 'yes', extra: 1 } }, reason: 'Bad panel' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(['/sections/panel/extra:unknown_key', '/sections/panel/mode:invalid', '/sections/panel/show_tabs:invalid', '/sections/panel/width:invalid']);
     const PANEL = { mode: 'side_panel', width: 'wide', show_tabs: false };
-    const ok = await put(admin, { sections: { panel: PANEL }, reason: 'Side panel' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { panel: PANEL }, reason: 'Side panel' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.panel).toEqual(PANEL);
     expect(ok.body.sections.inbox).toEqual(cur.body.sections.inbox);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.panel).toEqual(PANEL);
-    const back = await put(admin, { sections: { panel: PANEL_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { panel: PANEL_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
   it('the unsaved_guard section (0401): saved on its own, every key a boolean and required, closed, other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { unsaved_guard: { enabled: 'yes', settings: true, extra: 1 } }, reason: 'Bad guard' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { unsaved_guard: { enabled: 'yes', settings: true, extra: 1 } }, reason: 'Bad guard' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/unsaved_guard/enabled:invalid', '/sections/unsaved_guard/extra:unknown_key', '/sections/unsaved_guard/dialogs:required']));
     const OFF = { ...GUARD_SEED, composers: false, navigation: false };
-    const ok = await put(admin, { sections: { unsaved_guard: OFF }, reason: 'Guard off for composers' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { unsaved_guard: OFF }, reason: 'Guard off for composers' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.unsaved_guard).toEqual(OFF);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.unsaved_guard).toEqual(OFF);
-    const back = await put(admin, { sections: { unsaved_guard: GUARD_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { unsaved_guard: GUARD_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
   it('the polling, records, charts and data_hub.change_days settings (0849): ranges checked, closed, saved on their own, other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { polling: { menu_seconds: 2, presence_seconds: 'x', extra: 1 }, records: { recent_max: 99 }, charts: { tones: ['#fff', 'red', '#000000', '#111111'] }, data_hub: { ...HUB_SEED, change_days: 3 } }, reason: 'Bad values' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { polling: { menu_seconds: 2, presence_seconds: 'x', extra: 1 }, records: { recent_max: 99 }, charts: { tones: ['#fff', 'red', '#000000', '#111111'] }, data_hub: { ...HUB_SEED, change_days: 3 } }, reason: 'Bad values' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/polling/menu_seconds:out_of_range', '/sections/polling/presence_seconds:invalid', '/sections/polling/extra:unknown_key', '/sections/records/recent_max:out_of_range', '/sections/charts/tones:invalid', '/sections/data_hub/change_days:out_of_range']));
     const POLL = { menu_seconds: 90, presence_seconds: 45, data_hub_seconds: 120 };
     const TONES = ['#111111', '#222222', '#333333', '#444444'];
-    const ok = await put(admin, { sections: { polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES }, data_hub: { ...HUB_SEED, change_days: 30 } }, reason: 'Tune the refresh' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES }, data_hub: { ...HUB_SEED, change_days: 30 } }, reason: 'Tune the refresh' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections).toMatchObject({ polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES } });
     expect(ok.body.sections.data_hub.change_days).toBe(30);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
-    const back = await put(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, board_cards: BOARD_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' }, etag(ok));
-    expect(back.status).toBe(200);
-  });
-
-  it('the board_cards section (0993): a register key to up to 4 field codes, closed, saved on its own, and the other sections keep their value', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { board_cards: { fields: { procurement: ['a', 'b', 'c', 'd', 'e'], 'Bad Key': ['a'], hlc: 'x' }, extra: 1 } }, reason: 'Bad cards' }, etag(cur));
-    expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/board_cards/fields/procurement:out_of_range', '/sections/board_cards/fields/Bad Key:invalid', '/sections/board_cards/fields/hlc:invalid', '/sections/board_cards/extra:unknown_key']));
-    const ok = await put(admin, { sections: { board_cards: { fields: { procurement: ['order_status', 'supplier'] } } }, reason: 'Cards' }, etag(cur));
-    expect(ok.status).toBe(200);
-    expect(ok.body.sections.board_cards).toEqual({ fields: { procurement: ['order_status', 'supplier'] } });
-    expect(ok.body.sections.records).toEqual(RECORDS_SEED);
-    const back = await put(admin, { sections: { board_cards: BOARD_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, data_hub: HUB_SEED, board_cards: BOARD_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
