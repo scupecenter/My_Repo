@@ -39,20 +39,27 @@ const row = (batchId: string, rowNo: number, action: string, recordId: string | 
    VALUES ($1, $2, 'Data', 'risks', $3, $4, '{}'::jsonb, $5::jsonb, '[]'::jsonb, 'approved', $3)`,
   [batchId, rowNo, recordId, action, JSON.stringify(diff)]);
 
+/** A statement that must be refused aborts the open transaction: a savepoint keeps the rest of the case running. */
+const refuse = async (text: string, params?: unknown[]): Promise<void> => {
+  await db.query('SAVEPOINT refuse');
+  await expect(db.query(text, params)).rejects.toThrow();
+  await db.query('ROLLBACK TO SAVEPOINT refuse');
+};
+
 describe('import batch undo (1098)', () => {
   it('voids a created record still in the flow and re-saves the old values of an update; the batch closes undone', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
-    const created = await record(site.id, 'entry', { title: `${PREFIX} created` });
-    const updated = await record(site.id, 'entry', { title: `${PREFIX} new title` });
+    const created = await record(site.id, 'entry', { risk_id: `${PREFIX}-C`, risk_statement: `${PREFIX} created` });
+    const updated = await record(site.id, 'entry', { risk_id: `${PREFIX}-U`, risk_statement: `${PREFIX} new title` });
     const b = await batch(adminId);
     await row(b, 1, 'create', created, {});
-    await row(b, 2, 'update', updated, { title: { old: `${PREFIX} old title`, new: `${PREFIX} new title` } });
+    await row(b, 2, 'update', updated, { risk_statement: { old: `${PREFIX} old title`, new: `${PREFIX} new title` } });
     const r = (await db.query(`SELECT imp_undo_batch($1, 1, 'sent the wrong file', true) AS r`, [b])).rows[0].r as { voided: number; corrected: number; held: unknown[]; status: string };
     expect(r).toMatchObject({ voided: 1, corrected: 1, held: [], status: 'undone' });
     expect((await db.query(`SELECT state FROM register_records WHERE id = $1`, [created])).rows[0].state).toBe('voided');
-    const v = await db.query(`SELECT state, data ->> 'title' AS title FROM register_records WHERE entity_id = (SELECT entity_id FROM register_records WHERE id = $1) ORDER BY version_no DESC LIMIT 1`, [updated]);
+    const v = await db.query(`SELECT state, data ->> 'risk_statement' AS title FROM register_records WHERE entity_id = (SELECT entity_id FROM register_records WHERE id = $1) ORDER BY version_no DESC LIMIT 1`, [updated]);
     expect(v.rows[0].title).toBe(`${PREFIX} old title`);
     expect((await db.query(`SELECT status FROM import_batches WHERE id = $1`, [b])).rows[0].status).toBe('undone');
     const audit = await db.query(`SELECT action::text AS a FROM audit_log WHERE entity_type = 'import_batch' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [b]);
@@ -63,12 +70,12 @@ describe('import batch undo (1098)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}X`.toUpperCase() });
-    const approved = await record(site.id, 'approved', { title: `${PREFIX} approved` });
+    const approved = await record(site.id, 'approved', { risk_id: `${PREFIX}-A`, risk_statement: `${PREFIX} approved` });
     const b = await batch(adminId);
     await row(b, 1, 'create', approved, {});
-    await expect(db.query(`SELECT imp_undo_batch($1, 1, 'no', true)`, [b])).rejects.toThrow();
-    await expect(db.query(`SELECT imp_undo_batch($1, 1, 'sent the wrong file', false)`, [b])).rejects.toThrow();
-    await expect(db.query(`SELECT imp_undo_batch($1, 99, 'sent the wrong file', true)`, [b])).rejects.toThrow();
+    await refuse(`SELECT imp_undo_batch($1, 1, 'no', true)`, [b]);
+    await refuse(`SELECT imp_undo_batch($1, 1, 'sent the wrong file', false)`, [b]);
+    await refuse(`SELECT imp_undo_batch($1, 99, 'sent the wrong file', true)`, [b]);
     const r = (await db.query(`SELECT imp_undo_batch($1, 1, 'sent the wrong file', true) AS r`, [b])).rows[0].r as { voided: number; held: { row_no: number }[] };
     expect(r.voided).toBe(0);
     expect(r.held.map((h) => h.row_no)).toEqual([1]);
