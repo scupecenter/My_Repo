@@ -774,7 +774,7 @@ export class RegistersService {
         SELECT (u.ord - 1)::int AS i, register_link_warnings(u.k, u.d::jsonb, u.s::uuid) AS w
           FROM unnest(${linkable.map((d) => d.register_key as string)}::text[], ${linkable.map((d) => JSON.stringify(d.data))}::text[], ${linkable.map((d) => (d.site_id as string | null) ?? null)}::text[])
                WITH ORDINALITY AS u(k, d, s, ord)`);
-      for (const r of rows) if (Array.isArray(r.w) && r.w.length) (linkable[r.i].warnings as unknown[]).push(...r.w);
+      for (const r of rows) if (Array.isArray(r.w) && r.w.length) (linkable[r.i]!.warnings as unknown[]).push(...r.w);
     }
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),
