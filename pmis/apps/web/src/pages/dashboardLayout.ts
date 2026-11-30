@@ -8,12 +8,15 @@ export interface TabLayout {
   hidden: string[];
   /** DB-R: the cards shown at half width (absent or empty = every card full width). */
   half?: string[];
+  /** DB-R: a heading shown above a card, by card code. */
+  sections?: Record<string, string>;
 }
 
 export interface CardRow {
   code: string;
   shown: boolean;
   half?: boolean;
+  section?: string;
 }
 
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
@@ -25,7 +28,8 @@ export function tabRows(
   const hidden = layout?.hidden ?? [];
   const known = (c: string) => cards.includes(c);
   const half = new Set(layout?.half ?? []);
-  const flag = (r: CardRow): CardRow => (half.has(r.code) ? { ...r, half: true } : r);
+  const sections = layout?.sections ?? {};
+  const flag = (r: CardRow): CardRow => ({ ...r, ...(half.has(r.code) ? { half: true } : {}), ...(sections[r.code] ? { section: sections[r.code] } : {}) });
   return [
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
@@ -41,11 +45,18 @@ export function tabRows(
 /** The stored layout of the rows: every card is listed once, in `order` if shown, in `hidden` otherwise. */
 export function toLayout(rows: CardRow[]): TabLayout {
   const half = rows.filter((r) => r.half).map((r) => r.code);
+  const sections = Object.fromEntries(rows.filter((r) => r.section?.trim()).map((r) => [r.code, r.section!.trim().slice(0, 60)]));
   return {
     order: rows.filter((r) => r.shown).map((r) => r.code),
     hidden: rows.filter((r) => !r.shown).map((r) => r.code),
     ...(half.length ? { half } : {}),
+    ...(Object.keys(sections).length ? { sections } : {}),
   };
+}
+
+/** DB-R: sets (or clears, with an empty text) the heading shown above one card. */
+export function setSection(rows: CardRow[], code: string, text: string): CardRow[] {
+  return rows.map((r) => (r.code === code ? { ...r, section: text } : r));
 }
 
 /** DB-R: flips one card between half and full width. */

@@ -2859,15 +2859,23 @@ function orderBlocks(
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
-  // DB-R: without half-width cards the blocks render exactly as before; with them, two columns, a full-width card spans both
-  if (!codes.some((c) => half.has(c)))
+  const sections = layout?.sections ?? {};
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
     return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
       {codes.map((code) => (
-        <div key={code} className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-          {blocks[code]}
-        </div>
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {blocks[code]}
+          </div>
+        </Fragment>
       ))}
     </div>,
   ];

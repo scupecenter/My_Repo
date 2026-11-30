@@ -7,7 +7,7 @@ import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
-import { cellClass, effectiveLayout, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
+import { cellClass, effectiveLayout, setSection, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -39,6 +39,12 @@ describe('DB-R card width: layout rules', () => {
     const next = toggleWidth(rows, 'a');
     expect(toLayout(next)).toEqual({ order: ['a', 'b'], hidden: ['c'], half: ['a', 'b', 'c'] });
     expect(toLayout(toggleWidth(toggleWidth(rows, 'b'), 'c'))).toEqual({ order: ['a', 'b'], hidden: ['c'] });
+  });
+  it('a section heading is kept per card, trimmed, and an empty text removes it', () => {
+    const rows = tabRows({ order: ['a', 'b'], hidden: [], sections: { b: 'Money' } }, ['a', 'b']);
+    expect(rows.map((r) => r.section ?? '')).toEqual(['', 'Money']);
+    expect(toLayout(setSection(rows, 'a', '  Plan  '))).toEqual({ order: ['a', 'b'], hidden: [], sections: { a: 'Plan', b: 'Money' } });
+    expect(toLayout(setSection(rows, 'b', ' '))).toEqual({ order: ['a', 'b'], hidden: [] });
   });
   it('a full-width card spans both columns, a half-width card one', () => {
     expect(cellClass(true)).not.toContain('col-span-2');
@@ -79,6 +85,10 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.half).toEqual(['site_map']));
     expect(await screen.findByTestId('dash-half-grid')).toBeInTheDocument();
     expect(screen.getByTestId('dash-cell-site_map')).toHaveAttribute('data-width', 'half');
+    await userEvent.type(screen.getByTestId('dw-section-site_map'), 'Where we work');
+    await userEvent.click(screen.getByTestId('dw-save'));
+    await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.sections).toEqual({ site_map: 'Where we work' }));
+    expect(await screen.findByTestId('dash-section-site_map')).toHaveTextContent('Where we work');
     await userEvent.click(screen.getByTestId('dw-reset'));
     await waitFor(() => expect(screen.queryByTestId('dash-half-grid')).toBeNull());
   }, 40_000);

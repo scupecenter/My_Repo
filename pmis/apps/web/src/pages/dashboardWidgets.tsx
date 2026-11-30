@@ -12,6 +12,7 @@ import {
   moveRow,
   tabRows,
   templateLayouts,
+  setSection,
   toggleWidth,
   toLayout,
   type CardRow,
@@ -108,6 +109,17 @@ export function DashboardWidgets({
                   <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
                     {r.half ? <Columns2 size={14} /> : <Square size={14} />}
                   </button>
+                  <input
+                    type="text"
+                    className="input w-40"
+                    maxLength={60}
+                    value={r.section ?? ""}
+                    placeholder={t("dashWidgets.section_placeholder")}
+                    title={t("dashWidgets.section_hint")}
+                    aria-label={t("dashWidgets.section", { name: labelOf[r.code] ?? r.code })}
+                    data-testid={`dw-section-${r.code}`}
+                    onChange={(e) => set(setSection(rows, r.code, e.target.value))}
+                  />
                 </li>
               ))}
             </ol>

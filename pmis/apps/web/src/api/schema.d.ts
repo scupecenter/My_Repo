@@ -26489,6 +26489,10 @@ export interface components {
             hidden: string[];
             /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
             half?: string[];
+            /** @description DB-R (0.15.1165): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -26505,6 +26509,10 @@ export interface components {
             hidden: string[];
             /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
             half?: string[];
+            /** @description DB-R (0.15.1165): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -26514,6 +26522,9 @@ export interface components {
             order: string[];
             hidden: string[];
             half?: string[];
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         UserDashboardTemplateTab: {

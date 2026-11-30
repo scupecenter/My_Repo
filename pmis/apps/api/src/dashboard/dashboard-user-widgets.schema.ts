@@ -10,6 +10,7 @@ export const layoutSaveSchema = z
     order: z.array(code).max(60),
     hidden: z.array(code).max(60),
     half: z.array(code).max(60).default([]),
+    sections: z.record(code, z.string().trim().min(1).max(60)).default({}),
     version: z.number().int().min(0),
   })
   .strict();
