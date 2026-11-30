@@ -1065,7 +1065,7 @@ export function Dashboard() {
   };
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density} data-dash-numsize={dashPrefs.number_size}>
       {userId && <CardToolsHost userId={userId} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
