@@ -1,6 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
+import { changedSections, tabHasChanged } from './settingsDefaults';
 import type { SettingsTab } from './Settings';
 
 /**
@@ -9,6 +11,7 @@ import type { SettingsTab } from './Settings';
  */
 export function SettingsSidebar({ tabs, countOf }: { tabs: readonly SettingsTab[]; countOf: (tab: SettingsTab) => number }) {
   const { t } = useTranslation();
+  const changed = changedSections(useUiFeatures());
   return (
     <nav className="space-y-4" aria-label={t('nav.admin.settings')} data-testid="settings-sidebar">
       <ul className="space-y-1">
@@ -27,7 +30,7 @@ export function SettingsSidebar({ tabs, countOf }: { tabs: readonly SettingsTab[
                 return (
                   <li key={tab.key}>
                     <NavLink to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `flex items-center justify-between gap-2 rounded px-2 py-1.5 text-sm ${isActive ? 'bg-accentSoft font-semibold text-accentText' : 'hover:bg-hover'}`}>
-                      <span>{t(`settings.tab_${tab.key}`)}</span>
+                      <span>{t(`settings.tab_${tab.key}`)}{tabHasChanged(changed, tab.key) && <span data-testid={`settings-dot-${tab.key}`} title={t('settings.has_changed')} className="ms-1.5 inline-block h-2 w-2 rounded-full bg-wait align-middle"><span className="sr-only">{t('settings.has_changed')}</span></span>}</span>
                       {n > 0 && <span className="rounded-full bg-card2 px-1.5 text-xs text-mute" data-testid={`settings-count-${tab.key}`}>{n}</span>}
                     </NavLink>
                   </li>

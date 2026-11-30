@@ -1,0 +1,49 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { UI_FEATURES_SEED } from '@/api/uiFeatures';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { renderApp, signIn } from '@/test/utils';
+import { changedSections, tabHasChanged } from './settingsDefaults';
+import { SettingsSaveBar } from './SettingsSaveBar';
+
+const onSave = vi.fn(async () => true);
+function Page() {
+  const [dirty, setDirty] = useState(false);
+  return (
+    <div>
+      <button onClick={() => setDirty(true)}>edit</button>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label="Sample page" onSave={async (r) => { await onSave(r); setDirty(false); return true; }} />
+      <SettingsSaveBar onDiscard={() => setDirty(false)} />
+    </div>
+  );
+}
+
+describe('Settings save bar', () => {
+  it('appears only when a page is dirty, asks one reason, saves through the page, shows one toast', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Page />);
+    expect(screen.queryByTestId('settings-save-bar')).toBeNull();
+    await u.click(screen.getByText('edit'));
+    expect(await screen.findByTestId('settings-save-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-unsaved-banner')).toBeInTheDocument();
+    await u.click(screen.getByTestId('settings-save-bar-save'));
+    await u.type(await screen.findByTestId('settings-save-bar-reason'), 'because');
+    await u.click(screen.getByTestId('settings-save-bar-save'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('because'));
+    await waitFor(() => expect(screen.queryByTestId('settings-save-bar')).toBeNull());
+    expect(await screen.findByText('1 setting saved')).toBeInTheDocument();
+  });
+});
+
+describe('changed sections', () => {
+  it('lists a section only when its value differs from the shipped default', () => {
+    expect(changedSections(UI_FEATURES_SEED).size).toBe(0);
+    const c = changedSections({ ...UI_FEATURES_SEED, map: { ...UI_FEATURES_SEED.map, enabled: true } });
+    expect([...c]).toEqual(['screens/map']);
+    expect(tabHasChanged(c, 'screens')).toBe(true);
+    expect(tabHasChanged(c, 'alerts')).toBe(false);
+  });
+});

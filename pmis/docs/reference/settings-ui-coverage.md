@@ -38,5 +38,6 @@ Status of the redesign on every Settings tab. Updated with each Settings UI PR.
 | Start page (variant B): large search, starred sections, changed by others this week, recently changed | Done |
 | "What do you want to change?" strip (variant C) on the start page | Done |
 | Cards with live values (variant A) on a page per group | Done for sections whose value is a short fact (Field mode, Map, Data hub, Finance hub, Interface); the others show the where-used line |
-| Dot on a sidebar item when it holds non-default values | Not done: needs each section's default read from the server |
+| Dot on a sidebar item and "Changed" badge on a card when the section differs from the shipped default | Done for sections whose default is in the interface seed (Dashboard, Field mode, Map, Data hub, Finance hub, Interface). Sections whose default lives on the server only show no dot |
+| Sticky save bar, review list, reason once, one "N settings saved" toast, unsaved banner | Done for every Settings page that registers with the unsaved-changes guard (all pages with a save). Not on the Security tab |
 | Usage-count "popular" list | Not done on purpose (needs usage counting, not approved) |

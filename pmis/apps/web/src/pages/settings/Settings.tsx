@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -89,6 +89,7 @@ import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsSidebar } from './SettingsSidebar';
+import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { useSettingsStars } from '@/lib/settingsStars';
@@ -172,6 +173,8 @@ function Layout() {
   const me = useMe(true);
   const { pathname } = useLocation();
   const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
+  const [epoch, setEpoch] = useState(0);
+  const onSecurity = /^\/admin\/settings\/security(\/|$)/.test(pathname);
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
   const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
   // "/" jumps to the search, unless the person is typing somewhere.
@@ -197,7 +200,10 @@ function Layout() {
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="min-w-0 flex-1"><Outlet /></div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <Fragment key={epoch}><Outlet /></Fragment>
+          {!onSecurity && <SettingsSaveBar onDiscard={() => setEpoch((n) => n + 1)} />}
+        </div>
       </div>
     </div>
   );

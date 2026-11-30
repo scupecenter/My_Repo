@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { SETTINGS_TABS } from './Settings';
+import { changedSections } from './settingsDefaults';
 import { WHERE_USED } from './settingsWhereUsed';
 
 type T = (k: string, o?: Record<string, unknown>) => string;
@@ -17,6 +18,7 @@ export function liveValues(id: string, f: Features, t: T): string[] {
   const onOff = (v: boolean | undefined) => t(v ? 'settings.val_on' : 'settings.val_off');
   const widgets = (w: Record<string, boolean> | undefined) => { const all = Object.values(w ?? {}); return t('settings.val_widgets', { on: all.filter(Boolean).length, all: all.length }); };
   switch (id) {
+    case 'screens/dashboard': return [`${t('settings.val_grouping')}: ${onOff(f.dash_number_format?.grouping)}`, `${t('settings.val_arabic_digits')}: ${onOff(f.dash_number_format?.arabic_digits)}`];
     case 'screens/field-mode': return [onOff(f.field_pwa?.enabled)];
     case 'screens/map': return [onOff(f.map?.enabled)];
     case 'screens/data-hub': return [widgets(f.data_hub?.widgets as Record<string, boolean> | undefined)];
@@ -32,6 +34,7 @@ export function SettingsGroupPage() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
   const f = useUiFeatures();
+  const changed = changedSections(f);
   const group = SETTINGS_GROUPS.find((x) => x.key === g);
   if (!group) return <p className="text-mute" data-testid="settings-group-missing">{t('settings.group_missing')}</p>;
   const isAdmin = !!me.data?.is_system_admin;
@@ -51,7 +54,7 @@ export function SettingsGroupPage() {
                 const vals = liveValues(it.id, f, t as T);
                 return (
                   <Link key={it.id} to={it.to} className="card block space-y-1 p-3 hover:bg-hover" data-testid={`settings-card-${it.id.replace('/', '-')}`}>
-                    <span className="block text-sm font-bold">{it.label}</span>
+                    <span className="flex items-center justify-between gap-2 text-sm font-bold">{it.label}{changed.has(it.id) && <span data-testid={`settings-card-changed-${it.id.replace('/', '-')}`} className="chip bg-waitBg px-1.5 py-0 text-[10px] text-waitInk">{t('sui.changed')}</span>}</span>
                     {vals.length > 0 && <span className="flex flex-wrap gap-1" data-testid={`settings-card-values-${it.id.replace('/', '-')}`}>{vals.map((v) => <span key={v} className="rounded-full bg-accentSoft px-2 py-0.5 text-xs font-semibold text-accentText">{v}</span>)}</span>}
                     {w && <span className="line-clamp-2 block text-xs text-mute">{i18n.language === 'ar' ? w.ar : w.en}</span>}
                   </Link>
