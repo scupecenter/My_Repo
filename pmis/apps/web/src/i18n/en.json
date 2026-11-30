@@ -6210,6 +6210,12 @@
     "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
   },
+  "tabActivities": {
+    "title": "Dashboard tab activities",
+    "note": "The Project Status activities the CW and TE dashboard tabs count, as codes separated by commas (for example A2, A4). The PMO tab always counts every activity. A tab figure is the weighted mean of its activities that could be measured. A change applies from the next read of the dashboard; stored snapshots are not rewritten. Own save, reason and audit row.",
+    "cw": "CW tab activities",
+    "te": "TE tab activities"
+  },
   "healthBands": {
     "title": "Health index bands",
     "note": "The score from which the health index is green and the score from which it is amber. Below amber it is red. The change colours the live index from the save on; the stored weekly and month-end snapshots are not rewritten. Own save, reason and audit row.",

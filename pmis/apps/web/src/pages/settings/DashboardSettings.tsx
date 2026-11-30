@@ -22,6 +22,7 @@ import { SettingsChangeLog } from "./SettingsChangeLog";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
+import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
@@ -159,6 +160,7 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <TabActivities />
       <ProgressRag />
       <ForecastMethod />
       <ForecastWindow />
