@@ -11,7 +11,6 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { DataTable } from '@/components/DataTable';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -128,24 +127,29 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <DataTable
-  className="w-full text-xs"
-  testid="outbound-log"
-  headRowClass="text-start"
-  rows={(dq.data?.items ?? [])}
-  rowKey={(r) => r.id}
-  thClass="text-start"
-  tdClass=""
-  cols={[
-    { id: 'c0', head: t("outbound.log_when"), td: 'mono', tdAttrs: () => ({ 'dir': "ltr" }), cell: (r) => r.created_at.slice(0, 16).replace("T", " ") },
-    { id: 'c1', head: t("outbound.log_dest"), cell: (r) => r.destination },
-    { id: 'c2', head: t("outbound.log_event"), cell: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }) },
-    { id: 'c3', head: t("outbound.log_status"), cell: (r) => (
-<>{t(`outbound.status_${r.status}`)}
-                  {r.last_error ? ` (${r.last_error})` : ""}</>
-) },
-  ]}
-/>
+        <table className="w-full text-xs" data-testid="outbound-log">
+          <thead>
+            <tr className="text-start">
+              <th className="text-start">{t("outbound.log_when")}</th>
+              <th className="text-start">{t("outbound.log_dest")}</th>
+              <th className="text-start">{t("outbound.log_event")}</th>
+              <th className="text-start">{t("outbound.log_status")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(dq.data?.items ?? []).map((r) => (
+              <tr key={r.id}>
+                <td className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</td>
+                <td>{r.destination}</td>
+                <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
+                <td>
+                  {t(`outbound.status_${r.status}`)}
+                  {r.last_error ? ` (${r.last_error})` : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </fieldset>
 
       {dlg?.t === "enabled" && (
