@@ -66,6 +66,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['post', '/access-requests'],
+  ['get', '/access-requests/texts'],
+  ['put', '/access-requests/texts'],
+  ['get', '/access-requests'],
+  ['post', '/access-requests/:id/decision'],
   ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
@@ -109,6 +114,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
+  ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
@@ -175,6 +181,11 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.480 (0621): frozen plans and the variance report.
+  ['get', '/plan-freezes'],
+  ['post', '/plan-freezes'],
+  ['delete', '/plan-freezes/:id'],
+  ['get', '/plan-freezes/:id/report'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
@@ -251,6 +262,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
+  ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
@@ -682,6 +694,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/workflow/versions'],
   ['post', '/workflow/versions'],
   ['get', '/workflow/versions/:version'],
+  ['get', '/dashboard/warehouse-stock'],
   ['put', '/workflow/versions/:version'],
   ['put', '/workflow/versions/:version/lock-mode'],
   ['post', '/workflow/versions/:version/remove'],
@@ -768,6 +781,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
+  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
+  ['post', '/field-trips'],
+  ['get', '/field-trips/open'],
+  ['get', '/field-trips/status'],
+  ['post', '/field-trips/escalate'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
@@ -784,6 +802,9 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/warehouse/items/:id'],
   ['delete', '/warehouse/items/:id'],
   ['get', '/warehouse/stock'],
+  ['get', '/warehouse/gate-log'],
+  ['post', '/warehouse/gate-log'],
+  ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
   ['get', '/warehouse/movements/:id'],
@@ -828,6 +849,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
   ['get', '/daily-plans'],
+  // Contract 0.15.805 (migration 0826; apps/api: daily-plan.controller): the Create-plan source list of the sites that need action.
+  ['get', '/daily-plans/needs-action'],
   ['get', '/daily-plans/export'],
   ['post', '/daily-plans/import'],
   // Contract 0.15.410 (migration 0567): history, claim and triage of a plan day; history of a warehouse item.
