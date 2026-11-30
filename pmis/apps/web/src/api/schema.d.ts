@@ -9193,6 +9193,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
+         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
+         *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
+         *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
+         *     origin needs the region's Daily Plan entry. `letter` also opens the booking when no vehicle is asked for (the booking is the trip's carrier
+         *     record), opens an `assignment_letter` document slot on it for the signed PMO scan and notifies every picked engineer (`trip_assigned`).
+         *     Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one
+         *     registered access permit or permit request (422 `permit_missing`). Step-up like every financial action. `x-db-path`:
+         *     `field_trip_request(uuid,uuid,uuid[],date,date,boolean,boolean,boolean,text,text)`.
+         */
+        post: operations["requestFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan-row request dots of one site (0.15.803)
+         * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
+         *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
+         *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
+         */
+        get: operations["getFieldTripStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a waiting field trip request one level up (0.15.803)
+         * @description The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
+         *     who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
+         *     level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
+         *     `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
+         */
+        post: operations["escalateFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
+         * @description 0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+         *     Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
+         */
+        get: operations["listFieldTripOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/records/{record_id}/readiness": {
         parameters: {
             query?: never;
@@ -10361,6 +10455,29 @@ export interface paths {
          * @description 0.15.88. Read only. Active companies with an active contract (not ended), each with the scopes of its active contracts (`scopes` null = the contract names no scope, so every scope). The pick is stored in the record column `external_party_id` (create and patch already accept it); the server checks that the company has an active contract covering the scope at submit (`no_active_contract`, `party_inactive`). Needs `view` on Procurement, GECOL or HLC.
          */
         get: operations["listContractorCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Does another record already hold this PR / PO number (warn only)
+         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
+         */
+        get: operations["checkRegisterDuplicateNumber"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16019,7 +16136,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -21458,8 +21575,18 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "child_list";
+        /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
+        RegisterColumnAutoNumber: {
+            /** @default  */
+            prefix: string;
+            /** @default 4 */
+            pad: number;
+            /** @default false */
+            yearly: boolean;
+            /** @default 1 */
+            start: number;
+        };
         /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
@@ -21505,6 +21632,7 @@ export interface components {
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
             system_reason?: string | null;
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -21549,6 +21677,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -21570,6 +21699,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -22093,6 +22223,85 @@ export interface components {
             /** Format: uuid */
             driver_user_id?: string | null;
             driver_name?: string | null;
+        };
+        FieldTripKindStatus: {
+            /** Format: uuid */
+            record_id?: string;
+            /** @enum {string} */
+            state?: "green" | "yellow" | "red";
+            holder?: string | null;
+            /** Format: uuid */
+            engineer?: string | null;
+        };
+        FieldTripStatus: {
+            vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
+            advance?: components["schemas"]["FieldTripKindStatus"] | null;
+            letter?: components["schemas"]["FieldTripKindStatus"] | null;
+        };
+        FieldTripEscalateRequest: {
+            /** Format: uuid */
+            record_id: string;
+            note?: string;
+            /** Format: uuid */
+            recipient_user_id?: string;
+        };
+        FieldTripRequest: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * Format: uuid
+             * @description The origin plan step; null for an ad-hoc request from a plan row or the site page.
+             */
+            task_id?: string | null;
+            /** @description The first is the lead and carries the booking; every engineer carries an individual advance. */
+            engineer_user_ids: string[];
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+            vehicle: boolean;
+            advance: boolean;
+            /** @description Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified. */
+            letter?: boolean;
+            /**
+             * @description List catalogue TripReason (0824; the admin edits the labels).
+             * @enum {string}
+             */
+            reason: "installation" | "handover" | "inspection" | "warranty" | "surprise" | "theft" | "other";
+            note?: string | null;
+        };
+        FieldTripResult: {
+            /** @description One shared id per action; the booking and the advances of one trip carry it. */
+            field_trip_ref: string;
+            bookings: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            advances: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            /** @description Already open and left alone: extend or top up from the registers instead. */
+            existing: {
+                /** @enum {string} */
+                kind?: "booking" | "advance";
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+        };
+        FieldTripOpenItem: {
+            /** @enum {string} */
+            kind: "advance" | "booking";
+            /** Format: uuid */
+            entity_id: string;
+            label: string;
+            state: string;
+            /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
+            amount: number | null;
         };
         AssignmentReadiness: {
             /** Format: uuid */
@@ -44103,6 +44312,118 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    requestFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripRequest"];
+            };
+        };
+        responses: {
+            /** @description The trip ref and what was opened or found already open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldTripStatus: {
+        parameters: {
+            query: {
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The per-kind status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    escalateFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripEscalateRequest"];
+            };
+        };
+        responses: {
+            /** @description How many people were notified and the message that went out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified?: number;
+                        message?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listFieldTripOpen: {
+        parameters: {
+            query: {
+                site_id: string;
+                engineer_user_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open advances and bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldTripOpenItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getAssignmentReadiness: {
         parameters: {
             query?: never;
@@ -46259,6 +46580,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkRegisterDuplicateNumber: {
+        parameters: {
+            query: {
+                field: "pr_no" | "po_wo_no";
+                value: string;
+                /** @description The record being edited, left out of the count. */
+                entity_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count of other records holding the number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        count: number;
+                        /** @description Site IDs of up to five of those records. */
+                        sites: string[];
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterRecords: {
