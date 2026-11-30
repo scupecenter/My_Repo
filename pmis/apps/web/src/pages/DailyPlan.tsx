@@ -1,13 +1,17 @@
-import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
-import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow } from '@/api/dailyPlan';
+import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
+import { useListCatalogues } from '@/api/lists';
+import { useContractorCompanies } from '@/api/registers';
+import type { UserPickerItem } from '@/api/types';
+import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
-import { HistoryDialog } from '@/components/HistoryDialog';
+import { HistoryPanel } from '@/components/RecordTools';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
@@ -80,6 +84,7 @@ export function DailyPlan() {
   const [edit, setEdit] = useState<DailyPlanRow | null>(null);
   const [requestsFor, setRequestsFor] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [unlocking, setUnlocking] = useState<DailyPlanRegion | null>(null);
   const [locking, setLocking] = useState<DailyPlanRegion | null>(null);
   const fail = (e: unknown) => toast(errText(e, t), 'err');
@@ -154,6 +159,7 @@ export function DailyPlan() {
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
+          {plans.some((p) => p.can_edit) && <button type="button" className="btn" data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</button>}
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
           <LayoutPanel testid="daily-plan-layout" table={table} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
@@ -261,7 +267,9 @@ export function DailyPlan() {
         onSave={(body) => { const p = planOf(edit.region_id); if (p) ops.save.mutate({ date: shownDate, region: edit.region_id, site: edit.site_id, version: p.version, body }, { onSuccess: () => { setEdit(null); toast(t('dailyPlan.saved')); } }); }} />}
       {adding && <AddDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setAdding(false)} busy={ops.add.isPending} error={ops.add.isError ? errText(ops.add.error, t) : null}
         onAdd={(region, code) => { const p = planOf(region); if (p) ops.add.mutate({ date: shownDate, region, version: p.version, site_code: code }, { onSuccess: () => { setAdding(false); toast(t('dailyPlan.added')); } }); }} />}
-      {hist && <HistoryDialog testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
+      {creating && <CreatePlanDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setCreating(false)}
+        onAdd={(region, code, version) => ops.add.mutateAsync({ date: shownDate, region, version, site_code: code })} />}
+      {hist && <HistoryPanel testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
       {locking && (
         <FormDialog open withReason={false} onClose={() => setLocking(null)} testid="daily-plan-lock-dialog" title={t('dailyPlan.lock_title', { region: regionName(locking), date: shownDate })}
           submitLabel={t('dailyPlan.lock')} busy={ops.lock.isPending} error={ops.lock.isError ? errText(ops.lock.error, t) : null}
@@ -283,14 +291,23 @@ export function DailyPlan() {
 
 /** The manual values of a row: each auto-filled column (empty = back to the auto value), Reason and Remark. */
 function RowDialog({ row, tab, onClose, onSave, busy, error }: {
-  row: DailyPlanRow; tab: DailyPlanTab; onClose: () => void; onSave: (body: { overrides: Record<string, string | null>; reason: string | null; remark: string | null }) => void; busy: boolean; error: string | null;
+  row: DailyPlanRow; tab: DailyPlanTab; onClose: () => void; onSave: (body: DailyPlanRowInput) => void; busy: boolean; error: string | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const vals = row.values as Record<string, string | null | undefined>;
   const auto = row.auto as Record<string, string | null>;
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(OVERRIDE_KEYS.map((k) => [k, vals[k] ?? ''])));
   const [reason, setReason] = useState(row.reason ?? '');
   const [remark, setRemark] = useState(row.remark ?? '');
+  // 0826: the row type (PlanItemType list, "other" takes free text), the engineer and the executing company.
+  const [planType, setPlanType] = useState(row.plan_type ?? '');
+  const [planOther, setPlanOther] = useState(row.plan_type_other ?? '');
+  const [assignee, setAssignee] = useState<UserPickerItem[]>(() => row.assignee_user_id ? [{ id: row.assignee_user_id, display_name: vals.assignee ?? row.assignee_user_id, employee_id: null }] : []);
+  const [company, setCompany] = useState(row.company_party_id ?? '');
+  const lists = useListCatalogues(false);
+  const types = (lists.data?.find((c) => c.code === 'PlanItemType')?.values ?? []).filter((v) => v.is_active).sort((a, b) => a.sort_order - b.sort_order);
+  const typeLabel = (v: { label_en: string; label_ar?: string | null }) => (i18n.language.startsWith('ar') ? v.label_ar ?? v.label_en : v.label_en);
+  const companies = useContractorCompanies();
   const lines = (s: string) => s.split('\n').filter((x) => x.trim()).length;
   const below = tab === 'progress' && lines(f.actual_work ?? '') < lines(f.planned_work ?? '');
   const submit = () => {
@@ -300,7 +317,9 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
       if (v === (vals[k] ?? '')) continue;
       overrides[k] = v === (auto[k] ?? '') ? null : v;
     }
-    onSave({ overrides, reason: reason.trim() || null, remark: remark.trim() || null });
+    onSave({ overrides, reason: reason.trim() || null, remark: remark.trim() || null,
+      plan_type: planType || null, plan_type_other: planType === 'other' ? planOther.trim() || null : null,
+      assignee_user_id: assignee[0]?.id ?? null, company_party_id: company || null });
   };
   return (
     <FormDialog open wide withReason={false} onClose={onClose} testid="daily-plan-row-dialog" title={t('dailyPlan.edit_row', { site: row.site_code })} busy={busy} error={error} onSubmit={submit}>
@@ -326,6 +345,29 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
+        <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
+          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
+            <option value="">{t('dailyPlan.empty_value')}</option>
+            {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
+            {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
+          </select>
+        </label>
+        {planType === 'other' && (
+          <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
+            <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
+          </label>
+        )}
+        <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
+          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
+            <option value="">{t('dailyPlan.empty_value')}</option>
+            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
+          </select>
+          {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
+        </label>
+        <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
+          <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
+        </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
         </label>
@@ -351,6 +393,74 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
         <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />
       </label>
+    </FormDialog>
+  );
+}
+
+/** 0826: Create plan - every site of the region that needs action (open work and/or an open problem), with why; the discipline switch is a
+    view default (never a permission), sites with no scope flag show in every view; picking adds the site through the existing add-site door. */
+function CreatePlanDialog({ plans, name, onClose, onAdd }: {
+  plans: DailyPlanRegion[]; name: (p: DailyPlanRegion) => string; onClose: () => void;
+  onAdd: (region: number, code: string, version: number) => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const [region, setRegion] = useState(plans[0]?.region_id ?? 0);
+  const q = useNeedsAction(region || null);
+  const [view, setView] = useState<'cw' | 'te' | 'all' | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const def = q.data?.discipline.default ?? 'all';
+  const active = view ?? def;
+  const plan = plans.find((p) => p.region_id === region);
+  const sites = (q.data?.sites ?? []).filter((x) => active === 'all' || (active === 'cw' ? x.cw || !x.te : x.te || !x.cw));
+  const toggle = (id: string) => setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const submit = async () => {
+    if (!plan) return;
+    setBusy(true); setError(null);
+    try {
+      let version = plan.version;
+      for (const id of picked) {
+        const x = sites.find((y) => y.site_id === id);
+        if (!x) continue;
+        const r = (await onAdd(region, x.site_code, version)) as DailyPlanDay;
+        version = r.plans.find((p) => p.region_id === region)?.version ?? version;
+      }
+      onClose();
+    } catch (e) { setError(errText(e, t)); } finally { setBusy(false); }
+  };
+  return (
+    <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-create-dialog" title={t('dailyPlan.create_plan')} busy={busy || q.isPending} error={error}
+      disabled={picked.size === 0 || !plan} submitLabel={t('dailyPlan.create_add')} onSubmit={() => void submit()}>
+      <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
+          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
+            {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
+          </select>
+        </label>
+        {q.data?.discipline.enabled && (
+          <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">
+            <span className="font-semibold">{t('dailyPlan.discipline_view')}</span>
+            {(['all', 'cw', 'te'] as const).map((v) => (
+              <button key={v} type="button" className={`btn px-2 py-1 text-xs ${active === v ? 'btn-accent' : ''}`} data-testid={`daily-plan-create-view-${v}`} onClick={() => setView(v)}>{t(`dailyPlan.discipline_${v}`)}</button>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="max-h-72 space-y-1 overflow-y-auto" data-testid="daily-plan-create-sites">
+        {sites.length === 0 && !q.isPending && <p className="text-sm text-mute">{t('dailyPlan.no_candidates')}</p>}
+        {sites.map((x: NeedsActionSite) => (
+          <label key={x.site_id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800" data-testid={`daily-plan-create-site-${x.site_code}`}>
+            <input type="checkbox" checked={picked.has(x.site_id)} onChange={() => toggle(x.site_id)} />
+            <span className="font-semibold">{x.site_code}</span>
+            <span className="text-mute">{x.site_name}</span>
+            <span className="ms-auto flex gap-1">
+              {x.why.map((w) => <span key={w} className="chip">{t(`dailyPlan.why_${w}`)}{w === 'open_problem' && x.open_problems > 0 ? ` (${x.open_problems})` : ''}</span>)}
+            </span>
+          </label>
+        ))}
+      </div>
     </FormDialog>
   );
 }
