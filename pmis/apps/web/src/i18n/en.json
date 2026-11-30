@@ -5194,6 +5194,16 @@
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
   },
+  "tchk": {
+    "tab": "Checklist",
+    "title": "Checklist",
+    "count": "{{done}} of {{total}} done",
+    "none": "No items yet.",
+    "placeholder": "New item",
+    "add": "Add item",
+    "remove": "Remove item",
+    "ticked_by": "Ticked by {{name}} {{at}}"
+  },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
     "suggest_sla": "The SLA is red. Suggested delay period: {{from}} to {{to}}.",
