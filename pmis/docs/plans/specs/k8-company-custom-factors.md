@@ -1,9 +1,9 @@
 # Spec: custom company score factors read from existing records (K8)
 
-Status: Built in this PR (API; web screen follows K5 web). Source: the integrated companies proposal, item 4. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K8.
+Status: Built in this PR (API; the Settings screen and the Score tab lines are in #669). Source: the integrated companies proposal, item 4. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K8.
 
 ## Depends on
-K5 (#651, migration 0820, all factors computed, nothing typed). K8 adds a factor whose value is one measure of a closed list the engine already computes from existing records, so schedule, cost of delay and responsiveness stay as K5 defines them.
+K5 (#651, migration 0878, all factors computed, nothing typed). K8 adds a factor whose value is one measure of a closed list the engine already computes from existing records, so schedule, cost of delay and responsiveness stay as K5 defines them.
 
 ## Design as built (additive, migration 1180, mirror db/sql/1180)
 1. Setting `company_score_custom` (one row, ETag version, audited as `company_score_custom`): up to 20 factors with code (new, not a built-in), EN and AR label, `measure`, `good` and `bad` limits (different numbers), `weight` 1 to 50, `party_types` (company types it applies to, empty = all) and `enabled`.
