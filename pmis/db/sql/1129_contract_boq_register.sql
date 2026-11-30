@@ -1,5 +1,5 @@
 -- 1130_contract_boq_register: the Contract Quantities (BOQ) register: the contracted quantity of each item per package, contractor and site type, the baseline that warehouse factors, progress weights, invoices and the dashboard progress and remaining cards read.
--- Mirror: db/sql/1130_contract_boq_register.sql (kept identical).
+-- Mirror: db/sql/1129_contract_boq_register.sql (kept identical).
 -- Row G-1 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new global register (contract_boq) with its template, Settings lists, Matrix row, nav entry, data-reset part and declared links to Contractors, Procurement and Warehouse. The consumers that read it (warehouse supplied/issued/remaining cards, as-built installed, invoices, dashboard progress) are named follow-ups: G-4 (cost baseline) reads the contract price and quantity from it; the warehouse and dashboard cards are wired in the follow-up PR on this row. Not applied: no existing register is changed and no permission is widened.
 SELECT set_config('app.region_ids', '*', true);
