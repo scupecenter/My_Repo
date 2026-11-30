@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
-import { DataTable } from '@/components/DataTable';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -44,24 +43,19 @@ export function MatrixCoverageScreen() {
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="mc-none">{t('matrixCoverage.none')}</p> : (
-        <DataTable
-          testid="mc-table"
-          headRowClass="text-mute"
-          thClass="text-start"
-          tdClass=""
-          rows={rows.flatMap((r) => r.cells.map((c) => ({ r, c })))}
-          rowKey={({ r, c }) => `${r.kind}:${r.code}:${c.region_id}:${c.level_code}`}
-          rowTestId={({ r, c }) => `mc-row-${r.code}-${c.region_id}-${c.level_code}`}
-          cols={[
-            { id: 'row', head: t('matrixCoverage.row'), cell: ({ r }) => <>{r.code} · {ar && r.name_ar ? r.name_ar : r.name_en}</> },
-            { id: 'region', head: t('matrixCoverage.region'), cell: ({ c }) => regionName(c.region_id) },
-            { id: 'level', head: 'L', cell: ({ c }) => c.level_code },
-            { id: 'source', head: '', td: 'text-mute', cell: ({ c }) => t(`matrixCoverage.source_${c.source}`) },
-            { id: 'assignees', head: t('matrixCoverage.assignees'), th: 'text-end', td: 'text-end tabular-nums', cell: ({ c }) => c.assignees },
-            { id: 'holders', head: t('matrixCoverage.holders'), th: 'text-end', td: 'text-end tabular-nums', cell: ({ c }) => c.holders },
-            { id: 'status', head: '', td: '', tdAttrs: ({ c }) => ({ className: TONE[c.status] }), cell: ({ c }) => t(`matrixCoverage.${c.status}`) },
-          ]}
-        />
+        <table className="w-full text-sm" data-testid="mc-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('matrixCoverage.row')}</th><th className="text-start">{t('matrixCoverage.region')}</th><th className="text-start">L</th><th /><th className="text-end">{t('matrixCoverage.assignees')}</th><th className="text-end">{t('matrixCoverage.holders')}</th><th className="text-start" /></tr></thead>
+          <tbody>
+            {rows.flatMap((r) => r.cells.map((c) => (
+              <tr key={`${r.kind}:${r.code}:${c.region_id}:${c.level_code}`} data-testid={`mc-row-${r.code}-${c.region_id}-${c.level_code}`}>
+                <td>{r.code} · {ar && r.name_ar ? r.name_ar : r.name_en}</td><td>{regionName(c.region_id)}</td><td>{c.level_code}</td>
+                <td className="text-mute">{t(`matrixCoverage.source_${c.source}`)}</td>
+                <td className="text-end tabular-nums">{c.assignees}</td><td className="text-end tabular-nums">{c.holders}</td>
+                <td className={TONE[c.status]}>{t(`matrixCoverage.${c.status}`)}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
       )}
     </section>
   );
