@@ -1,5 +1,5 @@
--- 0824_field_trip_request: a vehicle, an advance and/or an assignment letter from any plan step or visit (owner voice decisions 2026-11-28
--- 16:37-16:58). Mirror: db/sql/824_field_trip_request.sql (kept identical to apps/api/prisma/migrations/0824_field_trip_request/migration.sql).
+-- 0824_field_trip_request: a vehicle, an advance and/or an assignment letter from any plan step or visit.
+-- Mirror: db/sql/824_field_trip_request.sql (kept identical to apps/api/prisma/migrations/0824_field_trip_request/migration.sql).
 --
 --   Additive. Wherever a site and an engineer are known - the Daily Plan row (primary), a task data-entry form, the site page (ad-hoc) - one action
 --   opens the same drafts the Procurement assignment opens (0076): one draft booking in the Car Dispatcher and/or one draft individual advance per
@@ -394,7 +394,7 @@ BEGIN
   RETURN NEW;
 END $$;
 
--- 7. Completion notifications (owner voice 2026-11-28 17:02). The hook is the registers' own status change: the AFTER UPDATE OF state trigger of
+-- 7. Completion notifications. The hook is the registers' own status change: the AFTER UPDATE OF state trigger of
 --    0174 (proc_hlc_ready_notify), here on the trip's booking and advance (they carry field_trip_ref). When the draft is approved the assigned
 --    engineer and the requester (the record's created_by, which fa_new_draft sets to the caller) are told: the vehicle is issued, the advance is
 --    issued (go collect it). The letter is issued when the signed scan lands in the assignment_letter slot (document_files insert).
@@ -474,7 +474,7 @@ VALUES ('field_trip_request_applied', 'workflow', NULL,
           'document_type', 'assignment_letter', 'notifications', 'trip_request, trip_assigned, trip_vehicle_issued, trip_advance_issued, trip_letter_issued', 'preconditions', 'procurement_pending, permit_missing'),
         'Field trip request: vehicle, advance and/or assignment letter from any plan step or visit (migration 0824, contract 0.15.803).');
 
--- 9. The plan-row request dots and the engineer's escalation (owner voice 2026-11-28 17:22). One status per request kind of a site: green is
+-- 9. The plan-row request dots and the engineer's escalation. One status per request kind of a site: green is
 --    done (the booking or advance approved, the letter scan in its slot), yellow is in progress (a draft waits), red is late (past the trip
 --    dates, still not approved) or rejected. The hint's holder is the record's ball in court, else one of the register's entry holders -
 --    the same people the request notifies. Escalation reuses reg_notify and the register entry holders; it changes no state.

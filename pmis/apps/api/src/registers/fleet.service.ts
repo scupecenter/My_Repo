@@ -86,7 +86,7 @@ export class FleetService {
     return { items };
   }
 
-  /** GET /field-trips/status?site_id= : the plan-row request dots - one status per request kind of the site (0.15.803, owner voice 2026-11-28). */
+  /** GET /field-trips/status?site_id= : the plan-row request dots - one status per request kind of the site (0.15.803). */
   async tripStatus(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const site = oneParam(q, 'site_id');
     if (!site || !z.string().uuid().safeParse(site).success)
@@ -95,7 +95,7 @@ export class FleetService {
   }
 
   /** POST /field-trips/escalate : the assigned engineer or the requester escalates a waiting request one level up (the matrix), with an optional
-   * note and an optional extra recipient (0.15.803, owner voice 2026-11-28). */
+   * note and an optional extra recipient (0.15.803). */
   async escalateTrip(auth: AuthContext, body: unknown): Promise<unknown> {
     const parsed = z.object({ record_id: z.string().uuid(), note: z.string().max(2000).optional(), recipient_user_id: z.string().uuid().optional() }).safeParse(body);
     if (!parsed.success) throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'record_id is a uuid; note and recipient_user_id are optional.' }]);

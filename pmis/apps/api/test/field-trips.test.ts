@@ -7,7 +7,7 @@ import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migration 0824 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any
+ * Migration 0824: the field trip request - a vehicle, an advance and/or the PMO assignment letter from any
  * plan step or visit, the procurement and permits preconditions, and the request/completion notifications. Region 7; the register-cell lock of
  * the other register suites (770101).
  */
