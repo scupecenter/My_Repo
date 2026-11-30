@@ -10269,6 +10269,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/job-registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getJobRegistry"];
+        put: operations["setJobRegistry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/structure-policy": {
         parameters: {
             query?: never;
@@ -23523,6 +23555,53 @@ export interface components {
         MailNotificationKindsInput: components["schemas"]["WithReason"] & {
             /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
             kinds: string[];
+        };
+        JobRegistryRow: {
+            type: "object";
+            required: ["code", "label_en", "label_ar", "cadence", "is_active", "updated_at", "updated_by_name"];
+            properties: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                cadence: string;
+                is_active: boolean;
+                /** Format: date-time */
+                updated_at: string | null;
+                updated_by_name: string | null;
+            };
+        };
+        JobRegistry: {
+            type: "object";
+            required: ["version", "can_edit", "items"];
+            properties: {
+                version: number;
+                can_edit: boolean;
+                items: components["schemas"]["JobRegistryRow"][];
+            };
+        };
+        JobRegistryInput: {
+            type: "object";
+            required: ["jobs"];
+            properties: {
+                jobs: {
+                    code: string;
+                    is_active: boolean;
+                }[];
+            };
+        };
+        SettingsRegistry: {
+            type: "object";
+            required: ["items"];
+            properties: {
+                items: {
+                    key: string;
+                    value: string;
+                    description: string | null;
+                    /** Format: date-time */
+                    updated_at: string | null;
+                    updated_by_name: string | null;
+                }[];
+            };
         };
         MailPolicyInput: {
             enabled: boolean;
@@ -45802,6 +45881,84 @@ export interface operations {
                     "application/json": {
                         goals: components["schemas"]["GoalProgress"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setJobRegistry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobRegistryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRegistry"];
                 };
             };
             401: components["responses"]["Unauthorized"];
