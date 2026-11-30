@@ -28,7 +28,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
-- **List motion**: rows and cards glide when one is added, removed, moved, filtered or sorted (kanban boards, Inbox, Approvals, My Work), and dashboard figures count up or down; both are switched on in Settings > Screens > Interface (off by default) and switch themselves off with reduced motion, in the Field app and on lists of more than 120 rows.
+- **List motion**: rows and cards glide when one is added, removed, moved, filtered or sorted (kanban boards, Inbox, Approvals, My Work, register tables, wide tables), and dashboard figures count up or down; both are switched on in Settings > Screens > Interface (off by default) and switch themselves off with reduced motion, in the Field app and on lists of more than 120 rows.
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
