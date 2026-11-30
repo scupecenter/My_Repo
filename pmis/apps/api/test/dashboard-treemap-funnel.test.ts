@@ -20,6 +20,6 @@ describe("dashboard catalogue: treemap and funnel (0802)", () => {
     expect(codes.filter((c) => c === "sites_treemap")).toHaveLength(1);
     expect(codes.filter((c) => c === "pipeline_funnel")).toHaveLength(1);
     expect(codes.indexOf("pipeline_funnel")).toBeLessThan(codes.indexOf("regions"));
-    for (const keep of ["goals", "ops_scurve", "ops_phase", "pinned_views"]) expect(codes).toContain(keep);
+    for (const keep of ["goals", "ops_scurve", "ops_phase", "pinned_views", "kpi_disciplines"]) expect(codes).toContain(keep);
   });
 });
