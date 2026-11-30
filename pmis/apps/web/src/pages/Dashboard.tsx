@@ -55,9 +55,9 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { cellClass, effectiveLayout, orderedVisible, parseViewLayout, viewLayout, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
-import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
+import { useMyDashboardLayouts, useMyDashboardWidgetOps } from "@/api/dashboardWidgets";
 import {
   Bar,
   Card,
@@ -584,7 +584,7 @@ function F13Panel({
 
 /** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
 // DB-P4: a saved view also keeps the tab and the reader's own look (density, size of the big numbers). A key a view does not carry (an older view) leaves the current one as it is.
-const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "", tab: "", density: "", number_size: "" };
+const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "", tab: "", density: "", number_size: "", layout: undefined as TabLayout | undefined };
 
 export function Dashboard() {
   const gate = useDownloadGate();
@@ -618,6 +618,7 @@ export function Dashboard() {
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
   const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
   const savedCodes = new Set<string>(savedLayout?.order ?? []);
+  const widgetOps = useMyDashboardWidgetOps();
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -1225,13 +1226,15 @@ export function Dashboard() {
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
           screen="dashboard"
-          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", tab, density: dashPrefs.density, number_size: dashPrefs.number_size, ...(advTree ? { advanced: advTree } : {}) }}
+          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", tab, density: dashPrefs.density, number_size: dashPrefs.number_size, layout: viewLayout(effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs)), ...(advTree ? { advanced: advTree } : {}) }}
           empty={DASH_VIEW_EMPTY}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
             const savedTab = DASH_TABS.find((k) => k === r.tab && tabsAllowed.includes(k));
             const nextTab: DashTab = savedTab ?? tab;
             if (savedTab) writeRemembered(userId, savedTab);
+            const savedLayout = parseViewLayout(r.layout);
+            if (savedLayout) widgetOps.save.mutate({ tab: nextTab, ...savedLayout, version: (myLayouts.data?.[nextTab] as { version?: number } | undefined)?.version ?? 0 });
             const look = sanitizeDashPrefs({ density: r.density, number_size: r.number_size });
             setDashPrefs({ ...(r.density ? { density: look.density } : {}), ...(r.number_size ? { number_size: look.number_size } : {}) });
             setParam({
