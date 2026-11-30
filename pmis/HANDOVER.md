@@ -203,3 +203,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 35: Warehouse reorder limits and supplier returns (RMA) lists converted (edit and status buttons unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-35.md
 - 2026-11-30 table batch 36: Template mapping field list and the role/region alias lists converted. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-36.md
 - 2026-11-30 table batch 37: Master import reconciliation differences list converted (resolve button unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-37.md
+- 2026-11-30 table batch 38: Structure by template: the three display lists converted. Approve, reject, revert buttons and the two-person rule are unchanged. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-38.md
