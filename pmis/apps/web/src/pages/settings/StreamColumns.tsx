@@ -7,7 +7,6 @@ import { useColumnAdmin, useColumnDetails, useColumnSections, useDeactivateColum
 import type { ColCtx } from './studio/studioCtx';
 import { useAsk } from './studio/studioCtx';
 import { colName, Dialogs, RowActions, type Dlg } from './studio/StudioColumns';
-import { DataTable } from '@/components/DataTable';
 
 /** The six Site Master streams the Columns page lists (the Dismantle menu is a register of its own and is listed with the registers). */
 export const STREAM_MENUS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om'] as const;
@@ -40,24 +39,24 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <div className="overflow-x-auto">
-          <DataTable
-            testid="stream-columns-table"
-            ariaLabel={t('studio.columns.menu_' + menu)}
-            headClass="text-mute"
-            rowClass="border-t border-line"
-            rows={cols}
-            rowKey={(col) => String(col.ord)}
-            rowTestId={(col) => `stream-col-row-${col.letter}`}
-            rowAttrs={(col) => ({ className: `border-t border-line ${col.is_active ? '' : 'opacity-60'}` })}
-            cols={[
-              { id: 'col', head: t('studio.columns.col'), td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (col) => col.letter },
-              { id: 'name', head: t('studio.columns.name'), cell: (col) => <>{colName(col, ar)}{col.is_protected && <span className="chip ms-2" title={col.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</> },
-              { id: 'type', head: t('studio.columns.type'), cell: (col) => t(`studio.columns.type_${col.value_type}`) },
-              { id: 'list', head: t('studio.columns.list'), cell: (col) => col.value_type === 'list' ? listName(col.list_catalogue) : '' },
-              { id: 'state', head: t('studio.columns.state'), cell: (col) => t(col.is_active ? 'regcols.active' : 'regcols.inactive') },
-              { id: 'actions', head: '', td: 'text-end', cell: (col) => <RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} /> },
-            ]}
-          />
+          <table className="w-full text-sm" data-testid="stream-columns-table" aria-label={t('studio.columns.menu_' + menu)}>
+            <thead className="text-mute"><tr>
+              {(['col', 'name', 'type', 'list', 'state'] as const).map((k) => <th key={k} scope="col" className="p-2 text-start">{t(`studio.columns.${k}`)}</th>)}
+              <th className="p-2" />
+            </tr></thead>
+            <tbody>
+              {cols.map((col) => (
+                <tr key={col.ord} className={`border-t border-line ${col.is_active ? '' : 'opacity-60'}`} data-testid={`stream-col-row-${col.letter}`}>
+                  <td className="mono p-2" dir="ltr">{col.letter}</td>
+                  <td className="p-2">{colName(col, ar)}{col.is_protected && <span className="chip ms-2" title={col.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</td>
+                  <td className="p-2">{t(`studio.columns.type_${col.value_type}`)}</td>
+                  <td className="p-2">{col.value_type === 'list' ? listName(col.list_catalogue) : ''}</td>
+                  <td className="p-2">{t(col.is_active ? 'regcols.active' : 'regcols.inactive')}</td>
+                  <td className="p-2 text-end"><RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       <Dialogs c={c} dlg={dlg} onClose={() => setDlg(null)} />
