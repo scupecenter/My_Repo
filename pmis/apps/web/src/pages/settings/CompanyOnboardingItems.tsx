@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
@@ -30,26 +31,27 @@ export function CompanyOnboardingItems() {
       <h2 className="font-bold">{t('companyOnb.items_title')}</h2>
       <p className="text-sm text-mute">{t('companyOnb.items_note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyOnb.applies_to')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={x.code} data-testid={`coi-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td><input className="input" disabled={!can} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
-                <td>
-                  <div className="flex flex-wrap gap-2">
-                    {q.data.party_types.map((pt) => (
-                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
-                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
-                    ))}
-                  </div>
-                </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          thClass="text-start"
+          tdClass=""
+          rows={list}
+          rowKey={(x) => x.code}
+          rowTestId={(x) => `coi-row-${x.code}`}
+          rowAttrs={(x) => ({ className: x.is_active ? '' : 'opacity-60' })}
+          cols={[
+            { id: 'en', head: t('companyDocs.label_en'), cell: (x) => <input className="input" disabled={!can} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
+            { id: 'ar', head: t('companyDocs.label_ar'), cell: (x) => <input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
+            { id: 'req', head: t('companyOnb.applies_to'), cell: (x) => (
+              <div className="flex flex-wrap gap-2">
+                {q.data.party_types.map((pt) => (
+                  <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                    onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                ))}
+              </div>
+            ) },
+            { id: 'active', head: t('companyDocs.shown'), cell: (x) => <input type="checkbox" disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /> },
+          ]}
+        />
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2">
