@@ -12,6 +12,8 @@ const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
+// 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
+const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
@@ -294,6 +296,29 @@ export const warehouseHandlers = [
     } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
     W().movements.push(mvt);
     return HttpResponse.json(mvt, { status: 201, ...tag(1) });
+  }),
+  http.get(`${B}/warehouse/gate-log`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, site = u.get('site_id'), dir = u.get('direction');
+    const items = GATE_LOG.filter((x) => (!site || x.site_id === site) && (!dir || x.direction === dir));
+    return HttpResponse.json({ items, page: { limit: items.length, next_cursor: null } });
+  }),
+  http.post(`${B}/warehouse/gate-log`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { movement_id?: string; direction?: string; vehicle?: string; driver?: string; note?: string };
+    const mv = W().movements.find((m) => m.id === b.movement_id);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['movement_id', 'direction', 'vehicle', 'driver', 'note', 'passed_at'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_field' });
+    if (!mv || mv.status !== 'posted') errs.push({ path: '/movement_id', code: 'not_found' });
+    if (b.direction !== 'in' && b.direction !== 'out') errs.push({ path: '/direction', code: 'not_in_list' });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    const row = { id: uid('gate'), movement_id: mv!.id, direction: b.direction as 'in' | 'out', site_id: mv!.site_id ?? siteMeta(1).id, region_id: 1, vehicle: b.vehicle ?? null, driver: b.driver ?? null, note: b.note ?? null, passed_at: new Date().toISOString(), record_type: mv!.record_type!, doc_no: mv!.doc_no ?? null, site_code: mv!.site_code ?? null };
+    GATE_LOG.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/warehouse/demand`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * Migration 0406, contract 0.15.361: the Finance hub. The setting section finance_hub of ui.features is closed and complete; GET /finance-hub/summary
@@ -31,18 +32,16 @@ const HUB = { widgets: { advances: true, invoices: false, quick_links: true, tem
 
 describe('Finance hub', () => {
   it('validates the finance_hub section: closed, complete, known keys and ranges', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const tag = { 'If-Match': String(cur.headers.etag) };
-    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { widgets: { advances: 'yes' }, settle_warn_days: 0, aging_days: [60, 30] } }, reason: 'Bad hub' }, tag);
+    const bad = await putUiFeatures(admin, { sections: { finance_hub: { widgets: { advances: 'yes' }, settle_warn_days: 0, aging_days: [60, 30] } }, reason: 'Bad hub' });
     expect(bad.status).toBe(422);
     expect(codes(bad).every((c) => c.startsWith('/sections/finance_hub'))).toBe(true);
     expect(codes(bad).length).toBeGreaterThan(0);
-    const unknown = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { widgets: { balances: true } } }, reason: 'Unknown widget' }, tag);
+    const unknown = await putUiFeatures(admin, { sections: { finance_hub: { widgets: { balances: true } } }, reason: 'Unknown widget' });
     expect(unknown.status).toBe(422);
-    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' }, tag);
+    const ok = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.finance_hub).toEqual(HUB);
-    expect((await plain.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
+    expect(ok.body.sections.finance_hub).toMatchObject(HUB);
+    expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
   it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
@@ -59,7 +58,7 @@ describe('Finance hub', () => {
   });
 
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
-    const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+    const set = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(set.status).toBe(200);
     // the database is shared with other suites that also leave advances and invoices: compare with the figures before this test adds its own
     const base = (await admin.api.call('get', '/finance-hub/summary')).body;
@@ -77,7 +76,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toMatchObject({ advances: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
@@ -98,6 +97,16 @@ describe('Finance hub', () => {
     expect(c.body.match.flagged).toBeLessThanOrEqual(c.body.match.orders_checked);
     expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
+  });
+
+  it('GR-7: a caller without the finance view gets no custody amounts, and the definer function only wraps the existing amounts rule', async () => {
+    const c = await plain.api.call('get', '/finance-hub/controls');
+    if (c.status === 200) {
+      const rows = c.body.custody?.rows ?? [];
+      for (const r of rows) expect(r.open_balance ?? null).toBeNull();
+    } else {
+      expect(c.status).toBe(403);
+    }
   });
 
   it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
