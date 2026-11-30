@@ -26,7 +26,7 @@ export function FilterGrid({ primary, secondary, extra, testId }: { primary: Rea
   const [sheet, setSheet] = useState(false);
   const id = useId();
   return (
-    <div className="min-w-0 flex-1" data-testid={testId}>
+    <div className="min-w-0 flex-1 basis-full sm:basis-0" data-testid={testId}>
       <button type="button" className="btn sm:hidden" data-testid="filter-sheet-open" aria-expanded={sheet} aria-controls={id} onClick={() => setSheet(true)}>
         <SlidersHorizontal size={14} aria-hidden />{t('filterField.filters')}
       </button>
