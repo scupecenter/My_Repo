@@ -28,6 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { DataTable } from '@/components/DataTable';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -718,67 +719,45 @@ export function SlaRules() {
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why", "applied"].map(
-                (k) => (
-                  <th key={k} className="p-2 text-start">
-                    {t(`slaSet.vcol_${k}`)}
-                  </th>
-                ),
-              )}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="sla-versions">
-            {sets.map((s) => (
-              <tr
-                key={s.id}
-                className="border-t border-line"
-                data-testid={`sla-version-${s.version}`}
-              >
-                <td className="p-2">
-                  v{s.version}{" "}
-                  <span
-                    className={`chip ms-1 ${s.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${s.status}`)}
+        <DataTable
+          headClass="text-mute"
+          bodyTestId="sla-versions"
+          rowClass="border-t border-line"
+          rows={sets}
+          rowKey={(s) => String(s.id)}
+          rowTestId={(s) => `sla-version-${s.version}`}
+          cols={[
+            { id: "version", head: t("slaSet.vcol_version"), cell: (s) => (
+              <>
+                v{s.version}{" "}
+                <span className={`chip ms-1 ${s.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}>
+                  {t(`rules.status_${s.status}`)}
+                </span>
+                {s.is_active && (
+                  <span className="chip ms-1 bg-doneBg text-doneInk">
+                    {t("rules.current")}
                   </span>
-                  {s.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">{s.effective_from ?? "-"}</td>
-                <td className="p-2">{who(s)}</td>
-                <td className="mono p-2 text-xs">
-                  {(s.published_at ?? s.created_at).slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{s.reason}</td>
-                <td className="p-2">
-                  {s.apply_to_open_tasks === null
-                    ? "-"
-                    : s.apply_to_open_tasks
-                      ? t("slaSet.applied", {
-                          count: s.affected_open_tasks ?? 0,
-                        })
-                      : t("slaSet.not_applied")}
-                </td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`sla-view-${s.version}`}
-                    onClick={() => setSel(s.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                )}
+              </>
+            ) },
+            { id: "effective", head: t("slaSet.vcol_effective"), td: "mono text-xs", cell: (s) => s.effective_from ?? "-" },
+            { id: "who", head: t("slaSet.vcol_who"), cell: (s) => who(s) },
+            { id: "when", head: t("slaSet.vcol_when"), td: "mono text-xs", cell: (s) => (s.published_at ?? s.created_at).slice(0, 10) },
+            { id: "why", head: t("slaSet.vcol_why"), td: "text-mute", cell: (s) => s.reason },
+            { id: "applied", head: t("slaSet.vcol_applied"), cell: (s) => (
+              s.apply_to_open_tasks === null
+                ? "-"
+                : s.apply_to_open_tasks
+                  ? t("slaSet.applied", { count: s.affected_open_tasks ?? 0 })
+                  : t("slaSet.not_applied")
+            ) },
+            { id: "view", head: "", td: "text-end", cell: (s) => (
+              <button className="btn" data-testid={`sla-view-${s.version}`} onClick={() => setSel(s.id)}>
+                {t("slaSet.view")}
+              </button>
+            ) },
+          ]}
+        />
       </section>
       {open && (
         <FormDialog inline
