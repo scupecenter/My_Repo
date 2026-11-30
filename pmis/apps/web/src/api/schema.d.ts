@@ -12691,6 +12691,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/gate-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material gate log
+         * @description 0.15.851 (N-101). The gate passes of the sites in the caller's warehouse regions, newest first, keyset paged. Filters: site_id, direction.
+         */
+        get: operations["listGateLog"];
+        put?: never;
+        /**
+         * Log one gate pass
+         * @description 0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).
+         */
+        post: operations["addGateLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material demand of the plan
+         * @description 0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.
+         */
+        get: operations["warehouseDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/movements": {
         parameters: {
             query?: never;
@@ -16231,6 +16275,65 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+        };
+        /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
+        GateLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            /** Format: uuid */
+            site_id: string;
+            region_id: number;
+            vehicle?: string | null;
+            driver?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            passed_at: string;
+            /** @description The document type of the movement (list answers). */
+            record_type?: string;
+            doc_no?: string | null;
+            site_code?: string;
+        };
+        GateLogInput: {
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            vehicle?: string;
+            driver?: string;
+            note?: string;
+            /** Format: date-time */
+            passed_at?: string;
+        };
+        GateLogList: {
+            items: components["schemas"]["GateLogEntry"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        WarehouseDemandGroup: {
+            need_unit: string;
+            need_group: string;
+            item?: {
+                /** Format: uuid */
+                item_id?: string;
+                item_code?: string;
+                item_name?: string;
+            } | null;
+            /** @description The confirmed need over the planned sites. */
+            needed: number;
+            /** @description The part not yet delivered to those sites. */
+            short: number;
+            /** @description How many planned sites draw on the group. */
+            sites: number;
+            /** @description A rule of the group is not confirmed or the need cannot be judged yet. */
+            pending: boolean;
+        };
+        WarehouseDemand: {
+            days: number;
+            planned_sites: number;
+            items: components["schemas"]["WarehouseDemandGroup"][];
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
@@ -51080,6 +51183,85 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listGateLog: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                direction?: "in" | "out";
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate passes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    addGateLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateLogInput"];
+            };
+        };
+        responses: {
+            /** @description The logged pass. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    warehouseDemand: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listStockMovements: {

@@ -383,6 +383,7 @@ info:
     - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
+    - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -19669,6 +19670,66 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/gate-log:
+    get:
+      tags: [warehouse]
+      operationId: listGateLog
+      summary: The material gate log
+      description: '0.15.851 (N-101). The gate passes of the sites in the caller''s warehouse regions, newest first, keyset paged. Filters: site_id, direction.'
+      parameters:
+        - name: site_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: direction
+          in: query
+          schema: { type: string, enum: ['in', 'out'] }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The gate passes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GateLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [warehouse]
+      operationId: addGateLog
+      summary: Log one gate pass
+      description: '0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GateLogInput' }
+      responses:
+        '201':
+          description: The logged pass.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GateLogEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/demand:
+    get:
+      tags: [warehouse]
+      operationId: warehouseDemand
+      summary: The material demand of the plan
+      description: '0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.'
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 365 }
+      responses:
+        '200':
+          description: The demand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WarehouseDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /warehouse/movements:
     get:
       tags: [warehouse]
@@ -24621,6 +24682,63 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    GateLogEntry:
+      type: object
+      description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
+      required: [id, movement_id, direction, site_id, region_id, passed_at]
+      properties:
+        id: { type: string, format: uuid }
+        movement_id: { type: string, format: uuid }
+        direction: { type: string, enum: ['in', 'out'] }
+        site_id: { type: string, format: uuid }
+        region_id: { type: integer }
+        vehicle: { type: [string, 'null'] }
+        driver: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        passed_at: { type: string, format: date-time }
+        record_type: { type: string, description: The document type of the movement (list answers). }
+        doc_no: { type: [string, 'null'] }
+        site_code: { type: string }
+    GateLogInput:
+      type: object
+      additionalProperties: false
+      required: [movement_id, direction]
+      properties:
+        movement_id: { type: string, format: uuid }
+        direction: { type: string, enum: ['in', 'out'] }
+        vehicle: { type: string, maxLength: 80 }
+        driver: { type: string, maxLength: 120 }
+        note: { type: string, maxLength: 500 }
+        passed_at: { type: string, format: date-time }
+    GateLogList:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/GateLogEntry' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+    WarehouseDemandGroup:
+      type: object
+      required: [need_unit, need_group, needed, short, sites, pending]
+      properties:
+        need_unit: { type: string }
+        need_group: { type: string }
+        item:
+          type: [object, 'null']
+          properties:
+            item_id: { type: string, format: uuid }
+            item_code: { type: string }
+            item_name: { type: string }
+        needed: { type: number, description: The confirmed need over the planned sites. }
+        short: { type: number, description: The part not yet delivered to those sites. }
+        sites: { type: integer, description: How many planned sites draw on the group. }
+        pending: { type: boolean, description: A rule of the group is not confirmed or the need cannot be judged yet. }
+    WarehouseDemand:
+      type: object
+      required: [days, planned_sites, items]
+      properties:
+        days: { type: integer }
+        planned_sites: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/WarehouseDemandGroup' } }
     ListCounts:
       type: object
       additionalProperties: false
