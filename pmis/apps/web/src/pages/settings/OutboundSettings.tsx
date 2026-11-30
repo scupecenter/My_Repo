@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
@@ -57,6 +58,14 @@ export function OutboundSettings() {
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   const hasRecordKind = events.some((e) => e.startsWith("record_"));
   const toggle = (e: string) => setEvents((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
+  type LogRow = NonNullable<typeof dq.data>['items'][number];
+  const st = (r: LogRow) => `${t(`outbound.status_${r.status}`)}${r.last_error ? ` (${r.last_error})` : ""}`;
+  const logCols: StdCol<LogRow>[] = [
+    { id: 'when', label: t("outbound.log_when"), w: 160, pinned: true, card: 'title', text: (r) => r.created_at.slice(0, 16).replace("T", " "), cell: (r) => <span className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</span> },
+    { id: 'dest', label: t("outbound.log_dest"), w: 220, card: 'line', text: (r) => r.destination, cell: (r) => <>{r.destination}</> },
+    { id: 'event', label: t("outbound.log_event"), w: 180, card: 'line', text: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }), cell: (r) => <>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</> },
+    { id: 'status', label: t("outbound.log_status"), w: 220, card: 'status', text: st, cell: (r) => <>{st(r)}</> },
+  ];
   return (
     <div className="space-y-4" data-testid="outbound-settings">
       {/* N-063 (first part): messenger channels today go through a webhook destination of the owner's own gateway; no provider key lives in the app. */}
@@ -127,29 +136,7 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <table className="w-full text-xs" data-testid="outbound-log">
-          <thead>
-            <tr className="text-start">
-              <th className="text-start">{t("outbound.log_when")}</th>
-              <th className="text-start">{t("outbound.log_dest")}</th>
-              <th className="text-start">{t("outbound.log_event")}</th>
-              <th className="text-start">{t("outbound.log_status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(dq.data?.items ?? []).map((r) => (
-              <tr key={r.id}>
-                <td className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</td>
-                <td>{r.destination}</td>
-                <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
-                <td>
-                  {t(`outbound.status_${r.status}`)}
-                  {r.last_error ? ` (${r.last_error})` : ""}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<NonNullable<typeof dq.data>['items'][number]> screen="outbound-log" testid="outbound-log" cols={logCols} rows={dq.data?.items ?? []} rowId={(r) => String(r.id)} noun="items" exportName="outbound-log" />
       </fieldset>
 
       {dlg?.t === "enabled" && (
