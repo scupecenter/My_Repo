@@ -175,3 +175,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (DS-3 cards for every StandardTable screen, no migration): the cards setting lists every table screen; a test keeps it complete. Spec `docs/plans/2026-11-29-cards-screens.md`.
 | 2026-11-30 | Table batch 8 (TA-1) | SLA tasks table to StandardTable | docs/plans/2026-11-30-table-batch-8.md |
 - 2026-11-30 table batch 9: Recycle bin, System health jobs, Online sessions on StandardTable. Spec: docs/plans/2026-11-30-table-batch-9.md
+- 2026-11-30 table batch 10: Matrix coverage, GECOL/HLC procurement counts on StandardTable. Spec: docs/plans/2026-11-30-table-batch-10.md

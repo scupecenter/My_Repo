@@ -8953,6 +8953,8 @@
     "source_none": "لا خلية",
     "assignees": "معيَّن",
     "holders": "نشط",
+    "source_col": "المصدر",
+    "status_col": "الحالة",
     "none": "لا فجوات في هذا العرض.",
     "open_matrix": "فتح مصفوفة المسؤوليات"
   },

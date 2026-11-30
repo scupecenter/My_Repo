@@ -8869,6 +8869,8 @@
     "source_none": "no cell",
     "assignees": "named",
     "holders": "active",
+    "source_col": "Source",
+    "status_col": "Status",
     "none": "No gaps in this view.",
     "open_matrix": "Open the Responsibility Matrix"
   },
