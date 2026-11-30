@@ -7,7 +7,7 @@ import { hydrateRecordMemory, setRecordMemoryPersist } from '@/lib/recordMemory'
  * the web takes it and saves every later change (400 ms after the last one, and when the page is hidden). When the server has nothing yet the app behaves
  * exactly as before this feature: the old browser keys are read and written locally only.
  * The old keys are NOT user-scoped, so they are never sent to the server automatically: on a shared browser there is no way to know whose they are.
- * They stay untouched until the person makes an explicit migration choice (pending decision, see docs/specs/browser-to-server-storage.md).
+ * They stay untouched until the person makes an explicit migration choice (phase 6, MigrationChoice; see docs/specs/browser-to-server-storage.md).
  * Renders nothing.
  */
 export function MemorySync({ userId }: { userId: string }) {

@@ -23,6 +23,7 @@ import { CodeField, codeComplete, codeErrorText, digitsOnly, QrCode, RecoveryCod
 import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
+import { legacyMigrationPayload, openMigrationChoice } from '@/lib/migrationChoice';
 import { TOGGLE_KEYS, APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
 import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
@@ -267,6 +268,12 @@ function AppearanceSection({ p }: { p: MyProfile }) {
           ))}
         </div>
         <p className="text-xs text-mute" data-testid="pf-appearance-preview-note">{t('appearance.preview_note')}</p>
+        {legacyMigrationPayload() && (
+          <div className="border-t border-line pt-3">
+            <p className="text-sm text-mute">{t('migration.reopen_hint')}</p>
+            <button type="button" className="btn mt-1" data-testid="pf-migration-reopen" onClick={() => openMigrationChoice()}>{t('migration.reopen')}</button>
+          </div>
+        )}
         <Err id="pf-ap-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" data-testid="pf-ap-revert" disabled={!dirty || save.isPending} onClick={revert}>{t('appearance.revert')}</button>

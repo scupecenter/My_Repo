@@ -14,6 +14,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { MemorySync } from '@/components/MemorySync';
 import { TogglesSync } from '@/components/TogglesSync';
+import { MigrationChoice } from '@/components/MigrationChoice';
 import { setAppearancePref } from '@/lib/toggles';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
@@ -326,6 +327,7 @@ function ShellFrame() {
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       {me.data?.user.id && <MemorySync userId={me.data.user.id} />}
       {me.data?.user.id && <TogglesSync />}
+      {me.data?.user.id && <MigrationChoice userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
     </div>
   );

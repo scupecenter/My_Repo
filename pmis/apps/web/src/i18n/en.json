@@ -2286,6 +2286,22 @@
     "send_disagree": "Send disagreement",
     "note_required": "Write a note of at least 3 characters."
   },
+  "migration": {
+    "title": "Import the preferences saved in this browser?",
+    "body": "This browser still holds display preferences saved before they were kept on the server: {{summary}}. They carry no account name, so move them only if they are yours.",
+    "summary_records": "pinned and recent records",
+    "summary_filters_one": "the recent filters of 1 list",
+    "summary_filters_other": "the recent filters of {{count}} lists",
+    "summary_toggles_one": "1 display switch",
+    "summary_toggles_other": "{{count}} display switches",
+    "summary_join": ", ",
+    "import": "They are mine, keep them on my account",
+    "defer": "Not now",
+    "decline": "Leave them in this browser",
+    "note": "Anything already on the server is kept as it is (the server copy wins) and nothing is deleted from this browser. \"Not now\" asks again in {{days}} days. You can reopen this choice anytime from your profile, in the Appearance section.",
+    "reopen": "Review the browser-preferences import",
+    "reopen_hint": "This browser still holds old preferences that were never moved to your account."
+  },
   "ann": {
     "subtitle": "Announcements you sent. Everyone addressed must answer in a pop-up.",
     "new": "New announcement",

@@ -3,8 +3,8 @@ import { loadPref, savePref } from './localPref';
 
 /**
  * UX-13 phase 4: the small on/off display toggles live in the appearance frame (ui_prefs, organization defaults, admin lock; contract 0.15.1403).
- * The effective value comes from the server through the cached appearance; the old browser key is the fallback until /me has answered once, and is
- * removed in phase 5. A switch that was off in this browser is moved to the profile once (see TogglesSync).
+ * The effective value comes from the server through the cached appearance; the old browser key is the fallback until /me has answered once. The key is
+ * never moved or deleted automatically: it stays a read fallback and dual-write target until the person makes an explicit migration choice (phase 6).
  */
 export const TOGGLE_LEGACY: Record<ToggleKey, string> = {
   celebrate: 'pmis.celebrate',
