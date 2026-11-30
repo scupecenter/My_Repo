@@ -5879,6 +5879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alert-rules/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last runs of the alert rules, run by the system (0.15.473)
+         * @description 0.15.473 (migration 0614): System Admin. The last 50 runs, newest first: the rule (`rule_id`, `rule_code`, `kind`), `run_at` and `fired` (the targets the rule fired for in that run, 0 when nothing was found). A run that fired is also an audit row `alert_rule_run` with no actor (the system), via job, job_name `alert_rules`.
+         */
+        get: operations["getAlertRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/link-orphans": {
         parameters: {
             query?: never;
@@ -5979,6 +5999,26 @@ export interface paths {
          * @description 0.15.67 (migration 0149). For each region of the session (the regions the person's assignments cover; a System Admin or an all-regions assignment sees all) where the caller holds `view` on `daily_plan` or `sites` for that region (an assignment covering the region and the module, or a delegation covering the region); the other regions are left out, and with none left the answer is 403 `action_forbidden`. `region_id` (repeatable) narrows the regions. The rows of a locked day are the frozen copy taken at the lock. `version` of each plan is the If-Match of its changes (0 before the first change).
          */
         get: operations["getDailyPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/needs-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Create-plan candidates of a region (every site that needs action)
+         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+         */
+        get: operations["dailyPlanNeedsAction"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12671,6 +12711,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/gate-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material gate log
+         * @description 0.15.851 (N-101). The gate passes of the sites in the caller's warehouse regions, newest first, keyset paged. Filters: site_id, direction.
+         */
+        get: operations["listGateLog"];
+        put?: never;
+        /**
+         * Log one gate pass
+         * @description 0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).
+         */
+        post: operations["addGateLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material demand of the plan
+         * @description 0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.
+         */
+        get: operations["warehouseDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/movements": {
         parameters: {
             query?: never;
@@ -16211,6 +16295,65 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+        };
+        /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
+        GateLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            /** Format: uuid */
+            site_id: string;
+            region_id: number;
+            vehicle?: string | null;
+            driver?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            passed_at: string;
+            /** @description The document type of the movement (list answers). */
+            record_type?: string;
+            doc_no?: string | null;
+            site_code?: string;
+        };
+        GateLogInput: {
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            vehicle?: string;
+            driver?: string;
+            note?: string;
+            /** Format: date-time */
+            passed_at?: string;
+        };
+        GateLogList: {
+            items: components["schemas"]["GateLogEntry"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        WarehouseDemandGroup: {
+            need_unit: string;
+            need_group: string;
+            item?: {
+                /** Format: uuid */
+                item_id?: string;
+                item_code?: string;
+                item_name?: string;
+            } | null;
+            /** @description The confirmed need over the planned sites. */
+            needed: number;
+            /** @description The part not yet delivered to those sites. */
+            short: number;
+            /** @description How many planned sites draw on the group. */
+            sites: number;
+            /** @description A rule of the group is not confirmed or the need cannot be judged yet. */
+            pending: boolean;
+        };
+        WarehouseDemand: {
+            days: number;
+            planned_sites: number;
+            items: components["schemas"]["WarehouseDemandGroup"][];
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
@@ -20858,6 +21001,11 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
+        UiDashNumberFormat: {
+            grouping?: boolean;
+            arabic_digits?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -20902,6 +21050,7 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            dash_number_format: components["schemas"]["UiDashNumberFormat"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20917,6 +21066,7 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -21004,6 +21154,22 @@ export interface components {
                     direction: "higher" | "lower";
                 }[];
                 audiences: ("system_admin" | "module")[];
+                /** @description 0.15.473: the ready-made rules of the Automation centre. They only fill the form; the save is the create call. */
+                templates: {
+                    id: string;
+                    kind: string;
+                    params: {
+                        [key: string]: unknown;
+                    };
+                    audience: {
+                        [key: string]: unknown;
+                    };
+                    title_en: string;
+                    title_ar: string;
+                    body_en: string;
+                    body_ar: string;
+                    link: string | null;
+                }[];
                 registers: {
                     register_key: string;
                     name_en: string;
@@ -21033,7 +21199,25 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"];
         };
         /** @enum {string} */
-        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark";
+        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark" | "plan_type" | "assignee" | "company" | "overall_status" | "delivery_scenario";
+        DailyPlanNeedsAction: {
+            discipline: {
+                enabled: boolean;
+                /** @enum {string} */
+                default: "cw" | "te" | "all";
+            };
+            sites: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                site_name: string | null;
+                overall_status: string;
+                why: ("open_work" | "open_problem")[];
+                open_problems: number;
+                cw: boolean;
+                te: boolean;
+            }[];
+        };
         DailyPlanItem: {
             /** @enum {string} */
             kind: "task" | "field_work";
@@ -21076,6 +21260,15 @@ export interface components {
                 planned_work?: string | null;
                 /** @description One item per line. */
                 actual_work?: string | null;
+                /** @description The list label of the plan type (0826). */
+                plan_type?: string | null;
+                plan_type_other?: string | null;
+                /** @description The display name of the row engineer (0826). */
+                assignee?: string | null;
+                /** @description The name of the executing company (0826). */
+                company?: string | null;
+                overall_status?: string | null;
+                delivery_scenario?: string | null;
             };
             /** @description The auto-filled value of each column that may be changed by hand. */
             auto: {
@@ -21085,6 +21278,19 @@ export interface components {
             overridden: string[];
             reason?: string | null;
             remark?: string | null;
+            /** @description The PlanItemType code of the row (0826). */
+            plan_type?: string | null;
+            plan_type_other?: string | null;
+            /**
+             * Format: uuid
+             * @description The engineer of the row (0826).
+             */
+            assignee_user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The executing company of the row (0826).
+             */
+            company_party_id?: string | null;
             planned_items?: components["schemas"]["DailyPlanItem"][];
             actual_items?: components["schemas"]["DailyPlanItem"][];
             planned_count: number;
@@ -21151,6 +21357,20 @@ export interface components {
             };
             reason?: string | null;
             remark?: string | null;
+            /** @description A code of the PlanItemType list (0826). */
+            plan_type?: string | null;
+            /** @description The free text of plan_type "other" (0826). */
+            plan_type_other?: string | null;
+            /**
+             * Format: uuid
+             * @description The engineer of the row (0826).
+             */
+            assignee_user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The executing company (external party) of the row (0826).
+             */
+            company_party_id?: string | null;
         };
         DailyPlanSettingsInput: {
             columns: {
@@ -21161,6 +21381,10 @@ export interface components {
             default_region_scope: "mine" | "all";
             auto_lock_time: string | null;
             reminder_hour: number | null;
+            /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
+            discipline_view: {
+                enabled: boolean;
+            };
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
             version: number;
@@ -38611,6 +38835,39 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAlertRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs: {
+                            id: number;
+                            /** Format: uuid */
+                            rule_id: string;
+                            rule_code: string;
+                            kind: string;
+                            /** Format: date-time */
+                            run_at: string;
+                            fired: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getLinkOrphans: {
         parameters: {
             query?: never;
@@ -38813,6 +39070,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyPlanDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    dailyPlanNeedsAction: {
+        parameters: {
+            query: {
+                region_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates and the caller's discipline default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanNeedsAction"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -50972,6 +51254,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listGateLog: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                direction?: "in" | "out";
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate passes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    addGateLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateLogInput"];
+            };
+        };
+        responses: {
+            /** @description The logged pass. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    warehouseDemand: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listStockMovements: {
         parameters: {
             query?: {
@@ -52755,6 +53116,9 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardWarehouseStock"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getIssuesTrend: {
