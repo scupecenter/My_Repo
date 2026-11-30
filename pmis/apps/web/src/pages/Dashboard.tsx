@@ -87,6 +87,9 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { DataTable } from '@/components/DataTable';
+const NUME = { th: "text-end", td: "text-end tnum" };
+const NUMP = { th: "px-2 text-end", td: "px-2 text-end tnum" };
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -202,46 +205,22 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
       )}
       {stages.length > 0 && (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm" data-testid="dash-counters-stages">
-            <caption className="sr-only">
-              {t("dash.counters.stage_caption")}
-            </caption>
-            <thead>
-              <tr className="text-mute">
-                <th scope="col" className="text-start font-normal">
-                  {t("dash.counters.stage")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.open")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.breach")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.at_risk")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {stages.map((s) => (
-                <tr
-                  key={s.stage_code}
-                  data-testid={`dash-counter-stage-${s.stage_code}`}
-                >
-                  <th scope="row" className="text-start font-normal">
-                    {stageName(s)}
-                  </th>
-                  <td className="text-center">{s.open_tasks}</td>
-                  <td
-                    className={`text-center ${s.breach > 0 ? COUNTER_TONE.red : ""}`}
-                  >
-                    {s.breach}
-                  </td>
-                  <td className="text-center">{s.at_risk}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            testid="dash-counters-stages"
+            caption={t("dash.counters.stage_caption")}
+            headRowClass="text-mute"
+            thClass="font-normal"
+            tdClass=""
+            rows={stages}
+            rowKey={(s) => s.stage_code}
+            rowTestId={(s) => `dash-counter-stage-${s.stage_code}`}
+            cols={[
+              { id: "stage", head: t("dash.counters.stage"), th: "text-start", td: "text-start font-normal", rowHeader: true, cell: (s) => stageName(s) },
+              { id: "open", head: t("dash.counters.open"), td: "text-center", cell: (s) => s.open_tasks },
+              { id: "breach", head: t("dash.counters.breach"), td: (s) => `text-center ${s.breach > 0 ? COUNTER_TONE.red : ""}`, cell: (s) => s.breach },
+              { id: "risk", head: t("dash.counters.at_risk"), td: "text-center", cell: (s) => s.at_risk },
+            ]}
+          />
         </div>
       )}
       {c.pending_kpis && c.pending_kpis.length > 0 && (
@@ -300,46 +279,23 @@ function F13Panel({
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
             <div className="overflow-x-auto">
-            <table
+            <DataTable
               className="w-full min-w-[18rem] table-fixed text-center text-sm"
-              data-testid="dash-risk-grid"
-            >
-              <thead>
-                <tr>
-                  <th className="p-1 text-start text-xs text-mute">
-                    {t("dash.f13.probability")} / {t("dash.f13.impact")}
-                  </th>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <th key={i} className="p-1 text-xs text-mute">
-                      {i}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[5, 4, 3, 2, 1].map((p) => (
-                  <tr key={p}>
-                    <th className="p-1 text-start text-xs text-mute">{p}</th>
-                    {[1, 2, 3, 4, 5].map((i) => {
-                      const c = (rm.cells ?? []).find(
-                        (x) => x.probability === p && x.impact === i,
-                      );
-                      return (
-                        <td
-                          key={i}
-                          className={`h-9 rounded-sm tnum ${BAND_CELL[c?.band ?? "low"]}`}
-                          data-testid={`dash-risk-cell-${p}-${i}`}
-                          data-band={c?.band}
-                          title={`${p} x ${i} = ${p * i}`}
-                        >
-                          {c?.count ?? 0}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              testid="dash-risk-grid"
+              thClass="p-1 text-xs text-mute"
+              tdClass=""
+              rows={[5, 4, 3, 2, 1]}
+              rowKey={(p) => String(p)}
+              cols={[
+                { id: "p", head: <>{t("dash.f13.probability")} / {t("dash.f13.impact")}</>, th: "text-start", td: "p-1 text-start text-xs text-mute", rowHeader: true, cell: (p) => p },
+                ...[1, 2, 3, 4, 5].map((i) => {
+                  const cellOf = (p: number) => (rm.cells ?? []).find((x) => x.probability === p && x.impact === i);
+                  return { id: `i${i}`, head: i, td: (p: number) => `h-9 rounded-sm tnum ${BAND_CELL[cellOf(p)?.band ?? "low"]}`,
+                    tdAttrs: (p: number) => ({ "data-testid": `dash-risk-cell-${p}-${i}`, "data-band": cellOf(p)?.band, title: `${p} x ${i} = ${p * i}` }),
+                    cell: (p: number) => cellOf(p)?.count ?? 0 };
+                }),
+              ]}
+            />
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
@@ -499,56 +455,25 @@ function F13Panel({
         ) : (
           <>
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
-            <table className="w-full text-sm" data-testid="dash-swap-table">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="text-start">{t("dash.f13.sw_scenario")}</th>
-                  <th className="text-end">{t("dash.f13.sw_total")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.in_progress")}
-                  </th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.completed")}
-                  </th>
-                  <th className="text-end">{t("dash.f13.overall.on_hold")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.cancelled")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sw.rows ?? []).map((r) => (
-                  <tr
-                    key={r.scenario}
-                    className="border-t border-line"
-                    data-testid="dash-swap-row"
-                    data-scenario={r.scenario}
-                  >
-                    <td>{t(`dash.f13.scen.${r.scenario}`)}</td>
-                    <td className="text-end tnum">
-                      <Link
-                        to={sitesLink({ scenario: r.scenario })}
-                        className="underline"
-                      >
-                        {r.sites_total}
-                      </Link>
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.in_progress}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.completed}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.on_hold}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.cancelled}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              testid="dash-swap-table"
+              headRowClass="text-start text-mute"
+              thClass=""
+              tdClass=""
+              rows={sw.rows ?? []}
+              rowKey={(r) => r.scenario}
+              rowClass="border-t border-line"
+              rowTestId={() => "dash-swap-row"}
+              rowAttrs={(r) => ({ "data-scenario": r.scenario })}
+              cols={[
+                { id: "scenario", head: t("dash.f13.sw_scenario"), th: "text-start", td: "", cell: (r) => t(`dash.f13.scen.${r.scenario}`) },
+                { ...NUME, id: "total", head: t("dash.f13.sw_total"), cell: (r) => <Link to={sitesLink({ scenario: r.scenario })} className="underline">{r.sites_total}</Link> },
+                { ...NUME, id: "in_progress", head: t("dash.f13.overall.in_progress"), cell: (r) => r.by_overall_status.in_progress },
+                { ...NUME, id: "completed", head: t("dash.f13.overall.completed"), cell: (r) => r.by_overall_status.completed },
+                { ...NUME, id: "on_hold", head: t("dash.f13.overall.on_hold"), cell: (r) => r.by_overall_status.on_hold },
+                { ...NUME, id: "cancelled", head: t("dash.f13.overall.cancelled"), cell: (r) => r.by_overall_status.cancelled },
+              ]}
+            />
             </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
@@ -2122,66 +2047,23 @@ export function Dashboard() {
                       testid="dash-streams-chart"
                     />
                     <div className="overflow-x-auto">
-                      <table
+                      <DataTable
                         className="mt-2 w-full text-sm"
-                        data-testid="dash-streams-table"
-                      >
-                        <thead>
-                          <tr className="text-start text-mute">
-                            <th className="py-1 text-start">
-                              {t("dash.streams.stream")}
-                            </th>
-                            {[
-                              "done",
-                              "in_progress",
-                              "not_due",
-                              "not_started",
-                              "na",
-                              "on_hold",
-                            ].map((k) => (
-                              <th key={k} className="px-2 text-end">
-                                {t(`dash.streams.${k}`)}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.streams.items.map((s) => (
-                            <tr
-                              key={s.code}
-                              className="border-t border-line"
-                              data-testid={`dash-stream-${s.code}`}
-                            >
-                              <td className="py-1">
-                                <Link
-                                  className="font-semibold hover:underline"
-                                  to={sites({ stream: s.code })}
-                                >
-                                  {streamName(t, i18n.language, s)}
-                                </Link>
-                              </td>
-                              {(
-                                [
-                                  "done",
-                                  "in_progress",
-                                  "not_due",
-                                  "not_started",
-                                  "na",
-                                  "on_hold",
-                                ] as const
-                              ).map((k) => (
-                                <td
-                                  key={k}
-                                  className="px-2 text-end tnum"
-                                  data-testid={`dash-stream-${s.code}-${k}`}
-                                >
-                                  {s.counts[k] ?? 0}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                        testid="dash-streams-table"
+                        headRowClass="text-start text-mute"
+                        thClass=""
+                        tdClass=""
+                        rows={d.streams.items}
+                        rowKey={(s) => s.code}
+                        rowClass="border-t border-line"
+                        rowTestId={(s) => `dash-stream-${s.code}`}
+                        cols={[
+                          { id: "stream", head: t("dash.streams.stream"), th: "py-1 text-start", td: "py-1", cell: (s) => (
+                            <Link className="font-semibold hover:underline" to={sites({ stream: s.code })}>{streamName(t, i18n.language, s)}</Link>
+                          ) },
+                          ...(["done", "in_progress", "not_due", "not_started", "na", "on_hold"] as const).map((k) => ({ ...NUMP, id: k, head: t(`dash.streams.${k}`), tdAttrs: (s: (typeof d.streams.items)[number]) => ({ "data-testid": `dash-stream-${s.code}-${k}` }), cell: (s: (typeof d.streams.items)[number]) => s.counts[k] ?? 0 })),
+                        ]}
+                      />
                     </div>
                     {d.streams.items.some((s) => s.by_region.length > 1) && (
                       <details
@@ -2192,47 +2074,22 @@ export function Dashboard() {
                           {t("dash.streams.by_region")}
                         </summary>
                         <div className="overflow-x-auto">
-                          <table className="mt-1 w-full text-sm">
-                            <thead>
-                              <tr className="text-mute">
-                                <th className="py-1 text-start">
-                                  {t("dash.streams.stream")}
-                                </th>
-                                {d.filters.regions.map((r) => (
-                                  <th key={r.id} className="px-2 text-end">
-                                    {ar && r.name_ar ? r.name_ar : r.name_en}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {d.streams.items.map((s) => (
-                                <tr
-                                  key={s.code}
-                                  className="border-t border-line"
-                                >
-                                  <td className="py-1">
-                                    {streamName(t, i18n.language, s)}
-                                  </td>
-                                  {d.filters.regions.map((r) => {
-                                    const c = s.by_region.find(
-                                      (x) => x.region_id === r.id,
-                                    );
-                                    return (
-                                      <td
-                                        key={r.id}
-                                        className="px-2 text-end tnum"
-                                      >
-                                        {c
-                                          ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                          <DataTable
+                            className="mt-1 w-full text-sm"
+                            headRowClass="text-mute"
+                            thClass=""
+                            tdClass=""
+                            rows={d.streams.items}
+                            rowKey={(s) => s.code}
+                            rowClass="border-t border-line"
+                            cols={[
+                              { id: "stream", head: t("dash.streams.stream"), th: "py-1 text-start", td: "py-1", cell: (s) => streamName(t, i18n.language, s) },
+                              ...d.filters.regions.map((r) => ({ ...NUMP, id: `r${r.id}`, head: ar && r.name_ar ? r.name_ar : r.name_en, cell: (s: (typeof d.streams.items)[number]) => {
+                                const c = s.by_region.find((x) => x.region_id === r.id);
+                                return c ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}` : "–";
+                              } })),
+                            ]}
+                          />
                         </div>
                         <p className="text-xs text-mute">
                           {t("dash.streams.triple")}
@@ -2706,85 +2563,37 @@ export function Dashboard() {
                   {/* regions */}
                   <Card title={t("dash.regions.title")} testid="dash-regions">
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-sm">
-                        <thead>
-                          <tr className="text-mute">
-                            <th className="py-1 text-start">
-                              {t("sites.region")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.sites")}
-                            </th>
-                            {STATUSES.slice(0, 4).map((s) => (
-                              <th key={s} className="px-2 text-end">
-                                {t(`status.${s}`)}
-                              </th>
-                            ))}
-                            <th className="px-2 text-end">
-                              {t("dash.regions.late")}
-                            </th>
-                            <th className="px-2 text-start">
-                              {t("dash.regions.progress")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.forecast")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.health")}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.regions.items.map((r) => (
-                            <tr
-                              key={r.region_id}
-                              className="border-t border-line"
-                              data-testid={`dash-region-${r.region_id}`}
-                            >
-                              <td className="py-1">
-                                <Link
-                                  className="font-semibold hover:underline"
-                                  to={`/sites?region_id=${r.region_id}`}
-                                >
-                                  {regionName(r)}
-                                </Link>
-                              </td>
-                              <td className="px-2 text-end tnum">
-                                {num(r.sites_total)}
-                              </td>
-                              {STATUSES.slice(0, 4).map((s) => (
-                                <td key={s} className="px-2 text-end tnum">
-                                  {num(r.by_overall_status?.[s] ?? 0)}
-                                  <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
-                                </td>
-                              ))}
-                              <td className="px-2 text-end tnum">
-                                {num(r.late ?? 0)}
-                                <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
-                              </td>
-                              <td className="min-w-32 px-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="flex-1">
-                                    <Bar value={r.progress_pct} />
-                                  </div>
-                                  <span className="tnum">
-                                    {pct(r.progress_pct)}
-                                  </span>
-                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
-                                </div>
-                              </td>
-                              <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
-                              </td>
-                              <td className="px-2 text-end tnum">
-                                {r.health_score == null
-                                  ? "–"
-                                  : Number(r.health_score.toFixed(0))}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <DataTable
+                        className="w-full min-w-[640px] text-sm"
+                        headRowClass="text-mute"
+                        thClass=""
+                        tdClass=""
+                        rows={d.regions.items}
+                        rowKey={(r) => String(r.region_id)}
+                        rowClass="border-t border-line"
+                        rowTestId={(r) => `dash-region-${r.region_id}`}
+                        cols={[
+                          { id: "region", head: t("sites.region"), th: "py-1 text-start", td: "py-1", cell: (r) => (
+                            <Link className="font-semibold hover:underline" to={`/sites?region_id=${r.region_id}`}>{regionName(r)}</Link>
+                          ) },
+                          { ...NUMP, id: "sites", head: t("dash.regions.sites"), cell: (r) => num(r.sites_total) },
+                          ...STATUSES.slice(0, 4).map((s) => ({ ...NUMP, id: s, head: t(`status.${s}`), cell: (r: (typeof d.regions.items)[number]) => (
+                            <>{num(r.by_overall_status?.[s] ?? 0)}<MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} /></>
+                          ) })),
+                          { ...NUMP, id: "late", head: t("dash.regions.late"), cell: (r) => <>{num(r.late ?? 0)}<MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" /></> },
+                          { id: "progress", head: t("dash.regions.progress"), th: "px-2 text-start", td: "min-w-32 px-2", cell: (r) => (
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1">
+                                <Bar value={r.progress_pct} />
+                              </div>
+                              <span className="tnum">{pct(r.progress_pct)}</span>
+                              <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
+                            </div>
+                          ) },
+                          { ...NUMP, id: "forecast", head: t("dash.regions.forecast"), tdAttrs: (r) => ({ "data-testid": `dash-region-forecast-${r.region_id}` }), cell: (r) => fmtDate(r.forecast_date, i18n.language) || "–" },
+                          { ...NUMP, id: "health", head: t("dash.regions.health"), cell: (r) => (r.health_score == null ? "–" : Number(r.health_score.toFixed(0))) },
+                        ]}
+                      />
                     </div>
                   </Card>
                 </>
