@@ -2893,6 +2893,12 @@
     "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
     "remember": "Remember each person's chosen period for the next visit"
   },
+  "dkb": {
+    "title": "Dashboard keyboard and motion",
+    "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
+    "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
@@ -8811,6 +8817,7 @@
     "new_link": "Ask for a new link"
   },
   "shortcuts": {
+    "dash_cards": "On the dashboard (when switched on in Settings): move between the cards",
     "title": "Keyboard shortcuts",
     "palette": "Search and go to a page",
     "help": "Show this list",

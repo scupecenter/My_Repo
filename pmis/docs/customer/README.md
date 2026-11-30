@@ -44,3 +44,4 @@
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
+| [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |

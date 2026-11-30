@@ -267,3 +267,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard default filter (Settings > Screens > Dashboard, migration 1073).** No table or column. `ui.features.dash_default_filter` {`enabled`, `banner`} is display only. The saved filter is a view choice of the browser (like the personal card layout) and the dashboard endpoints still apply the person's row security to it.
 
 **Dashboard Compare with (Settings > Screens > Dashboard, migration 1074).** No table or column. `ui.features.dash_compare_all` {`all_cards`, `remember`} is display only. The chips read the earlier dashboard response that N-066 already requests; no new endpoint.
+
+**Dashboard keyboard and still page (Settings > Screens > Dashboard, migration 1075).** No table or column. `ui.features.dash_keyboard` {`card_keys`, `still`} is display only. It reuses the reduced-motion rule of styles/motion.css and `motionReduced()` (EChart), and the J / K keys of the shortcuts help.

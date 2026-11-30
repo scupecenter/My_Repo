@@ -16202,6 +16202,11 @@ export interface components {
             all_cards?: boolean;
             remember?: boolean;
         };
+        /** @description 0.15.1075: DB-P14: keyboard navigation between dashboard cards and a still dashboard (Settings > Screens > Dashboard). */
+        UiDashKeyboard: {
+            card_keys?: boolean;
+            still?: boolean;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20902,6 +20907,7 @@ export interface components {
             dash_empty_state: components["schemas"]["UiDashEmptyState"];
             dash_default_filter: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all: components["schemas"]["UiDashCompareAll"];
+            dash_keyboard: components["schemas"]["UiDashKeyboard"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20921,6 +20927,7 @@ export interface components {
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
+            dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
