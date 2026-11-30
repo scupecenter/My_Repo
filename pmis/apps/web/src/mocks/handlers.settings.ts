@@ -28,6 +28,8 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
+interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
+const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'gecol', party_type: 'gecol' }, { source: 'gecolcontractor', party_type: 'gecol' }, { source: 'hlc', party_type: 'hlc' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'GECOL Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
 const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
@@ -506,7 +508,14 @@ let dashState = {
   updated_at: null as string | null,
   updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
 };
-const dashView = () => ({ ...dashState, catalogue: DASH_CATALOGUE });
+/** Custom metric widgets (contract 0.15.594): the setting dashboard.custom_widgets, version 0 until the first save. Each one is also a card of the catalogue. */
+type CwItem = { code: string; name_en: string; name_ar?: string; register_key: string; filter?: unknown; measure: string; date_from?: string | null; date_to?: string | null; chart?: string };
+let cwState = { version: 0, items: [] as CwItem[], updated_at: null as string | null, updated_by: null as null };
+export const customWidgetItems = (): CwItem[] => cwState.items;
+const dashView = () => ({
+  ...dashState,
+  catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
+});
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
 const snapView = () => ({ ...snapState });
@@ -674,6 +683,20 @@ export const settingsHandlers = [
     const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs };
     dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
+  }),
+  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
+  http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cwState.version); if (p) return p;
+    const b = (await request.json()) as { items?: CwItem[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
+    (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...cwState }, tag(cwState.version));
   }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
   http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
@@ -1947,6 +1970,32 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ contractor rules and the two reports (0.12.9, P4b: Q142, Q145, Q147, D145b)
+  // LS-5 (0.15.1092): the Company Type to party type conversion, a Settings-managed list
+  http.get(`${B}/settings/party-type-map`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PTM(), tag(PTM().version)); }),
+  http.put(`${B}/settings/party-type-map`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, PTM().version); if (p) return p;
+    const b = await body<{ reason?: string; map?: { source: string; party_type: string }[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!Array.isArray(b.map)) return fields({ path: '/map', code: 'invalid' });
+    const seen = new Set<string>();
+    for (const [i, m] of b.map.entries()) {
+      const src = String(m?.source ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      if (!src) return fields({ path: `/map/${i + 1}/source`, code: 'invalid' });
+      if (seen.has(src)) return fields({ path: `/map/${i + 1}`, code: 'duplicate' });
+      seen.add(src);
+      if (!PTM().party_types.includes(String(m?.party_type))) return fields({ path: `/map/${i + 1}/party_type`, code: 'unknown_type' });
+    }
+    for (const m of b.map) {
+      const src = String(m.source).toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const row = PTM().map.find((x) => x.source === src);
+      if (row) row.party_type = String(m.party_type); else PTM().map.push({ source: src, party_type: String(m.party_type) });
+    }
+    PTM().version += 1;
+    save();
+    return HttpResponse.json(PTM(), tag(PTM().version));
+  }),
   http.get(`${B}/settings/contractor-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CR(), tag(CR().version)); }),
   http.put(`${B}/settings/contractor-rules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2011,6 +2060,11 @@ export const settingsHandlers = [
     return HttpResponse.json({ ok: true });
   }),
 
+  http.get(`${B}/settings/start-checklist`, () => {
+    const g = needAdmin(); if (g) return g;
+    const items = [['calendar', true, 1, 'sla/calendar'], ['holidays', true, 9, 'sla/calendar'], ['sla_rules', false, 0, 'sla/rules'], ['weights', false, 0, 'sla/weights'], ['mail_kinds', false, 0, 'alerts/mail'], ['alert_rules', false, 0, 'alerts/rules'], ['register_links', false, 0, 'registers/columns'], ['budgets', false, 0, 'screens/finance-hub'], ['staff', false, 1, 'security/staff']] as const;
+    return HttpResponse.json({ items: items.map(([key, done, count, l]) => ({ key, done, count, link: `/admin/settings/${l}` })), done: 2, total: items.length });
+  }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
 
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
