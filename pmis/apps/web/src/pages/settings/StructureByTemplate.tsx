@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTemplates, downloadTemplate } from '@/api/registers';
 import { downloadStructureDifferences, useDecideStructure, useRevertStructure, useStructureProposals, useUploadStructure, type StructureItem, type StructureProposal } from '@/api/structureProposals';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { StructurePolicyCard } from './StructurePolicyCard';
@@ -55,30 +56,27 @@ export function StructureByTemplate() {
           </div>
         )}
         <input ref={input} type="file" accept=".xlsx" className="hidden" data-testid="struct-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; }} />
-        <table className="w-full text-sm" data-testid="struct-templates">
-          <thead><tr className="text-mute"><th className="text-start">{t('struct.col_template')}</th><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_version')}</th><th className="text-start">{t('struct.col_state')}</th><th className="text-end">{t('struct.col_actions')}</th></tr></thead>
-          <tbody>
-            {regs.map((x) => {
-              const mine = pending.filter((p) => p.register_key === x.register_key).length;
-              const Dl = ICONS.downloadFile, Up = ICONS.upload, Cols = ICONS.columnMap;
-              return (
-                <tr key={x.template_id} data-testid={`struct-row-${x.template_id}`}>
-                  <td><bdi>{nameOf(x)}</bdi> <span className="text-mute"><bdi>{x.template_id}</bdi></span></td>
-                  <td><bdi>{x.register_key}</bdi></td>
-                  <td>v{x.current_version}</td>
-                  <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <span className="text-mute">{t('struct.none_pending')}</span>}</td>
-                  <td className="text-end">
-                    <span className="inline-flex gap-1">
-                      <Tip text={t('struct.download')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></button></Tip>
-                      <Tip text={t('struct.upload')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.upload')} data-testid={`struct-up-${x.template_id}`} onClick={() => input.current?.click()}><Up {...ICON_PROPS} /></button></Tip>
-                      <Tip text={t('struct.view')}><Link to={`/admin/settings/registers/columns?register=${x.register_key ?? ''}`} className="btn btn-ghost p-1" aria-label={t('struct.view')} data-testid={`struct-view-${x.template_id}`}><Cols {...ICON_PROPS} /></Link></Tip>
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <StandardTable screen="struct-templates" testid="struct-templates" ariaLabel={t('struct.title')} noun="items" exportName="structure-templates"
+          cols={[
+            { id: 'template', label: t('struct.col_template'), w: 260, pinned: true, text: (x) => `${nameOf(x)} ${x.template_id}`,
+              cell: (x) => <><bdi>{nameOf(x)}</bdi> <span className="text-mute"><bdi>{x.template_id}</bdi></span></> },
+            { id: 'register', label: t('struct.col_register'), w: 140, text: (x) => x.register_key ?? '', cell: (x) => <bdi>{x.register_key}</bdi> },
+            { id: 'version', label: t('struct.col_version'), w: 90, text: (x) => `v${x.current_version}`, cell: (x) => <>v{x.current_version}</> },
+            { id: 'state', label: t('struct.col_state'), w: 160, text: (x) => { const mine = pending.filter((p) => p.register_key === x.register_key).length; return mine > 0 ? t('struct.pending_n', { n: mine }) : t('struct.none_pending'); },
+              cell: (x) => { const mine = pending.filter((p) => p.register_key === x.register_key).length; return mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <span className="text-mute">{t('struct.none_pending')}</span>; } },
+            { id: 'actions', label: t('struct.col_actions'), w: 150, action: true, text: () => '',
+              cell: (x) => {
+                const Dl = ICONS.downloadFile, Up = ICONS.upload, Cols = ICONS.columnMap;
+                return (
+                  <span className="inline-flex gap-1">
+                    <Tip text={t('struct.download')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></button></Tip>
+                    <Tip text={t('struct.upload')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.upload')} data-testid={`struct-up-${x.template_id}`} onClick={() => input.current?.click()}><Up {...ICON_PROPS} /></button></Tip>
+                    <Tip text={t('struct.view')}><Link to={`/admin/settings/registers/columns?register=${x.register_key ?? ''}`} className="btn btn-ghost p-1" aria-label={t('struct.view')} data-testid={`struct-view-${x.template_id}`}><Cols {...ICON_PROPS} /></Link></Tip>
+                  </span>
+                );
+              } },
+          ]}
+          rows={regs} rowId={(x) => x.template_id} rowTestId={(x) => `struct-row-${x.template_id}`} />
       </div>
       <StructureReviewPanel items={props.data} openId={openId} setOpenId={setOpenId} />
       <StructurePolicyCard />
@@ -104,21 +102,18 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
       <div className="card space-y-2 p-4" data-testid="struct-proposals">
         <h3 className="font-bold">{t('struct.proposals')}</h3>
         {items.length === 0 ? <p className="text-sm text-mute" data-testid="struct-none">{t('struct.no_proposals')}</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-mute"><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_status')}</th><th className="text-start">{t('struct.col_by')}</th><th className="text-start">{t('struct.col_at')}</th><th className="text-start">{t('struct.col_items')}</th><th /></tr></thead>
-            <tbody>
-              {items.map((p) => (
-                <tr key={p.id} data-testid={`struct-p-${p.id}`}>
-                  <td><bdi>{p.register_key}</bdi></td>
-                  <td className={STATUS_CLS[p.status] ?? ''}>{t(`struct.status_${p.status}`)}{p.blocked_count > 0 && <span className="ms-1 text-bad">({t('struct.blocked_n', { n: p.blocked_count })})</span>}</td>
-                  <td><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi></td>
-                  <td><bdi>{when(p.submitted_at)}</bdi></td>
-                  <td>{Object.entries(p.summary).map(([k, n]) => `${t(`struct.chg_${k}`)} ${n}`).join(', ')}</td>
-                  <td className="text-end"><button type="button" className="btn btn-ghost" data-testid={`struct-open-${p.id}`} onClick={() => setOpenId(p.id)}>{t('struct.review')}</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StandardTable screen="struct-proposals" testid="struct-proposals-table" ariaLabel={t('struct.proposals')} noun="items" exportName="structure-proposals"
+            cols={[
+              { id: 'register', label: t('struct.col_register'), w: 140, pinned: true, text: (p) => p.register_key, cell: (p) => <bdi>{p.register_key}</bdi> },
+              { id: 'status', label: t('struct.col_status'), w: 150, text: (p) => `${t(`struct.status_${p.status}`)}${p.blocked_count > 0 ? ` (${t('struct.blocked_n', { n: p.blocked_count })})` : ''}`,
+                cell: (p) => <span className={STATUS_CLS[p.status] ?? ''}>{t(`struct.status_${p.status}`)}{p.blocked_count > 0 && <span className="ms-1 text-bad">({t('struct.blocked_n', { n: p.blocked_count })})</span>}</span> },
+              { id: 'by', label: t('struct.col_by'), w: 140, text: (p) => (p.submitted_by as { display_name?: string } | null)?.display_name ?? '-', cell: (p) => <bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi> },
+              { id: 'at', label: t('struct.col_at'), w: 150, text: (p) => when(p.submitted_at), cell: (p) => <bdi>{when(p.submitted_at)}</bdi> },
+              { id: 'items', label: t('struct.col_items'), w: 220, text: (p) => Object.entries(p.summary).map(([k, n]) => `${t(`struct.chg_${k}`)} ${n}`).join(', '), cell: (p) => Object.entries(p.summary).map(([k, n]) => `${t(`struct.chg_${k}`)} ${n}`).join(', ') },
+              { id: 'actions', label: '', w: 90, action: true, text: () => '',
+                cell: (p) => <span className="block text-end"><button type="button" className="btn btn-ghost" data-testid={`struct-open-${p.id}`} onClick={() => setOpenId(p.id)}>{t('struct.review')}</button></span> },
+            ]}
+            rows={items} rowId={(p) => p.id} rowTestId={(p) => `struct-p-${p.id}`} />
         )}
       </div>
       {open && <Review p={open} onClose={() => setOpenId(null)} />}

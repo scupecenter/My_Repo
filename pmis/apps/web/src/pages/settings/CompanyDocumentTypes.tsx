@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCompanyDocumentTypes, useSaveCompanyDocumentTypes, type CompanyDocumentType } from '@/api/companies';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -29,29 +30,28 @@ export function CompanyDocumentTypes() {
     <section className="card space-y-3 p-4" data-testid="page-company-doc-types">
       <h2 className="font-bold">{t('companyDocs.types_title')}</h2>
       <p className="text-sm text-mute">{t('companyDocs.types_note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-start"><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyDocs.required_for')}</th><th className="text-start">{t('companyDocs.lead_days')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={x.code} data-testid={`cdt-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td><input className="input" disabled={!can} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
-                <td>
-                  <div className="flex flex-wrap gap-2">
-                    {q.data.party_types.map((pt) => (
-                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`cdt-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
-                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
-                    ))}
-                  </div>
-                </td>
-                <td><input type="number" min={0} max={365} className="input w-20" disabled={!can} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /></td>
-                <td><input type="checkbox" disabled={!can} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable screen="company-doc-types" testid="cdt" ariaLabel={t('companyDocs.types_title')} noun="items" exportName="company-doc-types"
+        rowClass={(x) => (x.is_active ? '' : 'opacity-60')}
+        cols={[
+          { id: 'en', label: t('companyDocs.label_en'), w: 220, pinned: true, action: true, text: () => '',
+            cell: (x) => <input className="input" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_en')}`} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
+          { id: 'ar', label: t('companyDocs.label_ar'), w: 220, action: true, text: () => '',
+            cell: (x) => <input className="input" dir="rtl" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_ar')}`} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
+          { id: 'req', label: t('companyDocs.required_for'), w: 320, multi: true, action: true, text: () => '',
+            cell: (x) => (
+              <div className="flex flex-wrap gap-2">
+                {q.data.party_types.map((pt) => (
+                  <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`cdt-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                    onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                ))}
+              </div>
+            ) },
+          { id: 'lead', label: t('companyDocs.lead_days'), w: 110, action: true, text: () => '',
+            cell: (x) => <input type="number" min={0} max={365} className="input w-20" disabled={!can} aria-label={`${x.code} ${t('companyDocs.lead_days')}`} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /> },
+          { id: 'shown', label: t('companyDocs.shown'), w: 90, action: true, text: () => '',
+            cell: (x) => <input type="checkbox" disabled={!can} aria-label={`${x.code} ${t('companyDocs.shown')}`} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /> },
+        ]}
+        rows={list} rowId={(x) => x.code} rowTestId={(x) => `cdt-row-${x.code}`} />
       {can && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('companyDocs.code')}<input className="input mt-1 font-normal" data-testid="cdt-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} /></label>
