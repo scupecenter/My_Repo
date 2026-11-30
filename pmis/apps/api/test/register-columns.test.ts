@@ -113,6 +113,25 @@ describe('a computed column', () => {
   });
 });
 
+describe('an auto-number column', () => {
+  it('numbers new records, keeps a given value and refuses typing', async () => {
+    const bad = await add({ code: 'an_bad', label_en: 'Bad', field_type: 'auto_number', auto_number: { prefix: 'bad prefix!' } });
+    expect(bad.status).toBe(422);
+    const req = await add({ code: 'an_req', label_en: 'Req', field_type: 'auto_number', required: true });
+    expect(req.status).toBe(422);
+    const r = await add({ code: 'an_no', label_en: 'Number', field_type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('an_no')).toMatchObject({ type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    await clear();
+    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
+    expect(typed.status).toBe(422);
+    const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
+    expect(one.data.an_no).toBe('T-007');
+    const ch = await admin.api.call('patch', `${F}/an_no`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
 describe('a computed column with an expression', () => {
   it('fills from a formula tree and refuses a bad one', async () => {
     expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
