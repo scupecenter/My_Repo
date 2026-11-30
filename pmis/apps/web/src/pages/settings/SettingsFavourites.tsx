@@ -68,7 +68,7 @@ export function FavouriteStar() {
   const key = pageKeyOf(pathname);
   const page = key ? pages.resolve(key) : null;
   const latest = useRef(pages);
-  latest.current = pages;
+  useEffect(() => { latest.current = pages; });
   const visited = useRef<string[]>([]);
   const ready = pages.ready;
   useEffect(() => {
