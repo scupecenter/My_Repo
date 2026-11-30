@@ -3,7 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G, GECOL, HLC_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, GECOL, HLC_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team, withHolders } from './reg-helpers';
 import { Actor, actor, plainAdmin, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
@@ -373,7 +373,11 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
     expect(cur.body.fields.map((f: { code: string }) => f.code)).toContain('power_on_date');
     const etag = cur.headers.etag as string;
     const data = { ...GECOL, survey_date: '2026-01-04', layout_approved: '2026-01-03', installation_finish: '2026-01-20', power_on_date: '2026-01-25', billing_conversion_date: '2026-01-22' };
-    const rec = await createRec(g, data);
+    let rec!: Record<string, any>;
+    for (let i = 0; i < 6; i++) {
+      await withHolders(db, g, async () => ({ status: 0 }));
+      try { rec = await createRec(g, data); break; } catch (e) { if (i === 5 || !String(e).includes('not_eligible_holder')) throw e; }
+    }
     expect(warnOf(rec)).toEqual([]);                                                         // the current behaviour stays the default
 
     expect((await g.entry.api.call('put', '/settings/gecol-order-warnings', { reason: 'try', enabled: true, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(403);
@@ -395,7 +399,7 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
         ['billing_before_event', '/data/billing_conversion_date', '/data/power_on_date'],
       ]);
       // a warning never blocks the submit; C-2 negative (installation finish before the request) still does
-      const sub = await post(g.entry.api, 'gecol', rec.id, 'submit', rec.version);
+      const sub = await withHolders(db, g, () => post(g.entry.api, 'gecol', rec.id, 'submit', rec.version));
       expect(sub.status, `submit answered ${sub.status}: ${JSON.stringify(sub.body).slice(0, 300)}`).toBe(200);
       const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'gecol_order_warnings_update' AND entity_id = 'gecol.order_warnings'`);
       expect(au.length).toBeGreaterThan(0);
