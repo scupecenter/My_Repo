@@ -21,3 +21,10 @@ No new table; the setting row is part of the settings kept by a reset.
 - SSO sign-ins of a System Admin are held to the same rule (a multi-factor claim from the identity provider, see sso.md).
 
 The original 0908 migration comments describe the superseded installer default. Its SQL already seeds OFF, so historical migration bytes and its mirror are unchanged.
+
+## Existing recovery safeguards (verified 2026-11-30)
+
+- Self-enrolment in My Profile already displays recovery codes once using the shared RecoveryCodesView. Its Continue control is disabled until the person confirms that the codes were saved. This change reuses it unchanged; it does not collect codes or show saved codes again.
+- A server operator can reset a locked administrator's authenticator using `sudo bash pmis/tools/install/reset-two-factor.sh <email>`. The existing command prints a one-time enrolment code; use `--disable` only when intentionally turning MFA off. Server access is required. Do not send recovery or enrolment codes in tickets or logs.
+- Optional enforcement should be enabled only after enrolling and safely saving recovery codes. Existing enrolled accounts and explicit policy are not disabled by updates.
+- No first-login banner or general role selector is added here; those are separate proposals.
