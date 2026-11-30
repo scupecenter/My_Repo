@@ -5,7 +5,6 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
-import { DataTable } from '@/components/DataTable';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
@@ -70,21 +69,18 @@ export function SystemHealth() {
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>
         {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
           <div className="overflow-x-auto">
-            <DataTable
-              testid="health-jobs"
-              headRowClass="text-start text-xs text-mute"
-              thClass="p-1 text-start"
-              tdClass="p-1"
-              rowClass="border-t border-line"
-              rows={[...last.values()]}
-              rowKey={(j) => j.name}
-              rowTestId={(j) => `health-job-${j.name}`}
-              cols={[
-                { id: 'job', head: t('health.job'), td: 'font-mono text-xs', cell: (j) => j.name },
-                { id: 'outcome', head: t('health.outcome'), cell: (j) => <span className={`chip ${j.outcome === 'failed' ? TONE.down : j.outcome === 'ok' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span> },
-                { id: 'started', head: t('health.started'), cell: (j) => fmtDateTime(j.started_at, lang) },
-              ]}
-            />
+            <table className="w-full text-sm" data-testid="health-jobs">
+              <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('health.job')}</th><th className="p-1 text-start">{t('health.outcome')}</th><th className="p-1 text-start">{t('health.started')}</th></tr></thead>
+              <tbody>
+                {[...last.values()].map((j) => (
+                  <tr key={j.name} className="border-t border-line" data-testid={`health-job-${j.name}`}>
+                    <td className="p-1 font-mono text-xs">{j.name}</td>
+                    <td className="p-1"><span className={`chip ${j.outcome === 'failed' ? TONE.down : j.outcome === 'ok' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span></td>
+                    <td className="p-1">{fmtDateTime(j.started_at, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

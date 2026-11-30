@@ -10,7 +10,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { DataTable } from '@/components/DataTable';
 
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off'; item: AsBuiltItem } | null;
 type Form = { code: string; section: 'cw' | 'te'; name_en: string; name_ar: string; unit: string; warehouse_item_code: string };
@@ -76,27 +75,21 @@ export function AsBuiltItems() {
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
       <div className="card overflow-x-auto">
-        <DataTable
-          headRowClass="border-b border-line bg-card2 text-mute"
-          thClass="px-3 py-2 text-start font-semibold"
-          tdClass="px-3 py-2"
-          bodyTestId="asb-list"
-          rowClass="border-b border-line"
-          rows={items}
-          rowKey={(x) => String(x.id)}
-          rowTestId={(x) => `asb-item-${x.code}`}
-          cols={[
-            { id: 'code', head: t('wh.code'), td: 'mono font-bold', cell: (x) => x.code },
-            { id: 'section', head: t('asb.section'), cell: (x) => t(`asb.${x.section}`) },
-            { id: 'name', head: t('wh.name'), cell: (x) => (i18n.language === 'ar' && x.name_ar) || x.name_en },
-            { id: 'unit', head: t('asb.unit'), cell: (x) => x.unit },
-            { id: 'link', head: t('asb.link'), td: 'mono', cell: (x) => x.warehouse_item_code ?? '—' },
-            { id: 'status', head: t('wh.status'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
-            { id: 'act', head: '', td: 'text-end', cell: (x) => admin && x.is_active && <>
-              <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
-              <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></> },
-          ]}
-        />
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">{[['code', 'wh.code'], ['section', 'asb.section'], ['name', 'wh.name'], ['unit', 'asb.unit'], ['link', 'asb.link'], ['status', 'wh.status']].map(([c, l]) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(l!)}</th>)}<th /></tr></thead>
+          <tbody data-testid="asb-list">
+            {items.map((x) => (
+              <tr key={x.id} data-testid={`asb-item-${x.code}`} className="border-b border-line">
+                <td className="mono px-3 py-2 font-bold">{x.code}</td><td className="px-3 py-2">{t(`asb.${x.section}`)}</td>
+                <td className="px-3 py-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}</td><td className="px-3 py-2">{x.unit}</td><td className="mono px-3 py-2">{x.warehouse_item_code ?? '—'}</td>
+                <td className="px-3 py-2"><span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span></td>
+                <td className="px-3 py-2 text-end">{admin && x.is_active && <>
+                  <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
+                  <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="asb-empty">{t('wh.empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
