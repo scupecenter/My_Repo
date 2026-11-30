@@ -10165,6 +10165,7 @@ export interface paths {
         trace?: never;
     };
     "/settings/sso": {
+    "/settings/start-checklist": {
         parameters: {
             query?: never;
             header?: never;
@@ -10204,6 +10205,10 @@ export interface paths {
          *     no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
          */
         get: operations["getSsoPublic"];
+         * The project start checklist (0.15.660)
+         * @description 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
+         */
+        get: operations["getStartChecklist"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15322,6 +15327,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StartChecklist: {
+            done: number;
+            total: number;
+            items: {
+                /** @enum {string} */
+                key: "calendar" | "holidays" | "sla_rules" | "weights" | "mail_kinds" | "alert_rules" | "register_links" | "budgets" | "staff";
+                done: boolean;
+                count: number;
+                link: string;
+            }[];
+        };
         Label: {
             /** Format: uuid */
             id: string;
@@ -22143,6 +22159,8 @@ export interface components {
             is_system: boolean;
             system_reason?: string | null;
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -22188,6 +22206,8 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -22210,6 +22230,8 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -27104,6 +27126,12 @@ export interface components {
             order: string[];
             /** @description The hidden cards. */
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -27118,6 +27146,12 @@ export interface components {
         UserDashboardLayoutSave: {
             order: string[];
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -27126,6 +27160,10 @@ export interface components {
             tab: "pmo" | "cw" | "te";
             order: string[];
             hidden: string[];
+            half?: string[];
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         UserDashboardTemplateTab: {
@@ -46615,6 +46653,7 @@ export interface operations {
         };
     };
     getSso: {
+    getStartChecklist: {
         parameters: {
             query?: never;
             header?: never;
@@ -46631,12 +46670,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sso"];
+            /** @description The checklist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartChecklist"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
+<<<<<<< HEAD
     setSso: {
         parameters: {
             query?: never;
@@ -46692,6 +46739,8 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+=======
+>>>>>>> origin/main
     getMailNotificationKinds: {
         parameters: {
             query?: never;
