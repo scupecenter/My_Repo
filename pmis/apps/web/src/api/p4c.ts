@@ -174,3 +174,9 @@ export interface TaskDelay {
 }
 export const useTaskDelay = (taskId: string, enabled: boolean) =>
   useQuery({ queryKey: ['task-delay', taskId], enabled, queryFn: () => api.get<TaskDelay>(`/registers/task-delay/${taskId}`) });
+/** L-A7: POST /registers/{key}/link-counts: per record of the page, the links it fills (out) and the records that name it (in). */
+export const useLinkCounts = (key: string, entityIds: string[], enabled: boolean) =>
+  useQuery({
+    queryKey: ['link-counts', key, entityIds.join(',')], enabled: enabled && entityIds.length > 0, staleTime: 60_000,
+    queryFn: () => api.post<{ counts: Record<string, { out: number; in: number }> }>(`/registers/${key}/link-counts`, { body: { entity_ids: entityIds.slice(0, 200) } }).then((r) => r.counts),
+  });

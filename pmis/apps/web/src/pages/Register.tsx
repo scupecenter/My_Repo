@@ -32,6 +32,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { useLinkCounts } from "@/api/p4c";
 import {
   downloadTemplate,
   useColumnLock,
@@ -343,6 +344,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       off: i >= 4,
     })),
     { id: "state", w: 130, min: 90 },
+    { id: "links", w: 110, min: 70, max: 200, off: true }, // L-A7: roll-up of linked records, hidden until a user adds it
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
@@ -421,6 +423,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             type: "registers.record_type",
             state: "registers.state",
             ball: "grid.ball",
+            links: "registers.link_counts_col",
           }[id] ?? id,
         );
   };
@@ -700,6 +703,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  const showLinks = tbl.cols.some((c) => c.id === "links");
+  const linkCounts = useLinkCounts(key, showLinks ? real0.map((r) => r.entity_id as string) : [], showLinks).data;
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -730,6 +735,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         ) : (
           <Empty />
         );
+      case "links": {
+        const n = linkCounts?.[r.entity_id as string];
+        return n ? <span className="mono" data-testid={`reg-links-${r.id}`} title={t("registers.link_counts_hint")}>{n.out} / {n.in}</span> : <Empty />;
+      }
       case "state":
         return (
           <>

@@ -2572,6 +2572,8 @@
     "bulk_set_title": "تعيين حقل على {{count}} سجلا",
     "bulk_set_hint": "نفس قواعد تعديل سجل واحد: السجلات المقفلة والحقول التي لا تملك تعديلها تُتخطى وتُذكر.",
     "bulk_set_field": "الحقل",
+    "link_counts_col": "الروابط (له / إليه)",
+    "link_counts_hint": "روابط يملؤها السجل / سجلات تشير إليه",
     "bulk_set_pick": "اختر حقلا",
     "bulk_set_apply": "تطبيق على {{count}}",
     "bulk_exported": "تم تصدير {{count}} صفا",
