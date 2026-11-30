@@ -147,9 +147,9 @@ export function MyWork() {
         layout={switcher}
         exporter={<ExportCsvButton testid="my-work-export" name="my-work" head={['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')]}
           rows={() => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); }} />} />
-      <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
+      <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>
-        <div role="list" style={{ minWidth: totalWidth(tbl.cols, false) }}>
+        <div style={{ minWidth: totalWidth(tbl.cols, false) }}>
           {BUCKETS.map(([id, Icon]) => {
             const all = qs[id].data?.items ?? [];
             const items = slaPick ? all.filter((x) => slaOf(x) === slaPick) : all;
@@ -160,7 +160,7 @@ export function MyWork() {
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><Icon size={16} />{t(`myWork.${id}`)}
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
-                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );
