@@ -262,6 +262,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
+  ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
@@ -698,6 +699,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/workflow/versions'],
   ['post', '/workflow/versions'],
   ['get', '/workflow/versions/:version'],
+  ['get', '/dashboard/warehouse-stock'],
   ['put', '/workflow/versions/:version'],
   ['put', '/workflow/versions/:version/lock-mode'],
   ['post', '/workflow/versions/:version/remove'],
@@ -805,6 +807,9 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/warehouse/items/:id'],
   ['delete', '/warehouse/items/:id'],
   ['get', '/warehouse/stock'],
+  ['get', '/warehouse/gate-log'],
+  ['post', '/warehouse/gate-log'],
+  ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
   ['get', '/warehouse/movements/:id'],
@@ -849,6 +854,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
   ['get', '/daily-plans'],
+  // Contract 0.15.805 (migration 0826; apps/api: daily-plan.controller): the Create-plan source list of the sites that need action.
+  ['get', '/daily-plans/needs-action'],
   ['get', '/daily-plans/export'],
   ['post', '/daily-plans/import'],
   // Contract 0.15.410 (migration 0567): history, claim and triage of a plan day; history of a warehouse item.
