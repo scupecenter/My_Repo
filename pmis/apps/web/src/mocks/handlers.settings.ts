@@ -399,6 +399,8 @@ const importsView = () => {
   return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
+const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
+const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
   const c = IM();
   return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], updated_at: c.policy_updated_at ?? null,
@@ -991,6 +993,35 @@ export const settingsHandlers = [
     Object.assign(IM(), { upload_policy: b.policy as 'enforce' | 'accept_incomplete', policy_version: (IM().policy_version ?? 1) + 1, policy_updated_at: new Date().toISOString(), policy_updated_by: viewer()!.employee_id! }); save();
     const j = policyView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.931 (0931, DI-2): the thresholds of the match engine and a test of written names
+  http.get(`${B}/settings/imports/match`, () => { const g = guard(); if (g) return g; return HttpResponse.json(matchView(), tag(MATCH.version)); }),
+  http.put(`${B}/settings/imports/match`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, MATCH.version); if (p) return p;
+    const b = await body<{ auto?: number; review?: number; gap?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.auto) || b.auto! < 50 || b.auto! > 100) errs.push({ path: '/auto', code: 'invalid' });
+    if (!Number.isInteger(b.review) || b.review! < 10 || b.review! > (b.auto ?? 100)) errs.push({ path: '/review', code: 'invalid' });
+    if (!Number.isInteger(b.gap) || b.gap! < 0 || b.gap! > 50) errs.push({ path: '/gap', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    Object.assign(MATCH, { auto: b.auto!, review: b.review!, gap: b.gap!, version: MATCH.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(matchView(), tag(MATCH.version));
+  }),
+  http.post(`${B}/settings/imports/match/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; values?: string[] }>(request);
+    if (!['site', 'contractor', 'user'].includes(b.kind ?? '') || !Array.isArray(b.values) || !b.values.length || b.values.length > 50) return fields({ path: '/values', code: 'invalid' });
+    const results = b.values.map((value) => {
+      const n = value.trim().toLowerCase();
+      const exact = n === 'trp-001';
+      return { value, normalised: n, decision: exact ? 'match' as const : 'none' as const,
+        candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Tripoli Central', score: 100, reason: 'code' as const }] : [] };
+    });
+    return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
   }),
 
   // ------------------------------------------------------------------ 0.15.203 (P3): the notice of a new template version (Settings, Imports)
