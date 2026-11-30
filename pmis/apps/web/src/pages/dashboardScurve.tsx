@@ -133,7 +133,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
               {t("dash.scurve.planned")} <b className="tnum">{pct(last?.planned ?? null)}</b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-spi">
-              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? "–" : lastSnap.spi.toFixed(3)}</b>
+              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? "–" : Number(lastSnap.spi.toFixed(3))}</b>
             </span>
             <span className={`card px-3 py-1.5 text-sm ${velTone ? RAG_CLASS[velTone] : ""}`} data-testid="dash-scurve-velocity" data-rag={velTone ?? undefined}>
               {t("dash.scurve.velocity")}{" "}
