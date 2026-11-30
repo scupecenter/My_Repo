@@ -16,6 +16,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 7. `docs/handover/db-gaps.md`: schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
 
 ## 2. What exists
+- **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`.
 
 | Area | Path | State |
 |---|---|---|
@@ -30,6 +31,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Web app | `apps/web` | React app, wired to the real API for the matrix (changelog entry 42); the rest was built on MSW mocks generated from the contract. Run: `cd apps/web && npm install && npm run dev`. Tests: `npm test`, `npm run e2e`. Scripts in `apps/web/package.json`. |
 | Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | CI | `.github/workflows/ci.yml` | Four jobs: `api` (typecheck, lint, build, tests on PostgreSQL 16), `web` (typecheck, lint, unit tests, build, Playwright e2e), `contract` (Redocly lint of `openapi.yaml`), `installer` (bash syntax and shellcheck). Runs on pull requests to `main` and on pushes to `main`. |
+| Dashboard default filter | `apps/web/src/pages/dashboardDefaultFilter.tsx`, `api/dashDefaultFilter.ts`, `pages/settings/DashDefaultFilterSettings.tsx`; `db/sql/1073_dash_default_filter.sql` | The default is kept per user id in the browser (`dash.defaultFilter.<user>`), only for the filter keys (`region_id`, `cluster_code`, `scenario`, `project_phase`, `stream`, `view`, `adv`); applied once when the URL has no filter. ui.features section `dash_default_filter` (`enabled` false, `banner` true). Never changes what the server returns. |
 | Dashboard empty state | `apps/web/src/lib/dashFormat.ts` (`na()`), `api/dashEmptyState.ts`, `pages/settings/DashEmptyStateSettings.tsx`; `db/sql/1072_dash_empty_state.sql` | Every dash placeholder of the dashboard files is `na()`; ui.features section `dash_empty_state` (`na_label`, `empty_actions`, both false). `Kpi` mutes a not-available figure and gives it a hint. |
 | Dashboard number format | `apps/web/src/lib/dashFormat.ts`, `api/dashNumberFormat.ts`, `pages/settings/DashNumberFormatSettings.tsx`; `db/sql/1071_dash_number_format.sql` | `fmtNum` / `fmtPct` behind `dashboardBits.num` / `pct`; the Dashboard sets the format from ui.features section `dash_number_format` (`grouping` true, `arabic_digits` false). Replaces the ad-hoc `toFixed` and `Intl.NumberFormat` calls of the dashboard files. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
