@@ -184,3 +184,37 @@ export function useSetForecastWindow() {
       void qc.invalidateQueries({ queryKey: ["forecastWindow"] }),
   });
 }
+
+/** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
+export type CurveSource = S["CurveSource"];
+export type ProgressCurve = S["ProgressCurve"];
+
+export const useCurveSource = () =>
+  useQuery({
+    queryKey: ["curveSource"],
+    queryFn: () => api.get<CurveSource>("/settings/dashboard/curve-source"),
+  });
+
+export function useSetCurveSource() {
+  const qc = useQueryClient();
+  return useMutation<
+    CurveSource,
+    ApiError,
+    { version: number; body: { source: "snapshots" | "tasks" | "tasks_reports"; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/curve-source", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["curveSource"] });
+      void qc.invalidateQueries({ queryKey: ["progressCurve"] });
+    },
+  });
+}
+
+/** 0.15.1190: the curve points computed from task data (empty while the source is snapshots). */
+export const useProgressCurve = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["progressCurve"],
+    enabled,
+    queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
+  });
