@@ -7513,6 +7513,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The score thresholds of the data intake match engine (imports.match)
+         * @description 0.15.931. Every signed-in user may read it. `auto` (50 to 100, default 90): the top score at which a name counts as a match. `review` (10 up to `auto`, default 60): the lowest top score that is worth a reviewer. `gap` (0 to 50, default 10): how far the top candidate must lead the second one for a match.
+         */
+        get: operations["getImportsMatch"];
+        /**
+         * Change the thresholds (reason, If-Match, audited)
+         * @description 0.15.931. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range or `review` is above `auto`. Audited `imports_match_update` with before and after.
+         */
+        put: operations["setImportsMatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/match/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try written names against the match engine (writes nothing)
+         * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
+         */
+        post: operations["testImportsMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -15883,13 +15927,6 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-        /** @description 0.15.1049 (N-062): how a resolved comment thread is shown (Settings > Alerts > Comment threads). */
-        UiCommentResolve: {
-            /** @description A resolved thread is shown collapsed to one line. */
-            collapse?: boolean;
-            /** @description A comment list opens on the open threads only. */
-            open_only?: boolean;
-        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20477,6 +20514,11 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1049: how a resolved comment thread is shown (Settings > Alerts > Comment threads). `collapse`: a resolved thread is shown collapsed to one line. `open_only`: a comment list opens on the open threads only. */
+        UiCommentResolve: {
+            collapse?: boolean;
+            open_only?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21233,12 +21275,23 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
             op: "sum" | "diff" | "product" | "ratio" | "days_between";
             a: string;
             b: string;
+        } | {
+            expr: components["schemas"]["RegisterColumnExpr"];
+        };
+        /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
+        RegisterColumnExpr: {
+            field?: string;
+            const?: number;
+            /** @enum {string} */
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            args?: components["schemas"]["RegisterColumnExpr"][];
+            digits?: number;
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -22158,6 +22211,56 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        ImportsMatch: {
+            auto: number;
+            review: number;
+            gap: number;
+            defaults: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsMatchInput: {
+            auto: number;
+            review: number;
+            gap: number;
+            reason: string;
+        };
+        ImportsMatchTestInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: string[];
+        };
+        ImportsMatchTest: {
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            results: {
+                value: string;
+                normalised: string;
+                /** @enum {string} */
+                decision: "match" | "review" | "none";
+                candidates: {
+                    /** Format: uuid */
+                    target_id: string;
+                    code: string;
+                    label: string;
+                    score: number;
+                    /** @enum {string} */
+                    reason: "code" | "alias" | "name" | "similar";
+                }[];
+            }[];
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -40993,6 +41096,89 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thresholds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchTestInput"];
+            };
+        };
+        responses: {
+            /** @description One result per name, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatchTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPmSchedules: {
