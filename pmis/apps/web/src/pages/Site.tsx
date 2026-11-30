@@ -23,6 +23,7 @@ import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteLinkedRecords } from '@/components/SiteLinkedRecords';
+import { SiteRelationsMap } from '@/components/SiteRelationsMap';
 import { SiteSnags } from '@/components/SiteSnags';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
@@ -158,7 +159,7 @@ export function Site() {
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
-          {section === 'linked' && <div className="mt-3"><SiteLinkedRecords siteId={siteId} /></div>}
+          {section === 'linked' && <div className="mt-3"><div className="space-y-3"><SiteRelationsMap siteId={siteId} /><SiteLinkedRecords siteId={siteId} /></div></div>}
           {section === 'warehouse' && <div className="mt-3"><SiteDispatchPanel siteId={siteId} /></div>}
           {!docsTab && <>
           <SitePhaseTabs phases={phases} value={phase?.code ?? ''} empty={empty} onChange={setPhase} />
