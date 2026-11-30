@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
@@ -38,9 +39,15 @@ export function Dlp() {
       </section>
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
-        <table className="w-full text-sm"><thead className="text-mute"><tr><th className="p-2 text-start">{t('rules.col_version')}</th><th className="p-2 text-start">CW</th><th className="p-2 text-start">TE</th><th className="p-2 text-start">{t('rules.effective_from')}</th><th className="p-2 text-start">{t('common.reason')}</th></tr></thead>
-          <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (
-            <tr key={h.version} className="border-t border-line" data-testid={`dlp-version-${h.version}`}><td className="p-2">v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</td><td className="p-2">{h.cw_months}</td><td className="p-2">{h.te_months}</td><td className="mono p-2 text-xs">{h.effective_from}</td><td className="p-2 text-mute">{h.reason}</td></tr>))}</tbody></table>
+        <DataTable<NonNullable<typeof q.data>['history'][number]> headClass="text-mute" bodyTestId="dlp-versions" rows={q.data?.history ?? []} rowKey={(h) => String(h.version)}
+          rowClass="border-t border-line" rowTestId={(h) => `dlp-version-${h.version}`}
+          cols={[
+            { id: 'v', head: t('rules.col_version'), cell: (h) => <>v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</> },
+            { id: 'cw', head: 'CW', cell: (h) => h.cw_months },
+            { id: 'te', head: 'TE', cell: (h) => h.te_months },
+            { id: 'ef', head: t('rules.effective_from'), td: 'mono text-xs', cell: (h) => h.effective_from },
+            { id: 'r', head: t('common.reason'), td: 'text-mute', cell: (h) => h.reason },
+          ]} />
       </section>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dlp-dialog" title={t('rules.publish_version')} busy={pub.isPending} error={pub.isError && !Object.keys(errs).length ? errText(pub.error, t) : null}
