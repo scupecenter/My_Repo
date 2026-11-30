@@ -4,7 +4,7 @@ import type { UserPickerItem } from '@/api/types';
 import type { TripReason } from '@/api/fleet';
 
 /**
- * The printable assignment-letter template (0.15.803, migration 0824; owner decisions 2026-11-28). The same print pattern as the site sheet
+ * The printable assignment-letter template (0.15.803, migration 0824). The same print pattern as the site sheet
  * (item 13): the sheet renders inside the page hidden, the print rules in styles/index.css show only it, and the action calls window.print().
  * No new endpoint: the sheet reads the site the page already knows and the trip data entered in the section. The PMO prints the letter, fills
  * the company, the supervising engineer, the date and the signature by hand, signs it and scans it back into the booking's Assignment letter

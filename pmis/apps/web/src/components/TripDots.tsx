@@ -10,7 +10,7 @@ import { useToast } from './Toast';
 const KINDS = ['vehicle', 'advance', 'letter'] as const;
 
 /**
- * The request status dots of one plan row (owner voice 2026-11-28, 0.15.803): one dot per open request kind - green done, yellow waiting,
+ * The request status dots of one plan row (0.15.803): one dot per open request kind - green done, yellow waiting,
  * red late or blocked. The tooltip says what is still missing and who holds it. A red dot opens the escalation: the automatic message (the
  * request type, the site, what is missing, who holds it, how late) goes one level up per the matrix, the engineer may add a note and pick one
  * extra person. The dot is the standard EvidenceDot with a hint override - no second dot language.

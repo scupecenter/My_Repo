@@ -18,7 +18,7 @@ vi.mock('@/api/fleet', () => ({
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('./PeoplePicker', () => ({ PeoplePicker: () => null }));
 
-describe('the plan-row request dots (owner voice 2026-11-28)', () => {
+describe('the plan-row request dots', () => {
   it('renders the standard dot per open kind with the holder in the hint, and only red escalates', async () => {
     const u = userEvent.setup();
     render(<TripDots siteId="site1" />);

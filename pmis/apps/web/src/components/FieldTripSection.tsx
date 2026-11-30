@@ -36,7 +36,7 @@ function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerI
 }
 
 /**
- * The reusable "Vehicle / advance" section (0.15.803, migration 0824; owner decisions 2026-11-28): request a vehicle and/or an advance from any
+ * The reusable "Vehicle / advance" section (0.15.803, migration 0824): request a vehicle and/or an advance from any
  * plan step or visit. Embedded by the Daily Plan row (primary), the task data-entry form and the site page (ad-hoc); the props carry the context:
  * the site, the origin plan step, the picked engineer(s), the dates and the reason. Who may request is decided by the server through the matrix.
  */

@@ -7,7 +7,7 @@ import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migrations 0824-0825 (owner voice decisions 2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from
+ * Migrations 0824-0825: the field trip request - a vehicle, an advance and/or the PMO assignment letter from
  * any plan step or visit, the procurement and ACCESS-PERMIT preconditions, and the request/completion notifications. 0825 moves the letter into
  * the Site Requests register (permits_hse renamed) as a one-level draft whose slot the register slot sync opens. Region 7; the register-cell
  * lock of the other register suites (770101).

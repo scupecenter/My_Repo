@@ -1,5 +1,5 @@
 -- 0825_site_requests_register: Permits & HSE grows into the Site Requests register (طلبات الموقع) - one register for the access permit,
--- the assignment letter and the exploratory visit (owner voice decisions 2026-11-28 17:25-17:52). Mirror: db/sql/825_site_requests_register.sql
+-- the assignment letter and the exploratory visit. Mirror: db/sql/825_site_requests_register.sql
 -- (kept identical to apps/api/prisma/migrations/0825_site_requests_register/migration.sql).
 --
 --   Additive. The register_key permits_hse stays (a key rename breaks Matrix cells, records and code for no user value); the label becomes

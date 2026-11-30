@@ -7533,6 +7533,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The score thresholds of the data intake match engine (imports.match)
+         * @description 0.15.931. Every signed-in user may read it. `auto` (50 to 100, default 90): the top score at which a name counts as a match. `review` (10 up to `auto`, default 60): the lowest top score that is worth a reviewer. `gap` (0 to 50, default 10): how far the top candidate must lead the second one for a match.
+         */
+        get: operations["getImportsMatch"];
+        /**
+         * Change the thresholds (reason, If-Match, audited)
+         * @description 0.15.931. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range or `review` is above `auto`. Audited `imports_match_update` with before and after.
+         */
+        put: operations["setImportsMatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/match/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try written names against the match engine (writes nothing)
+         * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
+         */
+        post: operations["testImportsMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -9138,7 +9182,7 @@ export interface paths {
         put?: never;
         /**
          * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
-         * @description 0.15.803 (migration 0824; owner decisions 2026-11-28). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
          *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
          *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
          *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
@@ -9164,7 +9208,7 @@ export interface paths {
         };
         /**
          * The plan-row request dots of one site (0.15.803)
-         * @description One status per request kind of the site (owner voice 2026-11-28): `green` done (booking/advance approved, the signed letter scan in its
+         * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
          *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
          *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
          */
@@ -21396,12 +21440,23 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
             op: "sum" | "diff" | "product" | "ratio" | "days_between";
             a: string;
             b: string;
+        } | {
+            expr: components["schemas"]["RegisterColumnExpr"];
+        };
+        /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
+        RegisterColumnExpr: {
+            field?: string;
+            const?: number;
+            /** @enum {string} */
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            args?: components["schemas"]["RegisterColumnExpr"][];
+            digits?: number;
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -22400,6 +22455,56 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        ImportsMatch: {
+            auto: number;
+            review: number;
+            gap: number;
+            defaults: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsMatchInput: {
+            auto: number;
+            review: number;
+            gap: number;
+            reason: string;
+        };
+        ImportsMatchTestInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: string[];
+        };
+        ImportsMatchTest: {
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            results: {
+                value: string;
+                normalised: string;
+                /** @enum {string} */
+                decision: "match" | "review" | "none";
+                candidates: {
+                    /** Format: uuid */
+                    target_id: string;
+                    code: string;
+                    label: string;
+                    score: number;
+                    /** @enum {string} */
+                    reason: "code" | "alias" | "name" | "similar";
+                }[];
+            }[];
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -41260,6 +41365,89 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thresholds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchTestInput"];
+            };
+        };
+        responses: {
+            /** @description One result per name, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatchTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPmSchedules: {

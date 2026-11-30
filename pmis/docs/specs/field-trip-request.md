@@ -2,7 +2,7 @@
 
 Status: BUILT on this branch (0824, 0.15.803), including the 16:58-17:34 addenda (assignment letter, preconditions, notifications, plan-row dots, escalation).
 
-## Agreed requirements (owner voice decisions 2026-11-28, relayed by the parent)
+## Agreed requirements
 An engineer who fills data on a task, or whoever schedules the plan, can request a vehicle and/or a financial advance right there: either one alone or both, at any plan step or visit, not only from Procurement. One action opens the drafts in the Car Dispatcher and Financial Advances registers; the Car Dispatcher and the Finance Officer are notified. Later stages extend the same booking/advance instead of opening a new request each time.
 
 - 16:37: advances and vehicle requests recur at many stages of a site's chain (assignment, execution, follow-up, handover); handle them without repeating at each stage.
@@ -24,13 +24,13 @@ An engineer who fills data on a task, or whoever schedules the plan, can request
 ## Rules
 Reuse existing mechanisms (fa_open_drafts, fin_top_up, fleet_extend_booking, the Matrix, register_assigned notifications); no AI features; no external BI; additive migrations only; no permission widening; EN/AR everywhere; one PR; migration and label numbers checked against main and open PRs right before the push; Docs line and Arabic changelog entry in the PR body (no CHANGELOG.md edit); API and web tests; relations-map row for the plan link.
 
-## Addendum: assignment letter, preconditions, notifications (owner voice 2026-11-28 16:58-17:10, BUILT)
+## Addendum: assignment letter, preconditions, notifications (BUILT)
 - Third request kind: the PMO assignment letter (`letter`). It opens the booking even without a vehicle (the booking is the trip's carrier record), adds an `assignment_letter` document slot (new document type) for the signed PMO scan, and prints a hand-fill template from the section (the #674 site-sheet print pattern: hidden sheet + window.print, no engine, no endpoint).
 - Preconditions of the site, in the door: procurement approved when the site has procurement records (422 `procurement_pending`); at least one registered access permit or permit request in permits_hse* (422 `permit_missing`).
 - Notifications: request-time `trip_request` to the register entry holders and `trip_assigned` to the picked engineers; completion via the registers' own status-change hook (0174 pattern, AFTER UPDATE OF state): `trip_vehicle_issued` / `trip_advance_issued` to the engineer AND the requester; `trip_letter_issued` when the signed scan lands in the slot. All kinds in the mail-kind catalogue (email mirroring via the existing setting).
 - fa_rules (0075) re-created with the Procurement-assignment requirement relaxed only for records carrying `field_trip_ref`; a draft counts as "already open" (fa_latest returns approved only - DISTINCT ON latest-version reads instead).
 
-## Addendum: plan-row dots and escalation (owner voice 2026-11-28 17:22-17:30, BUILT)
+## Addendum: plan-row dots and escalation (BUILT)
 - `GET /field-trips/status`: one status per request kind of a site - green done, yellow waiting, red late (past the trip dates by more than `trip.settings.red_after_days`) or rejected; holder for the hover hint. Rendered on the Daily Plan row with the standard EvidenceDot (hint override; no second dot language); the row's Requests button opens the FieldTripSection.
 - `POST /field-trips/escalate`: engineer or requester escalates a waiting request; automatic message (type, site, missing, holder, days late; `trip.settings` templates EN/AR) to the NEXT matrix level up + the requester + one optional picked user; optional note; kind `trip_escalation`; no state change.
 - DECIDED 17:25-17:27: vehicle stays in car_dispatcher, advance in financial_advances; only the letter (and later exploratory visit / access requests) move into the renamed Access/Permits register in the FOLLOW-UP stacked PR - this PR changes no register structure. site_id is always the reference; field_trip_ref only groups one trip's records under the site.

@@ -2,7 +2,7 @@
 
 Status: spec only in this draft PR; the build follows on this branch. Stacked on #684 (field trip request, 0817) - it merges first; this PR changes nothing of 0817 in place (migrations are immutable once applied); every adjustment rides new migrations (0825+).
 
-## Agreed requirements (owner voice decisions 2026-11-28 17:22-17:52, relayed by the parent)
+## Agreed requirements
 - 17:25 DECIDED: develop the Access/Permits register (permits_hse) into ONE renamed register for site requests: access, assignment letter, exploratory visit, and more types. A request opens a draft by type, from inside the register (dropdown of type, following fields open per type) or from the Plan Requests button; each responsible holder fills it per the Matrix.
 - 17:26 DECIDED: nothing moves - vehicle stays in car_dispatcher, advance in financial_advances. Only the assignment letter (and exploratory visit / access requests) live in the renamed register. Linking is by field_trip_ref only. Escalation = notification up per the matrix.
 - 17:27 DECIDED: site_id is always the reference; field_trip_ref only groups one trip's records under the site.

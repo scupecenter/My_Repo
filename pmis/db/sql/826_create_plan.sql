@@ -214,7 +214,7 @@ BEGIN
     plan_type = EXCLUDED.plan_type, plan_type_other = EXCLUDED.plan_type_other, assignee_user_id = EXCLUDED.assignee_user_id, company_party_id = EXCLUDED.company_party_id,
     updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
   RETURNING * INTO nr;
-  -- a row below target needs its reason (owner decision W7 4)
+  -- a row below target needs its reason
   j := public.dp_row_json(p_region, p_date, p_site, nr);
   IF (j ->> 'reason_missing')::boolean THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Actual Work is below Planned Work: give the reason.',
