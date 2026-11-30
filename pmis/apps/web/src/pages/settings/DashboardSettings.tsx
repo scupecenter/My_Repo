@@ -25,6 +25,7 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { Select } from '@/components/Select';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -308,7 +309,7 @@ export function DashboardSettings() {
             {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
             <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
               {t("dashSettings.add_widget")}
-              <select
+              <Select
                 className="input w-auto"
                 data-testid={`dsettings-add-${tab}`}
                 value=""
@@ -326,7 +327,7 @@ export function DashboardSettings() {
                   <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
                 ))}
                 <option value="__custom">{t("customWidgets.new")}</option>
-              </select>
+              </Select>
             </label>
           </fieldset>
         );
