@@ -1,4 +1,4 @@
--- 0776_prefill_from_last: fill the stable columns of a new record from the site's latest record (B3, owner approval 2026-11-26).
+-- 0776_prefill_from_last: fill the stable columns of a new record from the site's latest record (B3).
 -- Mirror: prisma/migrations/0776_prefill_from_last/migration.sql (kept identical to db/sql/775_prefill_from_last.sql).
 --
 --   Additive. register_fields gets prefill_from_last (boolean, false = off). The register form prefills a flagged column from the latest record of the
