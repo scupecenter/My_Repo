@@ -1,5 +1,5 @@
 -- 1139_site_leases_register: the Site Lease and Landlord Relations register: lease terms, rent schedule dates and renewal dates and status (dates and status only, no payments), and landlord complaints, community objections and access disputes with escalation to the Issue Log. Used after on-air.
--- Mirror: db/sql/1139_site_leases_register.sql (kept identical).
+-- Mirror: db/sql/1138_site_leases_register.sql (kept identical).
 -- Row GR-8 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. Extends Acquisition and Permits by link (standing rule decGRR), Stakeholder Directory (G-9) is linked. Renewal date feeds the expiry radar (90, 30, 7 days). Not included by decision: rent payments. Follow-up named on this row: auto-escalate a dispute to the Issue Log. No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);
