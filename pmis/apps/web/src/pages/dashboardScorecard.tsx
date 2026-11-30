@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { DataTable } from '@/components/DataTable';
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -108,36 +109,27 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
           </div>
           {s.worst && s.worst.length > 0 && (
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
-            <table className="w-full text-sm" data-testid="dash-scorecard-worst">
-              <thead className="text-mute">
-                <tr>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_party")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_type")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_level")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_delay")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_snags")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_quality")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.worst.map((w) => (
-                  <tr key={w.party_id} className="border-t border-line">
-                    <td className="p-1" data-testid={`dash-scorecard-worst-${w.name}`}>
-                      {w.name}
-                    </td>
-                    <td className="p-1">{w.type}</td>
-                    <td className="p-1">
-                      <span className={`chip ${TONE[w.level]}`} data-level={w.level}>
+            <DataTable
+  testid="dash-scorecard-worst"
+  headClass="text-mute"
+  rows={s.worst}
+  rowKey={(w) => w.party_id}
+  rowClass="border-t border-line"
+  thClass="p-1 text-start"
+  tdClass="p-1"
+  cols={[
+    { id: 'c0', head: t("dash.ops.scorecard_col_party"), tdAttrs: (w) => ({ 'data-testid': `dash-scorecard-worst-${w.name}` }), cell: (w) => w.name },
+    { id: 'c1', head: t("dash.ops.scorecard_col_type"), cell: (w) => w.type },
+    { id: 'c2', head: t("dash.ops.scorecard_col_level"), cell: (w) => (
+<span className={`chip ${TONE[w.level]}`} data-level={w.level}>
                         {t(`dash.ops.scorecard_level_${w.level}`)}
                       </span>
-                    </td>
-                    <td className="p-1 tnum">{w.delay_days}</td>
-                    <td className="p-1 tnum">{w.snags_overdue}</td>
-                    <td className="p-1 tnum">{w.quality_failed}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+) },
+    { id: 'c3', head: t("dash.ops.scorecard_col_delay"), td: 'tnum', cell: (w) => w.delay_days },
+    { id: 'c4', head: t("dash.ops.scorecard_col_snags"), td: 'tnum', cell: (w) => w.snags_overdue },
+    { id: 'c5', head: t("dash.ops.scorecard_col_quality"), td: 'tnum', cell: (w) => w.quality_failed },
+  ]}
+/>
             </div>
           )}
         </div>
