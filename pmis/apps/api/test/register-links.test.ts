@@ -115,6 +115,24 @@ describe('register links (migration 0409)', () => {
   });
 });
 
+describe('relations map of a site (migration 0859)', () => {
+  it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}M`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-MPO1`, order_status: 'Active' });
+    await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000001' });
+    await insert('issues', site.id, 'approved', {});
+    const r = await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id]);
+    const m = r.rows[0].j as { nodes: { register_key: string; count: number }[]; edges: { from: string; field: string; to: string; rows: number; resolved: number; broken: number }[] };
+    expect(m.nodes.find((n) => n.register_key === 'issues')?.count).toBe(3);
+    expect(m.edges.find((e) => e.from === 'issues' && e.field === 'procurement_order_id')).toMatchObject({ to: 'procurement', rows: 2, resolved: 1, broken: 1 });
+    expect(m.edges.every((e) => e.from === 'issues' || e.from === 'procurement')).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('orphan report of the links (migration 0660)', () => {
   it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
     await db.query('BEGIN');
