@@ -2,7 +2,7 @@
 
 Problem: nothing stopped a record from linking to itself, the same record sitting in two link fields, or two records linking to each other where the link means "waits for".
 
-Design (migration 1190, additive, no permission change):
+Design (migration 1292, additive, no permission change):
 - `link_types` gains `block_self` (default on), `block_duplicate` (default on) and `block_loop` (default off). Edited in Settings > Registers > Link types (reason, If-Match, audited, as the name and order already are).
 - `register_link_guard()`: BEFORE trigger on `register_records`, after the enforce check. Entry only, and only for a link value that changed, so old data are never refused later. For every active declared link of the register it refuses with 422 `validation_failed` and one field error each: `link_to_self`, `link_duplicate` (same record in two link fields to the same register), `link_loop` (the target already links back, through declared links, depth 25).
 - Loop stays off by default: a two-way pair of fields is legitimate in some registers. An admin switches it on per link type.
