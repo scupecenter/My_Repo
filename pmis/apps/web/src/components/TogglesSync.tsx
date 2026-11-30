@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { legacyOffToggles, setTogglePush } from '@/lib/toggles';
-import type { ToggleKey } from '@/lib/appearance';
+import type { PushKey } from '@/lib/toggles';
 
 /**
  * UX-13 phase 4: sends the small on/off display toggles to the profile (ui_prefs, contract 0.15.1403) and, once per page load, moves the switches this
@@ -17,7 +17,7 @@ export function TogglesSync() {
   const saveRef = useRef(save); saveRef.current = save;
   const moved = useRef(false);
 
-  const send = (patch: Record<string, 'on' | 'off'>) => {
+  const send = (patch: Record<string, string>) => {
     queue.current = queue.current.then(async () => {
       if (version.current === null) return;
       try {
@@ -28,7 +28,7 @@ export function TogglesSync() {
   };
 
   useEffect(() => {
-    setTogglePush((k: ToggleKey, on: boolean) => send({ [k]: on ? 'on' : 'off' }));
+    setTogglePush((k: PushKey, value: string) => send({ [k]: value }));
     return () => setTogglePush(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

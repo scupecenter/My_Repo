@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { exportRecordMemory, hydrateRecordMemory, setRecordMemoryPersist } from './recordMemory';
+import { currentRecordMemory, exportRecordMemory, hydrateRecordMemory, setRecordMemoryPersist } from './recordMemory';
 import { PINNED_RECORDS_MAX, RECENT_RECORDS_MAX, clearRecentRecords, recordChanged, resetRecordMemory, siteSignature, togglePinRecord, visitRecord, type RecRef } from './recordMemory';
 
 const rec = (n: number): RecRef => ({ kind: 'site', id: `id-${n}`, code: `TR${n}`, name: `Site ${n}`, path: `/sites/id-${n}` });
 let latest: ReturnType<typeof snapshot>;
-function snapshot() { return { pins: JSON.parse(localStorage.getItem('pmis.records.pins') ?? '[]') as RecRef[], recent: JSON.parse(localStorage.getItem('pmis.records.recent') ?? '[]') as RecRef[], seen: JSON.parse(localStorage.getItem('pmis.records.seen') ?? '{}') as Record<string, string> }; }
+function snapshot() { return currentRecordMemory(); }
 
 describe('pins, recents and the changed dot', () => {
   beforeEach(() => resetRecordMemory());
@@ -61,9 +61,12 @@ describe('UX-13 phase 3: server side record memory', () => {
     expect(snapshot().recent.map((p) => p.id)).toEqual(['id-3']);
     setRecordMemoryPersist(null);
   });
-  it('exports nothing when the memory is empty', () => {
+  it('exports only what the old browser keys hold, and never writes them', () => {
+    localStorage.clear();
     expect(exportRecordMemory()).toBeNull();
     visitRecord(rec(1), 's');
+    expect(exportRecordMemory()).toBeNull();
+    localStorage.setItem('pmis.records.recent', JSON.stringify([rec(2)]));
     expect(exportRecordMemory()?.recent).toHaveLength(1);
   });
 });

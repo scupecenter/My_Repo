@@ -1,5 +1,5 @@
 import { applyAppearance, savedAppearance, type ToggleKey } from './appearance';
-import { loadPref, savePref } from './localPref';
+import { loadPref } from './localPref';
 
 /**
  * UX-13 phase 4: the small on/off display toggles live in the appearance frame (ui_prefs, organization defaults, admin lock; contract 0.15.1403).
@@ -21,9 +21,18 @@ export const TOGGLE_LEGACY: Record<ToggleKey, string> = {
 
 const subs = new Set<() => void>();
 export const subscribeToggles = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-let push: ((k: ToggleKey, on: boolean) => void) | null = null;
+/** The appearance dimensions the web changes itself and sends to the profile: the toggles, the motion choice and the side menu style. */
+export type PushKey = ToggleKey | 'motion' | 'menu_style';
+let push: ((k: PushKey, value: string) => void) | null = null;
 /** Set by the signed-in shell: sends a change to the profile. */
-export const setTogglePush = (fn: ((k: ToggleKey, on: boolean) => void) | null) => { push = fn; };
+export const setTogglePush = (fn: ((k: PushKey, value: string) => void) | null) => { push = fn; };
+
+/** Applies one appearance value at once on this device (the cached effective set), then sends it to the profile. */
+export function setAppearancePref(k: PushKey, value: string): void {
+  applyAppearance({ ...savedAppearance(), [k]: value } as Parameters<typeof applyAppearance>[0]);
+  subs.forEach((f) => f());
+  push?.(k, value);
+}
 
 /** The switch now: the server value (cached appearance), else this browser's old value, else on. */
 export function toggleOn(k: ToggleKey): boolean {
@@ -33,13 +42,8 @@ export function toggleOn(k: ToggleKey): boolean {
   return loadPref<boolean>(TOGGLE_LEGACY[k], true) !== false;
 }
 
-/** Changes the switch: at once on this device (cache and old key), then on the server. */
-export function setToggle(k: ToggleKey, on: boolean): void {
-  savePref(TOGGLE_LEGACY[k], on);
-  applyAppearance({ ...savedAppearance(), [k]: on ? 'on' : 'off' });
-  subs.forEach((f) => f());
-  push?.(k, on);
-}
+/** Changes the switch: at once on this device (cached appearance), then on the server. The old browser key is no longer written (UX-13 phase 5). */
+export function setToggle(k: ToggleKey, on: boolean): void { setAppearancePref(k, on ? 'on' : 'off'); }
 
 /** The switches this browser still holds as off (the only value worth moving: on is the default). */
 export function legacyOffToggles(): ToggleKey[] {

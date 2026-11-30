@@ -1,10 +1,10 @@
-import { loadPref } from './localPref';
+import { loadPref, savePref } from './localPref';
 
 /**
  * Notes on Dashboard cards (N-088). UX-13 phase 1: the notes now live on the server, one per user and card (contract 0.15.1400, `GET/PUT /me/dashboard-card-notes`),
  * so they follow the user to another browser or device and are backed up. They are shown on the card's PDF.
  * The browser key below is the legacy store: it is only read, once, to move its notes to the server (idempotent import, the server copy wins).
- * The key is removed after the migration window (UX-13 phase 5).
+ * LegacySync removes what the server holds (UX-13 phase 5).
  */
 export const CARD_NOTES_KEY = 'pmis.dash.card_notes';
 export const NOTE_MAX = 500;
@@ -23,4 +23,15 @@ export function legacyNotes(user: string): Record<string, CardNote> {
     }
   }
   return out;
+}
+
+/** Removes from this browser the notes of the user that the server now holds (the card is in `onServer`); other users' notes and unmoved notes stay. */
+export function dropLegacyNotes(user: string, onServer: Record<string, unknown>): void {
+  const raw = loadPref<unknown>(CARD_NOTES_KEY, {});
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const all = { ...(raw as Store) };
+  const mine = { ...(all[user] ?? {}) };
+  for (const c of Object.keys(mine)) if (c in onServer) delete mine[c];
+  if (Object.keys(mine).length) all[user] = mine; else delete all[user];
+  if (Object.keys(all).length) savePref(CARD_NOTES_KEY, all); else { try { localStorage.removeItem(CARD_NOTES_KEY); } catch { /* blocked */ } }
 }

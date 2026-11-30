@@ -9,7 +9,7 @@ const CHOICES: MotionPref[] = ["auto", "reduced"];
 
 /**
  * Settings, Screens, Motion (item 2): one motion system for the whole app (styles/motion.css). "Automatic" follows the operating system; "Reduced" turns every
- * transition and animation off, including the charts and the map pulse. Saved in this browser, like the theme and the language.
+ * transition and animation off, including the charts and the map pulse. Saved in the profile (the `motion` appearance dimension).
  */
 export function MotionSettings() {
   const { t } = useTranslation();
@@ -18,7 +18,7 @@ export function MotionSettings() {
   const [swipe, setSw] = useState(swipeOn);
   const [celebrate, setCel] = useState(celebrateOn);
   const choose = (p: MotionPref) => {
-    applyMotion(p);
+    applyMotion(p, true);
     setPref(p);
     setReplay((n) => n + 1);
   };

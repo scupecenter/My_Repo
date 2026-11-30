@@ -14,6 +14,8 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { MemorySync } from '@/components/MemorySync';
 import { TogglesSync } from '@/components/TogglesSync';
+import { LegacySync } from '@/components/LegacySync';
+import { setAppearancePref } from '@/lib/toggles';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -46,9 +48,6 @@ import { useToast } from './Toast';
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
 const LOGO_KEY = 'pmis.identity.logo';
-const ICONS_KEY = 'pmis.nav.icons';
-/** The menu hides by itself (a narrow rail that opens on hover) unless it is pinned; kept in the browser like the width and the icons-only choice. */
-const AUTO_KEY = 'pmis.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
@@ -78,10 +77,11 @@ function ShellFrame() {
   const menuStyle = me.data?.user.appearance?.menu_style;
   const [compactOwn, setCompact] = useState<boolean | null>(null);
   const [autoOwn, setAuto] = useState<boolean | null>(null);
-  const compact = compactOwn ?? loadPref<boolean | null>(ICONS_KEY, null) ?? (menuStyle === 'rail');
-  // 0527: the personal choice in the profile (sidebar.mode) comes first, then this browser's pin, then the appearance profile's menu style
+  // UX-13 phase 5: the icons-only rail is the `rail` menu style of the appearance frame (the old browser key `pmis.nav.icons` is moved to the profile once and removed)
+  const compact = compactOwn ?? (menuStyle === 'rail');
+  // 0527: the personal choice in the profile (sidebar.mode) comes first, then the appearance profile's menu style (the old key `pmis.nav.auto` is moved once and removed)
   const profileMode = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {}).mode;
-  const auto = autoOwn ?? (profileMode ? profileMode === 'autohide' : null) ?? loadPref<boolean | null>(AUTO_KEY, null) ?? (menuStyle === 'autohide');
+  const auto = autoOwn ?? (profileMode ? profileMode === 'autohide' : null) ?? (menuStyle === 'autohide');
   const [hover, setHover] = useState(false);
   const [width, setWidth] = useState<number>(() => { const w = Number(loadPref(WIDTH_KEY, SIDEBAR_DEFAULT)); return Number.isFinite(w) ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)) : SIDEBAR_DEFAULT; });
   // The drawer is tied to the page it was opened on, so it closes by itself on navigation.
@@ -173,7 +173,7 @@ function ShellFrame() {
 
   const resize = (w: number) => { setWidth(w); storePref(WIDTH_KEY, w); };
   const togglePin = () => {
-    storePref(AUTO_KEY, !auto); setAuto(!auto); setHover(false);
+    setAuto(!auto); setHover(false);
     const v = me.data?.user.version;
     if (v !== undefined) updateProfile.mutate({ version: Number(v), patch: { ui_prefs: { sidebar: { ...side, mode: auto ? 'pinned' : 'autohide' } } } });
   };
@@ -194,7 +194,12 @@ function ShellFrame() {
   /** the rail shows icons only; it opens over the page (no push) while the pointer or the keyboard is in it */
   const open = !auto || hover;
   const rail = compact || !open;
-  const toggleCompact = () => setCompact((c) => { storePref(ICONS_KEY, !c); return !c; });
+  const toggleCompact = () => {
+    const next = !compact;
+    setCompact(next);
+    // the rail is a menu style; an auto-hide menu keeps its own style, so this switch stays on this page view only
+    if (menuStyle !== 'autohide') setAppearancePref('menu_style', next ? 'rail' : 'default');
+  };
   useEffect(() => {
     if (!drawer) return;
     closeRef.current?.focus();
@@ -319,6 +324,7 @@ function ShellFrame() {
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       {me.data?.user.id && <MemorySync userId={me.data.user.id} />}
       {me.data?.user.id && <TogglesSync />}
+      {me.data?.user.id && <LegacySync userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
     </div>
   );

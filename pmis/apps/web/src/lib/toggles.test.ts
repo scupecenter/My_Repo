@@ -16,18 +16,18 @@ describe('UX-13 phase 4: display toggles in the appearance frame', () => {
     localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'off' }));
     expect(toggleOn('swipe')).toBe(false);
   });
-  it('a change applies at once, keeps the old key as fallback and is pushed to the profile', () => {
+  it('a change applies at once, does not write the old key and is pushed to the profile', () => {
     const push = vi.fn();
     setTogglePush(push);
     setToggle('celebrate', false);
     expect(toggleOn('celebrate')).toBe(false);
-    expect(localStorage.getItem('pmis.celebrate')).toBe('false');
-    expect(push).toHaveBeenCalledWith('celebrate', false);
+    expect(localStorage.getItem('pmis.celebrate')).toBeNull(); // phase 5: the old key is no longer written
+    expect(push).toHaveBeenCalledWith('celebrate', 'off');
     setCelebrate(true);
     expect(celebrateOn()).toBe(true);
     setExtra('copy_link', false);
     expect(getExtra('copy_link')).toBe(false);
-    expect(push).toHaveBeenLastCalledWith('copy_link', false);
+    expect(push).toHaveBeenLastCalledWith('copy_link', 'off');
   });
   it('lists only the switches this browser holds as off', () => {
     localStorage.setItem('pmis.celebrate', 'false');

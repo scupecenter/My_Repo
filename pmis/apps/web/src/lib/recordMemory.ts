@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { loadPref, savePref } from './localPref';
+import { loadPref } from './localPref';
 
 /**
- * Item 5: pinned and recently opened records (sites), and "changed since your last visit". UX-13 phase 3: kept on the server per user (`records` of GET /me/memory), so it follows the user to another device; the browser copy is the fallback
- * until the migration window ends (phase 5). A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record and shows a dot
+ * Item 5: pinned and recently opened records (sites), and "changed since your last visit". UX-13 phase 3: kept on the server per user (`records` of GET /me/memory), so it follows the user to another device; the browser keys are only read
+ * once at start to move them (LegacySync removes them), never written (phase 5). A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record and shows a dot
  * when status, milestone, late or waiting counts, data gaps or locks differ. Nothing here widens access: the sidebar reads the same site endpoint the Site page uses.
  */
 export type RecRef = { kind: 'site'; id: string; code: string; name: string; path: string };
@@ -30,12 +30,13 @@ let persist: ((m: Memory) => void) | null = null;
 export function setRecordMemoryPersist(fn: ((m: Memory) => void) | null): void { persist = fn; }
 const commit = (next: Memory, remote = true) => {
   mem = next;
-  savePref(K.pins, next.pins); savePref(K.recent, next.recent); savePref(K.seen, next.seen);
   subs.forEach((f) => f());
   if (remote) persist?.(next);
 };
 const isRef = (r: unknown): r is RecRef => !!r && typeof r === 'object' && (r as RecRef).kind === 'site' && typeof (r as RecRef).id === 'string' && typeof (r as RecRef).path === 'string';
-/** The memory as the server stores it (`records`); null when this browser holds nothing. */
+/** The memory now (what the sidebar shows and what is sent to the server). */
+export function currentRecordMemory(): Memory { return mem; }
+/** What this browser still holds in the old keys (to move once); null when nothing. */
 export function exportRecordMemory(): Memory | null { const m = read(); return m.pins.length || m.recent.length || Object.keys(m.seen).length ? m : null; }
 /** Takes the server's memory as the truth (cleaned: only well-formed records), without sending it back. */
 export function hydrateRecordMemory(raw: unknown): void {

@@ -39,3 +39,13 @@ Session scroll positions, the maintenance-notice session flag, the offline outbo
 - They reuse the existing doors: `PATCH /me/profile` (ui_prefs), `PUT /settings/identity` (organization defaults) and the admin personal-choice lock. Organization defaults are visible in Settings > Identity; each switch keeps its own screen, so the Profile appearance list skips them.
 - Web: `lib/toggles.ts` reads the cached effective appearance (server value), else the old browser key. `TogglesSync` pushes changes and, once per page load, moves the switches this browser holds as off. A refused change (admin lock) is dropped and the effective value wins.
 - Not moved (not toggles): `pmis.locale`, `pmis.theme` and the sign-in memory `pmis.login.remember` (needed before sign-in), the sidebar keys (`pmis.nav.*`, handled in phase 5 with the existing `sidebar` frame), `pmis.drawer.*`, `pmis.whatsnew.*`, `pmis.site.layout`, `pmis.palette.include_hidden`, `pmis.brand`, `pmis.identity.logo`.
+
+## Phase 5 details (cleanup, no migration)
+- Three duplicate keys fold into the frames that already carry the same setting. `pmis.motion` joins the appearance `motion` dimension (`reduced` / `full`); `pmis.nav.icons` and `pmis.nav.auto` join the sidebar frame (icons = `menu_style` rail, auto-hide = `sidebar.mode` autohide, then `menu_style` autohide). No new table, endpoint or dimension.
+- Phases 1 to 4 stop writing their legacy browser keys. `TableKit` no longer saves a browser copy of table prefs (its fallback when the server has nothing is now the column defaults). Record memory and SavedViews recents write only to the server. `lib/motion` and the shell sidebar read the server-backed frames only.
+- New `LegacySync`, mounted in the signed-in shell, runs once per page load per user:
+  1. Moves `pmis.motion`, `pmis.nav.icons` and `pmis.nav.auto` to the profile (`PATCH /me/profile`). A value the server already has is never overwritten; a refused change (admin lock, 403) drops the browser key without saving.
+  2. Removes the toggle legacy keys (`pmis.toggle.*`) whose dimensions the profile already holds.
+  3. Gets `/me/dashboard-card-notes`, `/me/table-prefs` and `/me/memory` and removes only the browser items the server holds: card notes per card, `pmis.table.<screen>.<userId>`, the `pmis.records.*` kinds the server holds, and `pmis.recentfilters.<screen>` per kind.
+- Nothing is removed on a network error; the next load tries again. A browser key is only ever removed after the server confirms it holds the value, so a rollback of the web loses nothing.
+- After this phase the only browser storage left is the six entries under "Stays in the browser" above.

@@ -226,9 +226,6 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     if (!dirty || !choice || save.isPending) return;
     save.mutate({ version: p.version, patch }, { onSuccess: () => {
       if (patch.theme) applyTheme(patch.theme);
-      // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
-      const ms = patch.ui_prefs?.menu_style;
-      if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
       toast(t('profile.saved'));
     } });
   };

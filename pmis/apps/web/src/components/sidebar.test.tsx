@@ -6,6 +6,7 @@ import { ErrorState, NoResults } from '@/components/States';
 import { Sites } from '@/pages/Sites';
 import { MenuGroup } from '@/pages/MenuGroup';
 import { renderApp, signIn } from '@/test/utils';
+import { api } from '@/api/client';
 import { db, save } from '@/mocks/db';
 
 /** The six sub-menus under "Site Master" (owner request 2026-11-22): the Master section is the parent entry, not a sub-menu. */
@@ -57,12 +58,14 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(side).toHaveAttribute('data-auto', 'true');
     expect(side).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('sidebar-pin')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.auto') ?? 'false')).toBe(true);
+    expect(localStorage.getItem('pmis.nav.auto')).toBeNull(); // UX-13 phase 5: kept in the profile (sidebar.mode), not in a second browser key
     await u.hover(side);
     expect(await screen.findByTestId('sidebar-pin')).toHaveAttribute('aria-pressed', 'false');
     expect(side).not.toHaveStyle({ width: '56px' });
     await u.unhover(side);
     expect(side).toHaveStyle({ width: '56px' });
+    // the pin is saved in the profile (sidebar.mode): wait for it before the reload
+    await waitFor(async () => { const r = await api.get<{ user: { ui_prefs?: { sidebar?: { mode?: string } } } }>('/me'); expect(r.user.ui_prefs?.sidebar?.mode).toBe('autohide'); });
     cleanup();
     app();
     await screen.findByTestId('nav-my_work');
@@ -74,7 +77,7 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('pmis.nav.auto', 'true');
+    (db().identity.defaults as Record<string, string>).menu_style = 'autohide'; // the organization default (the old browser key is gone, UX-13 phase 5)
     app();
     await screen.findByTestId('nav-my_work');
     const side = screen.getByTestId('sidebar');

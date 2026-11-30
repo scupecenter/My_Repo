@@ -1,16 +1,22 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { applyMotion, currentMotion, motionReduced, MOTION_KEY } from './motion';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyMotion, currentMotion, motionReduced } from './motion';
+import { setTogglePush } from './toggles';
 
-afterEach(() => { localStorage.removeItem(MOTION_KEY); document.documentElement.removeAttribute('data-motion'); });
+afterEach(() => { localStorage.clear(); setTogglePush(null); document.documentElement.removeAttribute('data-motion'); });
 
 describe('motion preference', () => {
-  it('defaults to auto and saves the choice on the page', () => {
+  it('defaults to auto; a saved choice is the motion dimension of the appearance frame, sent to the profile', () => {
+    const push = vi.fn();
+    setTogglePush(push);
     expect(currentMotion()).toBe('auto');
-    applyMotion('reduced');
+    applyMotion('reduced', true);
     expect(currentMotion()).toBe('reduced');
+    expect(push).toHaveBeenCalledWith('motion', 'reduced');
     expect(document.documentElement.getAttribute('data-motion')).toBe('reduced');
     expect(motionReduced()).toBe(true);
-    applyMotion('auto');
+    expect(localStorage.getItem('pmis.motion')).toBeNull(); // the duplicate browser key is gone
+    applyMotion('auto', true);
+    expect(push).toHaveBeenLastCalledWith('motion', 'full');
     expect(document.documentElement.hasAttribute('data-motion')).toBe(false);
   });
 });
