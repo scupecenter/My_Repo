@@ -31,7 +31,8 @@ Session scroll positions, the maintenance-notice session flag, the offline outbo
 
 ## Phase 3 details
 - Table `user_memory` (user, kind, data jsonb up to 16 kB), migration 1402. Kinds: `records` (pins, recent, seen, from `pmis.records.*`) and `recent_filters.<screen>` (from `pmis.recentfilters.<screen>`). `GET /me/memory`, `PUT /me/memory/{kind}` (an empty value removes it), `POST /me/memory/import`.
-- `MemorySync` in the signed-in shell does the work once per page load: import what the server lacks, then take the server's record memory as the truth and save each change 400 ms after the last one. `lib/recordMemory` keeps its API, so the sidebar and the site page are unchanged.
+- `MemorySync` in the signed-in shell: when the server holds `records` it is the truth (the web takes it and saves each change 400 ms after the last one); when the server has nothing the app is local-only, exactly as before the feature. `lib/recordMemory` keeps its API, so the sidebar and the site page are unchanged.
+- No automatic import: the `pmis.records.*` and `pmis.recentfilters.*` keys carry no user id, so on a shared browser there is no way to know whose they are. They are never sent to the server and never deleted automatically; they stay untouched until the person makes an explicit migration choice (the mechanism is a pending decision). A user id found in another, user-scoped store (card notes, table prefs) is not evidence of ownership for these keys.
 - A record in the memory is only a link and a signature. The sidebar reads the same site endpoint as before, so a record the user may no longer see shows nothing new.
 
 ## Phase 4 details
