@@ -9,6 +9,7 @@ import { problems, type FieldError } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { IMPACT_MAX_DEPTH, siteSpread, walkImpact, type RelatedGroupRow } from './link-impact';
 import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
@@ -164,6 +165,37 @@ export class P4cService {
     await this.access.requireRegions(key, 'view');
     const groups = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT record_related(${key}::text, ${entityId}::uuid) AS r`);
     return { groups };
+  }
+
+  /**
+   * GET /registers/{register_key}/{entity_id}/impact?direction=from|to&depth=1..3 (L-A6): the records a change here can reach through the register links, up to three
+   * steps, with the sites they sit on (so the impact across sites is visible). It walks the existing related-records reader, so rights and region rules are the same.
+   */
+  async linkImpact(auth: AuthContext, key: string, entityId: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const dir = oneParam(q, 'direction') ?? 'from';
+    if (dir !== 'from' && dir !== 'to') throw problems.validation([{ path: '/direction', code: 'invalid', message: 'direction is from or to.' }]);
+    const depth = Number(oneParam(q, 'depth') ?? '2');
+    if (!Number.isInteger(depth) || depth < 1 || depth > IMPACT_MAX_DEPTH) throw problems.validation([{ path: '/depth', code: 'invalid', message: `depth is 1 to ${IMPACT_MAX_DEPTH}.` }]);
+    await this.access.requireRegions(key, 'view');
+    const rec = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE register_key = ${key} AND entity_id = ${entityId}::uuid AND is_current LIMIT 1`);
+    if (!rec[0]) throw problems.notFound();
+    const rootSite = rec[0].site_id;
+    const related = (k: string, e: string) => this.registers.call<RelatedGroupRow[]>(auth, Prisma.sql`SELECT record_related(${k}::text, ${e}::uuid) AS r`);
+    const { nodes, truncated } = await walkImpact({ register_key: key, entity_id: entityId }, dir, depth, related);
+    const spread = siteSpread(rootSite, nodes);
+    const ids = spread.map((x) => x.site_id).filter((x): x is string => !!x);
+    const regions = await this.access.regions('sites', 'view');
+    const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
+    const codes = ids.length === 0 || (regions !== null && regions.length === 0) ? [] : await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(
+      Prisma.sql`SELECT s.id::text AS id, s.site_code FROM sites s WHERE s.id = ANY(${ids}::uuid[]) ${reach}`);
+    const codeOf = new Map(codes.map((c) => [c.id, c.site_code]));
+    return {
+      register_key: key, entity_id: entityId, direction: dir, depth, truncated, site_id: rootSite, crosses_site: spread.crosses_site === true,
+      sites: spread.map((x) => ({ site_id: x.site_id, site_code: x.site_id ? (codeOf.get(x.site_id) ?? null) : null, count: x.count })),
+      nodes,
+    };
   }
 
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */

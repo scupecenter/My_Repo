@@ -144,3 +144,15 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
+
+/** L-A6: GET /registers/{key}/{entity_id}/impact: the records a change here can reach through the register links, up to three steps, with the sites they sit on. */
+export interface LinkImpact {
+  register_key: string; entity_id: string; direction: 'from' | 'to'; depth: number; truncated: boolean; site_id: string | null; crosses_site: boolean;
+  sites: { site_id: string | null; site_code: string | null; count: number }[];
+  nodes: { register_key: string; entity_id: string; record_id: string; title: string; state: string; site_id: string | null; depth: number; via_field: string; parent_entity_id: string }[];
+}
+export const useLinkImpact = (key: string, entityId: string, direction: 'from' | 'to', enabled: boolean) =>
+  useQuery({
+    queryKey: ['link-impact', key, entityId, direction], enabled,
+    queryFn: () => api.get<LinkImpact>(`/registers/${key}/${entityId}/impact`, { query: { direction, depth: 3 } }),
+  });

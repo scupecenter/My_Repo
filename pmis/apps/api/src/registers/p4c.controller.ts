@@ -131,6 +131,12 @@ export class P4cController {
     return this.p4c.relatedRecords(auth, key, entityId);
   }
 
+  /** L-A6: the records a change to this one can reach through the register links (up to three steps), and the sites they sit on. */
+  @Get(':register_key/:entity_id/impact')
+  impact(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.linkImpact(auth, key, entityId, q);
+  }
+
   @Post('hlc/legacy-migration')
   @HttpCode(200)
   legacy(@Auth() auth: AuthContext, @Body() body: unknown) {

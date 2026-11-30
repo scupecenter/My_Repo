@@ -454,6 +454,18 @@
     "qc_absence": "Absence or cover",
     "appearance": "Appearance"
   },
+  "impact": {
+    "title": "Impact",
+    "from": "What this affects",
+    "to": "What this depends on",
+    "empty": "No linked records.",
+    "error": "The impact could not be loaded.",
+    "summary": "{{count}} linked records on {{sites}} sites.",
+    "truncated": "Shortened at 100 records.",
+    "cross_site": "Reaches other sites",
+    "step": "Step {{n}}",
+    "other_site": "Another site"
+  },
   "palette": {
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
