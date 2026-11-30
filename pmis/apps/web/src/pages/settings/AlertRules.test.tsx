@@ -120,6 +120,28 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-days')).toBeInTheDocument();
   });
 
+  it('task_overdue asks for the days late (1 to 365) and an optional task code, and blocks a bad day count', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'task_overdue');
+    expect(screen.getByTestId('ar-days')).toHaveValue(7);
+    expect(screen.getByTestId('ar-field-code')).toHaveValue('');
+    await u.type(screen.getByTestId('ar-code'), 'late-tasks');
+    await u.type(screen.getByTestId('ar-title_en'), 'Late');
+    await u.type(screen.getByTestId('ar-title_ar'), 'متأخرة');
+    await u.type(screen.getByTestId('ar-body_en'), 'A task is late.');
+    await u.type(screen.getByTestId('ar-body_ar'), 'مهمة متأخرة.');
+    expect(screen.getByTestId('ar-save')).toBeEnabled();
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '0');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '366');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+  });
+
   it('offers the orphans alert kind with a register, a field and the minimum rows', async () => {
     const u = userEvent.setup();
     await signIn('pm');
