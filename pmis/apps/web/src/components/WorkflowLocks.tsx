@@ -1,4 +1,5 @@
 import { Lock, LockOpen } from 'lucide-react';
+import { QueryFallback } from './States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -70,7 +71,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="import-sites-gaps-only" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('locks.gaps_only')}</label>
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
+      {(q.isLoading || q.isError) ? <QueryFallback queries={[q]} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <table className="w-full text-sm">
           <thead><tr className="text-start text-mute">
             <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>

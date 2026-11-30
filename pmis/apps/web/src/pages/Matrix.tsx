@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { QueryFallback } from '@/components/States';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -263,7 +264,7 @@ export function MatrixPage() {
             ])}
           </tbody>
         </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {(q.isLoading || q.isError) && <QueryFallback queries={[q]} />}
       </div>
       <Overrides />
       <Dialog.Root open={asking} onOpenChange={setAsking}>

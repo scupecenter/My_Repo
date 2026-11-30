@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { LoadingSkeleton } from './States';
 import { Download, ExternalLink, Plane, RotateCw, Rows3, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +50,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
               {video ? <video src={it.download_url} controls className="h-full w-full" data-testid="viewer-video" />
                 : pano && src ? <PanoramaView src={src} label={typeName} />
                   : src ? <img src={src} alt={typeName} className="max-h-full max-w-full object-contain" data-testid="viewer-image" />
-                    : <p className="text-sm text-mute" data-testid="viewer-loading">{original.isError ? t('media.viewer_failed') : t('common.loading')}</p>}
+                    : original.isError ? <p className="text-sm text-lateInk" role="alert" data-testid="viewer-loading">{t('media.viewer_failed')}</p> : <LoadingSkeleton rows={2} testid="viewer-loading" />}
             </div>
             <div className="space-y-3 text-sm">
               <dl className="space-y-1" data-testid="viewer-facts">

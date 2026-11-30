@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { QueryFallback } from './States';
 import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
 import { ApiError } from '@/api/client';
@@ -31,7 +32,7 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
         <p className="me-auto text-sm text-mute" data-testid="site-dismantle-count">{t('site.dismantle_count', { count: rows.length })}</p>
         <Link className="btn" to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Link>
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
+      {(q.isLoading || q.isError) ? <QueryFallback queries={[q]} />
         : denied ? <p className="card p-6 text-mute" data-testid="site-dismantle-denied">{t('site.dismantle_denied')}</p>
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="site-dismantle-error">{t('site.dismantle_failed')}</p>
         : rows.length === 0 ? <p className="card p-6 text-mute" data-testid="site-dismantle-empty">{t('site.dismantle_empty')}</p>

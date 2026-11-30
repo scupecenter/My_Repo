@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { LoadingSkeleton } from './States';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -239,7 +240,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
         <Dialog.Content data-testid="suggest-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
-          {loading || !rows ? <p>{t('common.loading')}</p> : (
+          {loading || !rows ? <LoadingSkeleton rows={3} testid="suggest-loading" /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">

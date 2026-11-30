@@ -1,4 +1,5 @@
 import { LabelPicker } from '@/components/LabelPicker';
+import { QueryFallback } from '@/components/States';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
@@ -189,7 +190,7 @@ export function Site() {
         layout={<LayoutPanel testid="site-layout" views={layoutViews} table={timeline} />} exporter={exporter} />}
       {dismantle ? <SiteDismantle siteId={siteId} />
         : off ? <p className="card p-6 text-mute" data-testid="site-stream-na">{t('site.stream_na')}</p>
-        : grid.isLoading || !s ? <p className="text-mute">{t('common.loading')}</p>
+        : grid.isLoading || grid.isError || !s ? <QueryFallback queries={[grid]} />
         : layout === 'row' ? <div {...displayAttrs(timeline.display)} data-testid="task-row-display"><TaskRow stages={rowStages} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} /></div>
         : <TaskGrid key={`${phase?.code ?? ''}|${stage ?? 'all'}`} siteId={siteId} stages={stages} layoutTestid="site-layout" views={layoutViews} exporter={exporter} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} />}
       {layout === 'list' && <p className="mt-2 text-xs text-mute">{t('grid.keys')}</p>}

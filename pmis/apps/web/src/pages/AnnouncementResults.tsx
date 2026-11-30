@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -21,7 +22,7 @@ export function AnnouncementResults() {
   const ar = i18n.language === 'ar';
   if (a.isError) return <p role="alert" data-testid="ann-missing" className="text-lateInk">{t('ann.missing')}</p>;
   const d = a.data;
-  if (!d) return <p>{t('common.loading')}</p>;
+  if (!d) return <QueryFallback queries={[a]} />;
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const aud = d.audience;
   const chips: { key: string; label: string }[] = [

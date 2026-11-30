@@ -15,7 +15,7 @@ import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
 import type { Stop } from '@/lib/routePlan';
-import { EmptyState } from './States';
+import { EmptyState, QueryFallback } from './States';
 import { QuickFilter } from './TableKit';
 import { useFixedListCodes } from '@/api/lists';
 import {
@@ -333,7 +333,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {row('progress', t('siteMap.task_progress'), item.task_progress_pct === null ? '—' : `${item.task_progress_pct}%`)}
       </dl>
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
-      {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
+      {(site.isLoading || site.isError) ? <QueryFallback queries={[site]} /> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
           {reached.map((n) => <li key={n.code} className="flex justify-between border-b border-line py-0.5"><span>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</span><span className="mono">{n.actual_date}</span></li>)}
         </ul>

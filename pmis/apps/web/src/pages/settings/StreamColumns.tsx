@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -35,7 +36,7 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
     <div className="space-y-2" data-testid={`stream-columns-${menu}`}>
       <p className="text-sm text-mute">{t('regcols.stream_note', { stream: t(`studio.columns.menu_${menu}`) })}{' '}
         <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="stream-columns-add">{t('regcols.stream_add')}</Link></p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {(q.isLoading || q.isError) && <QueryFallback queries={[q]} />}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <div className="overflow-x-auto">
