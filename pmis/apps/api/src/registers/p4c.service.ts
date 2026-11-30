@@ -87,6 +87,12 @@ export class P4cService {
     return { items };
   }
 
+  /** GET /registers/site-relations/{site_id} (L8): the relations map of a site, nodes (registers with records) and edges (declared links with exact counts). Read only. */
+  async siteRelations(auth: AuthContext, siteId: string): Promise<{ nodes: unknown[]; edges: unknown[] }> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    return this.registers.call<{ nodes: unknown[]; edges: unknown[] }>(auth, Prisma.sql`SELECT site_relations_map(${siteId}::uuid) AS r`);
+  }
+
   /** GET /registers/{key}/links (D60): the declared links of the register (field, target register, check on or off). Needs the register view. */
   async registerLinks(auth: AuthContext, key: string): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
