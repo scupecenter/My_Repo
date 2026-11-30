@@ -591,6 +591,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.1370 (migration 1370; apps/api: settings): the upload malware scan and page policy options (Settings, Security, Scan and page policy).
+  ['get', '/settings/security-options'],
+  ['put', '/settings/security-options'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],

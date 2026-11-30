@@ -13,6 +13,7 @@ Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-en
 |---|---|---|
 | Encryption at rest | every upload, blank form and zip export | AES-256-GCM, a random data key and nonce per object, streamed. The data key is wrapped with the master key `FILE_ENC_KEY`. The envelope (wrapped key, key id, nonce, tag, SHA-256 of the plaintext) is in the table `stored_object_meta`. |
 | Virus scan | every upload (`put`), before anything is stored | clamd, INSTREAM. An infected file: 422 `file_rejected`, reason `malware`, nothing stored, a System Log row, a security alert `malware_upload` (High) for the System Admins. |
+| Settings switch | `security.options` > `malware_scan` | Since 2026-11-30 (migration 1370) the scan runs only while a System Admin has switched it on in Settings > Security > Scan and page policy. Off by default: uploads are stored without a scan even when clamd is installed. If the switch cannot be read, the scan runs. |
 | Scanner down | `SCAN_FAILURE` | `fail_closed` (default): 503 `malware_scan_unavailable`, nothing stored. `fail_open`: stored, flagged `pending_rescan`, rescanned at 04:00. Both are logged. |
 | Legacy files | objects with no envelope row | read as they are (plain). Use section 4 to encrypt them. |
 | Zip expiry | `document_export_jobs.expires_at` | at 03:00 the stored object of an expired export is deleted, its envelope removed, and the row marked `purged_at`. The download answers 410 `export_expired`. |

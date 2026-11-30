@@ -60,6 +60,9 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  // Page policy switch (migration 1370): the file the API writes `report-only` or `enforce` into when an administrator changes Settings > Security > Scan and page policy.
+  // The installer watches it (gsdn-pmis-csp.path) and applies it to nginx. Absent: the policy is set on the server by the installer only.
+  CSP_MODE_FILE: z.string().optional(),
 });
 
 export interface ScanConfig {
@@ -130,6 +133,8 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** File the page policy mode is written to (CSP_MODE_FILE); undefined when the installer does not apply it from Settings. */
+  cspModeFile?: string;
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -236,6 +241,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webPush: webPushFrom(v),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    cspModeFile: v.CSP_MODE_FILE && v.CSP_MODE_FILE.trim() !== '' ? v.CSP_MODE_FILE.trim() : undefined,
   };
 }
 

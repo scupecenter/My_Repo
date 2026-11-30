@@ -1615,6 +1615,7 @@
     "section_alerts_mail": "Mail kinds",
     "section_alerts_access-requests": "Access request notices",
     "section_alerts_outbound": "Outbound",
+    "section_security_options": "Scan and page policy",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
     "section_security_guests": "Guest access",
@@ -7963,6 +7964,23 @@
     "never": "Never changed: all three are off.",
     "confirm": "Templates: {{templates}}. Uploaded files: {{files}}. Generated documents: {{generated}}. Your password is asked again and the change is written to the audit log.",
     "locked_note": "Switched off by a System Admin (Settings > Security > Lock keys)."
+  },
+  "secopt": {
+    "title": "Scan and page policy",
+    "note": "Two options for a System Admin. Both are off until you turn one on. Nothing is deleted, no permission changes and no sign-in changes. You can turn an option off again at any time.",
+    "scan": "Scan uploaded files for malware",
+    "scan_note": "On: every uploaded file is scanned with the virus scanner before it is stored, and a file with malware is refused. Off: files are stored without a scan.",
+    "scan_not_installed": "The virus scanner is not set up on this server, so this option has no effect until it is installed (tools/install/install-clamav.sh).",
+    "csp": "Enforce the page security policy",
+    "csp_note": "Off: the policy is report-only. Browsers report what it would block, and nothing is blocked. On: the policy is enforced and the browser blocks what it does not allow.",
+    "csp_not_applied": "This server does not apply the choice from Settings. The mode is set when the installer runs (CSP_MODE).",
+    "never": "Never changed: both options are off.",
+    "readonly": "Only a System Admin can change these options.",
+    "confirm": "Scan uploaded files: {{scan}}. Enforce the page security policy: {{csp}}. Your password is asked again and the change is written to the audit log.",
+    "notice_title": "Two security options are off",
+    "notice_malware_scan_off": "Uploaded files are not scanned for malware.",
+    "notice_csp_report_only": "The page security policy only reports and does not block.",
+    "notice_link": "Open Scan and page policy"
   },
   "seclocks": {
     "export_ui_note": "Files the browser builds itself (CSV from the rows on screen, print) are switched off in the screens too. That part is a guard in the interface only: data already on screen can still be copied.",

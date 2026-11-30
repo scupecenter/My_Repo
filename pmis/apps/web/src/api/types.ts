@@ -111,6 +111,7 @@ export type SecurityLocks = S['SecurityLocks'];
 export type SecurityPagesAccess = S['SecurityPagesAccess'];
 export type SecurityRoleAccess = S['SecurityRoleAccess'];
 export type SecurityRoleAccessRole = S['SecurityRoleAccessRole'];
+export type SecurityOptions = S['SecurityOptions'];
 export type OpsLimits = S['OpsLimits'];
 export type TrainingMode = S['TrainingMode'];
 export type AccessExplanation = S['AccessExplanation'];

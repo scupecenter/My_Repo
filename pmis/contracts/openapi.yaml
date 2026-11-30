@@ -446,6 +446,7 @@ info:
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
+    - 0.15.1370 (2026-11-30): the upload malware scan and the page policy become Settings options, both off by default (owner decision 2026-11-30; migration 1370, mirror `db/sql/1369_security_options.sql`). Additive. New paths `GET` and `PUT /settings/security-options` (`getSecurityOptions`, `setSecurityOptions`, schemas `SecurityOptions`, `SecurityOptionsInput`). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and `If-Match`, audited `security_options_update`. `notices` lists what an administrator must be told while an option is off. No existing path, field or permission changes.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
@@ -13429,6 +13430,10 @@ paths:
   /settings/access-explanation:
     get:
       tags: [settings]
+      operationId: getSecurityOptions
+      summary: The upload malware scan and page policy options (0.15.1370)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on; `csp_enforce` false means the page policy is report-only. `notices` lists what an administrator must be told while an option is off.
+      x-db-path: security_options_state
       operationId: getAccessExplanation
       summary: Why a user holds a (module, action) grant (0.15.899)
       description: |
@@ -13442,6 +13447,7 @@ paths:
       - { name: action, in: query, required: true, schema: { type: string, description: 'A PermissionAction value, e.g. view, edit, administer.' } }
       responses:
         '200':
+          description: The options.
           description: The explanation.
           content:
             application/json:
@@ -13479,30 +13485,39 @@ paths:
       responses:
         '200':
           description: The setting.
+  /settings/security-options:
+    get:
+      tags: [settings]
+      operationId: getSecurityOptions
+      summary: The upload malware scan and page policy options (0.15.1370)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on; `csp_enforce` false means the page policy is report-only. `notices` lists what an administrator must be told while an option is off.
+      x-db-path: security_options_state
+      responses:
+        '200':
+          description: The options.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
-      operationId: setViewLogSettings
-      summary: Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
+      operationId: setSecurityOptions
+      summary: Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1370)
       description: |
-        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
-        Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
-        Audited `security_view_log_update` with before and after.
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
+        before and after. Turning an option off is as easy as turning it on.
       x-step-up: true
-      x-db-path: admin_set_view_log
+      x-db-path: admin_set_security_options
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ViewLogSettingsInput'}
+            schema: {$ref: '#/components/schemas/SecurityOptionsInput'}
       responses:
         '200':
           description: Saved.
@@ -13510,7 +13525,7 @@ paths:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -33645,15 +33660,24 @@ components:
             disable_export: { type: boolean }
     AccessExplanation:
       type: object
+      description: '0.15.1370. The upload malware scan and page policy options (setting `security.options`, migration 1370). Both are off by default.'
+      required: [malware_scan, csp_enforce, malware_scanner_installed, csp_apply_available, notices, version, can_edit]
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
       required: [user, module, action, allowed, sources]
       properties:
+        malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
+        csp_enforce: { type: boolean, description: 'true: the Content-Security-Policy is enforced. false (default): it is report-only, browsers report and nothing is blocked.' }
+        malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
+        csp_apply_available: { type: boolean, description: 'The installer applies the page policy mode from Settings. false: the mode is set on the server only.' }
+        notices:
         user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         module: { type: string }
         action: { type: string }
         allowed: { type: boolean, description: The same answer `app_has_permission` gives. }
         sources:
           type: array
+          description: What an administrator must be told while an option is off. Empty when both are on.
+          items: { type: string, enum: [malware_scan_off, csp_report_only] }
           items:
             type: object
             description: 'One granting source: `system_admin` (System Admins group), `assignment` (role, profiles, grants, regions) or `delegation` (grantor, grants, regions, full).'
@@ -33679,6 +33703,7 @@ components:
       properties:
         entity_types: { type: array, items: { type: string, enum: [staff, site, audit] }, description: 'Empty by default: nothing is recorded.' }
         allowed_types: { type: array, items: { type: string }, description: The values the setting accepts. }
+    SecurityOptions:
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -33687,8 +33712,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/WithReason'
         - type: object
+          required: [malware_scan, csp_enforce]
           required: [entity_types]
           properties:
+            malware_scan: { type: boolean }
+            csp_enforce: { type: boolean }
             entity_types: { type: array, items: { type: string, enum: [staff, site, audit] } }
     ViewLog:
       type: object
@@ -33708,6 +33736,7 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    SecurityOptionsInput:
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
