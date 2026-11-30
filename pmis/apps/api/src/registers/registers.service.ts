@@ -68,7 +68,7 @@ const noteSchema = z
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
   .strict();
-const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional() }).strict();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -619,6 +619,27 @@ export class RegistersService {
       WHERE ds.register_entity_id = ANY(${entityIds}::uuid[]) AND dt.is_mandatory
       GROUP BY ds.register_entity_id`);
     const docsOf = new Map(docRows.map((d) => [d.entity_id, d]));
+    // L10: the invoiced total of an order (derived, read only, never stored). Only a caller who already has Invoices view sees it, and only over the invoices of the regions that
+    // view covers (the same visibility rule as the Invoices register); anyone else gets no field. No permission is added or changed.
+    const orderRows = rows.filter((r) => r.register_key === 'procurement');
+    const invoiced = new Map<string, number>();
+    if (orderRows.length) {
+      const invRegs = await this.access.regions('invoices', 'view');
+      if (invRegs === null || invRegs.length > 0) {
+        const keys = orderRows.flatMap((r) => [r.id, r.entity_id]);
+        const sums = await this.db.tx.$queryRaw<{ k: string; total: string }[]>(Prisma.sql`
+          SELECT r.data ->> 'procurement_record_id' AS k, sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> 'amount')::numeric END)::text AS total
+          FROM register_records r
+          WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+            AND r.data ->> 'procurement_record_id' = ANY(${keys}::text[]) AND ${this.visibility(invRegs)}
+          GROUP BY 1`);
+        const byKey = new Map(sums.map((x) => [x.k, Number(x.total)]));
+        for (const r of orderRows) {
+          const t = invoicedTotalFor(byKey, r.id, r.entity_id);
+          if (t !== null) invoiced.set(r.id, t);
+        }
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -639,7 +660,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -734,7 +755,7 @@ export class RegistersService {
   private async attachRefs(out: Record<string, unknown>[]): Promise<void> {
     const meta = new Map<string, { rows: FieldRow[]; cats: Map<string, CatalogueInfo> }>();
     for (const d of out) if (!meta.has(d.register_key as string)) meta.set(d.register_key as string, await this.fieldRows(d.register_key as string));
-    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>() };
+    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>(), issues: new Set<string>(), risks: new Set<string>() };
     const add = (set: Set<string>, v: unknown) => { if (isUuid(v)) set.add(v.toLowerCase()); };
     for (const d of out) {
       const data = (d.data ?? {}) as Record<string, unknown>;
@@ -752,6 +773,8 @@ export class RegistersService {
           for (const row of v as Record<string, unknown>[]) for (const c of childColumns(f)) {
             if (c.type === 'user') add(ids.users, row[c.code]);
             if (c.type === 'task') add(ids.tasks, row[c.code]);
+            if (c.type === 'issue') add(ids.issues, row[c.code]);
+            if (c.type === 'risk') add(ids.risks, row[c.code]);
           }
         }
         const cat = f.list_catalogue ? m.cats.get(f.list_catalogue) : undefined;
@@ -779,6 +802,10 @@ export class RegistersService {
         WHERE f.id = ANY(${[...ids.files]}::uuid[]) AND s.register_entity_id IS NOT NULL`) : [],
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
+      issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
+        SELECT i.id::text AS id, i.title FROM issues i WHERE i.id = ANY(${[...ids.issues]}::uuid[])`) : [],
+      risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
+        SELECT r.id::text AS id, r.risk_code FROM risks r WHERE r.id = ANY(${[...ids.risks]}::uuid[])`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();
@@ -798,6 +825,10 @@ export class RegistersService {
       }
       const tasks = refs.tasks.filter((x) => has(x.id));
       if (tasks.length) r.tasks = Object.fromEntries(tasks.map((x) => [x.id, x.code]));
+      const issues = refs.issues.filter((x) => has(x.id));
+      if (issues.length) r.issues = Object.fromEntries(issues.map((x) => [x.id, x.title]));
+      const risks = refs.risks.filter((x) => has(x.id));
+      if (risks.length) r.risks = Object.fromEntries(risks.map((x) => [x.id, x.risk_code]));
       if (Object.keys(r).length) d.refs = r;
     }
   }
@@ -1023,7 +1054,7 @@ export class RegistersService {
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
     const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; ts: string }[]>(Prisma.sql`
-      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
       FROM comments c JOIN register_records r ON r.id = ${row.id}::uuid
       WHERE c.entity_type = 'register_record' AND c.entity_id = r.entity_id ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
@@ -1036,8 +1067,10 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id);
     const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
     const cid = await this.call<string>(auth, Prisma.sql`SELECT reg_add_comment(${key}::text, ${row.id}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS r`);
-    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null }[]>(
-      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text FROM comments WHERE id = ${cid}::uuid`);
+    // N-062 (0833): a reply and/or a field; the same transaction, so a refused reply writes no comment
+    if (body.parent_id || body.cell_key) await this.call<string>(auth, Prisma.sql`SELECT comment_thread_attach(${cid}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)::text AS r`);
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${cid}::uuid`);
     const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
     return dto;
   }
@@ -1050,4 +1083,12 @@ export function withRiskScore(data: Record<string, unknown>): Record<string, unk
   if (score === null) return data;
   const band = riskBand(score);
   return { ...data, risk_score: score, ...(band ? { risk_level: band } : {}) };
+}
+
+/** L10 (0889): the invoiced total of one order from the per-key sums of its invoices (an invoice names the order by record id or entity id); null when no invoice names it. */
+export function invoicedTotalFor(byKey: Map<string, number>, id: string, entityId: string): number | null {
+  const a = byKey.get(id);
+  const b = entityId !== id ? byKey.get(entityId) : undefined;
+  if (a === undefined && b === undefined) return null;
+  return (a ?? 0) + (b ?? 0);
 }
