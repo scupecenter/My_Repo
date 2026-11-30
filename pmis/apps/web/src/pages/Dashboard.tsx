@@ -10,6 +10,7 @@ import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
+import { applyRoleHidden, roleViewHidden, roleViewTabs, useDashRoleViews } from "@/api/dashRoleViews";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
@@ -592,7 +593,10 @@ export function Dashboard() {
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
   // 0163: the role limits the tabs (Settings > Roles); a tab outside them is not shown and cannot be reached by the URL either
-  const tabsAllowed = allowedTabs(me.data?.effective.dashboard_tabs);
+  // FINAL-D5: the role views (Settings > Screens > Dashboard) only narrow the tabs the roles already allow
+  const roleViews = useDashRoleViews();
+  const roleCodes = (me.data?.assignments ?? []).filter((a) => a.is_active_now !== false).map((a) => a.role.code);
+  const tabsAllowed = roleViewTabs(roleViews, roleCodes, allowedTabs(me.data?.effective.dashboard_tabs));
   const tab: DashTab = clampTab(
     resolveTab(
       sp.get("tab"),
@@ -1465,7 +1469,7 @@ export function Dashboard() {
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
           {orderBlocks(
-            effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
+            applyRoleHidden(effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs), !!myLayouts.data?.[tab], roleViewHidden(roleViews, roleCodes, tab)),
             {
               // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
               ...Object.fromEntries(

@@ -1880,6 +1880,17 @@ export const settingsHandlers = [
           if (!['na_label', 'empty_actions'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'dash_role_views') {
+        const tabOk = (x: unknown) => x === 'pmo' || x === 'cw' || x === 'te';
+        for (const k of Object.keys(o)) if (!['enabled', 'roles'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        const roles = o.roles as Record<string, { tabs?: unknown; hidden?: unknown }> | undefined;
+        if (roles !== undefined && (typeof roles !== 'object' || roles === null || Array.isArray(roles))) errs.push({ path: `${path}/roles`, code: 'invalid' });
+        else for (const [rc, e] of Object.entries(roles ?? {})) {
+          if (!e || typeof e !== 'object' || !Array.isArray(e.tabs) || e.tabs.length < 1 || !e.tabs.every(tabOk)) errs.push({ path: `${path}/roles/${rc}/tabs`, code: 'invalid' });
+          const h = e?.hidden as Record<string, unknown> | undefined;
+          if (h !== undefined && (typeof h !== 'object' || h === null || Object.entries(h).some(([tk, v]) => !tabOk(tk) || !Array.isArray(v) || v.some((c) => typeof c !== 'string')))) errs.push({ path: `${path}/roles/${rc}/hidden`, code: 'invalid' });
+        }
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

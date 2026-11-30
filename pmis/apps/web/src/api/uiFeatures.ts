@@ -20,6 +20,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   panel: { mode: 'popover', width: 'medium', show_tabs: true },
   dash_number_format: { grouping: true, arabic_digits: false },
   dash_empty_state: { na_label: false, empty_actions: false },
+  dash_role_views: { enabled: false, roles: { MANAGEMENT: { tabs: ['pmo', 'cw', 'te'], hidden: {} }, PM: { tabs: ['pmo'], hidden: {} }, CW_TL: { tabs: ['cw'], hidden: {} }, TE_TL: { tabs: ['te'], hidden: {} } } },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
