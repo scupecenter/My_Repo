@@ -691,6 +691,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/workflow/versions'],
   ['post', '/workflow/versions'],
   ['get', '/workflow/versions/:version'],
+  ['get', '/dashboard/warehouse-stock'],
   ['put', '/workflow/versions/:version'],
   ['put', '/workflow/versions/:version/lock-mode'],
   ['post', '/workflow/versions/:version/remove'],
