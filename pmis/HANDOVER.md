@@ -192,3 +192,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 24: Stream column lists converted (row actions unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-24.md
 - 2026-11-30 table batch 25: Warehouse item columns grid converted (inline name edit and move buttons unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-25.md
 - 2026-11-30 table batch 26: Site Master column menu grid converted. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-26.md
+- 2026-11-30 table batch 27: Document library list converted (edit, publish, versions actions unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-27.md
