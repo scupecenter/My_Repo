@@ -101,7 +101,7 @@ describe('Create with the current site (UX-1)', () => {
   it('DS-7: a page option carries the menu icon and the Page badge', async () => {
     renderPalette();
     await userEvent.type(screen.getByTestId('palette-input'), 'sites');
-    expect(screen.getByTestId('palette-sites-icon')).toBeInTheDocument();
+    expect(await screen.findByTestId('palette-sites-icon')).toBeInTheDocument();
     expect(screen.getByTestId('palette-sites-type').textContent).toBe('Page');
   });
 
