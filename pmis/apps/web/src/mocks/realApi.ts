@@ -486,6 +486,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],
+  // Contract 0.15.931 (migration 0931; apps/api: settings): the match engine thresholds of the data intake and a test of written names.
+  ['get', '/settings/imports/match'],
+  ['put', '/settings/imports/match'],
+  ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
