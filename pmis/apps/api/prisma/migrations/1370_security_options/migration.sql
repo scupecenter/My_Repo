@@ -1,7 +1,7 @@
 -- 1370: two security options in Settings, both OFF by default (owner decision 2026-11-30).
 --
 -- WHY. The upload malware scan and the Content-Security-Policy become options an administrator turns on in Settings > Security > Scan and page policy. Both start OFF.
--- OFF for the policy means report-only: the browser reports what the policy would block and nothing is blocked. ON means enforce.
+-- OFF for the policy means report-only. The policy switch only RECORDS the choice: the nginx header is still set by the installer (CSP_MODE), nothing on the server changes by itself.
 -- While an option is off the Settings screen shows an administrator notice. Nothing is deleted, no permission or role is changed, no sign-in changes.
 --
 -- WHAT THIS ADDS.

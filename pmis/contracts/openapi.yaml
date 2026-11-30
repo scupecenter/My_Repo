@@ -13490,7 +13490,7 @@ paths:
       tags: [settings]
       operationId: getSecurityOptions
       summary: The upload malware scan and page policy options (0.15.1370)
-      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on; `csp_enforce` false means the page policy is report-only. `notices` lists what an administrator must be told while an option is off.
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told while an option is off.
       x-db-path: security_options_state
       responses:
         '200':
@@ -33664,11 +33664,11 @@ components:
       required: [malware_scan, csp_enforce, malware_scanner_installed, csp_apply_available, notices, version, can_edit]
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
       required: [user, module, action, allowed, sources]
+      required: [malware_scan, csp_enforce, malware_scanner_installed, notices, version, can_edit]
       properties:
         malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
-        csp_enforce: { type: boolean, description: 'true: the Content-Security-Policy is enforced. false (default): it is report-only, browsers report and nothing is blocked.' }
+        csp_enforce: { type: boolean, description: 'The administrator''s choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it.' }
         malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
-        csp_apply_available: { type: boolean, description: 'The installer applies the page policy mode from Settings. false: the mode is set on the server only.' }
         notices:
         user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         module: { type: string }

@@ -8335,7 +8335,7 @@ export interface paths {
         };
         /**
          * The upload malware scan and page policy options (0.15.1370)
-         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on; `csp_enforce` false means the page policy is report-only. `notices` lists what an administrator must be told while an option is off.
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told while an option is off.
          */
         get: operations["getSecurityOptions"];
         /**
@@ -23953,12 +23953,10 @@ export interface components {
         SecurityOptions: {
             /** @description true: every upload is scanned with clamd. false (default): uploads are stored without the scan. */
             malware_scan: boolean;
-            /** @description true: the Content-Security-Policy is enforced. false (default): it is report-only, browsers report and nothing is blocked. */
+            /** @description The administrator's choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it. */
             csp_enforce: boolean;
             /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
             malware_scanner_installed: boolean;
-            /** @description The installer applies the page policy mode from Settings. false: the mode is set on the server only. */
-            csp_apply_available: boolean;
             /** @description What an administrator must be told while an option is off. Empty when both are on. */
             notices: ("malware_scan_off" | "csp_report_only")[];
             /** Format: date-time */

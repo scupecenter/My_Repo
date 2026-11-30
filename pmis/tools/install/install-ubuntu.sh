@@ -1,58 +1,3 @@
-# nginx reads the header from one small file, so the mode chosen in Settings can be applied without running this installer again (gsdn-pmis-csp.path below).
-CSP_SNIPPET=/etc/nginx/gsdn-pmis-csp.conf
-case $CSP_MODE in
-  report-only|enforce)
-    install -d -m 755 /etc/gsdn-pmis
-    printf '%s\n' "$CSP_POLICY" > /etc/gsdn-pmis/csp-policy.txt; chmod 644 /etc/gsdn-pmis/csp-policy.txt
-    cat > /usr/local/sbin/gsdn-pmis-apply-csp <<'APPLY_EOF'
-#!/bin/sh
-# Applies the page policy mode to nginx. Runs as root from gsdn-pmis-csp.path when the API writes a new mode. Only the two words below are ever accepted;
-# anything else leaves the current header as it is. If nginx rejects the new file, the old one is put back and nginx is not reloaded.
-set -eu
-mode=$(head -n1 /var/lib/gsdn-pmis/csp/mode 2>/dev/null | tr -d '\r\n ')
-policy=$(cat /etc/gsdn-pmis/csp-policy.txt)
-case $mode in
-  report-only) line="add_header Content-Security-Policy-Report-Only \"$policy\" always;" ;;
-  enforce)     line="add_header Content-Security-Policy \"$policy\" always;" ;;
-  *) echo "gsdn-pmis-apply-csp: unknown mode, nothing changed" >&2; exit 0 ;;
-esac
-snippet=/etc/nginx/gsdn-pmis-csp.conf
-cp -f "$snippet" "$snippet.prev" 2>/dev/null || true
-printf '%s\n' "$line" > "$snippet"
-if nginx -t >/dev/null 2>&1; then systemctl reload nginx
-else
-  if [ -s "$snippet.prev" ]; then cp -f "$snippet.prev" "$snippet"; fi
-  echo "gsdn-pmis-apply-csp: nginx rejected the new file, the previous one was put back" >&2; exit 1
-fi
-APPLY_EOF
-    chmod 755 /usr/local/sbin/gsdn-pmis-apply-csp
-    cat > /etc/systemd/system/gsdn-pmis-csp.service <<'UNIT_EOF'
-[Unit]
-Description=Apply the GSDN Workspace page policy mode to nginx
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/gsdn-pmis-apply-csp
-UNIT_EOF
-    cat > /etc/systemd/system/gsdn-pmis-csp.path <<'UNIT_EOF'
-[Unit]
-Description=Watch the GSDN Workspace page policy mode
-
-[Path]
-PathChanged=/var/lib/gsdn-pmis/csp/mode
-
-[Install]
-WantedBy=multi-user.target
-UNIT_EOF
-    if [[ $CSP_MODE == enforce ]]; then CSP_LINE="add_header Content-Security-Policy \"$CSP_POLICY\" always;"; else CSP_LINE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;"; fi
-    printf '%s\n' "$CSP_LINE" > "$CSP_SNIPPET"
-    systemctl daemon-reload
-    systemctl enable -q --now gsdn-pmis-csp.path
-    CSP_DIRECTIVE="include $CSP_SNIPPET;" ;;
-  off)
-    systemctl disable -q --now gsdn-pmis-csp.path 2>/dev/null || true
-    CSP_DIRECTIVE='' ;;
-esac
 #!/usr/bin/env bash
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
@@ -238,7 +183,6 @@ PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
 PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE=''
-CSP_MODE_FROM_CMD=${CSP_MODE:+1}
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -699,21 +643,6 @@ SMTP_TLS=starttls
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM="
-# SEC-3 / owner decision 2026-11-30: the page policy is an option in Settings > Security > Scan and page policy, off (report-only) by default. The mode is decided here so the
-# API setting can be handed its file. CSP_MODE=off sends no policy at all and the Settings switch then has no effect (the API is not given the file).
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
-case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
-CSP_STATE_DIR=/var/lib/gsdn-pmis/csp
-CSP_MODE_FILE=$CSP_STATE_DIR/mode
-CSP_ENV_LINE=''
-if [[ $CSP_MODE != off ]]; then
-  service_dir "$CSP_STATE_DIR" 750
-  # The mode chosen in Settings wins over the saved one on an update; CSP_MODE given on the command line wins over both and is written back to the file.
-  if [[ -n ${CSP_MODE_FROM_CMD:-} || ! -s $CSP_MODE_FILE ]]; then printf '%s\n' "$CSP_MODE" > "$CSP_MODE_FILE"; else CSP_MODE=$(head -n1 "$CSP_MODE_FILE"); fi
-  case $CSP_MODE in report-only|enforce) ;; *) CSP_MODE=report-only; printf '%s\n' "$CSP_MODE" > "$CSP_MODE_FILE" ;; esac
-  chown "$SERVICE_USER:$SERVICE_USER" "$CSP_MODE_FILE"; chmod 640 "$CSP_MODE_FILE"
-  CSP_ENV_LINE="CSP_MODE_FILE=$CSP_MODE_FILE"
-fi
 ANCHOR_DIR=$( [[ -r $CONF_DIR/pmis.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/pmis.env" || true )
 ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/gsdn-pmis/log-anchors}
 service_dir "$ANCHOR_DIR" 750
@@ -735,7 +664,6 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart gsdn-pmis-api
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
-$CSP_ENV_LINE
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -772,7 +700,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR -$CSP_STATE_DIR
+ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
 
 [Install]
 WantedBy=multi-user.target
@@ -871,6 +799,8 @@ CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 # SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
 # enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
+case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
