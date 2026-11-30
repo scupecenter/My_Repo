@@ -109,6 +109,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
+  ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
@@ -175,6 +176,11 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.480 (0621): frozen plans and the variance report.
+  ['get', '/plan-freezes'],
+  ['post', '/plan-freezes'],
+  ['delete', '/plan-freezes/:id'],
+  ['get', '/plan-freezes/:id/report'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
@@ -482,6 +488,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],
+  // Contract 0.15.931 (migration 0931; apps/api: settings): the match engine thresholds of the data intake and a test of written names.
+  ['get', '/settings/imports/match'],
+  ['put', '/settings/imports/match'],
+  ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -792,6 +802,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
