@@ -412,6 +412,7 @@ export const dashboardHandlers = [
       expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
       failed_jobs: { count: 0, names: [] },
       link_health: { links: 0, orphan_rows: 0 },
+      team_certs: { expired: 0, soon: 2, lead_days: 30 },
     });
   }),
   http.get(`${B}/dashboard/sparklines`, () => {

@@ -161,6 +161,18 @@ describe('extra register links (migration 0596, L10)', () => {
   });
 });
 
+describe('GECOL procurement link (migration 1080)', () => {
+  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('audit entity modules (migration 1085)', () => {
   it('adds the missing types, keeps existing entries, and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1085_audit_entity_modules.sql'), 'utf8');
