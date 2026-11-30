@@ -1,4 +1,4 @@
--- 1120: row-level security on dashboard_share_links (0561). Owner decision 2026-11-30 (Ahmed, WhatsApp 07:24).
+-- 1120: row-level security on dashboard_share_links (0561). Owner decision 2026-11-30.
 --
 -- WHY. The table holds the token of every share link, and pmis_app had a plain SELECT on it with no row-level
 -- security, so any query the app role could run read every token. A link grants nothing by itself (opening it needs a
