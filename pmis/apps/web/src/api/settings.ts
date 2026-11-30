@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy,
+import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
@@ -274,6 +274,19 @@ export const useSetImportsUploadPolicy = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/imports/upload-policy', { version, body }), onSettled: () => refresh(qc, 'imports-upload-policy'),
   });
 };
+
+/** 0.15.931 (DI-2): the score thresholds of the data intake match engine (imports.match), and a test of written names against the engine (templates edit for all regions). */
+export type ImportsMatch = import('./schema').components['schemas']['ImportsMatch'];
+export type ImportsMatchTest = import('./schema').components['schemas']['ImportsMatchTest'];
+export const useImportsMatch = () => useQuery({ queryKey: ['imports-match'], queryFn: () => api.get<ImportsMatch>('/settings/imports/match') });
+export const useSetImportsMatch = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsMatch, ApiError, { version: number; auto: number; review: number; gap: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/match', { version, body }), onSettled: () => refresh(qc, 'imports-match'),
+  });
+};
+export const useTestImportsMatch = () =>
+  useMutation<ImportsMatchTest, ApiError, { kind: 'site' | 'contractor' | 'user'; values: string[] }>({ mutationFn: (body) => api.post('/settings/imports/match/test', { body }) });
 
 /** 0.15.203 (P3): the notice of a new template version (templates.change_notice). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useTemplateNoticeSettings = () => useQuery({ queryKey: ['template-notice-settings'], queryFn: () => api.get<TemplateChangeNotice>('/settings/template-change-notice') });
@@ -617,6 +630,7 @@ export const useSaveIssueTaskMap = () => {
 };
 export const useIssueStoppedRows = () => useQuery({ queryKey: ['issueStoppedRows'], queryFn: () => api.get<IssueStoppedRowList>('/issues/stopped-rows') });
 export const useAlertRules = () => useQuery({ queryKey: ['alertRules'], queryFn: () => api.get<AlertRulesResponse>('/settings/alert-rules') });
+export const useAlertRuleRuns = () => useQuery({ queryKey: ['alertRuleRuns'], queryFn: () => api.get<{ runs: AlertRuleRun[] }>('/settings/alert-rules/runs') });
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
@@ -630,6 +644,31 @@ export const useUpdateAlertRule = () => {
     mutationFn: ({ id, version, body }) => api.put(`/settings/alert-rules/${id}`, { version, body }),
     onSettled: () => refresh(qc, 'alertRules'),
   });
+};
+
+// ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
+export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
+export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
+export type LinkTriggerPreview = import('./schema').components['schemas']['LinkTriggerPreview'];
+export type LinkProposal = import('./schema').components['schemas']['LinkProposal'];
+export const useLinkTriggers = () => useQuery({ queryKey: ['linkTriggers'], queryFn: () => api.get<LinkTriggersData>('/settings/link-triggers') });
+export const useSaveLinkTrigger = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkTriggerInput }>({
+    mutationFn: ({ id, body }) => (id ? api.put(`/settings/link-triggers/${id}`, { body }) : api.post('/settings/link-triggers', { body })),
+    onSettled: () => refresh(qc, 'linkTriggers'),
+  });
+};
+export const usePreviewLinkTrigger = () => useMutation<LinkTriggerPreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/link-triggers/${id}/preview`, { body: {} }) });
+export const useLinkProposals = (status: 'open' | 'applied' | 'dismissed' | 'all' = 'open') =>
+  useQuery({ queryKey: ['linkProposals', status], queryFn: async () => (await api.get<{ items: LinkProposal[] }>('/me/link-proposals', { query: { status } })).items });
+export const useLinkProposalOps = () => {
+  const qc = useQueryClient();
+  const settle = () => { refresh(qc, 'linkProposals', 'linkTriggers'); };
+  return {
+    apply: useMutation<{ id: string; status: string; new_record: string }, ApiError, string>({ mutationFn: (id) => api.post(`/link-proposals/${id}/apply`, { body: {} }), onSettled: settle }),
+    dismiss: useMutation<{ id: string; status: string }, ApiError, string>({ mutationFn: (id) => api.post(`/link-proposals/${id}/dismiss`, { body: {} }), onSettled: settle }),
+  };
 };
 
 /** 0.15.367 (migration 0524): whether the typed dashboard targets may override the derived ones (off by default). */
@@ -649,6 +688,10 @@ export const useSetDuplicateRowsSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
   });
 };
+
+/** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
+export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
+export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
