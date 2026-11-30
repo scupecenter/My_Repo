@@ -672,6 +672,10 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
+/** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
+export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
+export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
+
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
 export const useSetReminderDays = () => {
