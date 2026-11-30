@@ -386,6 +386,7 @@ info:
     - 0.15.1085 (2026-11-29): more audit entity types get a module in the setting `logs.audit.entity_modules` (migration 1085, mirror `db/sql/1085_audit_entity_modules.sql`). No route and no schema change; the scoped History and Audit Log readers now see the rows of those types. Additive.
     - 0.15.1290 (2026-11-30): DB-R card width and DB-N no-access line on the dashboard (migration 1290, mirror `db/sql/1290_dash_card_widths.sql`). Additive. `UserDashboardTab`, `UserDashboardLayoutSave` and `UserDashboardLayoutSaved` gain optional `half` (cards shown at half width; default none = all full width) and `sections` (card code to heading, at most 20). The database function `dash_my_layout_save` gets a form with `half` and `sections`; the 4 argument form stays. No-access is display only (no schema change).
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1092 (2026-11-30): Settings fix B4 (LS-5, migration 1092, mirror `db/sql/1092_party_type_map.sql`). Additive. The conversion of a Company Type (the editable Settings list of the Contractors register) to the type of the external party was a fixed table only a migration could change (Q110). New `GET/PUT /settings/party-type-map` (`admin.settings` view / edit for all regions, reason, If-Match, audited `party_type_map_update`): every active Company Type value is shown with its party type, and a new list value gets its mapping here. The seven engine types stay code; a mapping is never deleted, a mapping that should not apply is pointed at `other` (the same fallback an unmapped type gets, with the review alert of 0061). No grant, role or permission change; no RLS or matching change.
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
@@ -10258,6 +10259,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ContractorRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/party-type-map:
+    get:
+      tags: [settings]
+      operationId: getPartyTypeMap
+      summary: The Company Type to party type conversion (Settings-managed, LS-5)
+      description: 0.15.1092 (migration 1092). Needs the Settings screen (`admin.settings` view). Every row of the conversion with the seven engine party types and the active values of the Company Type list. The ETag is the version of the whole map.
+      responses:
+        '200':
+          description: The map.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPartyTypeMap
+      summary: Save the Company Type to party type conversion (reason, If-Match, audited)
+      description: |
+        0.15.1092. System Admin, or a delegation of `admin.settings` edit for all regions. Rows are added or changed and never deleted: a mapping that should not apply is pointed at `other`.
+        Field errors: `invalid`, `duplicate`, `unknown_type`. Audited as `party_type_map_update`.
+      x-db-path: admin_save_party_type_map
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PartyTypeMapInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -28777,6 +28822,35 @@ components:
         party_types: {type: array, items: {type: string}}
         version: {type: integer}
         can_edit: {type: boolean}
+    PartyTypeMap:
+      type: object
+      properties:
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string, description: The normalized Company Type value}
+              party_type: {type: string, description: One of the seven engine party types}
+            required: [source, party_type]
+        party_types: {type: array, items: {type: string}}
+        company_types: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+      required: [map, party_types, company_types, version, can_edit]
+    PartyTypeMapInput:
+      type: object
+      properties:
+        reason: {type: string}
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              party_type: {type: string}
+            required: [source, party_type]
+      required: [reason, map]
     CompanyDocumentTypesInput:
       type: object
       required: [types, reason]
