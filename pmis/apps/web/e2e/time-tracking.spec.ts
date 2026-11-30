@@ -18,7 +18,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
       await stepUp(page);
       await saved;
     }
-    await page.goto('/timesheet');
+    // The mock keeps its data in memory, so a full reload would forget the setting: move inside the app.
+    await page.evaluate(() => { window.history.pushState({}, '', '/timesheet'); window.dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('timesheet-off')).toHaveCount(0);
     await expect(page.getByTestId('timer-box')).toBeVisible();
     await expect(page.getByTestId('week-box')).toBeVisible();
