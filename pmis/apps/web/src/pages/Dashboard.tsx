@@ -7,6 +7,7 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashCompareAllSettings } from "@/api/dashCompareAll";
 import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
@@ -620,6 +621,15 @@ export function Dashboard() {
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P10: the one period of the filter bar also shows its change on the other cards (option all_cards), and can be remembered (option remember)
+  const cmpAll = useDashCompareAllSettings();
+  const cmpChip = (testid: string, cur: number | null | undefined, prev: number | null | undefined, unit = "", goodUp?: boolean) =>
+    cmpAll.all_cards && cmp ? (
+      <>
+        {" "}
+        <ChangeChip testid={testid} mode={cmp} unit={unit} goodUp={goodUp} delta={changeOf(cur, prev)} />
+      </>
+    ) : null;
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -664,6 +674,13 @@ export function Dashboard() {
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); window.addEventListener("storage", f); return () => window.removeEventListener("storage", f); }, []);
+  const cmpKey = `dash.compare.${userId ?? ""}`;
+  useEffect(() => {
+    if (!cmpAll.remember || !userId || sp.get("cmp")) return;
+    const v = parseCompare(loadPref<string>(cmpKey, ""));
+    if (v) setParam({ cmp: v });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmpAll.remember, userId]);
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
@@ -1057,6 +1074,7 @@ export function Dashboard() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>
                   {" "}
@@ -1239,7 +1257,7 @@ export function Dashboard() {
             }
           />
         </label>
-        <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
         <button
           type="button"
           className="btn"
@@ -1722,6 +1740,7 @@ export function Dashboard() {
                           >
                             {d.headline.sites_total}
                           </Link>
+                          {cmpChip("dash-sites-total-change", d.headline.sites_total, pd?.headline.sites_total)}
                           <div className="mt-2 flex flex-wrap gap-1">
                             {STATUSES.map((s) => (
                               <Link
@@ -1761,6 +1780,7 @@ export function Dashboard() {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
                             })}
+                            {cmpChip("dash-kpi-onair-change", d.headline.on_air.done_pct, pd?.headline.on_air?.done_pct, " pt", true)}
                             {(d.headline.on_air.plan ?? 0) > 0 && (
                               <>
                                 {" "}
@@ -1796,6 +1816,7 @@ export function Dashboard() {
                             closed: fc?.sites_closed ?? 0,
                             base: fc?.sites_total ?? 0,
                           })}
+                          {cmpChip("dash-kpi-closure-change", fc?.closed_pct, pd?.headline.final_closure?.closed_pct, " pt", true)}
                           <div>
                             {t("dash.kpi.fac_cw")}:{" "}
                             <b data-testid="dash-fac-cw">
@@ -2378,6 +2399,7 @@ export function Dashboard() {
                           data-testid="dash-gates-total"
                         >
                           {d.gates.blocked_total ?? na()}
+                          {cmpChip("dash-gates-total-change", d.gates.blocked_total, pd?.gates.blocked_total, "", false)}
                         </span>
                       }
                     >

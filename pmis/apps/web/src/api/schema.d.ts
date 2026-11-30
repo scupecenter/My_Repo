@@ -16197,6 +16197,11 @@ export interface components {
             enabled?: boolean;
             banner?: boolean;
         };
+        /** @description 0.15.1074: DB-P10: one Compare with period for all dashboard cards (Settings > Screens > Dashboard). */
+        UiDashCompareAll: {
+            all_cards?: boolean;
+            remember?: boolean;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20896,6 +20901,7 @@ export interface components {
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state: components["schemas"]["UiDashEmptyState"];
             dash_default_filter: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all: components["schemas"]["UiDashCompareAll"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20914,6 +20920,7 @@ export interface components {
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];

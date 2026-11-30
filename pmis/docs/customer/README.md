@@ -43,3 +43,4 @@
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |
+| [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |

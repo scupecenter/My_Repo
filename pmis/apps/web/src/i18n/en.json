@@ -2887,6 +2887,12 @@
     "remove": "Remove my default",
     "remove_hint": "Stop opening the dashboard with a saved filter"
   },
+  "dca": {
+    "title": "Dashboard Compare with",
+    "note": "The Compare with choice of the dashboard filter bar is one period for the whole page. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
+    "remember": "Remember each person's chosen period for the next visit"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
