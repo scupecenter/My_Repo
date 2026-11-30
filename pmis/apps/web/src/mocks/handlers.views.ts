@@ -11,13 +11,13 @@ import { uid } from './ids';
 
 const B = API_BASE;
 type Row = SavedView & { owner_key: string; audience_in: SavedViewAudience };
-type State = { views: Row[]; pins: string[]; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
+type State = { views: Row[]; layouts: Map<string, { layout: Record<string, unknown>; updated_at: string }>; pins: string[]; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
 const states = new WeakMap<Db, State>();
 const omit = <T extends object>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { views: [], pins: [], defaults: {}, drafts: new Map() }; states.set(d, s); }
+  if (!s) { s = { views: [], layouts: new Map(), pins: [], defaults: {}, drafts: new Map() }; states.set(d, s); }
   return s;
 };
 const me = () => viewer()!;
@@ -291,6 +291,26 @@ export const viewsHandlers = [
     const sk = Object.keys(S().defaults).find((k) => S().defaults[k] === id) ?? null;
     if (sk) delete S().defaults[sk];
     return HttpResponse.json({ view_id: id, screen_key: sk, is_default: false });
+  }),
+  // 0.15.1171 (FR-12 slice 3): the caller's own table layouts. Last write wins; own rows only.
+  http.get(`${B}/me/screen-layouts`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ screens: Object.fromEntries(S().layouts) });
+  }),
+  http.put(`${B}/me/screen-layouts/:screen`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const screen = String(params.screen);
+    if (!/^[a-z][a-z0-9_-]{1,80}$/.test(screen)) return invalid('/screen', 'invalid');
+    const body = (await request.json()) as { layout?: Record<string, unknown> };
+    if (!body.layout || typeof body.layout !== 'object') return invalid('/layout', 'invalid');
+    const row = { layout: body.layout, updated_at: new Date().toISOString() };
+    S().layouts.set(screen, row);
+    return HttpResponse.json({ screen_key: screen, ...row });
+  }),
+  http.delete(`${B}/me/screen-layouts/:screen`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    S().layouts.delete(String(params.screen));
+    return HttpResponse.json({ screen_key: String(params.screen), reset: true });
   }),
   // 0.15.245 (item 16): home pins. Personal, at most 12, the read check of the view applies; inactive views drop out.
   http.get(`${B}/me/home-pins`, () => {

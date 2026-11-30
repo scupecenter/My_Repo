@@ -14839,6 +14839,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/screen-layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own table layouts of the caller (0.15.1171)
+         * @description 0.15.1171 (migration 1166). Every screen layout the caller kept, by screen key.
+         */
+        get: operations["getMyScreenLayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/screen-layouts/{screen}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                screen: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep the table layout of one screen for the caller (0.15.1171)
+         * @description 0.15.1171 (migration 1166). Last write wins. Personal, no audit row, no change for any other user.
+         */
+        put: operations["saveMyScreenLayout"];
+        post?: never;
+        /**
+         * Back to the default layout of one screen (0.15.1171)
+         * @description 0.15.1171 (migration 1166). Removes the caller's own layout of the screen. No error when there was none.
+         */
+        delete: operations["resetMyScreenLayout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -26495,6 +26541,39 @@ export interface components {
                 pmo?: components["schemas"]["UserDashboardTab"];
                 cw?: components["schemas"]["UserDashboardTab"];
                 te?: components["schemas"]["UserDashboardTab"];
+            };
+        };
+        /** @description 0.15.1171: the caller's table layout of one screen. Unknown keys are kept as sent. */
+        ScreenLayout: {
+            order?: string[];
+            hidden?: string[];
+            width?: {
+                [key: string]: number;
+            };
+            /** @enum {string} */
+            density?: "comfortable" | "normal" | "compact";
+            display?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        MyScreenLayoutInput: {
+            layout: components["schemas"]["ScreenLayout"];
+        };
+        MyScreenLayoutSaved: {
+            screen_key: string;
+            layout: components["schemas"]["ScreenLayout"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MyScreenLayouts: {
+            screens: {
+                [key: string]: {
+                    layout: components["schemas"]["ScreenLayout"];
+                    /** Format: date-time */
+                    updated_at: string;
+                };
             };
         };
         /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
@@ -54687,6 +54766,81 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["HomeViewPin"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyScreenLayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's layouts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyScreenLayouts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveMyScreenLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                screen: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyScreenLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyScreenLayoutSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetMyScreenLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                screen: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        screen_key: string;
+                        reset: boolean;
                     };
                 };
             };

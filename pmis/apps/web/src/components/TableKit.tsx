@@ -12,6 +12,7 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent as RPointerEvent,
@@ -26,6 +27,9 @@ import {
   fitWidth,
   type FitSample,
   loadPrefs,
+  prefsFromServer,
+  prefsChangedAt,
+  hasStoredPrefs,
   moveCol,
   pinOffsets,
   reconcile,
@@ -43,6 +47,7 @@ import {
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
+import { canKeepOnServer, putScreenLayout, useScreenLayouts, type ScreenLayout } from "@/api/layouts";
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -51,7 +56,32 @@ export const HEADER_H = 37;
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
-  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  // FR-12 slice 3: the layout also lives on the server, so it follows the person to another device. The newer of the two copies wins.
+  const kept = user !== "anon" && canKeepOnServer(screen);
+  const remoteQ = useScreenLayouts(kept);
+  const remote = kept ? remoteQ.data?.[screen] : undefined;
+  const remoteAt = remote ? Date.parse(remote.updated_at) || 0 : 0;
+  const base = useMemo(() => {
+    if (remote && remoteAt > prefsChangedAt(screen, user)) {
+      const p = prefsFromServer(remote.layout as Record<string, unknown>, defs);
+      storePrefs(screen, user, p, remoteAt);
+      return p;
+    }
+    return loadPrefs(screen, user, defs);
+  }, [sig, remoteAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const push = (p: Prefs) => {
+    if (!kept) return;
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(() => { void putScreenLayout(screen, p as unknown as ScreenLayout).catch(() => undefined); }, 600);
+  };
+  // first use on a new build: a layout only this browser has moves to the server once
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!kept || !remoteQ.isSuccess || remote || seeded.current || !hasStoredPrefs(screen, user)) return;
+    seeded.current = true;
+    push(loadPrefs(screen, user, defs));
+  }, [kept, remoteQ.isSuccess, remote]); // eslint-disable-line react-hooks/exhaustive-deps
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
@@ -67,6 +97,7 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     const n = reconcile(fn(prefs), defs);
     setOwn({ sig, p: n });
     storePrefs(screen, user, n);
+    push(n);
   };
   return {
     /** the storage key of this table's column prefs: a saved view stamps it so its columns only apply to this table */

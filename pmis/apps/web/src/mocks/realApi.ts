@@ -430,6 +430,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/dashboard-templates'],
   ['post', '/me/dashboard-templates/:id/apply'],
   ['delete', '/me/dashboard-templates/:id'],
+  // Contract 0.15.1171 (1166): the caller's own table layouts.
+  ['get', '/me/screen-layouts'],
+  ['put', '/me/screen-layouts/:screen'],
+  ['delete', '/me/screen-layouts/:screen'],
   // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],

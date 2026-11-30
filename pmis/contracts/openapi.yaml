@@ -71,6 +71,7 @@ info:
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
+    - 0.15.1171 (2026-11-30): table layouts follow the person (FR-12 slice 3; migration 1166, mirror `db/sql/1165_user_screen_layouts.sql`). Additive. `GET /me/screen-layouts` lists the layouts the caller kept (column order, hidden columns, widths, density, display options per screen), `PUT /me/screen-layouts/{screen}` stores one (last write wins; 422 for a bad screen key or a layout over 16000 characters) and `DELETE /me/screen-layouts/{screen}` returns the screen to its defaults. Personal display preference: own rows only, no grant, role, permission, visibility or audit change; the browser still drops a column the person may not see.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
     - 0.15.531 (2026-11-28): personal notification settings on top of the applied policy (migration 0583, mirror `db/sql/582`): `GET/PUT /me/notification-prefs` (per type bell and e-mail choices, scheduled do-not-disturb, ETag), `POST /me/notification-prefs/snooze`, `POST /me/notification-prefs/test`, `GET /me/notification-prefs/decisions`, and the org switches `GET/PUT /admin/notification-personal` (System Admin). Quiet time holds e-mail and push, never the bell; a mandatory type is never held. Additive.
@@ -22698,6 +22699,57 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/screen-layouts:
+    get:
+      tags: [views]
+      operationId: getMyScreenLayouts
+      summary: The own table layouts of the caller (0.15.1171)
+      description: 0.15.1171 (migration 1166). Every screen layout the caller kept, by screen key.
+      responses:
+        '200':
+          description: The caller's layouts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyScreenLayouts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/screen-layouts/{screen}:
+    parameters:
+      - {name: screen, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,80}$'}}
+    put:
+      tags: [views]
+      operationId: saveMyScreenLayout
+      summary: Keep the table layout of one screen for the caller (0.15.1171)
+      description: '0.15.1171 (migration 1166). Last write wins. Personal, no audit row, no change for any other user.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyScreenLayoutInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyScreenLayoutSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [views]
+      operationId: resetMyScreenLayout
+      summary: Back to the default layout of one screen (0.15.1171)
+      description: 0.15.1171 (migration 1166). Removes the caller's own layout of the screen. No error when there was none.
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen_key, reset]
+                properties:
+                  screen_key: {type: string}
+                  reset: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -34435,6 +34487,41 @@ components:
             pmo: {$ref: '#/components/schemas/UserDashboardTab'}
             cw: {$ref: '#/components/schemas/UserDashboardTab'}
             te: {$ref: '#/components/schemas/UserDashboardTab'}
+    ScreenLayout:
+      type: object
+      description: '0.15.1171: the caller''s table layout of one screen. Unknown keys are kept as sent.'
+      additionalProperties: true
+      properties:
+        order: {type: array, maxItems: 200, items: {type: string}}
+        hidden: {type: array, maxItems: 200, items: {type: string}}
+        width: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 2000}}
+        density: {type: string, enum: [comfortable, normal, compact]}
+        display: {type: object, additionalProperties: true}
+    MyScreenLayoutInput:
+      type: object
+      required: [layout]
+      additionalProperties: false
+      properties:
+        layout: {$ref: '#/components/schemas/ScreenLayout'}
+    MyScreenLayoutSaved:
+      type: object
+      required: [screen_key, layout, updated_at]
+      properties:
+        screen_key: {type: string}
+        layout: {$ref: '#/components/schemas/ScreenLayout'}
+        updated_at: {type: string, format: date-time}
+    MyScreenLayouts:
+      type: object
+      required: [screens]
+      properties:
+        screens:
+          type: object
+          additionalProperties:
+            type: object
+            required: [layout, updated_at]
+            properties:
+              layout: {$ref: '#/components/schemas/ScreenLayout'}
+              updated_at: {type: string, format: date-time}
     UserDashboardLayoutSave:
       type: object
       description: '0.15.585: PUT /me/dashboard-layout/{tab} body.'
