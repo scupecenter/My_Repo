@@ -31,13 +31,15 @@ Session scroll positions, the maintenance-notice session flag, the offline outbo
 
 ## Phase 3 details
 - Table `user_memory` (user, kind, data jsonb up to 16 kB), migration 1402. Kinds: `records` (pins, recent, seen, from `pmis.records.*`) and `recent_filters.<screen>` (from `pmis.recentfilters.<screen>`). `GET /me/memory`, `PUT /me/memory/{kind}` (an empty value removes it), `POST /me/memory/import`.
-- `MemorySync` in the signed-in shell does the work once per page load: import what the server lacks, then take the server's record memory as the truth and save each change 400 ms after the last one. `lib/recordMemory` keeps its API, so the sidebar and the site page are unchanged.
+- `MemorySync` in the signed-in shell: when the server holds `records` it is the truth (the web takes it and saves each change 400 ms after the last one); when the server has nothing the app is local-only, exactly as before the feature. `lib/recordMemory` keeps its API, so the sidebar and the site page are unchanged.
+- No automatic import: the `pmis.records.*` and `pmis.recentfilters.*` keys carry no user id, so on a shared browser there is no way to know whose they are. They are never sent to the server and never deleted automatically; they stay untouched until the person makes an explicit migration choice (the mechanism is a pending decision). A user id found in another, user-scoped store (card notes, table prefs) is not evidence of ownership for these keys.
 - A record in the memory is only a link and a signature. The sidebar reads the same site endpoint as before, so a record the user may no longer see shows nothing new.
 
 ## Phase 4 details
 - No table and no endpoint. Ten on/off dimensions join the appearance frame (`ui_pref_options()`, `ui_pref_defaults()`; migration 1403 patches both in place, as 0581 and 0842 did): `celebrate`, `swipe`, `availability`, `role_meaning`, `profile_preview`, `copy_link`, `skip_link`, `peek_keys`, `filter_folders`, `table_options`. Default `on` keeps today's behavior.
 - They reuse the existing doors: `PATCH /me/profile` (ui_prefs), `PUT /settings/identity` (organization defaults) and the admin personal-choice lock. Organization defaults are visible in Settings > Identity; each switch keeps its own screen, so the Profile appearance list skips them.
-- Web: `lib/toggles.ts` reads the cached effective appearance (server value), else the old browser key. `TogglesSync` pushes changes and, once per page load, moves the switches this browser holds as off. A refused change (admin lock) is dropped and the effective value wins.
+- Web: `lib/toggles.ts` reads the cached effective appearance (server value), else the old browser key. `TogglesSync` pushes a change when the person flips a switch. A refused change (admin lock) is dropped and the effective value wins.
+- No automatic move: the toggle keys carry no user id, so they are never sent to the profile or deleted automatically (shared browser). They stay a read fallback until the person makes an explicit migration choice (pending decision).
 - Not moved (not toggles): `pmis.locale`, `pmis.theme` and the sign-in memory `pmis.login.remember` (needed before sign-in), the sidebar keys (`pmis.nav.*`, handled in phase 5 with the existing `sidebar` frame), `pmis.drawer.*`, `pmis.whatsnew.*`, `pmis.site.layout`, `pmis.palette.include_hidden`, `pmis.brand`, `pmis.identity.logo`.
 
 ## Phase 5 details (cleanup, no migration)

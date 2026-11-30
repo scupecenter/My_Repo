@@ -45,7 +45,7 @@ export function toggleOn(k: ToggleKey): boolean {
 /** Changes the switch: at once on this device (cached appearance), then on the server. The old browser key is no longer written (UX-13 phase 5). */
 export function setToggle(k: ToggleKey, on: boolean): void { setAppearancePref(k, on ? 'on' : 'off'); }
 
-/** The switches this browser still holds as off (the only value worth moving: on is the default). */
+/** The switches this browser still holds as off. Never sent automatically (the keys carry no user id); for the future explicit migration choice. */
 export function legacyOffToggles(): ToggleKey[] {
   return (Object.keys(TOGGLE_LEGACY) as ToggleKey[]).filter((k) => loadPref<boolean>(TOGGLE_LEGACY[k], true) === false);
 }

@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
-import { legacyOffToggles, setTogglePush } from '@/lib/toggles';
+import { setTogglePush } from '@/lib/toggles';
 import type { PushKey } from '@/lib/toggles';
 
 /**
- * UX-13 phase 4: sends the small on/off display toggles to the profile (ui_prefs, contract 0.15.1403) and, once per page load, moves the switches this
- * browser still holds as off. A switch the profile already has is never overwritten. The administrator's personal-choice lock is respected: a refused
- * change is dropped silently (the effective value from /me wins). Renders nothing.
+ * UX-13 phase 4: sends the small on/off display toggles to the profile (ui_prefs, contract 0.15.1403) when the person flips one. The old browser keys are
+ * only a read fallback (see lib/toggles): they carry no user id, so they are never moved to the profile automatically - on a shared browser there is no
+ * way to know whose they are. They stay untouched until the person makes an explicit migration choice (pending decision).
+ * The administrator's personal-choice lock is respected: a refused change is dropped silently (the effective value from /me wins). Renders nothing.
  */
 export function TogglesSync() {
   const q = useMyProfile();
@@ -15,7 +16,6 @@ export function TogglesSync() {
   version.current = q.data?.version ?? version.current;
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saveRef = useRef(save); saveRef.current = save;
-  const moved = useRef(false);
 
   const send = (patch: Record<string, string>) => {
     queue.current = queue.current.then(async () => {
@@ -32,14 +32,5 @@ export function TogglesSync() {
     return () => setTogglePush(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (!q.isSuccess || moved.current) return;
-    moved.current = true;
-    const own = (q.data.ui_prefs ?? {}) as Record<string, unknown>;
-    const off = legacyOffToggles().filter((k) => own[k] === undefined);
-    if (off.length) send(Object.fromEntries(off.map((k) => [k, 'off' as const])));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.isSuccess]);
   return null;
 }
