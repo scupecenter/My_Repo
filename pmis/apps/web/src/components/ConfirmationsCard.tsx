@@ -30,7 +30,7 @@ export function ConfirmationsCard() {
         <p className="text-sm text-mute">{t('sui.confirm_note')}</p>
       </div>
       <SettingRow label={t('sui.show_label')} hint={t('sui.show_hint')} value={show} def format={(v) => (v ? t('common.yes') : t('common.no'))} onReset={() => changeShow(true)} testid="ui-confirm-show-row">
-        <Toggle checked={show} onChange={changeShow} label={t('sui.show_label')} testid="ui-confirm-show" />
+        <Toggle checked={show} onChange={changeShow} ariaLabel={t('sui.show_label')} testid="ui-confirm-show" />
       </SettingRow>
       <SettingRow label={t('sui.countdown_label')} hint={t('sui.countdown_hint')} value={secs} def={COUNTDOWN_DEFAULT} format={fmtSecs} onReset={() => changeSecs(COUNTDOWN_DEFAULT)} testid="ui-confirm-secs-row">
         <select className="input w-32" aria-label={t('sui.countdown_label')} data-testid="ui-confirm-secs" value={secs} onChange={(e) => changeSecs(Number(e.target.value))}>
