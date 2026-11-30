@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useDlp, useIdle, usePublishDlp, useSetIdle } from '@/api/settings';
 import { FreezeCard } from '@/components/FreezePanel';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -24,6 +25,14 @@ export function Dlp() {
   const v = f ?? { cw: String(cur?.cw_months ?? ''), te: String(cur?.te_months ?? ''), from: '' };
   const errs = fieldErrors(pub.error);
   const bad = ![v.cw, v.te].every((x) => x !== '' && Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 120) || !v.from;
+  type H = NonNullable<typeof q.data>['history'][number];
+  const cols: StdCol<H>[] = [
+    { id: 'version', label: t('rules.col_version'), w: 140, pinned: true, text: (h) => `v${h.version}${h.version === cur?.version ? ` ${t('rules.current')}` : ''}`, cell: (h) => <>v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</> },
+    { id: 'cw', label: 'CW', w: 70, text: (h) => String(h.cw_months), cell: (h) => h.cw_months },
+    { id: 'te', label: 'TE', w: 70, text: (h) => String(h.te_months), cell: (h) => h.te_months },
+    { id: 'from', label: t('rules.effective_from'), w: 130, text: (h) => h.effective_from, cell: (h) => <span className="mono text-xs" dir="ltr">{h.effective_from}</span> },
+    { id: 'reason', label: t('common.reason'), w: 260, multi: true, text: (h) => h.reason, cell: (h) => <span className="text-mute" dir="auto">{h.reason}</span> },
+  ];
   return (
     <div className="space-y-4" data-testid="page-dlp">
       <section className="card space-y-3 p-4">
@@ -36,11 +45,10 @@ export function Dlp() {
         </div>
         <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
       </section>
-      <section className="card overflow-x-auto p-4">
-        <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
-        <table className="w-full text-sm"><thead className="text-mute"><tr><th className="p-2 text-start">{t('rules.col_version')}</th><th className="p-2 text-start">CW</th><th className="p-2 text-start">TE</th><th className="p-2 text-start">{t('rules.effective_from')}</th><th className="p-2 text-start">{t('common.reason')}</th></tr></thead>
-          <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (
-            <tr key={h.version} className="border-t border-line" data-testid={`dlp-version-${h.version}`}><td className="p-2">v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</td><td className="p-2">{h.cw_months}</td><td className="p-2">{h.te_months}</td><td className="mono p-2 text-xs">{h.effective_from}</td><td className="p-2 text-mute">{h.reason}</td></tr>))}</tbody></table>
+      <section className="card space-y-2 p-4">
+        <h2 className="font-bold">{t('rules.versions')}</h2>
+        <StandardTable<H> screen="dlp-versions" testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
+          empty={t('tstd.empty')} exportName="dlp-versions" noun="items" />
       </section>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dlp-dialog" title={t('rules.publish_version')} busy={pub.isPending} error={pub.isError && !Object.keys(errs).length ? errText(pub.error, t) : null}
