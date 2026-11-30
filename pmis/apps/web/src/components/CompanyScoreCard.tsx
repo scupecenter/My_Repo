@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
@@ -27,21 +28,11 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
-      <table className="w-full text-sm">
-        <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.value')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th></tr></thead>
-        <tbody>
-          {FACTORS.map((f) => {
-            const l = s.factors.find((x) => x.factor === f);
-            return (
-              <tr key={f} className="border-t border-line" data-testid={`factor-${f}`}>
-                <td className="p-2">{t(`companyScore.f_${f}`)}</td>
-                <td className="p-2"><span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span></td>
-                <td className="p-2">{l && l.value !== null ? `${l.used_weight}%` : '—'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <StandardTable screen="company-score" testid="score-factors" cols={[
+        { id: 'factor', label: t('companyScore.factor'), w: 220, pinned: true, text: (f) => t(`companyScore.f_${f}`), cell: (f) => t(`companyScore.f_${f}`) },
+        { id: 'value', label: t('companyScore.value'), w: 160, text: (f) => { const l = s.factors.find((x) => x.factor === f); return l?.value === null || !l ? t('companyScore.no_data') : String(l.value); }, cell: (f) => { const l = s.factors.find((x) => x.factor === f); return <span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span>; } },
+        { id: 'weight', label: t('companyScore.weight'), w: 120, text: (f) => { const l = s.factors.find((x) => x.factor === f); return l && l.value !== null ? `${l.used_weight}%` : '-'; }, cell: (f) => { const l = s.factors.find((x) => x.factor === f); return l && l.value !== null ? `${l.used_weight}%` : '—'; } },
+      ]} rows={[...FACTORS]} rowId={(f) => f} rowTestId={(f) => `factor-${f}`} exportName="company-score" noun="items" />
       <ul className="space-y-1 text-xs text-mute" data-testid="score-flow">
         <li>{t('companyScore.flow_tasks', { late: fl.late_tasks, total: fl.tasks, days: fl.late_days })}</li>
         <li>{t('companyScore.flow_sites', { good: fl.started_in_time, total: fl.sites })}</li>

@@ -5,6 +5,7 @@ import {
   type NotificationPrefs, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
 } from '@/api/notificationPersonal';
 import { errText } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
@@ -46,7 +47,6 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   const [draft, setDraft] = useState<Draft>(saved);
   const off = !p.org.allow_personal;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const groups = [...new Set(p.types.map((x) => x.category))];
   const body = () => ({
     types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? { in_app: true, email: true }])),
     dnd: { enabled: draft.dnd.enabled, start: minutes(draft.dnd.start), end: minutes(draft.dnd.end), days: draft.dnd.days, timezone: draft.dnd.timezone === '' ? null : draft.dnd.timezone },
@@ -69,25 +69,13 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <p className="text-sm text-mute">{t('npp.note')}</p>
       {off && <p className="rounded-md bg-card2 p-2 text-sm" data-testid="npp-locked">{t('npp.locked')}</p>}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="npp-types">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th></tr></thead>
-          <tbody>
-            {groups.map((g) => (
-              <PrefGroup key={g} title={t(`np.cat_${g}`)}>
-                {p.types.filter((x) => x.category === g).map((x) => (
-                  <tr key={x.code} className="border-t border-line" data-testid={`npp-row-${x.code}`}>
-                    <td className="p-2">{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</td>
-                    {(['in_app', 'email'] as const).map((ch) => (
-                      <td key={ch} className="p-2 text-center">
-                        <input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
-                          checked={x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)} onChange={(e) => setCh(x.code, ch, e.target.checked)} />
-                      </td>))}
-                  </tr>))}
-              </PrefGroup>))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable screen="notification-prefs" testid="npp-types" cols={[
+        { id: 'type', label: t('np.type'), w: 320, pinned: true, text: (x) => (ar ? x.label_ar : x.label_en) ?? '', cell: (x) => <>{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</> },
+        ...(['in_app', 'email'] as const).map((ch) => ({ id: `ch_${ch}`, label: t(`np.ch_${ch}`), w: 90, action: true, text: () => '', cell: (x: NotificationPrefs['types'][number]) => (
+          <span className="block text-center"><input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
+            checked={x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)} onChange={(e) => setCh(x.code, ch, e.target.checked)} /></span>) })),
+      ]} rows={p.types} rowId={(x) => x.code} rowTestId={(x) => `npp-row-${x.code}`}
+        group={(x) => ({ key: x.category, label: t(`np.cat_${x.category}`) })} exportName="notification-prefs" noun="items" />
 
       <fieldset className="space-y-2 rounded-md border border-line p-3" disabled={off || !p.org.allow_dnd} data-testid="npp-dnd">
         <legend className="px-1 text-sm font-semibold">{t('npp.dnd')}</legend>
@@ -141,6 +129,3 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   );
 }
 
-function PrefGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<><tr className="bg-card2"><td colSpan={3} className="p-2 text-xs font-bold text-mute">{title}</td></tr>{children}</>);
-}
