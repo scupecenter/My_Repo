@@ -1,3 +1,5 @@
+import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
+import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -112,6 +114,8 @@ export function Profiles() {
   const [dlg, setDlg] = useState<null | 'new' | PermissionProfile>(null);
   return (
     <div data-testid="page-profiles">
+      <AccessRequestsPanel />
+      <AccessRequestTexts />
       <UnopenableModulesNote />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('profiles.title')}</h2><p className="text-mute">{t('profiles.subtitle')}</p></div>
