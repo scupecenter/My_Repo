@@ -8335,7 +8335,7 @@ export interface paths {
         };
         /**
          * The upload malware scan and page policy options (0.15.1370)
-         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told while an option is off.
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told (`csp_report_only` is always listed, because the header is set by the installer).
          */
         get: operations["getSecurityOptions"];
         /**
@@ -23957,7 +23957,7 @@ export interface components {
             csp_enforce: boolean;
             /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
             malware_scanner_installed: boolean;
-            /** @description What an administrator must be told while an option is off. Empty when both are on. */
+            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, and `csp_report_only` always, because the real nginx header is set by the installer (CSP_MODE) and this setting does not change it. */
             notices: ("malware_scan_off" | "csp_report_only")[];
             /** Format: date-time */
             updated_at?: string | null;

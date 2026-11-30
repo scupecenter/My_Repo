@@ -93,8 +93,13 @@ describe('GET and PUT /settings/security-options', () => {
     const off = await put(admin, { ...OFF, reason: REASON }, etag(on));
     expect(off.status).toBe(200);
     expect(off.body.notices).toEqual(['malware_scan_off', 'csp_report_only']);
+    // the page policy notice reflects the header the installer set, not the recorded choice: it stays when csp_enforce is on
+    const csp = await put(admin, { malware_scan: true, csp_enforce: true, reason: REASON }, etag(off));
+    expect(csp.status).toBe(200);
+    expect(csp.body.notices).toEqual(['csp_report_only']);
+    expect((await put(admin, { ...OFF, reason: REASON }, etag(csp))).status).toBe(200);
     expect(await value()).toEqual(OFF);
-    expect(await audits()).toHaveLength(2);
+    expect(await audits()).toHaveLength(4);
   });
 
   it('the database answers the scan check, and an unknown option is an error, never "off"', async () => {

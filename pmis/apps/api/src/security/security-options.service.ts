@@ -19,7 +19,7 @@ export interface SecurityOptionsDto {
   csp_enforce: boolean;
   /** clamd is configured on the server (MALWARE_SCAN=clamd). Without it the scan switch has nothing to turn on. */
   malware_scanner_installed: boolean;
-  /** What an administrator must be told while an option is off. Empty when both are on. */
+  /** What an administrator must be told: `malware_scan_off` while the scan switch is off, and `csp_report_only` always (the real header is set by the installer, not by this setting). */
   notices: ('malware_scan_off' | 'csp_report_only')[];
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
@@ -43,7 +43,8 @@ export class SecurityOptionsService {
   private dto(r: Row): SecurityOptionsDto {
     const notices: SecurityOptionsDto['notices'] = [];
     if (!r.malware_scan) notices.push('malware_scan_off');
-    if (!r.csp_enforce) notices.push('csp_report_only');
+    // The page policy switch only records a choice, so the API cannot know the real nginx header. The notice stays until the installer is run with CSP_MODE=enforce and the owner decides to drop it.
+    notices.push('csp_report_only');
     return { ...r, malware_scanner_installed: this.config.scan.mode === 'clamd', notices };
   }
 

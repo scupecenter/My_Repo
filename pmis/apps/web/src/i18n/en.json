@@ -7979,7 +7979,7 @@
     "confirm": "Scan uploaded files: {{scan}}. Enforce the page security policy: {{csp}}. Your password is asked again and the change is written to the audit log.",
     "notice_title": "Two security options are off",
     "notice_malware_scan_off": "Uploaded files are not scanned for malware.",
-    "notice_csp_report_only": "The page security policy only reports and does not block.",
+    "notice_csp_report_only": "The page security policy reports and does not block, unless the installer was run with CSP_MODE=enforce. This switch does not change it.",
     "notice_link": "Open Scan and page policy"
   },
   "seclocks": {
