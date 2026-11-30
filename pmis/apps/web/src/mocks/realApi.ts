@@ -66,6 +66,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
   ['get', '/permission-profiles/:id'],
@@ -483,6 +484,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],
+  // Contract 0.15.931 (migration 0931; apps/api: settings): the match engine thresholds of the data intake and a test of written names.
+  ['get', '/settings/imports/match'],
+  ['put', '/settings/imports/match'],
+  ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -590,6 +595,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/change_control/order-options'],
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
+  ['get', '/registers/site-relations/:site_id'],
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
@@ -790,6 +796,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
+  ['get', '/settings/comment-threads'],
+  ['put', '/settings/comment-threads'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
@@ -851,6 +859,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
+  ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
   ['post', '/users/:id/mfa-exemption/revoke'],
