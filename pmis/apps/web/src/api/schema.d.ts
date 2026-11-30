@@ -17162,6 +17162,12 @@ export interface components {
             stepup_valid_until?: string | null;
             /** Format: date-time */
             expires_at?: string;
+            /** @description 0.15.905 (migration 0905, N-092 view-as): the user whose perspective this session views, read-only; null in a normal session. While set, every read runs with that user's rights and every write is 403 `view_as_read_only` (the two view-as routes and signing out excepted). */
+            view_as?: {
+                user?: components["schemas"]["UserRef"];
+                /** Format: date-time */
+                started_at?: string;
+            } | null;
         };
         /** @description 0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
