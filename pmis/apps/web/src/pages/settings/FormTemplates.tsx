@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import type { ApiError } from '@/api/client';
 import { useArchive, useFormTemplates, usePreviewForm, useTemplateOps, type LibraryFormTemplate } from '@/api/library';
 import { FormDialog } from '@/components/FormDialog';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
+import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
@@ -115,39 +116,30 @@ export function FormTemplates() {
     setF((x) => (x.bindings.split('\n').some((l) => l.trim().startsWith(`${name} =`)) ? x : { ...x, bindings: `${x.bindings.trim() ? `${x.bindings.trim()}\n` : ''}${name} = ${path}` }));
   };
   if (!q.data) return <QueryFallback queries={[q]} />;
+  const cols: StdCol<LibraryFormTemplate>[] = [
+    { id: 'code', label: t('lib.col_code'), w: 110, pinned: true, text: (x) => x.code, cell: (x) => <span className="mono">{x.code}</span> },
+    { id: 'name', label: t('lib.col_name'), w: 230, multi: true, text: (x) => ((i18n.language === 'ar' && x.name_ar) || x.name_en) ?? '', cell: (x) => <>{(i18n.language === 'ar' && x.name_ar) || x.name_en}<span className="ms-1 text-xs text-mute">{t('ft.placeholders', { count: x.placeholders?.length ?? 0 })}</span>
+      {unknownPlaceholders(x.placeholders, x.bindings).length > 0 && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`ft-unknown-${x.code}-v${x.version}`} title={unknownPlaceholders(x.placeholders, x.bindings).join(', ')}>{t('ft.unknown', { list: unknownPlaceholders(x.placeholders, x.bindings).slice(0, 3).join(', ') })}</span>}</> },
+    { id: 'version', label: t('lib.col_version'), w: 130, text: (x) => `v${x.version} ${t(`ft.status.${x.status}`)}`, cell: (x) => <>v{x.version} <span className={`chip ${TONE[x.status] ?? ''}`}>{t(`ft.status.${x.status}`)}</span></> },
+    { id: 'doc', label: t('lib.col_doc'), w: 110, text: (x) => x.doc_code, cell: (x) => <span className="mono">{x.doc_code}</span> },
+    { id: 'trigger', label: t('lib.col_trigger'), w: 120, text: (x) => x.trigger_task_code, cell: (x) => <span className="mono">{x.trigger_task_code}</span> },
+    { id: 'numbering', label: t('lib.col_numbering'), w: 140, text: (x) => x.numbering_pattern, cell: (x) => <span className="mono text-xs">{x.numbering_pattern}</span> },
+    { id: 'updated', label: t('lib.col_updated'), w: 110, text: (x) => String(x.updated_at).slice(0, 10), cell: (x) => <span className="text-mute">{String(x.updated_at).slice(0, 10)}</span> },
+    { id: 'actions', label: '', w: 300, action: true, multi: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1">
+      {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-preview-${x.code}-v${x.version}`} onClick={() => setPreviewing(x)}><Eye size={14} />{t('ft.preview')}</button>}
+      {x.status === 'draft' && <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`ft-approve-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'approve', tpl: x })}><CheckCircle2 size={14} />{t('ft.approve')}</button>}
+      {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-retire-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'retire', tpl: x })}><XCircle size={14} />{t('ft.retire')}</button>}
+      <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-newversion-${x.code}-v${x.version}`} onClick={() => startNew(x)}>{t('ft.new_version', { code: x.code })}</button>
+    </span> },
+  ];
   const field = (k: keyof typeof f, label: string, extra: Record<string, unknown> = {}) => (
     <label className="block text-sm font-semibold">{label}<input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
   );
   return (
     <div className="space-y-4" data-testid="settings-form-templates">
       <div><h2 className="font-bold">{t('ft.title')}</h2><p className="text-sm text-mute">{t('ft.note')}</p></div>
-      {!q.data.length ? <EmptyState testid="ft-empty" title={t('ft.none')} /> : (
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[880px] text-sm" data-testid="ft-table">
-            <thead className="bg-card2 text-mute"><tr>{['col_code', 'col_name', 'col_version', 'col_doc', 'col_trigger', 'col_numbering', 'col_updated'].map((c) => <th key={c} className="p-2 text-start">{t(`lib.${c}`)}</th>)}<th className="p-2" /></tr></thead>
-            <tbody>
-              {q.data.map((x) => (
-                <tr key={x.id} className="border-t border-line" data-testid={`ft-row-${x.code}-v${x.version}`} data-status={x.status}>
-                  <td className="mono p-2">{x.code}</td>
-                  <td className="p-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}<span className="ms-1 text-xs text-mute">{t('ft.placeholders', { count: x.placeholders?.length ?? 0 })}</span>
-                    {unknownPlaceholders(x.placeholders, x.bindings).length > 0 && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`ft-unknown-${x.code}-v${x.version}`} title={unknownPlaceholders(x.placeholders, x.bindings).join(', ')}>{t('ft.unknown', { list: unknownPlaceholders(x.placeholders, x.bindings).slice(0, 3).join(', ') })}</span>}</td>
-                  <td className="p-2">v{x.version} <span className={`chip ${TONE[x.status] ?? ''}`}>{t(`ft.status.${x.status}`)}</span></td>
-                  <td className="mono p-2">{x.doc_code}</td>
-                  <td className="mono p-2">{x.trigger_task_code}</td>
-                  <td className="mono p-2 text-xs">{x.numbering_pattern}</td>
-                  <td className="p-2 text-mute">{String(x.updated_at).slice(0, 10)}</td>
-                  <td className="p-2"><span className="flex flex-wrap gap-1">
-                    {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-preview-${x.code}-v${x.version}`} onClick={() => setPreviewing(x)}><Eye size={14} />{t('ft.preview')}</button>}
-                    {x.status === 'draft' && <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`ft-approve-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'approve', tpl: x })}><CheckCircle2 size={14} />{t('ft.approve')}</button>}
-                    {x.status !== 'retired' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-retire-${x.code}-v${x.version}`} onClick={() => setAct({ kind: 'retire', tpl: x })}><XCircle size={14} />{t('ft.retire')}</button>}
-                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`ft-newversion-${x.code}-v${x.version}`} onClick={() => startNew(x)}>{t('ft.new_version', { code: x.code })}</button>
-                  </span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <StandardTable<LibraryFormTemplate> screen="settings-form-templates" testid="ft" cols={cols} rows={q.data} rowId={(x) => `${x.code}-v${x.version}`}
+        rowTestId={(x) => `ft-row-${x.code}-v${x.version}`} rowAttrs={(x) => ({ 'data-status': x.status })} empty={t('ft.none')} exportName="form-templates" noun="items" />
       <ReferencePanel onBind={addBinding} />
       <form id="ft-form" className="card grid gap-3 p-4 sm:grid-cols-2" data-testid="ft-form" onSubmit={(e) => e.preventDefault()}>
         {field('code', t('ft.code'), { maxLength: 41, placeholder: 'SSR' })}
