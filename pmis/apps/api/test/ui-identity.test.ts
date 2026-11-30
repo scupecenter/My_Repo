@@ -447,7 +447,7 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
   it('settings_favs and settings_recent: saved, deduplicated, capped and validated', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
-    let r = await patchPrefs(api, { sidebar: { settings_favs: ['sla/rules', 'sla/rules', 'identity'], settings_recent: ['screens/daily-plan', 'sla/rules'] } });
+    const r = await patchPrefs(api, { sidebar: { settings_favs: ['sla/rules', 'sla/rules', 'identity'], settings_recent: ['screens/daily-plan', 'sla/rules'] } });
     expect(r.status).toBe(200);
     expect(r.body.ui_prefs.sidebar).toEqual({ settings_favs: ['sla/rules', 'identity'], settings_recent: ['screens/daily-plan', 'sla/rules'] });
     expect((await patchPrefs(api, { sidebar: { settings_favs: ['Not A Key'] } })).status).toBe(422);
