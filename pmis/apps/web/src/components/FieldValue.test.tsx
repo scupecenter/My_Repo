@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '@/i18n';
 import type { RegisterField } from '@/api/types';
 import { FieldValue, relDay } from './FieldValue';
+import { showValue } from './RegisterFields';
 
 const list = (colour: string | null): RegisterField => ({
   code: 'status', label_en: 'Status', type: 'list',
@@ -35,6 +36,13 @@ describe('FieldValue', () => {
     render(<FieldValue f={f} v={12500} testid="fv" />);
     expect(screen.getByTestId('fv')).toHaveTextContent('12500');
     expect(screen.getByTestId('fv')).not.toHaveTextContent('LYD');
+  });
+  it('export regression: the CSV (plain) cell of a currency column stays the raw number, no locale text', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    const tt = ((k: string) => k) as never;
+    expect(showValue(f, 1250.75, 'en', tt)).toContain('LYD');
+    expect(showValue(f, 1250.75, 'en', tt, undefined, { plain: true })).toBe('1250.75');
+    expect(showValue(f, 12500, 'ar', tt, undefined, { plain: true })).toBe('12500');
   });
   it('A2: the derived risk level shows as a translated word', () => {
     const f = { code: 'risk_level', label_en: 'Risk level', type: 'text' } as unknown as RegisterField;

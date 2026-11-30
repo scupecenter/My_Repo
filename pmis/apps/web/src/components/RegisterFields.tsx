@@ -102,13 +102,13 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   }
 }
 
-/** Read-only text of a value (list label, yes/no, person name). */
-export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx): string {
+/** Read-only text of a value (list label, yes/no, person name). `plain` keeps machine-readable numbers (the CSV export): a currency column stays its raw number there. */
+export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx, opts?: { plain?: boolean }): string {
   if (v === undefined || v === null || v === '') return '—';
   const typed = showTyped(f, v, lang, t, ctx);
   if (typed !== null) return typed;
-  // 0956: a number column that names its currency shows through the shared currency formatter (screens and the export, which reads this same text)
-  if (f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) return fmtMoney(v, lang, f.currency);
+  // 0956: a number column that names its currency shows through the shared currency formatter on screen (never in the export, which keeps the raw number)
+  if (!opts?.plain && f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) return fmtMoney(v, lang, f.currency);
   if (f.code === 'risk_level' && typeof v === 'string') return t(`registers.risk_level_${v}`, { defaultValue: v });
   if (f.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (f.type === 'user') return typeof v === 'string' ? (ctx?.refs?.users?.[v]?.display_name ?? v) : ((v as Person).display_name ?? '—');

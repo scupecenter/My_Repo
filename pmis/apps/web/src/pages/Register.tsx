@@ -561,7 +561,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
     const lines = real
       .filter((r) => picked.has(r.id))
-      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
+      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t, undefined, { plain: true }))].map(q).join(","));
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
