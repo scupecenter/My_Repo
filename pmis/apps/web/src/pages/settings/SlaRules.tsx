@@ -716,7 +716,7 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">
