@@ -7,9 +7,10 @@ import { G, regCell } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migration 0824: the field trip request - a vehicle, an advance and/or the PMO assignment letter from any
- * plan step or visit, the procurement and permits preconditions, and the request/completion notifications. Region 7; the register-cell lock of
- * the other register suites (770101).
+ * Migrations 0824-0825: the field trip request - a vehicle, an advance and/or the PMO assignment letter from
+ * any plan step or visit, the procurement and ACCESS-PERMIT preconditions, and the request/completion notifications. 0825 moves the letter into
+ * the Site Requests register (permits_hse renamed) as a one-level draft whose slot the register slot sync opens. Region 7; the register-cell
+ * lock of the other register suites (770101).
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -37,7 +38,7 @@ async function globalCell(key: string, level: 1 | 2 | 3, users: string[]): Promi
   for (const u of users) await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [c.rows[0].id, u]);
 }
 
-interface Ctx { admin: Actor; engineer: Actor; carEntry: Actor; carReview: Actor; finEntry: Actor; site: { id: string } }
+interface Ctx { admin: Actor; engineer: Actor; carEntry: Actor; carReview: Actor; finEntry: Actor; siteReqEntry: Actor; site: { id: string } }
 
 async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 'approved' } = {}): Promise<Ctx> {
   const { permit = true, procurement = 'none' } = opts;
@@ -46,11 +47,14 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   const carEntry = await actor(app, db, { level: 'entry', grants: G('car_dispatcher', 'view', 'create', 'edit'), regions: [R], modules: null });
   const carReview = await actor(app, db, { level: 'review', grants: G('car_dispatcher', 'view', 'edit'), regions: [R], modules: null });
   const finEntry = await actor(app, db, { level: 'entry', grants: G('financial_advances', 'view', 'create', 'edit'), regions: [R], modules: null });
+  const siteReqEntry = await actor(app, db, { level: 'entry', grants: G('permits_hse', 'view', 'create', 'edit'), regions: [R], modules: null });
   await db.query(`UPDATE document_types SET is_active = true WHERE code = 'assignment_letter'`);
   await globalCell('car_dispatcher', 1, [carEntry.user.id]);
   await globalCell('car_dispatcher', 2, [carReview.user.id]);
   // region-scoped for the site-scoped register: a parallel file may replace the GLOBAL cell of financial_advances, and the region cell wins over it.
   await regCell(db, 'financial_advances', R, 'entry', { user: [finEntry.user.id] });
+  // region-scoped like financial_advances: levels-permits/expiry-radar suites write region-7 permits_hse cells, and a region cell wins over the GLOBAL one.
+  await regCell(db, 'permits_hse', R, 'entry', { user: [siteReqEntry.user.id] });
   const site = await newSite(db, R);
   if (permit) {
     await db.query(
@@ -66,7 +70,7 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
       [site.id, R, admin.user.id, procurement],
     );
   }
-  return { admin, engineer, carEntry, carReview, finEntry, site };
+  return { admin, engineer, carEntry, carReview, finEntry, siteReqEntry, site };
 }
 
 const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
@@ -94,33 +98,44 @@ describe('the field trip request (0824)', () => {
     expect(res.body.advances).toHaveLength(1);
     const booking = await db.query(`SELECT entity_id, data, created_by FROM register_records WHERE id = $1`, [res.body.bookings[0].record_id]);
     expect(booking.rows[0].data.field_trip_ref).toBe(ref);
-    expect(booking.rows[0].data.assignment_letter).toBe(true);
     expect(booking.rows[0].data.visit_reason).toBe('installation');
     expect(booking.rows[0].created_by).toBe(c.admin.user.id);
     const advance = await db.query(`SELECT data FROM register_records WHERE id = $1`, [res.body.advances[0].record_id]);
     expect(advance.rows[0].data.field_trip_ref).toBe(ref);
     expect(advance.rows[0].data.custodian_user_id).toBe(c.engineer.user.id);
-    // the letter slot on the booking, tied to the site so the Site Documents tab lists it
+    // 0825: the letter is a Site Requests record (one approval level by the levels_by_kind rule), its slot opened by the register slot sync
+    expect(res.body.site_requests).toHaveLength(1);
+    const letter = await db.query(`SELECT entity_id, site_id, levels_required, data FROM register_records WHERE id = $1`, [res.body.site_requests[0].record_id]);
+    expect(letter.rows[0].data.request_kind).toBe('assignment_letter');
+    expect(letter.rows[0].data.field_trip_ref).toBe(ref);
+    expect(letter.rows[0].data.engineer_user_id).toBe(c.engineer.user.id);
+    expect(letter.rows[0].levels_required).toBe(1);
+    expect(letter.rows[0].site_id).toBe(c.site.id);
     const slot = await db.query(
       `SELECT s.id FROM document_slots s JOIN document_types dt ON dt.id = s.doc_type_id
        WHERE s.register_entity_id = $1 AND dt.code = 'assignment_letter' AND s.site_id = $2 AND s.status = 'missing'`,
-      [booking.rows[0].entity_id, c.site.id],
+      [letter.rows[0].entity_id, c.site.id],
     );
     expect(slot.rows).toHaveLength(1);
-    // the request notifications: the holders of the two registers (trip_request) and the assigned engineer (trip_assigned)
+    // the request notifications: the holders of the three registers (trip_request) and the assigned engineer (trip_assigned)
     expect((await notes(c.carEntry.user.id)).rows.map((n) => n.kind)).toContain('trip_request');
     expect((await notes(c.finEntry.user.id)).rows.map((n) => n.kind)).toContain('trip_request');
+    expect((await notes(c.siteReqEntry.user.id)).rows.map((n) => n.kind)).toContain('trip_request');
     const eng = (await notes(c.engineer.user.id)).rows;
     expect(eng.map((n) => n.kind)).toContain('trip_assigned');
-    expect(eng.find((n) => n.kind === 'trip_assigned')?.link).toContain(res.body.bookings[0].record_id);
+    expect(eng.find((n) => n.kind === 'trip_assigned')?.link).toContain(res.body.site_requests[0].record_id);
   });
 
-  it('a letter alone still opens the booking draft (the trip carrier record)', async () => {
+  it('a letter alone opens a Site Requests draft, not a booking (0825)', async () => {
     const c = await setup();
     const res = await trip(c, { vehicle: false, advance: false, letter: true });
     expect(res.status).toBe(201);
-    expect(res.body.bookings).toHaveLength(1);
+    expect(res.body.bookings).toHaveLength(0);
     expect(res.body.advances).toHaveLength(0);
+    expect(res.body.site_requests).toHaveLength(1);
+    const letter = await db.query(`SELECT register_key, record_type, levels_required, data FROM register_records WHERE id = $1`, [res.body.site_requests[0].record_id]);
+    expect(letter.rows[0].register_key).toBe('permits_hse');
+    expect(letter.rows[0].data.request_kind).toBe('assignment_letter');
   });
 
   it('refuses a site whose procurement is not approved yet, and a site without any permit request', async () => {
@@ -132,6 +147,16 @@ describe('the field trip request (0824)', () => {
     const res2 = await trip(c2);
     expect(res2.status).toBe(422);
     expect(res2.body.code).toBe('permit_missing');
+    // 0825: a letter or a visit alone is not access - the gate counts access permits only
+    const c3 = await setup({ permit: false });
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, 1, '{"request_kind": "assignment_letter"}'::jsonb, $3, now())`,
+      [c3.site.id, R, c3.admin.user.id],
+    );
+    const res3 = await trip(c3);
+    expect(res3.status).toBe(422);
+    expect(res3.body.code).toBe('permit_missing');
   });
 
   it('does not duplicate what is already open (the draft counts, not only approved records)', async () => {
@@ -142,9 +167,10 @@ describe('the field trip request (0824)', () => {
     expect(second.status).toBe(201);
     expect(second.body.bookings).toHaveLength(0);
     expect(second.body.advances).toHaveLength(0);
-    expect(second.body.existing).toHaveLength(2);
+    expect(second.body.site_requests).toHaveLength(0);
+    expect(second.body.existing).toHaveLength(3);
     const count = await db.query(`SELECT count(*)::int AS n FROM register_records WHERE data ->> 'field_trip_ref' = $1`, [first.body.field_trip_ref]);
-    expect(count.rows[0].n).toBe(2);
+    expect(count.rows[0].n).toBe(3);
     // the extend-instead prompt shows the drafts
     const open = await c.admin.api.call('get', `/field-trips/open?site_id=${c.site.id}&engineer_user_id=${c.engineer.user.id}`);
     expect(open.status).toBe(200);
@@ -170,10 +196,10 @@ describe('the field trip request (0824)', () => {
     const c = await setup();
     const res = await trip(c, { vehicle: false, advance: false, letter: true });
     expect(res.status).toBe(201);
-    const booking = await db.query(`SELECT entity_id FROM register_records WHERE id = $1`, [res.body.bookings[0].record_id]);
+    const letter = await db.query(`SELECT entity_id FROM register_records WHERE id = $1`, [res.body.site_requests[0].record_id]);
     const slot = await db.query(
       `SELECT s.id FROM document_slots s JOIN document_types dt ON dt.id = s.doc_type_id WHERE s.register_entity_id = $1 AND dt.code = 'assignment_letter'`,
-      [booking.rows[0].entity_id],
+      [letter.rows[0].entity_id],
     );
     expect(slot.rows).toHaveLength(1);
     await db.query(
@@ -183,7 +209,7 @@ describe('the field trip request (0824)', () => {
     );
     const eng = (await notes(c.engineer.user.id)).rows;
     expect(eng.map((n) => n.kind)).toContain('trip_letter_issued');
-    expect(eng.find((n) => n.kind === 'trip_letter_issued')?.link).toContain(res.body.bookings[0].record_id);
+    expect(eng.find((n) => n.kind === 'trip_letter_issued')?.link).toContain(res.body.site_requests[0].record_id);
     expect((await notes(c.admin.user.id)).rows.map((n) => n.kind)).toContain('trip_letter_issued');
   });
   it('the plan-row dots: yellow while waiting, green when done, red when late', async () => {
@@ -201,10 +227,10 @@ describe('the field trip request (0824)', () => {
     expect(st.vehicle.state).toBe('green');
     expect(st.advance.state).toBe('green');
     expect(st.letter.state).toBe('yellow');
-    const booking = await db.query(`SELECT entity_id FROM register_records WHERE id = $1`, [res.body.bookings[0].record_id]);
+    const letter = await db.query(`SELECT entity_id FROM register_records WHERE id = $1`, [res.body.site_requests[0].record_id]);
     const slot = await db.query(
       `SELECT s.id FROM document_slots s JOIN document_types dt ON dt.id = s.doc_type_id WHERE s.register_entity_id = $1 AND dt.code = 'assignment_letter'`,
-      [booking.rows[0].entity_id],
+      [letter.rows[0].entity_id],
     );
     await db.query(
       `INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
