@@ -36,13 +36,33 @@ export interface SiteIdLookup {
 export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'];
 
 /** The global search for one text (2 to 100 characters). */
-export const useGlobalSearch = (q: string) =>
+export const useGlobalSearch = (q: string, scope?: SearchScope | null) =>
   useQuery({
-    queryKey: ['global-search', q],
+    queryKey: ['global-search', q, scope?.types?.join(',') ?? '', scope?.register ?? ''],
     enabled: q.length >= 2,
     placeholderData: keepPreviousData,
-    queryFn: () => api.get<SearchResponse>('/search', { query: { q, limit: 5 } }),
+    queryFn: () => api.get<SearchResponse>('/search', {
+      query: { q, limit: scope ? 10 : 5, ...(scope?.types ? { types: scope.types.join(',') } : {}), ...(scope?.register ? { register: scope.register } : {}) },
+    }),
   });
+
+/** L-A3: what a prefix in the search box limits the search to: one group (`snags: leak`) or one register (`in:procurement cable`). */
+export interface SearchScope { types?: SearchType[]; register?: string }
+
+/** Reads the scope prefix of a search text. Without a known prefix the whole text is the query and there is no scope. */
+export function parseSearchScope(text: string): { scope: SearchScope | null; text: string } {
+  const m = /^([A-Za-z_]{2,20}):\s*(.*)$/s.exec(text.trim());
+  if (!m) return { scope: null, text: text.trim() };
+  const head = m[1].toLowerCase();
+  const rest = m[2].trim();
+  if (head === 'in') {
+    const r = /^([a-z][a-z0-9_]{0,63})\s+(.*)$/s.exec(rest);
+    if (r) return { scope: { types: ['registers', 'linked'], register: r[1] }, text: r[2].trim() };
+    return { scope: null, text: text.trim() };
+  }
+  const type = (SEARCH_GROUP_ORDER as string[]).includes(head) ? (head as SearchType) : null;
+  return type ? { scope: { types: [type] }, text: rest } : { scope: null, text: text.trim() };
+}
 
 /** Many Site IDs at once. The key is the joined list, so the same paste is answered from the cache. */
 export const useSiteIdLookup = (ids: string[]) =>

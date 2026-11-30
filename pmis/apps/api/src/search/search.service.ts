@@ -65,12 +65,17 @@ export class SearchService {
       throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 10.' }]);
     }
     const types = this.typeList(q);
+    // L-A3: `register=<key>` limits the groups of register records (`registers` and `linked`) to that one register; the caller's rights still decide what is read.
+    const registerKey = oneParam(q, 'register');
+    if (registerKey !== undefined && !/^[a-z][a-z0-9_]{0,63}$/.test(registerKey)) {
+      throw problems.validation([{ path: '/register', code: 'invalid', message: 'register is a register key.' }]);
+    }
     const [norm] = await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`;
     const groups: SearchGroup[] = [];
     if (!norm?.n) return { q: text, groups };
     const pattern = likeAll(norm.n);
     for (const type of types) {
-      const rows = await this.rowsFor(auth, type, pattern, limit);
+      const rows = await this.rowsFor(auth, type, pattern, limit, registerKey ?? null);
       if (rows === null) continue; // the caller cannot read this group
       const total = rows[0]?.total ?? 0;
       groups.push({
@@ -149,7 +154,7 @@ export class SearchService {
   }
 
   /** The rows of one group, or null when the caller may not read it. */
-  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number): Promise<Row[] | null> {
+  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number, registerKey: string | null = null): Promise<Row[] | null> {
     const tx = this.db.tx;
     if (type === 'sites') {
       const regions = await this.access.regions('sites', 'view');
@@ -161,7 +166,7 @@ export class SearchService {
         ORDER BY s.site_code LIMIT ${limit}`);
     }
     if (type === 'registers' || (OWN_GROUP_REGISTERS as readonly string[]).includes(type)) {
-      const only = type === 'registers' ? null : type;
+      const only = type === 'registers' ? registerKey : type;
       const clauses = await this.registerReach(only);
       if (clauses === null) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
@@ -169,13 +174,13 @@ export class SearchService {
           rd.name_en AS subtitle, r.region_id, '/registers/' || r.register_key || '?record=' || r.id::text AS href, (COUNT(*) OVER())::int AS total
         FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
         WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern} AND (${Prisma.join(clauses, ' OR ')})
-          ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
+          ${only || registerKey ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
         ORDER BY title LIMIT ${limit}`);
     }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
-      const clauses = await this.registerReach(null);
+      const clauses = await this.registerReach(registerKey);
       if (clauses === null) return null;
       const targetClauses = await this.registerReach(null, 'tg');
       if (targetClauses === null) return null;

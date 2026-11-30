@@ -455,6 +455,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "scope": "Searching only in: {{scope}}",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",
