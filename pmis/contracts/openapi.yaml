@@ -42,10 +42,13 @@ info:
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
+    - 0.15.480 (2026-11-28): frozen plans and variance against them (migration 0621, mirror `db/sql/620_plan_freezes.sql`). Additive. `GET`/`POST /plan-freezes`, `DELETE /plan-freezes/{freeze_id}` and `GET /plan-freezes/{freeze_id}/report`. A System Admin freezes the plan: the approved baseline date of each milestone of every active site is copied under a name; the official baselines are not changed. The report (view on the dashboard module, rows limited to the caller's regions, optional `region_id`) gives per stage, per region and for the 50 worst rows the rows, how many are done, done late, open past their frozen date, the average variance and the worst, in calendar days (actual minus the frozen date). Hide, never delete. Audit `plan_freeze_create`, `plan_freeze_hide`.
+    - 0.15.874 (2026-11-29): the plan-freeze variance report also splits by contractor (N-102; migration 0874, mirror `db/sql/874_plan_accuracy_contractor.sql`). Additive. The report response gains `contractors` (per-contractor `PlanFreezeCounts` plus `worst_days`) and `contractor_source` (which field the contractor comes from): the contractor is the Site Master column AJ "Contractor Name" (the civil-works procurement party per site); no new data field is added. No endpoint, permission or setting change.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.895 (2026-11-29): the template upload dialog shows the file size and row limits before a file is chosen (N-038, part 2). Additive and read only. `GET /import-batches/limits` answers `max_bytes` and `max_rows`, the same values the upload is checked against (the row limit is the setting `import.max_rows`). No migration.
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
@@ -205,6 +208,7 @@ info:
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
@@ -362,11 +366,13 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
+    - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
     - 0.15.368 (2026-11-27): the dashboard phase quick filter and the Project Status group-by phase (owner decision 2026-11-27, phase scope item 1; spec `docs/spec/dashboard-phase-filter-group-by.md`). Additive and read only. (1) `GET /dashboard`, `GET /dashboard/ops`, `GET /dashboard/extras`, `GET /dashboard/export` and `GET /project-status` accept `project_phase`, a comma-separated list of 1 to 24 values of `sites.project_phase` (each 1 to 60 characters, 422 otherwise): it keeps only the sites of those phases, narrowing like the filter tree and `region_id` and never widening anyone's data; a section row that belongs to no site (a global change request or meeting action) counts only when no phase filter is given. `DashboardFilters` gains `phases`, the distinct phase values of the sites the caller can see. (2) `GET /project-status` `group_by` gains `phase`: `rows` holds one entry per phase (`key` and `label` the phase value), computed by the same engine run once per phase site set; sites without a phase are in no row. No migration, no grant, role or permission change.
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
+    - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     ## Changes since 0.1
@@ -15889,6 +15895,31 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorCompanyList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/{register_key}/duplicate-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: checkRegisterDuplicateNumber
+      summary: Does another record already hold this PR / PO number (warn only)
+      description: '0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.'
+      parameters:
+      - {name: field, in: query, required: true, schema: {type: string, enum: [pr_no, po_wo_no]}}
+      - {name: value, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: entity_id, in: query, description: 'The record being edited, left out of the count.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count of other records holding the number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [field, count, sites]
+                properties:
+                  field: {type: string}
+                  count: {type: integer}
+                  sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -22036,6 +22067,88 @@ paths:
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /plan-freezes:
+    get:
+      tags: [reports]
+      operationId: listPlanFreezes
+      summary: Frozen plans (0.15.480)
+      description: 0.15.480 (migration 0621). The frozen plans that are not hidden, newest first, and whether the caller may freeze (`can_freeze`, a System Admin). Needs `view` on the dashboard module.
+      x-db-path: plan_freezes_json
+      responses:
+        '200':
+          description: The frozen plans.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanFreezeList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [reports]
+      operationId: createPlanFreeze
+      summary: Freeze the plan now (0.15.480)
+      description: System Admin only. Copies, for every active site, the approved baseline date of each milestone as it stands now. The official baselines are not changed. Audit `plan_freeze_create`. At most 50 frozen plans (412).
+      x-db-path: plan_freeze_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              additionalProperties: false
+              properties:
+                label: { type: string, minLength: 1, maxLength: 120 }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '201':
+          description: Frozen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, sites, rows]
+                properties:
+                  id: { type: string, format: uuid }
+                  sites: { type: integer }
+                  rows: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /plan-freezes/{freeze_id}:
+    parameters:
+      - {name: freeze_id, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [reports]
+      operationId: hidePlanFreeze
+      summary: Hide a frozen plan (0.15.480)
+      description: System Admin only. Hides it from the list and the report; the rows are kept. Audit `plan_freeze_hide`.
+      x-db-path: plan_freeze_hide
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /plan-freezes/{freeze_id}/report:
+    parameters:
+      - {name: freeze_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: region_id, in: query, required: false, schema: {type: integer}}
+    get:
+      tags: [reports]
+      operationId: getPlanFreezeReport
+      summary: Variance of what was done against a frozen plan (0.15.480)
+      description: Per stage, per region and the 50 worst rows. Calendar days, actual minus the frozen date (negative is early); an open row past its frozen date counts as overdue up to today. Needs `view` on the dashboard module; rows are limited to the caller's regions.
+      x-db-path: plan_freeze_report
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanFreezeReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /record-templates:
     get:
       tags: [record-templates]
@@ -25685,6 +25798,98 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
+    PlanFreeze:
+      type: object
+      required: [id, label, site_count, row_count, frozen_at]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        note: { type: [string, 'null'] }
+        site_count: { type: integer }
+        row_count: { type: integer }
+        frozen_at: { type: string, format: date-time }
+        frozen_by_name: { type: [string, 'null'] }
+    PlanFreezeList:
+      type: object
+      required: [items, can_freeze]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PlanFreeze'}
+        can_freeze: { type: boolean }
+    PlanFreezeCounts:
+      type: object
+      properties:
+        rows: { type: integer }
+        done: { type: integer }
+        done_late: { type: integer }
+        open_overdue: { type: integer }
+        avg_days: { type: [number, 'null'] }
+    PlanFreezeReport:
+      type: object
+      required: [freeze, as_of, totals, stages, regions, contractors, contractor_source, worst]
+      properties:
+        freeze:
+          type: object
+          required: [id, label, frozen_at]
+          properties:
+            id: { type: string, format: uuid }
+            label: { type: string }
+            note: { type: [string, 'null'] }
+            frozen_at: { type: string, format: date-time }
+        as_of: { type: string, format: date }
+        totals: {$ref: '#/components/schemas/PlanFreezeCounts'}
+        stages:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PlanFreezeCounts'
+              - type: object
+                required: [code]
+                properties:
+                  code: { type: string }
+                  name_en: { type: [string, 'null'] }
+                  name_ar: { type: [string, 'null'] }
+                  worst_days: { type: [integer, 'null'] }
+        regions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PlanFreezeCounts'
+              - type: object
+                required: [region_id]
+                properties:
+                  region_id: { type: integer }
+        contractors:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PlanFreezeCounts'
+              - type: object
+                required: [contractor]
+                properties:
+                  contractor: { type: [string, 'null'] }
+                  worst_days: { type: [integer, 'null'] }
+        contractor_source:
+          type: object
+          required: [field, source]
+          properties:
+            field: { type: string }
+            source: { type: string }
+        worst:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, region_id, code, base, days, open]
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              region_id: { type: integer }
+              code: { type: string }
+              base: { type: string, format: date }
+              actual: { type: [string, 'null'], format: date }
+              days: { type: integer }
+              open: { type: boolean }
     CommentThreadSettings:
       type: object
       description: '0.15.833. The setting `comments.threads` (migration 0833).'
@@ -29234,7 +29439,15 @@ components:
     # ---------------------------------------------------------- register columns admin (0.15.13)
     RegisterColumnType:
       type: string
-      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, child_list]
+      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, child_list]
+    RegisterColumnAutoNumber:
+      type: object
+      description: 'Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`).'
+      properties:
+        prefix: { type: string, maxLength: 12, pattern: '^[A-Za-z0-9_./-]*$', default: '' }
+        pad: { type: integer, minimum: 1, maximum: 10, default: 4 }
+        yearly: { type: boolean, default: false }
+        start: { type: integer, minimum: 1, maximum: 999999999, default: 1 }
     RegisterColumnFormula:
       description: A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns.
       oneOf:
@@ -29285,6 +29498,7 @@ components:
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -29342,6 +29556,7 @@ components:
         list_catalogue: { type: [string, 'null'] }
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -29363,6 +29578,7 @@ components:
         list_catalogue: { type: [string, 'null'] }
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         is_active: { type: boolean }
         in_list: { type: boolean }
         in_filter: { type: boolean }
