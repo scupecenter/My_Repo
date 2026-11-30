@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDbDash } from './helpers';
+import { bestRound } from './perf-rounds';
 import { actor, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
@@ -30,18 +31,11 @@ afterAll(async () => {
   await app.close();
 });
 
-/**
- * The time of a call: the median of `runs` calls is one round. The runs of a round follow each other within seconds, so a runner that is slow
- * for that moment (a neighbour on the same host) slows all five. A round over the budget is therefore measured again after a pause, up to
- * `rounds` rounds, and the best round counts. A real slowdown of the code is over the budget in every round and still fails; the budget is not
- * changed. Every round goes to the CI log.
- */
+/** The time of a call: the best of up to three rounds (see perf-rounds.ts), each the median of `runs` calls; the body is that round's. */
 async function slowest(a: Actor, path: string, runs = 5, budget = 2000, rounds = 3): Promise<{ ms: number; body: any }> {
-  let best = Infinity;
-  let body: unknown;
-  for (let round = 1; round <= rounds && best >= budget; round++) {
-    if (round > 1) await new Promise((r) => setTimeout(r, 8000));
+  const r = await bestRound(async () => {
     const times: number[] = [];
+    let body: unknown;
     for (let i = 0; i < runs; i++) {
       const t0 = performance.now();
       const res = await a.api.call('get', path);
@@ -51,10 +45,10 @@ async function slowest(a: Actor, path: string, runs = 5, budget = 2000, rounds =
     }
     times.sort((x, y) => x - y);
     const median = times[Math.floor(times.length / 2)]!;
-    console.info(`[dashboard-perf] ${path} round ${round} median ${median.toFixed(0)} ms of ${runs} (${times.map((t) => t.toFixed(0)).join(', ')})`);
-    best = Math.min(best, median);
-  }
-  return { ms: best, body };
+    console.info(`[dashboard-perf] ${path} median ${median.toFixed(0)} ms of ${runs} (${times.map((t) => t.toFixed(0)).join(', ')})`);
+    return { ms: median, body: body as any };
+  }, { budget, rounds, pause: () => new Promise((r2) => setTimeout(r2, 8000)) });
+  return { ms: r.ms, body: r.body };
 }
 
 describe('1000 sites', () => {
