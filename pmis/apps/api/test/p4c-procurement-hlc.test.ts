@@ -395,7 +395,8 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
         ['billing_before_event', '/data/billing_conversion_date', '/data/power_on_date'],
       ]);
       // a warning never blocks the submit; C-2 negative (installation finish before the request) still does
-      expect((await post(g.entry.api, 'gecol', rec.id, 'submit', rec.version)).status).toBe(200);
+      const sub = await post(g.entry.api, 'gecol', rec.id, 'submit', rec.version);
+      expect(sub.status, `submit answered ${sub.status}: ${JSON.stringify(sub.body).slice(0, 300)}`).toBe(200);
       const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'gecol_order_warnings_update' AND entity_id = 'gecol.order_warnings'`);
       expect(au.length).toBeGreaterThan(0);
     } finally {
