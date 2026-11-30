@@ -5,7 +5,7 @@ import { login } from './helpers';
 for (const locale of ['en', 'ar'] as const) {
   test(`${locale}: library and settings strips are tab lists`, async ({ page }) => {
     await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
-    await login(page, 'admin');
+    await login(page, 'pm');
     await page.goto('/admin/settings/screens/interface');
     await expect(page.getByTestId('page-tabsx')).toBeVisible();
     await expect(page.getByRole('tablist').first()).toBeVisible();
