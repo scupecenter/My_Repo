@@ -23507,6 +23507,16 @@ export interface components {
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
+            /**
+             * @description 1390: the short success messages after an action (on, default). An error and a lock notice always show.
+             * @enum {string}
+             */
+            show_confirmations?: "on" | "off";
+            /**
+             * @description 1390: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
+             * @enum {string}
+             */
+            confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
