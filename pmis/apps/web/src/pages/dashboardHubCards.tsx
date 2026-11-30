@@ -19,7 +19,7 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
   if (ops.approvals.available)
-    tiles.push({ key: "work", label: t("dash.hub.work"), value: n(ops.approvals.waiting), sub: t("dash.hub.work_sub"), to: "/inbox", hint: t("dash.hub.work_hint") });
+    tiles.push({ key: "work", label: t("dash.hub.work"), value: n(ops.approvals.total), sub: t("dash.hub.work_sub"), to: "/inbox", hint: t("dash.hub.work_hint") });
   if (ops.warehouse_pending.available)
     tiles.push({ key: "stock", label: t("dash.hub.stock"), value: n(ops.warehouse_pending.pending), sub: t("dash.hub.stock_sub"), to: "/warehouse", hint: t("dash.hub.stock_hint") });
   if (ops.quality.available) {
