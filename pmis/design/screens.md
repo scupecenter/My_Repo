@@ -30,7 +30,7 @@ Purpose: the account exists but has no role; sees no data. Actions: Notify Syste
 States: only this one. Shortcuts: none.
 
 ### Shell
-Sidebar groups: Work, Data entry, Registers (collapsible, 13 registers), Administration (admin only; Audit Log for approvers). Top bar: collapse, breadcrumb, Ctrl+K, EN/AR, theme, notifications, user menu (switch demo user, simulate state, shortcuts, sign out). A banner shows active delegation ("X on behalf of System Admin"). On narrow screens the sidebar becomes a drawer behind the burger.
+Sidebar groups: Work, Data entry, Registers (collapsible; this prototype shows 13 registers, the live menu in `apps/web/src/components/navItems.ts` is the current list), Administration (admin only; Audit Log for approvers). Top bar: collapse, breadcrumb, Ctrl+K, EN/AR, theme, notifications, user menu (switch demo user, simulate state, shortcuts, sign out). A banner shows active delegation ("X on behalf of System Admin"). On narrow screens the sidebar becomes a drawer behind the burger.
 Shortcuts: global list above.
 Work menu now includes Absence & cover (badge for leads). The palette lists it with every other page.
 
