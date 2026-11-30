@@ -34,6 +34,7 @@ auth_passkey # passkeys; identity owner only (0294_passkeys)
 auth_passkey_challenge # passkey challenges; identity owner only (0294_passkeys)
 email_change_requests # email change flow; identity owner only (0044_self_service_profile)
 phone_change_requests # phone change flow; identity owner only (0058_p8_identity)
+guest_accounts # guest view-only accounts; REVOKE ALL from PUBLIC, definer and reset owner only (0872_guest_access)
 
 # Global reference and configuration rows: no per-region/per-user data; pmis_app read-only or no access
 departments # global reference; identity owner writes (0011_messages_announcements)
