@@ -1,6 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { useRef, useState, type ReactNode } from 'react';
+import { countdownSeconds } from '@/lib/confirmPrefs';
+import { useCountdown } from '@/lib/useCountdown';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
@@ -17,12 +19,16 @@ export function errText(e: unknown, t: (k: string) => string) {
 }
 
 /** Dialog with an optional mandatory reason (min 3 characters, as the contract says). `onSubmit` gets the trimmed reason. */
-export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline }: {
-  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean;
+export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline, highRisk = false }: {
+  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean; /** A high-risk action (data reset, permanent delete): OK stays disabled for the countdown set in Settings > Screens > Interface (default 5 s, 0 = off), Cancel has the focus, and OK turns red. Modal only. */ highRisk?: boolean;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
+  const total = highRisk && !inline ? countdownSeconds() : 0;
+  const left = useCountdown(open, total);
+  const waiting = left > 0;
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input in the dialog (any field, or the reason) is guarded; closing it by Cancel, Esc or a click outside asks first
   const [typed, setTyped] = useState(false);
@@ -40,7 +46,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid={testid} onInput={() => { setTyped(true); sent.current = false; }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
+        <Dialog.Content data-testid={testid} onOpenAutoFocus={total > 0 ? (e) => { e.preventDefault(); cancelRef.current?.focus(); } : undefined} onInput={() => { setTyped(true); sent.current = false; }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{title}</Dialog.Description>
           {children}
@@ -53,8 +59,9 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           )}
           {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
+            {total > 0 && <p className="sr-only" role="status" data-testid={`${testid}-announce`}>{t('sui.countdown_announce', { count: total })}</p>}
+            <button ref={cancelRef} className="btn" data-testid={`${testid}-cancel`} onClick={close}>{t('common.cancel')}</button>
+            <button className={`btn ${highRisk && !waiting ? 'btn-danger font-bold' : 'btn-accent'}`} data-testid={`${testid}-submit`} disabled={busy || disabled || waiting} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{waiting ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
