@@ -61,6 +61,7 @@ import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
+import { StatusMenu } from "@/components/StatusMenu";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
 import {
@@ -733,13 +734,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       case "state":
         return (
           <>
-            <StatusChip
-              tone={STATE_TONE[r.state]}
-              testid={`reg-state-${r.id}`}
-              text={t(`regState.${r.state}`)}
-            >
-              {t(`regState.${r.state}`)}
-            </StatusChip>
+            <StatusMenu rec={r} registerKey={key} tone={STATE_TONE[r.state] ?? ""} label={t(`regState.${r.state}`)} testid={`reg-state-${r.id}`} />
             {r.triage && (r.triage.state === "pending" || r.triage.state === "deferred") && (
               <StatusChip
                 tone={TRIAGE_TONE[r.triage.state]}

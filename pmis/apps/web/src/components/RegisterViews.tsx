@@ -16,7 +16,7 @@ import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
-import { StatusChip } from '@/components/TableKit';
+import { StatusMenu } from '@/components/StatusMenu';
 import { EmptyState } from '@/components/States';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
 import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
@@ -131,7 +131,7 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
     const r = row.rec;
     if (c.key === 'region') return { text: r.region_id ? regionName(r.region_id as number) : '' };
     if (c.key === 'type') return { text: r.record_type ? r.record_type.toUpperCase() : '' };
-    if (c.key === 'state') { const s = t(`regState.${r.state}`); return { text: s, node: <StatusChip tone={STATE_TONE[r.state]} text={s}>{s}</StatusChip>, reason: t('regviews.why_flow') }; }
+    if (c.key === 'state') { const s = t(`regState.${r.state}`); return { text: s, node: <StatusMenu rec={r} registerKey={def.register_key} tone={STATE_TONE[r.state] ?? ''} label={s} testid={`reg-view-state-${r.id}`} />, reason: t('regviews.why_flow') }; }
     if (c.key === 'ball') {
       const at = r.ball_in_court && (r.state === 'in_review' || r.state === 'in_approval') ? r.ball_in_court.holders : [];
       return { text: at.map((h) => h.label).join(', '), node: <Holders holders={at} />, reason: t('regviews.why_flow') };

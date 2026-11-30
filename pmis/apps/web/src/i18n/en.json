@@ -2768,6 +2768,20 @@
     "processing_started": "The batch is being processed in the background. The bar shows the progress.",
     "processing_busy": "Processing…"
   },
+  "stmenu": {
+    "title": "Status menu",
+    "note": "Click the status chip of a register row to move the record on. The menu shows only the steps the record may take now.",
+    "enabled": "Open a menu of the allowed steps from the status chip of a register row"
+  },
+  "statusMenu": {
+    "change": "Change the status ({{state}})",
+    "title": "Allowed steps",
+    "op_submit": "Submit, moves to {{state}}",
+    "op_review": "Review, moves to {{state}}",
+    "op_approve": "Approve, moves to {{state}}",
+    "op_reject": "Return with a note, back to {{state}}",
+    "reject_title": "Return the record to {{state}}"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",

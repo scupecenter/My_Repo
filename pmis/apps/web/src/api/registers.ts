@@ -67,7 +67,7 @@ export function useUpdateRecord(key: string) {
 }
 
 /** The state the record is expected to reach, so the chip and buttons change before the server answers. */
-function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
+export function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
   const L = r.levels_required ?? 3;
   if (op === 'void') return 'voided';
   if (op === 'submit') return L <= 1 ? 'approved' : 'in_review';
