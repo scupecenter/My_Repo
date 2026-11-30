@@ -142,10 +142,10 @@ export function Messages() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
   const [params, setParams] = useSearchParams();
-  const [composing, setComposing] = useState(params.get('new') === '1');
+  const [composingState, setComposing] = useState(false);
   const prefill = params.get('subject') ?? '';
   const wantNew = params.get('new') === '1';
-  useEffect(() => { if (wantNew) setComposing(true); }, [wantNew]);
+  const composing = composingState || wantNew;
   const list = useMessageThreads(unreadOnly);
   const items = list.data?.items ?? [];
   return (
