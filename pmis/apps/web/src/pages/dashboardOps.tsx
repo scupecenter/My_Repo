@@ -5,6 +5,7 @@ import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
 import { DataTable } from '@/components/DataTable';
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Aging = NonNullable<
@@ -95,9 +96,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
         testid="dash-ops-procurement"
         className="xl:col-span-2 print:break-inside-avoid"
       >
-        <p className="text-mute" data-testid="dash-ops-proc-unavailable">
-          {t("dash.ops.unavailable_orders")}
-        </p>
+        <NoAccess testid="dash-ops-proc-unavailable" reason={t("dash.ops.unavailable_orders")} />
       </Card>
     );
   }
@@ -146,9 +145,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
         {t("dash.ops.materials_title")}
       </h3>
       {!m.available ? (
-        <p className="text-mute" data-testid="dash-ops-materials-unavailable">
-          {t("dash.ops.unavailable_materials")}
-        </p>
+        <NoAccess testid="dash-ops-materials-unavailable" reason={t("dash.ops.unavailable_materials")} />
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
