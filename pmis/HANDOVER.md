@@ -19,6 +19,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`. A guest signs in to the calm read-only portal (`/portal`) instead of the staff shell: `docs/spec/client-readonly-portal.md`.
 
 | Area | Path | State |
+| Prefill a new record from the site latest record (B3) | `apps/api/prisma/migrations/0776_prefill_from_last`, `apps/web/src/components/RegisterDrawer.tsx` | `register_fields.prefill_from_last` (off by default, seeded on team columns), Settings > Register columns "From latest" toggle with reason and audit; a new record with a chosen site fills flagged untouched columns from the site latest record, marked prefilled and editable. The server never fills values; no permission change. |
 |---|---|---|
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
