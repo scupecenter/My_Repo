@@ -7,6 +7,7 @@ import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { DataTable } from '@/components/DataTable';
 
 type Act = { kind: 'create' } | { kind: 'edit'; dept: Department } | { kind: 'toggle'; dept: Department };
 const CODE = /^[A-Za-z0-9_]{2,20}$/;
@@ -59,28 +60,28 @@ export function Departments() {
         {canEdit && <button className="btn btn-accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</button>}
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('dept.code')}</th><th className="p-2 text-start">{t('dept.name')}</th><th className="p-2 text-end">{t('dept.members')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody data-testid="dept-list">
-            {items.map((d) => (
-              <tr key={d.id} className="border-b border-line hover:bg-hover" data-testid={`dept-row-${d.code}`}>
-                <td className="mono p-2" dir="ltr">{d.code}</td>
-                <td className="p-2">{(i18n.language === 'ar' && d.name_ar) || d.name_en}{i18n.language === 'ar' ? (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="ltr">{d.name_en}</span> : null) : (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="rtl">{d.name_ar}</span> : null)}</td>
-                <td className="p-2 text-end" data-testid={`dept-members-${d.code}`}>{d.member_count ?? 0}</td>
-                <td className="p-2"><span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span></td>
-                <td className="p-2 text-end">{canEdit && (
+        <DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  bodyTestId="dept-list"
+  rows={items}
+  rowKey={(d) => d.id}
+  rowClass="border-b border-line hover:bg-hover"
+  rowTestId={(d) => `dept-row-${d.code}`}
+  thClass="p-2"
+  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: t('dept.code'), th: 'text-start', td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (d) => d.code },
+    { id: 'c1', head: t('dept.name'), th: 'text-start', cell: (d) => <>{(i18n.language === 'ar' && d.name_ar) || d.name_en}{i18n.language === 'ar' ? (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="ltr">{d.name_en}</span> : null) : (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="rtl">{d.name_ar}</span> : null)}</> },
+    { id: 'c2', head: t('dept.members'), th: 'text-end', td: 'text-end', tdAttrs: (d) => ({ 'data-testid': `dept-members-${d.code}` }), cell: (d) => d.member_count ?? 0 },
+    { id: 'c3', head: t('users.status'), th: 'text-start', cell: (d) => <span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span> },
+    { id: 'c4', head: null, td: 'text-end', cell: (d) => canEdit && (
                   <span className="inline-flex gap-1">
                     <button className="btn" data-testid={`dept-edit-${d.code}`} onClick={() => setAct({ kind: 'edit', dept: d })}><Pencil size={14} />{t('common.edit')}</button>
                     <button className="btn" data-testid={`dept-toggle-${d.code}`} onClick={() => setAct({ kind: 'toggle', dept: d })}><Power size={14} />{t(d.is_active ? 'dept.deactivate' : 'dept.activate')}</button>
                   </span>
-                )}</td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
-          </tbody>
-        </table>
+                ) },
+  ]}
+/>
       </div>
       {act && <DeptDialog act={act} onClose={() => setAct(null)} />}
     </div>

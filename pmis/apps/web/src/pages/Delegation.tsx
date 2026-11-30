@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -87,23 +88,27 @@ export function Delegation() {
       <div role="tablist" className="mb-3 flex flex-wrap gap-1">
         {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('deleg.to')}</th><th className="p-2 text-start">{t('deleg.scope')}</th><th className="p-2 text-start">{t('deleg.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2" /></tr></thead>
-        <tbody data-testid="deleg-list">
-          {(list.data ?? []).map((d) => (
-            <tr key={d.id} className="border-b border-line" data-testid={`deleg-row-${key(d)}`}>
-              <td className="p-2">{d.to_user ? <PersonTag name={d.to_user.display_name} employeeId={d.to_user.employee_id} /> : <span className="chip bg-card2">{t(`deleg.kind_${d.target_kind}`)}: {d.target?.label}</span>}</td>
-              <td className="p-2">{d.scope === 'full' ? t('deleg.scope_full') : (d.rights ?? []).map((r) => t(`right.${r}`)).join(', ')}
-                <div className="text-xs text-mute" data-testid={`deleg-scope-${key(d)}`}>{d.region_codes?.length ? t('deleg.n_regions', { count: d.region_codes.length }) : t('deleg.all_regions')}{d.allow_redelegate ? ` · ${t('deleg.redelegate_on')}` : ''}</div></td>
-              <td className="mono p-2 text-xs">{d.valid_from.slice(0, 10)} → {d.valid_to ? d.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
-              <td className="p-2"><span className={`chip ${TONE[d.state]}`}>{t(`deleg.state_${d.state}`)}</span></td>
-              <td className="p-2 text-mute">{d.reason}</td>
-              <td className="p-2 text-end">{(d.state === 'active' || d.state === 'scheduled') && <button className="btn" data-testid={`deleg-revoke-${key(d)}`} onClick={() => setDlg(d.id)}><Undo2 size={14} />{t('deleg.revoke')}</button>}</td>
-            </tr>
-          ))}
-          {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="deleg-empty">{t('deleg.empty')}</td></tr>}
-        </tbody>
-      </table></div>
+      <div className="card overflow-x-auto"><DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  bodyTestId="deleg-list"
+  rows={(list.data ?? [])}
+  rowKey={(d) => d.id}
+  rowClass="border-b border-line"
+  rowTestId={(d) => `deleg-row-${key(d)}`}
+  thClass="p-2"
+  emptyRow={list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="deleg-empty">{t('deleg.empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: t('deleg.to'), th: 'text-start', cell: (d) => d.to_user ? <PersonTag name={d.to_user.display_name} employeeId={d.to_user.employee_id} /> : <span className="chip bg-card2">{t(`deleg.kind_${d.target_kind}`)}: {d.target?.label}</span> },
+    { id: 'c1', head: t('deleg.scope'), th: 'text-start', cell: (d) => (
+<>{d.scope === 'full' ? t('deleg.scope_full') : (d.rights ?? []).map((r) => t(`right.${r}`)).join(', ')}
+                <div className="text-xs text-mute" data-testid={`deleg-scope-${key(d)}`}>{d.region_codes?.length ? t('deleg.n_regions', { count: d.region_codes.length }) : t('deleg.all_regions')}{d.allow_redelegate ? ` · ${t('deleg.redelegate_on')}` : ''}</div></>
+) },
+    { id: 'c2', head: t('deleg.validity'), th: 'text-start', td: 'mono text-xs', cell: (d) => <>{d.valid_from.slice(0, 10)} → {d.valid_to ? d.valid_to.slice(0, 10) : t('assign.open_ended')}</> },
+    { id: 'c3', head: t('users.status'), th: 'text-start', cell: (d) => <span className={`chip ${TONE[d.state]}`}>{t(`deleg.state_${d.state}`)}</span> },
+    { id: 'c4', head: t('common.reason'), th: 'text-start', td: 'text-mute', cell: (d) => d.reason },
+    { id: 'c5', head: null, td: 'text-end', cell: (d) => (d.state === 'active' || d.state === 'scheduled') && <button className="btn" data-testid={`deleg-revoke-${key(d)}`} onClick={() => setDlg(d.id)}><Undo2 size={14} />{t('deleg.revoke')}</button> },
+  ]}
+/></div>
       {dlg === 'grant' && <GrantDialog onClose={() => setDlg(null)} />}
       {dlg && dlg !== 'grant' && (
         <FormDialog open onClose={() => setDlg(null)} testid="revoke-dialog" title={t('deleg.revoke')} busy={revoke.isPending} error={revoke.isError ? errText(revoke.error, t) : null}

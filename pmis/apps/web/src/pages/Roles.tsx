@@ -12,6 +12,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { DataTable } from '@/components/DataTable';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -139,22 +140,24 @@ export function Roles() {
         <div className="me-auto"><h2 className="text-lg font-bold">{t('roles.title')}</h2><p className="text-mute">{t('roles.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th>{meaning && <th className="p-2 text-start">{t('roles.meaning')}</th>}<th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
-        <tbody data-testid="roles-list">
-          {(roles.data ?? []).map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`role-row-${r.code}`}>
-              <td className="p-2 font-semibold">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
-              <td className="mono p-2 text-xs" dir="ltr">{r.code}</td>
-              {meaning && <td className="p-2 text-mute" data-testid={`role-meaning-${r.code}`}>{roleMeaning(r, i18n.language) || '-'}</td>}
-              <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
-              <td className="p-2">{r.active_assignment_count ?? 0}</td>
-              <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
+      <div className="card overflow-x-auto"><DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  bodyTestId="roles-list"
+  rows={(roles.data ?? [])}
+  rowKey={(r) => r.id}
+  rowClass="border-b border-line"
+  rowTestId={(r) => `role-row-${r.code}`}
+  thClass="p-2"
+  cols={[
+    { id: 'c0', head: t('roles.name'), th: 'text-start', td: 'font-semibold', cell: (r) => (i18n.language === 'ar' && r.name_ar) || r.name_en },
+    { id: 'c1', head: t('roles.code'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (r) => r.code },
+    ...(meaning ? [{ id: 'c2', head: t('roles.meaning'), th: 'text-start', td: 'text-mute', tdAttrs: (r) => ({ 'data-testid': `role-meaning-${r.code}` }), cell: (r) => roleMeaning(r, i18n.language) || '-' }] : []),
+    { id: 'c3', head: t('roles.matrix'), th: 'text-start', cell: (r) => <span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span> },
+    { id: 'c4', head: t('roles.people'), th: 'text-start', cell: (r) => r.active_assignment_count ?? 0 },
+    { id: 'c5', head: t('users.status'), th: 'text-start', cell: (r) => <span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span> },
+    { id: 'c6', head: null, td: 'text-end', cell: (r) => <><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></> },
+  ]}
+/></div>
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>

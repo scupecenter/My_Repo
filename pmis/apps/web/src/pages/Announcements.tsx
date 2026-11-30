@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { errorCodes, fmtDateTime } from '@/lib/time';
+import { DataTable } from '@/components/DataTable';
 
 const TITLE_MAX = 200, BODY_MAX = 5000;
 
@@ -87,26 +88,25 @@ export function Announcements() {
         <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('ann.col_title')}</th><th className="p-2 text-start">{t('ann.col_sender')}</th><th className="p-2 text-start">{t('ann.col_sent')}</th>
-            <th className="p-2 text-end">{t('ann.recipients')}</th><th className="p-2 text-end">{t('ann.agree')}</th><th className="p-2 text-end">{t('ann.disagree')}</th><th className="p-2 text-end">{t('ann.pending')}</th>
-          </tr></thead>
-          <tbody data-testid="ann-list">
-            {items.map((a) => (
-              <tr key={a.id} className="border-b border-line hover:bg-hover" data-testid={`ann-row-${a.id}`}>
-                <td className="p-2 font-semibold"><Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="hover:underline" dir="auto">{a.title}</Link></td>
-                <td className="p-2">{a.created_by.display_name}</td>
-                <td className="p-2 text-mute">{fmtDateTime(a.created_at, i18n.language)}</td>
-                <td className="p-2 text-end" data-testid={`ann-count-${a.id}-recipients`}>{a.recipient_count}</td>
-                <td className="p-2 text-end text-doneInk" data-testid={`ann-count-${a.id}-agree`}>{a.agree_count}</td>
-                <td className="p-2 text-end text-lateInk" data-testid={`ann-count-${a.id}-disagree`}>{a.disagree_count}</td>
-                <td className="p-2 text-end text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
-          </tbody>
-        </table>
+        <DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  bodyTestId="ann-list"
+  rows={items}
+  rowKey={(a) => a.id}
+  rowClass="border-b border-line hover:bg-hover"
+  rowTestId={(a) => `ann-row-${a.id}`}
+  thClass="p-2"
+  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: t('ann.col_title'), th: 'text-start', td: 'font-semibold', cell: (a) => <Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="hover:underline" dir="auto">{a.title}</Link> },
+    { id: 'c1', head: t('ann.col_sender'), th: 'text-start', cell: (a) => a.created_by.display_name },
+    { id: 'c2', head: t('ann.col_sent'), th: 'text-start', td: 'text-mute', cell: (a) => fmtDateTime(a.created_at, i18n.language) },
+    { id: 'c3', head: t('ann.recipients'), th: 'text-end', td: 'text-end', tdAttrs: (a) => ({ 'data-testid': `ann-count-${a.id}-recipients` }), cell: (a) => a.recipient_count },
+    { id: 'c4', head: t('ann.agree'), th: 'text-end', td: 'text-end text-doneInk', tdAttrs: (a) => ({ 'data-testid': `ann-count-${a.id}-agree` }), cell: (a) => a.agree_count },
+    { id: 'c5', head: t('ann.disagree'), th: 'text-end', td: 'text-end text-lateInk', tdAttrs: (a) => ({ 'data-testid': `ann-count-${a.id}-disagree` }), cell: (a) => a.disagree_count },
+    { id: 'c6', head: t('ann.pending'), th: 'text-end', td: 'text-end text-waitInk', tdAttrs: (a) => ({ 'data-testid': `ann-count-${a.id}-pending` }), cell: (a) => a.pending_count },
+  ]}
+/>
       </div>
       {creating && <NewAnnouncementDialog onClose={() => setCreating(false)} />}
     </div>

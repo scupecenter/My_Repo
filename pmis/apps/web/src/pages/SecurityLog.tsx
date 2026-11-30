@@ -14,6 +14,7 @@ import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLar
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
@@ -71,26 +72,28 @@ export function SecurityLog() {
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
-            {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
-          </tr></thead>
-          <tbody data-testid="seclog-list">
-            {items.map((e) => (
-              <tr key={e.id} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
-                <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
-                <td className="p-2">{t(`seclog.ev_${e.event}`)}</td><td className="p-2"><span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span></td>
-                <td className="p-2">{e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>}</td>
-                <td className="p-2">{e.actor && <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} />}</td>
-                {admin && <td className="mono p-2 text-xs" dir="ltr" data-testid={`seclog-ip-${e.id}`}>{e.ip ?? '—'}</td>}
-                <td className="p-2" data-testid={`seclog-device-${e.id}`}><DeviceIcon device={deviceOf(e as SecurityLogEntryX)} /></td>
-                <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
-              </tr>))}
-            {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
-          </tbody>
-        </table>
+        <DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  bodyTestId="seclog-list"
+  rows={items}
+  rowKey={(e) => e.id}
+  rowClass="border-b border-line"
+  rowTestId={(e) => `seclog-row-${e.id}`}
+  thClass="p-2"
+  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: <>#</>, th: 'text-start', td: 'mono text-xs', cell: (e) => e.id },
+    { id: 'c1', head: t('seclog.at'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => new Date(e.at).toISOString().replace('T', ' ').slice(0, 19) },
+    { id: 'c2', head: t('seclog.event'), th: 'text-start', cell: (e) => t(`seclog.ev_${e.event}`) },
+    { id: 'c3', head: t('seclog.outcome'), th: 'text-start', cell: (e) => <span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span> },
+    { id: 'c4', head: t('seclog.who'), th: 'text-start', cell: (e) => e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span> },
+    { id: 'c5', head: t('seclog.actor'), th: 'text-start', cell: (e) => e.actor && <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} /> },
+    ...(admin ? [{ id: 'c6', head: <>IP</>, th: 'text-start', thAttrs: { 'data-testid': 'seclog-ip-col' }, td: 'mono text-xs', tdAttrs: (e) => ({ 'dir': "ltr", 'data-testid': `seclog-ip-${e.id}` }), cell: (e) => e.ip ?? '—' }] : []),
+    { id: 'c7', head: t('logs.c_device'), th: 'text-start', tdAttrs: (e) => ({ 'data-testid': `seclog-device-${e.id}` }), cell: (e) => <DeviceIcon device={deviceOf(e as SecurityLogEntryX)} /> },
+    { id: 'c8', head: t('logs.c_session'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => e.session_id ? e.session_id.slice(0, 8) : '—' },
+    { id: 'c9', head: t('seclog.request'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => e.request_id },
+  ]}
+/>
       </div>
       <p className="text-xs text-mute" data-dir={ar ? 'rtl' : 'ltr'}>{t('seclog.audited_read')}</p>
     </div>
