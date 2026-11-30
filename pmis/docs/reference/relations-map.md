@@ -212,6 +212,8 @@ SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS 
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
+**Plan-freeze variance by contractor (N-102, 0874).** `plan_freeze_report` derives each site's contractor from `procurement_records` + `external_parties` (the Site Master AJ "Contractor Name" rule: the party of the first active CW order) and adds a `contractors` aggregate plus `contractor_source`; no new table, endpoint or permission.
+
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
@@ -234,6 +236,7 @@ Access views: the user page reads `effective-access` from assignments, profile g
 **Shared row padding (N-121).** `components/TableKit.tsx` `rowPad(density)` is the one place that maps density to row padding. `StandardTable`, `LogTable`, `Register`, `MyWork` and `Archive` already used it; `WideTable.tsx` and `DocumentsGrid.tsx` now do too (the documents grid reads the density from Settings > Display defaults). No setting, no API.
 
 
+2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 2026-11-29 (0.15.879, migration 0879): no new relations; `_dscf` is derived from `_dic` (the request's own applicability aggregation) instead of a separate pass, and the memoization is gone because the map is now scope-local.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
