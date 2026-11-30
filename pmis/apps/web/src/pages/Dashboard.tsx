@@ -7,6 +7,8 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
+import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
@@ -658,6 +660,11 @@ export function Dashboard() {
       },
       { replace: true },
     );
+  // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
+  const defFilter = useDashDefaultFilterSettings();
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((n) => n + 1); window.addEventListener("storage", f); return () => window.removeEventListener("storage", f); }, []);
+  useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
     setParam({ tab: next });
@@ -1252,6 +1259,7 @@ export function Dashboard() {
           {t("dash.today")}
         </button>
         <span className="ms-auto flex flex-wrap items-center gap-2">
+          {defFilter.enabled && userId && <DefaultFilterBar user={userId} sp={sp} banner={defFilter.banner} onClear={() => setParam({ region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "" })} />}
           {activeFilters > 0 && (
             <button
               className="btn"

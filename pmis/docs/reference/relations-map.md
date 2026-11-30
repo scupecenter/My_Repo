@@ -263,3 +263,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
 
 **Dashboard empty state (Settings > Screens > Dashboard, migration 1072).** No table or column. `ui.features.dash_empty_state` {`na_label`, `empty_actions`} is display only. `na()` replaces the dash in `dashboardBits`, `dashboardPsTable`, `dashboardScurve` and `Dashboard.tsx`; the zero-sites state of the dashboard offers Clear filters when filters are active.
+
+**Dashboard default filter (Settings > Screens > Dashboard, migration 1073).** No table or column. `ui.features.dash_default_filter` {`enabled`, `banner`} is display only. The saved filter is a view choice of the browser (like the personal card layout) and the dashboard endpoints still apply the person's row security to it.

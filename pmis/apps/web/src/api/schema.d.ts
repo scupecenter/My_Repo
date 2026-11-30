@@ -16192,6 +16192,11 @@ export interface components {
             na_label?: boolean;
             empty_actions?: boolean;
         };
+        /** @description 0.15.1073: DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard). */
+        UiDashDefaultFilter: {
+            enabled?: boolean;
+            banner?: boolean;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20890,6 +20895,7 @@ export interface components {
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state: components["schemas"]["UiDashEmptyState"];
+            dash_default_filter: components["schemas"]["UiDashDefaultFilter"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20907,6 +20913,7 @@ export interface components {
             data_hub?: components["schemas"]["UiDataHub"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
+            dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
