@@ -5,13 +5,13 @@ import { loadPref, savePref } from './localPref';
  * Small display features a person can switch off for themselves (Settings > Screens > Interface > "On this device"). Stored on the device like the other view prefs,
  * so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
  */
-export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'cell_history'] as const;
+export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'view_chips', 'cell_history'] as const;
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
 const key = (k: UiExtra) => `pmis.extra.${k}`;
 /** Features that stay off until the person switches them on (new options are OFF by default). */
-const OFF_BY_DEFAULT: readonly UiExtra[] = ['cell_history'];
+const OFF_BY_DEFAULT: readonly UiExtra[] = ['view_chips', 'cell_history'];
 export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), !OFF_BY_DEFAULT.includes(k));
 export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
 export function useExtra(k: UiExtra): boolean {
