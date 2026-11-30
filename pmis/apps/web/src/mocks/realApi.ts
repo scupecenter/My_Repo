@@ -476,6 +476,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Contract 0.15.660: project start checklist
+  ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
@@ -489,6 +491,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
+  ['get', '/dashboard/alerts-strip'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -597,6 +601,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+  ['get', '/tasks/:task_id/checklist'],
+  ['post', '/tasks/:task_id/checklist'],
+  ['patch', '/tasks/:task_id/checklist/:item_id'],
+  ['delete', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/matrix/cells/:id'],
   ['put', '/registers/hlc/records/:id/purchase-requests'],
   ['get', '/registers/dismantle/order-options'],
