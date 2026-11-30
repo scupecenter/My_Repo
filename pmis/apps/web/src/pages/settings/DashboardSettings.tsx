@@ -24,6 +24,7 @@ import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
 import { IndexTexts } from "./IndexTexts";
+import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
@@ -64,6 +65,7 @@ export function DashboardSettings() {
     null,
   );
   const [open, setOpen] = useState(false);
+  const [addCustom, setAddCustom] = useState(false);
   const label = (x: { label_en: string; label_ar: string }) =>
     (i18n.language === "ar" && x.label_ar) || x.label_en;
 
@@ -305,9 +307,33 @@ export function DashboardSettings() {
                 </li>
               ))}
             </ol>
+            {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
+            <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
+              {t("dashSettings.add_widget")}
+              <select
+                className="input w-auto"
+                data-testid={`dsettings-add-${tab}`}
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__custom") setAddCustom(true);
+                  else if (v) {
+                    const row = rows.find((x) => x.code === v)!;
+                    setTab(tab, [...rows.filter((x) => x.shown), { ...row, shown: true }, ...rows.filter((x) => !x.shown && x.code !== v)]);
+                  }
+                }}
+              >
+                <option value="">{t("dashSettings.add_widget_pick")}</option>
+                {rows.filter((x) => !x.shown).map((x) => (
+                  <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
+                ))}
+                <option value="__custom">{t("customWidgets.new")}</option>
+              </select>
+            </label>
           </fieldset>
         );
       })}
+      <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
       <FinanceReadersPanel />
       {invalid && (
