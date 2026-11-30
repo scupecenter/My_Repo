@@ -175,6 +175,19 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('the view_pills section (0845): saved on its own, closed, a boolean, and the other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await putUiFeatures(admin, { sections: { view_pills: { enabled: 'yes', extra: 1 } }, reason: 'Bad pills' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/sections/view_pills/enabled:invalid', '/sections/view_pills/extra:unknown_key']);
+    const ok = await putUiFeatures(admin, { sections: { view_pills: { enabled: false } }, reason: 'Plain tabs' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.view_pills).toEqual({ enabled: false });
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { view_pills: VIEW_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+  });
+
   it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
     for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
       const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
