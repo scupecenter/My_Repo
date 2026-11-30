@@ -44,7 +44,7 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -94,6 +94,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -302,7 +303,7 @@ function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess testid="dash-f13-risk-no-access" reason={t("dash.f13.risk_unavailable")} />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
@@ -398,7 +399,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess testid="dash-f13-dq-no-access" reason={t("dash.f13.dq_unavailable")} />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -462,7 +463,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess testid="dash-f13-decisions-no-access" reason={t("dash.f13.decisions_unavailable")} />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -502,7 +503,7 @@ function F13Panel({
         className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
@@ -600,6 +601,9 @@ export function Dashboard() {
   );
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
+  const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
+  const savedCodes = new Set<string>(savedLayout?.order ?? []);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -1548,7 +1552,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
                 </>
               ),
 
@@ -2885,9 +2889,28 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
