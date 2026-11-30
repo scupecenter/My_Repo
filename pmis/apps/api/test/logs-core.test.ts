@@ -484,7 +484,8 @@ describe('exports, System Log, deployments and the activity report', () => {
     expect((await plain.call('get', '/system-log')).status).toBe(403);
     expect((await plain.call('get', '/admin/deployments')).status).toBe(403);
 
-    const month = new Date().toISOString().slice(0, 7);
+    // the report reads the month in the calc timezone (Africa/Tripoli): the UTC month differs in the last two hours of a month there
+    const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit' }).format(new Date());
     const rep = await api.call('get', `/reports/activity?month=${month}`);
     expect(rep.status).toBe(200);
     expect(rep.body.month).toBe(month);
