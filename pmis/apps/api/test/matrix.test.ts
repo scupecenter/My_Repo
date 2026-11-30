@@ -890,7 +890,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
-      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(30); // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(31); // 1130: the Contract Quantities (BOQ) row; // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment
     } finally {
       await calc.end();
     }
