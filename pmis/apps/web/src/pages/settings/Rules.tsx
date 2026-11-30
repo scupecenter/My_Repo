@@ -37,7 +37,7 @@ export function Dlp() {
         </div>
         <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
       </section>
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
         <DataTable<NonNullable<typeof q.data>['history'][number]> headClass="text-mute" bodyTestId="dlp-versions" rows={q.data?.history ?? []} rowKey={(h) => String(h.version)}
           rowClass="border-t border-line" rowTestId={(h) => `dlp-version-${h.version}`}

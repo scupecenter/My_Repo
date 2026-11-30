@@ -161,6 +161,44 @@ describe('extra register links (migration 0596, L10)', () => {
   });
 });
 
+describe('GECOL procurement link (migration 1080)', () => {
+  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('audit entity modules (migration 1085)', () => {
+  it('adds the missing types, keeps existing entries, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1085_audit_entity_modules.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(`UPDATE settings SET value = value || '{"document": "keepme"}'::jsonb WHERE key = 'logs.audit.entity_modules'`);
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT value ->> 'company' AS company, value ->> 'document' AS document, value ->> 'site' AS site, value ->> 'wh_rma' AS wh FROM settings WHERE key = 'logs.audit.entity_modules'`);
+    expect(r.rows[0]).toEqual({ company: 'contractors', document: 'keepme', site: 'sites', wh: 'warehouse' });
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('contractor links (migration 1082)', () => {
+  it('declares the six links, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, enforce FROM register_links WHERE sort_order BETWEEN 1260 AND 1310 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['deliverables.contractor_id', 'tools_equipment.contractor_id', 'tools_equipment.warehouse_record_id', 'daily_plan.contractor_id', 'risks.contractor_id', 'risks.meeting_id']);
+    expect(r.rows.every((x: { enforce: boolean }) => !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('remaining register links (migration 0888, L10)', () => {
   it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
