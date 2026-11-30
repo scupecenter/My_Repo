@@ -287,6 +287,8 @@ const locks: { block_public_sharing: boolean; disable_export: boolean; version: 
   { block_public_sharing: false, disable_export: false, version: 1, updated_at: null, updated_by: null };
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
+  { key: 'session.max_concurrent', group: 'sessions', unit: 'entries', default: 0, min: 0, max: 1000 },
+  { key: 'session.bind_device', group: 'sessions', unit: 'entries', default: 0, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },

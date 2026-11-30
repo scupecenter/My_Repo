@@ -1,14 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { limit } from '../ops/ops-limits';
 import { Prisma } from '@prisma/client';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { ProblemException } from '../common/problem';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
 export const COOKIE_NAME = 'pmis_session';
+export const SESSION_DEVICE_COOKIE = 'pmis_session_device';
 
 interface LoadedRow {
   id: string;
@@ -22,6 +24,8 @@ interface LoadedRow {
   db_now: Date;
   valid: boolean;
   revoked: boolean;
+  revoke_reason: string | null;
+  device_bound: boolean;
   user_id: string;
   user_status: UserStatus;
   email: string;
@@ -75,20 +79,27 @@ export class SessionService {
   }
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
-  async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
+  async load(token: string, onExpired?: (sessionId: string) => void, deviceCookie?: string | null): Promise<{ session: SessionRow; user: UserRow } | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
              s.stepup_at, s.two_factor, now() AS db_now,
              (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
-             (s.revoked_at IS NOT NULL) AS revoked,
+             (s.revoked_at IS NOT NULL) AS revoked, s.revoke_reason,
+             (s.device_bound AND ops_limit('session.bind_device') = 1) AS device_bound,
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
       FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ${sha256Hex(token)}`);
     const r = rows[0];
     if (r && !r.valid && !r.revoked && onExpired) onExpired(r.id); // migration 0045: security log session_expired (once per session)
+    if (r?.revoked && r.revoke_reason === 'session_limit_replaced') {
+      throw new ProblemException(401, 'unauthenticated', { detail: 'A newer sign-in ended this session because of the session limit.', extra: { session_reason: 'session_limit_replaced' } });
+    }
     if (!r || !r.valid) return null;
+    // Internal post-sign-in loads omit this argument. Every HTTP session load is
+    // through SessionGuard, which passes the cookie or null (never undefined).
+    if (r.device_bound && deviceCookie !== undefined && (!deviceCookie || !safeEqual(deviceCookie, this.deviceProof(token)))) return null;
     return {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,
@@ -136,7 +147,16 @@ export class SessionService {
     return !!sent && safeEqual(sent, session.csrfToken);
   }
 
+  private deviceProof(token: string): string {
+    return createHmac('sha256', this.config.contextKey).update(`session-device:${token}`).digest('base64url');
+  }
+
   setCookie(res: Response, token: string): void {
+    // Independent cookie proof: knowing the session token alone cannot generate it.
+    res.cookie(SESSION_DEVICE_COOKIE, this.deviceProof(token), {
+      httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api',
+      maxAge: limit('session.absolute_hours') * 3600 * 1000,
+    });
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
       secure: this.config.cookieSecure,
@@ -147,6 +167,7 @@ export class SessionService {
   }
 
   clearCookie(res: Response): void {
+    res.clearCookie(SESSION_DEVICE_COOKIE, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
     res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
   }
 }

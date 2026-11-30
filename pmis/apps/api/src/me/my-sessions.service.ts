@@ -10,7 +10,7 @@ import { parseDevice } from '../logs/context';
 /**
  * "My sessions" (contract 0.15.102, no migration): the caller's own live sessions (device, sign-in time, last activity, IP) and ending
  * them. Every query is filtered to the caller's own user id; nobody else's session is ever read or ended here. It only narrows access
- * (no permission, no step-up). The current session is never ended here (use sign out). The ending is audited by the user_sessions trigger.
+ * (no permission, no step-up). The explicit end-all operation also ends the current session. The ending is audited by the user_sessions trigger.
  */
 @Injectable()
 export class MySessionsService {
@@ -39,6 +39,12 @@ export class MySessionsService {
     await this.sessions.revoke(id, auth.user.id, 'self: my sessions');
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('session_revoked', 'user_session', ${id}::text, NULL, ${JSON.stringify({ user_id: auth.user.id, self: true })}::jsonb, 'self')`);
     return { revoked_count: 1 };
+  }
+
+  async endAll(auth: AuthContext) {
+    const n = await this.sessions.revokeAll(auth.user.id, auth.user.id, 'self: end all sessions');
+    if (n > 0) await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('session_revoked', 'user_session', ${auth.user.id}::text, NULL, ${JSON.stringify({ user_id: auth.user.id, self: true, all: true, count: n })}::jsonb, 'self')`);
+    return { revoked_count: n };
   }
 
   async endOthers(auth: AuthContext) {

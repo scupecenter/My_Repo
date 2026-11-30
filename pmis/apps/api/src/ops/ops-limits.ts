@@ -4,6 +4,8 @@
  * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
 export const OPS_LIMIT_DEFAULTS = {
+  'session.max_concurrent': 0,
+  'session.bind_device': 0,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,

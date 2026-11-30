@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
-  type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
+  useEndMyAllSessions, type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
   useResendEmailCode, useSelfDisableTwoFactor, useSelfEnrolConfirm, useSelfEnrolStart, useUpdateMyProfile, useVerifyEmailChange,
 } from '@/api/profile';
 import { errText } from '@/components/FormDialog';
@@ -88,6 +88,7 @@ function MySessionsSection() {
   const q = useMySessions();
   const end = useEndMySession();
   const endOthers = useEndMyOtherSessions();
+  const endAll = useEndMyAllSessions();
   const items = q.data ?? [];
   const others = items.filter((s) => !s.is_current).length;
   return (
@@ -115,6 +116,10 @@ function MySessionsSection() {
         <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" disabled={endOthers.isPending}
           onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</button></div>
       ) : null}
+      <button type="button" className="btn" data-testid="my-sessions-end-all" disabled={endAll.isPending}
+        onClick={() => { if (window.confirm(t('mySessions.end_all_confirm'))) endAll.mutate(); }}>{t('mySessions.end_all')}</button>
+      {endAll.isError && <p role="alert" className="text-danger">{errText(endAll.error, t)}</p>}
+
     </Section>
   );
 }

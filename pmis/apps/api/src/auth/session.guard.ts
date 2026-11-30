@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
-import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
+import { COOKIE_NAME, SESSION_DEVICE_COOKIE, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { contextFromRequest } from '../logs/context';
@@ -35,7 +35,7 @@ export class SessionGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request>();
     const token = parseCookie(req.headers.cookie, COOKIE_NAME);
     if (!token) throw problems.unauthenticated();
-    const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)));
+    const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)), parseCookie(req.headers.cookie, SESSION_DEVICE_COOKIE) ?? null);
     if (!found) throw problems.unauthenticated('The session has ended. Sign in again.');
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
