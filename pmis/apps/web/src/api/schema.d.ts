@@ -46534,7 +46534,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-<<<<<<< HEAD
     setMfaAdmins: {
         parameters: {
             query?: never;
@@ -46568,8 +46567,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-=======
->>>>>>> origin/main
     getMailNotificationKinds: {
         parameters: {
             query?: never;
