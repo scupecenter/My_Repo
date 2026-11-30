@@ -23,3 +23,14 @@ describe('dashboard number format (DB-P12)', () => {
     expect(num(0)).toBe('0');
   });
 });
+
+describe('not available is not zero (DB-P13)', () => {
+  afterEach(() => setDashFormat({ grouping: true, arabicDigits: false }));
+  it('keeps the dash by default and uses the word when the setting supplies it', () => {
+    expect(num(null)).toBe('–');
+    setDashFormat({ grouping: true, arabicDigits: false, na: 'n/a' });
+    expect(num(null)).toBe('n/a');
+    expect(pct(undefined)).toBe('n/a');
+    expect(num(0)).toBe('0');
+  });
+});

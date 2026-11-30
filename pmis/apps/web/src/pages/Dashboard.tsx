@@ -7,8 +7,9 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
-import { setDashFormat } from "@/lib/dashFormat";
+import { setDashFormat, na } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -36,7 +37,9 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
@@ -573,9 +576,10 @@ export function Dashboard() {
   const gate = useDownloadGate();
   // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
   const numFmt = useDashNumberFormatSettings();
-  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
+  const emptyCfg = useDashEmptyStateSettings();
+  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits, na: emptyCfg.na_label ? t("dash.na_short") : "" });
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
   const toast = useToast();
   const nav = useNavigate();
@@ -949,7 +953,7 @@ export function Dashboard() {
               valueAnimation: false,
               formatter: (v: number) =>
                 h?.score === null || h?.score === undefined
-                  ? "–"
+                  ? na()
                   : `${Math.round(v)}`,
               fontSize: 26,
               fontWeight: 700,
@@ -1045,7 +1049,7 @@ export function Dashboard() {
         testid={`dash-kpi-${key}`}
         title={m ? name(m) : code}
         to={sites({ milestone_reached: code })}
-        value={m ? pct(m.done_pct) : "–"}
+        value={m ? pct(m.done_pct) : na()}
         sub={
           m ? (
             <>
@@ -1092,6 +1096,7 @@ export function Dashboard() {
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
@@ -1434,7 +1439,15 @@ export function Dashboard() {
         />
       )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty_no_sites")} />
+        <EmptyState
+          title={emptyCfg.empty_actions && activeFilters > 0 ? t("dash.empty_filtered") : t("dash.empty_no_sites")}
+          action={emptyCfg.empty_actions && activeFilters > 0 ? (
+            <button className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
+              <RotateCcw size={16} />
+              {t("dash.reset")}
+            </button>
+          ) : undefined}
+        />
       )}
 
       {!d ? (
@@ -1447,6 +1460,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [c.code, <CustomWidgetCard key={c.code} code={c.code} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
@@ -1972,7 +1991,7 @@ export function Dashboard() {
                             build={gauge}
                             height={150}
                             label={t("dash.health.chart", {
-                              score: d.health.score ?? "–",
+                              score: d.health.score ?? na(),
                             })}
                             testid="dash-health-gauge"
                           />
@@ -2026,7 +2045,7 @@ export function Dashboard() {
                               ) : (
                                 <b className="tnum">
                                   {c.value === null
-                                    ? "–"
+                                    ? na()
                                     : num(Number(c.value.toFixed(1)))}
                                 </b>
                               )}
@@ -2238,7 +2257,7 @@ export function Dashboard() {
                                       >
                                         {c
                                           ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
+                                          : na()}
                                       </td>
                                     );
                                   })}
@@ -2369,7 +2388,7 @@ export function Dashboard() {
                           className="chip border border-line tnum"
                           data-testid="dash-gates-total"
                         >
-                          {d.gates.blocked_total ?? "–"}
+                          {d.gates.blocked_total ?? na()}
                         </span>
                       }
                     >
@@ -2787,11 +2806,11 @@ export function Dashboard() {
                                 </div>
                               </td>
                               <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
+                                {fmtDate(r.forecast_date, i18n.language) || na()}
                               </td>
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null
-                                  ? "–"
+                                  ? na()
                                   : num(Number(r.health_score.toFixed(0)))}
                               </td>
                             </tr>
