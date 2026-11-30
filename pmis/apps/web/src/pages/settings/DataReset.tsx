@@ -11,6 +11,7 @@ import {
 } from '@/api/dataReset';
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
@@ -309,10 +310,12 @@ function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; t
   return (
     <div className="overflow-x-auto">
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
-      <table className="w-full text-sm" data-testid={testid}>
-        <thead className="text-mute"><tr><th className="p-1 text-start">{t('dr.col_table')}</th><th className="p-1 text-end">{t('dr.col_rows')}</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.table} className="border-t border-line" data-testid={`dr-row-${r.table}`}><td className="mono p-1 text-xs" dir="ltr">{r.table}</td><td className="p-1 text-end">{col(r)}</td></tr>)}</tbody>
-      </table>
+      <StandardTable screen={`data-reset-${testid}`} testid={testid} ariaLabel={title || testid} noun="items" exportName="data-reset"
+        cols={[
+          { id: 'table', label: t('dr.col_table'), w: 260, pinned: true, text: (r) => r.table, cell: (r) => <span className="mono text-xs" dir="ltr">{r.table}</span> },
+          { id: 'rows', label: t('dr.col_rows'), w: 160, text: (r) => col(r), cell: (r) => <span className="block text-end">{col(r)}</span> },
+        ]}
+        rows={rows} rowId={(r) => r.table} rowTestId={(r) => `dr-row-${r.table}`} />
     </div>
   );
 }
