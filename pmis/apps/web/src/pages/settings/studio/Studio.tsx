@@ -1,4 +1,4 @@
-import * as Popover from '@radix-ui/react-popover';
+import { Menu } from '@/components/ui';
 import { ArrowLeft, Eye, ListChecks, Lock, Plus, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,7 +73,6 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
   const [asList, setAsList] = useState(true);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [step, setStep] = useState<'tree' | 'detail'>('tree');
-  const [menu, setMenu] = useState(false);
   const [dlg, setDlg] = useState<null | 'draft' | 'preview' | 'discard' | 'sitelocks' | 'migrate'>(null);
   const [panel, setPanel] = useState(false);
 
@@ -88,7 +87,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
   const msOf = (s: NonNullable<StudioSel>) => (s.kind === 'task' ? placements.find((p) => p.task_code === s.code)?.stage_code : s.kind === 'gate' ? gates.find((g) => g.code === s.code)?.from_milestone : s.code);
   const select = (s: StudioSel) => { setSel(s); setView('form'); setStep('detail'); const m = s && msOf(s); if (m) setOpen((o) => new Set(o).add(m)); };
   const toggle = (code: string) => setOpen((o) => { const n = new Set(o); if (n.has(code)) n.delete(code); else n.add(code); return n; });
-  const startAdd = (k: AddTab, ms?: string, taskCode?: string) => { setTab(k); setAddMs(ms ?? (sel ? msOf(sel) : undefined)); setAddTask(taskCode ?? (k === 'column' && sel?.kind === 'task' ? sel.code : undefined)); setView('add'); setStep('detail'); setMenu(false); };
+  const startAdd = (k: AddTab, ms?: string, taskCode?: string) => { setTab(k); setAddMs(ms ?? (sel ? msOf(sel) : undefined)); setAddTask(taskCode ?? (k === 'column' && sel?.kind === 'task' ? sel.code : undefined)); setView('add'); setStep('detail'); };
 
   const c: Ctx = { v, etag, placements, milestones, gates, can, W, askReason, nm, sw: new Map(sw.map((x) => [x.task_code, x])), baseSw: baseSw ? new Map(baseSw.map((x) => [x.task_code, x])) : null, totals, edited, select, isDraft, canCols: canEdit, addColumn: (code) => startAdd('column', undefined, code) };
   const menuItem = 'flex min-h-11 w-full items-center rounded-md px-3 text-start text-sm hover:bg-hover disabled:opacity-50 disabled:pointer-events-none';
@@ -112,17 +111,14 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-48 flex-1 sm:max-w-sm"><span className="sr-only">{t('studio.search')}</span>
             <input type="search" className="input min-h-11" placeholder={t('studio.search')} data-testid="studio-search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <Popover.Root open={menu} onOpenChange={setMenu}>
-            <Popover.Trigger asChild><button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button></Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content align="start" sideOffset={6} role="menu" aria-label={t('studio.add_new')} className="card z-[60] w-64 p-1 shadow-lg" data-testid="studio-add-menu-list">
-                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-task" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('task')}>{t('studio.menu_task')}</button>
-                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-milestone" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('milestone')}>{t('studio.new_milestone')}</button>
-                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-gate" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('gate')}>{t('studio.new_gate')}</button>
-                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-column" disabled={!canEdit} title={!canEdit ? t('studio.columns.readonly') : undefined} onClick={() => startAdd('column')}>{t('studio.menu_column')}</button>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+          <Menu align="start" panelLabel={t('studio.add_new')} panelClass="card z-[60] w-64 p-1 shadow-lg" itemClass={menuItem} testid="studio-add-menu-list"
+            trigger={<button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button>}
+            items={[
+              { id: 'task', label: t('studio.menu_task'), testid: 'studio-menu-task', disabled: !struct, title: !struct ? why ?? undefined : undefined, onSelect: () => startAdd('task') },
+              { id: 'milestone', label: t('studio.new_milestone'), testid: 'studio-menu-milestone', disabled: !struct, title: !struct ? why ?? undefined : undefined, onSelect: () => startAdd('milestone') },
+              { id: 'gate', label: t('studio.new_gate'), testid: 'studio-menu-gate', disabled: !struct, title: !struct ? why ?? undefined : undefined, onSelect: () => startAdd('gate') },
+              { id: 'column', label: t('studio.menu_column'), testid: 'studio-menu-column', disabled: !canEdit, title: !canEdit ? t('studio.columns.readonly') : undefined, onSelect: () => startAdd('column') },
+            ]} />
           {isDraft && <>
             <button type="button" className="chip min-h-11 bg-hover text-ink hover:bg-line" data-testid="studio-pending" aria-expanded={panel} aria-haspopup="dialog" title={t('studioPanel.open')} onClick={() => setPanel((o) => !o)}><ListChecks size={14} aria-hidden />{t('studio.pending', { count: changes.length })}</button>
             <button type="button" className="btn min-h-11" data-testid="studio-preview" onClick={() => setDlg('preview')}><Eye size={14} aria-hidden />{t('studio.preview_impact')}</button>

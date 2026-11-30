@@ -29,6 +29,14 @@ describe('Menu (DS-4 stage 3)', () => {
     expect(fn).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('m')).toBeNull();
   });
+  it("keeps a screen's panel metrics when it passes its own width", async () => {
+    const u = userEvent.setup();
+    render(<Menu testid="m2" width="min-w-48" sideOffset={4} trigger={<button type="button">Open</button>} items={[{ id: 'a', label: 'Only', onSelect: () => undefined }]} />);
+    await u.click(screen.getByText('Open'));
+    const panel = screen.getByTestId('m2');
+    expect(panel.className).toContain('min-w-48');
+    expect(panel.className).not.toContain('min-w-56');
+  });
   it('closes on Escape', async () => {
     const u = userEvent.setup();
     render(<Menu testid="m" trigger={<button type="button">Open</button>} items={items(() => undefined)} />);

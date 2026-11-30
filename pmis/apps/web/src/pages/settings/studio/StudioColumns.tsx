@@ -1,4 +1,3 @@
-import * as Popover from '@radix-ui/react-popover';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +7,7 @@ import { SITE_MASTER_MOVABLE_MENUS } from '@/api/siteMaster';
 import { useListCatalogues } from '@/api/lists';
 import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Menu, type MenuItem } from '@/components/ui';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
@@ -93,49 +93,39 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
 
 const item = 'flex min-h-11 w-full items-center rounded-md px-3 text-start text-sm hover:bg-hover disabled:pointer-events-none disabled:opacity-50';
 
-const Item = ({ ord, id, label, why, onClick }: { ord: number; id: string; label: string; why: string | null; onClick: () => void }) => (
-  <button type="button" role="menuitem" className={item} data-testid={`studio-col-${id}-${ord}`} disabled={!!why} aria-disabled={!!why} title={why ?? undefined} onClick={onClick}>{label}</button>
-);
-
 /** The actions of one column. A protected column keeps only the rename and the menus; the others are disabled with the reason. Delete shows only when the API allows it. */
 export function RowActions({ c, col, del, onDialog }: { c: ColCtx; col: ColumnAdmin; del: boolean; onDialog: (k: 'rename' | 'type' | 'list' | 'menus') => void }) {
   const { t } = useTranslation();
   const fmt = useColErr();
-  const [open, setOpen] = useState(false);
   const ord = col.ord;
   const off = !c.canCols ? t('studio.columns.readonly') : null;
   const prot = off ?? (col.is_protected ? col.protected_reason ?? t('studio.columns.protected_why') : null);
   const notList = prot ?? (col.value_type !== 'list' ? t('studio.columns.list_only') : null);
   const noMenus = off ?? (col.sections.includes('status') ? t('studio.columns.status_menus') : null);
-  const done = (k: 'rename' | 'type' | 'list' | 'menus') => () => { setOpen(false); onDialog(k); };
+  const label = t('studio.columns.row_actions', { col: col.letter });
   const toggle = (on: boolean) => {
-    setOpen(false);
     const mut = on ? c.W.colReactivate : c.W.colDeactivate;
     c.askReason({ title: t(on ? 'studio.columns.reactivate_title' : 'studio.columns.deactivate_title', { col: col.letter }), hint: t(on ? 'studio.columns.reactivate_hint' : 'studio.columns.deactivate_hint'),
       run: (reason, cb) => mut.mutate({ ord, version: col.version, reason }, colCb(cb, fmt)) });
   };
   const remove = () => {
-    setOpen(false);
     c.askReason({ title: t('studio.columns.delete_title', { col: col.letter }), hint: t('studio.columns.delete_hint'), run: (reason, cb) => c.W.colDelete.mutate({ ord, version: col.version, reason }, colCb(cb, fmt)) });
   };
+  const entry = (id: string, text: string, why: string | null, onSelect: () => void): MenuItem => ({ id, label: text, testid: `studio-col-${id}-${ord}`, disabled: !!why, title: why ?? undefined, onSelect });
+  const items: MenuItem[] = [
+    entry('rename', t('studio.columns.act_rename'), off, () => onDialog('rename')),
+    entry('type', t('studio.columns.act_type'), prot, () => onDialog('type')),
+    entry('list', t('studio.columns.act_list'), notList, () => onDialog('list')),
+    entry('menus', t('studio.columns.act_menus'), noMenus, () => onDialog('menus')),
+    col.is_active
+      ? entry('deactivate', t('studio.columns.act_deactivate'), prot, () => toggle(false))
+      : entry('reactivate', t('studio.columns.act_reactivate'), off, () => toggle(true)),
+    ...(del && !col.is_protected ? [entry('delete', t('studio.columns.act_delete'), off, remove)] : []),
+  ];
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button type="button" className="btn min-h-11 min-w-11" aria-haspopup="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} data-testid={`studio-col-actions-${ord}`}><MoreHorizontal size={16} aria-hidden /></button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} className="card z-[60] w-60 p-1 shadow-lg" data-testid={`studio-col-menu-${ord}`}>
-          <Item ord={ord} id="rename" label={t('studio.columns.act_rename')} why={off} onClick={done('rename')} />
-          <Item ord={ord} id="type" label={t('studio.columns.act_type')} why={prot} onClick={done('type')} />
-          <Item ord={ord} id="list" label={t('studio.columns.act_list')} why={notList} onClick={done('list')} />
-          <Item ord={ord} id="menus" label={t('studio.columns.act_menus')} why={noMenus} onClick={done('menus')} />
-          {col.is_active
-            ? <Item ord={ord} id="deactivate" label={t('studio.columns.act_deactivate')} why={prot} onClick={() => toggle(false)} />
-            : <Item ord={ord} id="reactivate" label={t('studio.columns.act_reactivate')} why={off} onClick={() => toggle(true)} />}
-          {del && !col.is_protected && <Item ord={ord} id="delete" label={t('studio.columns.act_delete')} why={off} onClick={remove} />}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Menu align="end" panelLabel={label} panelClass="card z-[60] w-60 p-1 shadow-lg" itemClass={item} testid={`studio-col-menu-${ord}`}
+      trigger={<button type="button" className="btn min-h-11 min-w-11" aria-haspopup="menu" aria-label={label} data-testid={`studio-col-actions-${ord}`}><MoreHorizontal size={16} aria-hidden /></button>}
+      items={items} />
   );
 }
 

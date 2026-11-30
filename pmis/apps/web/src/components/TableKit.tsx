@@ -43,6 +43,7 @@ import {
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
+import { Menu } from "./ui";
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -271,13 +272,16 @@ export type HeaderMenuItem = {
   disabled?: boolean;
 };
 
-function HeaderMenu({ col, name, items }: { col: string; name: string; items: HeaderMenuItem[] }) {
+export function HeaderMenu({ col, name, items }: { col: string; name: string; items: HeaderMenuItem[] }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   if (!items.length) return null;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
+    <Menu
+      align="end"
+      sideOffset={4}
+      width="min-w-48"
+      testid={`col-menu-panel-${col}`}
+      trigger={
         <button
           type="button"
           data-testid={`col-menu-${col}`}
@@ -286,34 +290,9 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
         >
           <Ellipsis size={14} />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={4}
-          role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
-          data-testid={`col-menu-panel-${col}`}
-        >
-          {items.map((i) => (
-            <button
-              key={i.id}
-              type="button"
-              role="menuitem"
-              disabled={i.disabled}
-              data-testid={i.testid}
-              className="flex w-full items-center rounded px-2 py-1.5 text-start text-sm hover:bg-hover disabled:opacity-50"
-              onClick={() => {
-                setOpen(false);
-                i.onSelect();
-              }}
-            >
-              {i.label}
-            </button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      }
+      items={items}
+    />
   );
 }
 
