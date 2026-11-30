@@ -56,7 +56,7 @@ export function WarehouseStockCard() {
               </span>
             ))}
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
               <thead>
                 <tr className="text-xs text-mute">
