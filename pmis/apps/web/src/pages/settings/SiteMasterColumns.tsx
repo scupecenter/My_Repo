@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Workflow > Columns (W3, 2026-11-24; before: the SiteMaster tab). Contract 0.15.21, F15: the admin chooses the Site Master menus of each Master column.
@@ -45,33 +44,43 @@ export function SiteMasterColumns() {
         {t('siteMasterCols.studio_note')} <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="siteMasterCols-studio-link">{t('siteMasterCols.studio_link')}</Link>
       </p>
       <div className="card overflow-auto">
-        <DataTable
-          ariaLabel={t('siteMasterCols.title')}
-          headRowClass="text-start text-mute"
-          rowClass="border-t border-line"
-          rows={columns}
-          rowKey={(c) => String(c.ord)}
-          rowTestId={(c) => `siteMasterCols-row-${c.letter}`}
-          cols={[
-            { id: 'col', head: t('siteMasterCols.col'), td: 'font-mono', cell: (c) => c.letter },
-            { id: 'header', head: t('siteMasterCols.header'), cell: (c) => c.header },
-            { id: 'menus', head: t('siteMasterCols.menus'), cell: (c) => {
+        <table className="w-full text-sm" aria-label={t('siteMasterCols.title')}>
+          <thead>
+            <tr className="text-start text-mute">
+              <th className="p-2 text-start">{t('siteMasterCols.col')}</th>
+              <th className="p-2 text-start">{t('siteMasterCols.header')}</th>
+              <th className="p-2 text-start">{t('siteMasterCols.menus')}</th>
+              <th className="p-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {columns.map((c) => {
               const fixed = c.sections.includes('status');
-              return fixed ? (
-                <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
-              ) : c.sections.length === 0 ? (
-                <span className="text-mute">{t('siteMasterCols.none')}</span>
-              ) : (
-                c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)
+              return (
+                <tr key={c.ord} className="border-t border-line" data-testid={`siteMasterCols-row-${c.letter}`}>
+                  <td className="p-2 font-mono">{c.letter}</td>
+                  <td className="p-2">{c.header}</td>
+                  <td className="p-2">
+                    {fixed ? (
+                      <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
+                    ) : c.sections.length === 0 ? (
+                      <span className="text-mute">{t('siteMasterCols.none')}</span>
+                    ) : (
+                      c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)
+                    )}
+                  </td>
+                  <td className="p-2 text-end">
+                    {fixed ? null : (
+                      <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
+                        {t('siteMasterCols.edit')}
+                      </button>
+                    )}
+                  </td>
+                </tr>
               );
-            } },
-            { id: 'act', head: '', th: '', td: 'text-end', cell: (c) => (c.sections.includes('status') ? null : (
-              <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
-                {t('siteMasterCols.edit')}
-              </button>
-            )) },
-          ]}
-        />
+            })}
+          </tbody>
+        </table>
       </div>
       <FormDialog inline
         open={edit !== null}

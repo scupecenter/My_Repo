@@ -6,7 +6,6 @@ import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSet
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
-import { DataTable } from '@/components/DataTable';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -48,23 +47,20 @@ export function ReorderLimits() {
         )}
       </div>
       <div className="card overflow-x-auto">
-        <DataTable
-          headRowClass="border-b border-line bg-card2 text-mute"
-          thClass="px-3 py-2 text-start font-semibold"
-          tdClass="px-3 py-2"
-          bodyTestId="wh-rl-list"
-          rowClass="border-b border-line"
-          rows={rows}
-          rowKey={(r) => String(r.item_id)}
-          rowTestId={(r) => `wh-rl-${r.item_code}`}
-          cols={[
-            { id: 'code', head: t('wh.code'), cell: (r) => <><b className="mono">{r.item_code}</b> {r.item_name}</> },
-            { id: 'rl_level', head: t('wh.rl_level'), cell: (r) => r.reorder_level.toLocaleString(i18n.language) },
-            { id: 'rl_qty', head: t('wh.rl_qty'), cell: (r) => r.reorder_qty?.toLocaleString(i18n.language) ?? '-' },
-            { id: 'rl_available', head: t('wh.rl_available'), td: '', cell: (r) => <span className={r.below_reorder ? 'text-lateInk' : ''}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</span> },
-            { id: 'act', head: '', td: 'text-end', cell: (r) => admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button> },
-          ]}
-        />
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
+          <tbody data-testid="wh-rl-list">
+            {rows.map((r) => (
+              <tr key={r.item_id} data-testid={`wh-rl-${r.item_code}`} className="border-b border-line">
+                <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
+                <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
+                <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
+                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
+                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
         {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
@@ -111,25 +107,18 @@ export function SupplierReturns() {
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
-        <DataTable
-          headRowClass="border-b border-line bg-card2 text-mute"
-          thClass="px-3 py-2 text-start font-semibold"
-          tdClass="px-3 py-2"
-          bodyTestId="wh-rma-list"
-          rowClass="border-b border-line"
-          rows={list.data?.items ?? []}
-          rowKey={(r) => String(r.id)}
-          rowTestId={(r) => `wh-rma-${r.rma_no}`}
-          cols={[
-            { id: 'rma_no', head: t('wh.rma_no'), td: 'mono font-bold', cell: (r) => r.rma_no },
-            { id: 'code', head: t('wh.code'), cell: (r) => <><b className="mono">{r.item_code}</b> {r.item_name}</> },
-            { id: 'rma_qty', head: t('wh.rma_qty'), cell: (r) => r.qty },
-            { id: 'rma_supplier', head: t('wh.rma_supplier'), cell: (r) => r.supplier },
-            { id: 'status', head: t('wh.status'), cell: (r) => t(`wh.rma_${r.status}`) },
-            { id: 'rma_sent_on', head: t('wh.rma_sent_on'), cell: (r) => r.sent_on },
-            { id: 'act', head: '', td: 'text-end', cell: (r) => can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>) },
-          ]}
-        />
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
+          <tbody data-testid="wh-rma-list">
+            {(list.data?.items ?? []).map((r) => (
+              <tr key={r.id} data-testid={`wh-rma-${r.rma_no}`} className="border-b border-line">
+                <td className="mono px-3 py-2 font-bold">{r.rma_no}</td><td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
+                <td className="px-3 py-2">{r.qty}</td><td className="px-3 py-2">{r.supplier}</td><td className="px-3 py-2">{t(`wh.rma_${r.status}`)}</td><td className="px-3 py-2">{r.sent_on}</td>
+                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>

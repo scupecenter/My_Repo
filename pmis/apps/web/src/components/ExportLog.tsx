@@ -8,7 +8,6 @@ import type { MasterExport } from '@/api/types';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { fmtDateTime } from '@/lib/time';
-import { DataTable } from '@/components/DataTable';
 
 const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
 
@@ -36,38 +35,29 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
       </div>
       <p className="mb-2 text-sm text-mute">{t('exlog.hint')}</p>
       <div className="card overflow-x-auto">
-        <DataTable
-          className="w-full min-w-[820px] text-sm"
-          testid="exlog-table"
-          headClass="bg-card2 text-mute"
-          rows={rows}
-          rowKey={(e) => e.id}
-          rowClass="border-t border-line"
-          rowTestId={(e) => `exlog-row-${e.id}`}
-          rowAttrs={(e) => ({ 'data-status': e.status })}
-          cols={[
-            { id: 'what', head: t('exlog.col_what'), td: 'font-semibold', cell: (e) => t(`export.kind_${e.kind}`) },
-            { id: 'scope', head: t('exlog.col_scope'), td: 'text-mute', cell: (e) => (
-              <>
-                <span>{scope(e)}</span>
-                {!!e.regions?.length && <span className="ms-2 text-xs">· {e.regions.map(regionLabel).join(', ')}</span>}
-                {e.as_of && <span className="ms-2 text-xs">· {t('exlog.as_of')} <bdi>{e.as_of}</bdi></span>}
-              </>
-            ) },
-            { id: 'when', head: t('exlog.col_when'), td: 'text-mute', cell: (e) => <bdi>{when(e.created_at)}</bdi> },
-            { id: 'status', head: t('exlog.col_status'), cell: (e) => (
-              <>
-                <span className={`chip ${TONE[e.status]}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
-                {e.status === 'running' && typeof e.progress === 'number' && <span className="mono ms-2 text-xs text-mute">{Math.round(e.progress * 100)}%</span>}
-              </>
-            ) },
-            { id: 'rows', head: t('exlog.col_rows'), td: 'text-mute', cell: (e) => e.row_count ?? '—' },
-            { id: 'expires', head: t('exlog.col_expires'), td: 'text-mute', cell: (e) => <bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi> },
-            { id: 'act', head: <span className="sr-only">{t('export.download')}</span>, td: 'text-end', cell: (e) => (
-              e.status === 'done' && <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>
-            ) },
-          ]}
-        />
+        <table className="w-full min-w-[820px] text-sm" data-testid="exlog-table">
+          <thead className="bg-card2 text-mute"><tr>{['what', 'scope', 'when', 'status', 'rows', 'expires', ''].map((c) => <th key={c || 'act'} className="p-2 text-start">{c ? t(`exlog.col_${c}`) : <span className="sr-only">{t('export.download')}</span>}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.id} className="border-t border-line" data-testid={`exlog-row-${e.id}`} data-status={e.status}>
+                <td className="p-2 font-semibold">{t(`export.kind_${e.kind}`)}</td>
+                <td className="p-2 text-mute">
+                  <span>{scope(e)}</span>
+                  {!!e.regions?.length && <span className="ms-2 text-xs">· {e.regions.map(regionLabel).join(', ')}</span>}
+                  {e.as_of && <span className="ms-2 text-xs">· {t('exlog.as_of')} <bdi>{e.as_of}</bdi></span>}
+                </td>
+                <td className="p-2 text-mute"><bdi>{when(e.created_at)}</bdi></td>
+                <td className="p-2"><span className={`chip ${TONE[e.status]}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
+                  {e.status === 'running' && typeof e.progress === 'number' && <span className="mono ms-2 text-xs text-mute">{Math.round(e.progress * 100)}%</span>}</td>
+                <td className="p-2 text-mute">{e.row_count ?? '—'}</td>
+                <td className="p-2 text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></td>
+                <td className="p-2 text-end">
+                  {e.status === 'done' && <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {list.isLoading && <LoadingSkeleton />}
         {list.isSuccess && !rows.length && <EmptyState testid="exlog-empty" title={t('export.none')} />}
         {list.isError && <ErrorState onRetry={() => void list.refetch()} />}
