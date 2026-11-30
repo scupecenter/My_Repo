@@ -133,6 +133,81 @@
     "settle_warn_days": "Advance warning after (days)",
     "aging_days": "Invoice aging bounds (days)"
   },
+  "trip": {
+    "title": "Vehicle / advance",
+    "vehicle": "Vehicle",
+    "advance": "Advance",
+    "from": "From",
+    "to": "To",
+    "reason": "Visit reason",
+    "reason_pick": "Pick a reason",
+    "reason_installation": "Installation",
+    "reason_handover": "Handover / receipt",
+    "reason_inspection": "Inspection visit",
+    "reason_warranty": "Warranty visit",
+    "reason_surprise": "Surprise visit",
+    "reason_theft": "Theft at a site",
+    "reason_other": "Other",
+    "note": "Note (optional)",
+    "send": "Request",
+    "sent": "{{count}} request(s) opened as drafts for the Car Dispatcher / Finance Officer.",
+    "sent_none": "Nothing new: everything is already open.",
+    "existing": "{{count}} already open; extend them from the registers instead.",
+    "open_title": "Already open for {{name}}:",
+    "open_advance": "Advance ({{label}}), {{state}}",
+    "open_booking": "Booking ({{label}}), {{state}}",
+    "open_extend": "Extend or top up instead of a new request:",
+    "open_advances": "Advances",
+    "open_bookings": "Bookings",
+    "letter": "Assignment letter",
+    "print_letter": "Print letter",
+    "dot": {
+      "kind": {
+        "vehicle": "Vehicle",
+        "advance": "Advance",
+        "letter": "Assignment letter"
+      },
+      "holder_unknown": "the register",
+      "vehicle": {
+        "green": "Vehicle: issued",
+        "yellow": "Vehicle: waiting for {{holder}}",
+        "red": "Vehicle: late or blocked - {{holder}} holds it"
+      },
+      "advance": {
+        "green": "Advance: issued",
+        "yellow": "Advance: waiting for {{holder}}",
+        "red": "Advance: late or blocked - {{holder}} holds it"
+      },
+      "letter": {
+        "green": "Assignment letter: the signed copy is filed",
+        "yellow": "Assignment letter: the signed copy is still missing",
+        "red": "Assignment letter: late - the signed copy is still missing"
+      }
+    },
+    "escalate": "Escalate the {{kind}} request",
+    "escalate_short": "Escalate",
+    "escalate_hint": "Tell the register's entry holders this request needs attention",
+    "escalated": "Escalated - {{count}} people notified",
+    "escalate_failed": "The escalation did not go through",
+    "requests": "Requests",
+    "requests_row": "Requests for {{site}}",
+    "escalate_note": "A note to add (optional)",
+    "escalate_extra": "Also tell one more person (optional)"
+  },
+  "tripLetter": {
+    "title": "Assignment letter",
+    "site": "Site",
+    "engineers": "Assigned engineers",
+    "from": "From",
+    "to": "To",
+    "reason": "Visit reason",
+    "body": "The engineers named above are assigned to visit the site above in the shown period for the shown reason. Fill the rest by hand, sign the letter, then scan it and upload it into the Assignment letter slot of the trip's booking in the Car Dispatcher.",
+    "company": "Company (short name)",
+    "supervisor": "Supervising engineer",
+    "issue_date": "Issue date",
+    "signature": "Signature and stamp",
+    "footer": "This page is a template: print it, fill it by hand, sign it and scan it back."
+  },
   "dhs": {
     "change_days": "Recent changes window (days)",
     "change_days_note": "How far back the Data hub counts a change as recent.",
@@ -3496,6 +3571,13 @@
     "t_a_company_document_has_expired": "A company document has expired",
     "t_a_company_document_expires_soon": "A company document expires soon",
     "t_holiday_dates_are_tentative": "Holiday dates are tentative",
+    "t_you_are_assigned_to_a_field_visit_the_work_is_in_progress": "You are assigned to a field visit: the work is in progress",
+    "t_the_vehicle_for_the_field_trip_is_issued": "The vehicle for the field trip is issued",
+    "t_the_field_advance_is_issued_go_collect_it": "The field advance is issued: go collect it",
+    "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
+    "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
+    "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
+
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
