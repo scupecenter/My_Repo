@@ -1,3 +1,4 @@
+import { pickChooser } from '@/test/chooser';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
@@ -31,7 +32,7 @@ async function advancedGroup(u: U, field: string, index = 0) {
   await u.click(screen.getByTestId('filter-advanced'));
   const dlg = await screen.findByTestId('filter-dialog');
   await u.click(within(dlg).getByTestId('filter-add-group'));
-  await u.selectOptions(within(dlg).getByTestId(`filter-group-${index}-cond-0-field`), field);
+  await pickChooser(u, `filter-group-${index}-cond-0-field`, field, dlg);
   await u.click(within(dlg).getByTestId('filter-dialog-submit'));
 }
 

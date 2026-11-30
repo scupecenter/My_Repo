@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useTranslation } from 'react-i18next';
 import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
@@ -124,9 +125,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             {[...new Set([...(edit && !COLUMN_TYPES.includes(column!.type) ? [column!.type] : []), ...COLUMN_TYPES])].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
           </Select></div>
         <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
-          <Select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
-            <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
-          </Select></div>
+          <ChooserSelect testid="col-section" inputId="col-section" label={t('regcols.section')} placeholder={t('regcols.no_section')} noneLabel={t('regcols.no_section')} value={section} onChange={setSection}
+            options={sections.map((s) => ({ id: s.name_en, label: secName(s) }))} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
@@ -139,9 +139,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
           </div>
           {!newList
-            ? <Select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
-                <option value="">{t('regcols.list_pick')}</option>{(lists.data ?? []).map((c) => <option key={c.code} value={c.code}>{(i18n.language === 'ar' && c.name_ar) || c.name_en}</option>)}
-              </Select>
+            ? <ChooserSelect testid="col-list-pick" label={t('regcols.list_existing')} placeholder={t('regcols.list_pick')} noneLabel={t('regcols.list_pick')} value={catalogue} onChange={setCatalogue}
+                options={(lists.data ?? []).map((c) => ({ id: c.code, label: (i18n.language === 'ar' && c.name_ar) || c.name_en }))} />
             : <>
                 <input className="input" data-testid="col-list-name" aria-label={t('regcols.list_name')} placeholder={t('regcols.list_name')} value={listName} onChange={(e) => setListName(e.target.value)} />
                 <textarea className="input min-h-20" data-testid="col-list-values" aria-label={t('regcols.list_values')} placeholder={t('regcols.list_values')} value={listValues} onChange={(e) => setListValues(e.target.value)} />
@@ -156,12 +155,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <Select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
             {FORMULA_OPS.map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
           </Select>
-          <Select className="input" aria-label={t('regcols.formula_a')} data-testid="col-formula-a" value={fa} onChange={(e) => setFa(e.target.value)}>
-            <option value="">{t('regcols.formula_a')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </Select>
-          <Select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
-            <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </Select>
+          <ChooserSelect testid="col-formula-a" label={t('regcols.formula_a')} placeholder={t('regcols.formula_a')} noneLabel={t('regcols.formula_a')} value={fa} onChange={setFa}
+            options={pickA.map((c) => ({ id: c.code, label: c.label_en }))} />
+          <ChooserSelect testid="col-formula-b" label={t('regcols.formula_b')} placeholder={t('regcols.formula_b')} noneLabel={t('regcols.formula_b')} value={fb} onChange={setFb}
+            options={pickA.map((c) => ({ id: c.code, label: c.label_en }))} />
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
       )}
