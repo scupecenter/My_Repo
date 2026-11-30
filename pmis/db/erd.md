@@ -1,6 +1,6 @@
 # Workspace - Entity Relationship Diagram
 
-Source of truth: `apps/api/prisma/schema.prisma` (75 models, PostgreSQL 16). Field names are snake_case and shared with the importer mapping (`tools/master-import/mapping.csv`). Task codes (`task_definitions.code`, for example `CW_STA`, `TE_PAC`) must be aligned with the domain-analyst task catalogue once it exists in `docs/spec/`.
+Prisma models: `apps/api/prisma/schema.prisma` (142 models on 2026-11-30). It is a subset of the database: about 127 tables are created by SQL migrations only and have no Prisma model (for example `auth_passkey`, `saved_views`, `wh_movements`, `mail_outbox`); the SQL in `apps/api/prisma/migrations` is what runs. PostgreSQL 16. Field names are snake_case and shared with the importer mapping (`tools/master-import/mapping.csv`). Task codes (`task_definitions.code`, for example `CW_STA`, `TE_PAC`) must be aligned with the domain-analyst task catalogue once it exists in `docs/spec/`.
 
 ```mermaid
 erDiagram
