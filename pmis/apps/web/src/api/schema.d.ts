@@ -23520,7 +23520,7 @@ export interface components {
             texts_en: components["schemas"]["IndexTextMap"];
             texts_ar: components["schemas"]["IndexTextMap"];
         };
-        /** @description Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain; an empty or missing text means the built-in wording. */
+        /** @description Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain, score.(green|amber|red).(label|explain); an empty or missing text means the built-in wording. */
         IndexTextMap: {
             [key: string]: string;
         };

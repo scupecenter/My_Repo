@@ -1,7 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { useHealthBands } from "@/api/dashboardSettings";
+import { useHealthBands, useIndexTexts } from "@/api/dashboardSettings";
 
 export type ScoreBand = "green" | "amber" | "red";
+
+/** The text of a band: the wording saved in Settings (dashboard.index_texts, key score.<band>.label or .explain) when there is one, else the built-in text. */
+export function scoreText(band: ScoreBand, part: "label" | "explain", typed: Record<string, string> | undefined, builtIn: string): string {
+  const v = typed?.[`score.${band}.${part}`];
+  return v && v.trim() ? v.trim() : builtIn;
+}
 
 /** The band of a 0-100 score from the Settings bands (green from, amber from, red below). No score or no bands: no band. */
 export function scoreBand(score: number | null | undefined, bands?: { green: number; amber: number } | null): ScoreBand | null {
@@ -28,12 +34,14 @@ export function ScoreReading({
   testid: string;
   className?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const st = useHealthBands().data;
+  const it = useIndexTexts().data;
+  const typed = it ? (i18n.language?.startsWith("ar") ? it.texts_ar : it.texts_en) : undefined;
   const band = scoreBand(score, bands ?? (st ? { green: st.green, amber: st.amber } : null));
   if (band === null) return null;
-  const explain = t(`scoreReading.${band}.explain`);
-  const label = t(`scoreReading.${band}.label`);
+  const explain = scoreText(band, "explain", typed, t(`scoreReading.${band}.explain`));
+  const label = scoreText(band, "label", typed, t(`scoreReading.${band}.label`));
   if (compact) {
     return (
       <span className={`text-xs text-mute ${className}`} title={explain} data-testid={testid} data-band={band}>

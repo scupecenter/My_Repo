@@ -6079,7 +6079,13 @@
       "cpi.ahead": "CPI, under budget",
       "cpi.on": "CPI, on budget",
       "cpi.behind": "CPI, over budget",
-      "cpi.explain": "CPI, explanation"
+      "cpi.explain": "CPI, explanation",
+      "score.green.label": "Score, good, label",
+      "score.green.explain": "Score, good, explanation",
+      "score.amber.label": "Score, watch, label",
+      "score.amber.explain": "Score, watch, explanation",
+      "score.red.label": "Score, poor, label",
+      "score.red.explain": "Score, poor, explanation"
     }
   },
   "scoreReading": {
