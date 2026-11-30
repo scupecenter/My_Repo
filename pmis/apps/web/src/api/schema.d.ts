@@ -15418,6 +15418,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/dashboard-card-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own notes on Dashboard cards (0.15.1400)
+         * @description 0.15.1400 (migration 1400, UX-13 phase 1). Personal: only the caller's rows. Replaces the browser key `pmis.dash.card_notes`.
+         */
+        get: operations["getMyDashboardCardNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-card-notes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-time move of the notes kept in the browser (0.15.1400)
+         * @description 0.15.1400 (UX-13 phase 1). Idempotent: a card that already has a server note is skipped (the server copy wins), unknown cards and empty texts are skipped and counted. At most 200 notes. Safe to repeat and to call from several devices.
+         */
+        post: operations["importMyDashboardCardNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dashboard-card-notes/{card}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save or remove the caller's note on one card (0.15.1400)
+         * @description 0.15.1400 (UX-13 phase 1). 1 to 500 characters; an empty text removes the note. Unknown card or a longer text answers 422 `validation_failed`.
+         */
+        put: operations["saveMyDashboardCardNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-templates": {
         parameters: {
             query?: never;
@@ -16726,8 +16788,6 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-
-
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -21540,10 +21600,8 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
-
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -27469,6 +27527,16 @@ export interface components {
                 [key: string]: string;
             };
             version: number;
+        };
+        /** @description 0.15.1400: the caller's own notes on Dashboard cards, by card code. */
+        DashboardCardNotes: {
+            notes: {
+                [key: string]: {
+                    text: string;
+                    /** Format: date-time */
+                    at: string;
+                };
+            };
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
         UserDashboardLayouts: {
@@ -56703,6 +56771,102 @@ export interface operations {
                         tab: "pmo" | "cw" | "te";
                         /** @enum {boolean} */
                         reset: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyDashboardCardNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notes by card code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCardNotes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    importMyDashboardCardNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notes: {
+                        [key: string]: {
+                            text: string;
+                            at?: string;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Counts and the notes after the import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        imported: number;
+                        skipped: number;
+                        notes: components["schemas"]["DashboardCardNotes"]["notes"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMyDashboardCardNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved note (text and at are null after a removal). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        card: string;
+                        text: string | null;
+                        /** Format: date-time */
+                        at: string | null;
                     };
                 };
             };
