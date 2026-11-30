@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useEffectiveAccess } from '@/api/admin';
 import { useRegions } from '@/api/sites';
+import { DataTable } from '@/components/DataTable';
 
 /** N-040: what this person can open today, as one read-only table (module, rights, regions). Nothing here changes access. */
 export function EffectiveAccessCard({ userId }: { userId: string }) {
@@ -24,12 +25,19 @@ export function EffectiveAccessCard({ userId }: { userId: string }) {
       <h2 className="mb-1 font-bold">{t('effAccess.title')}</h2>
       <p className="mb-2 text-sm text-mute">{t('effAccess.hint')}</p>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="effective-access-empty">{t('effAccess.none')}</p> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-start text-mute"><th className="text-start">{t('effAccess.module')}</th><th className="text-start">{t('effAccess.rights')}</th><th className="text-start">{t('effAccess.regions')}</th></tr></thead>
-          <tbody>{rows.map(([k, m]) => (
-            <tr key={k} data-testid={`effective-row-${k}`}><td className="mono">{k === '*' ? t('effAccess.everything') : k}</td><td>{m.actions.join(', ')}</td><td>{[...m.regions].join(' / ')}</td></tr>
-          ))}</tbody>
-        </table>
+        <DataTable
+          headRowClass="text-start text-mute"
+          thClass="text-start"
+          tdClass=""
+          rows={rows}
+          rowKey={([k]) => k}
+          rowTestId={([k]) => `effective-row-${k}`}
+          cols={[
+            { id: 'module', head: t('effAccess.module'), td: 'mono', cell: ([k]) => (k === '*' ? t('effAccess.everything') : k) },
+            { id: 'rights', head: t('effAccess.rights'), cell: ([, m]) => m.actions.join(', ') },
+            { id: 'regions', head: t('effAccess.regions'), cell: ([, m]) => [...m.regions].join(' / ') },
+          ]}
+        />
       )}
     </section>
   );
