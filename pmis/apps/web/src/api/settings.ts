@@ -275,6 +275,19 @@ export const useSetImportsUploadPolicy = () => {
   });
 };
 
+/** 0.15.931 (DI-2): the score thresholds of the data intake match engine (imports.match), and a test of written names against the engine (templates edit for all regions). */
+export type ImportsMatch = import('./schema').components['schemas']['ImportsMatch'];
+export type ImportsMatchTest = import('./schema').components['schemas']['ImportsMatchTest'];
+export const useImportsMatch = () => useQuery({ queryKey: ['imports-match'], queryFn: () => api.get<ImportsMatch>('/settings/imports/match') });
+export const useSetImportsMatch = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsMatch, ApiError, { version: number; auto: number; review: number; gap: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/match', { version, body }), onSettled: () => refresh(qc, 'imports-match'),
+  });
+};
+export const useTestImportsMatch = () =>
+  useMutation<ImportsMatchTest, ApiError, { kind: 'site' | 'contractor' | 'user'; values: string[] }>({ mutationFn: (body) => api.post('/settings/imports/match/test', { body }) });
+
 /** 0.15.203 (P3): the notice of a new template version (templates.change_notice). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useTemplateNoticeSettings = () => useQuery({ queryKey: ['template-notice-settings'], queryFn: () => api.get<TemplateChangeNotice>('/settings/template-change-notice') });
 export const useSetTemplateNoticeSettings = () => {
@@ -649,3 +662,13 @@ export const useSetDuplicateRowsSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
   });
 };
+
+/** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
+export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
+export const useSetReminderDays = () => {
+  const qc = useQueryClient();
+  return useMutation<{ reminder_days: number }, ApiError, { reminder_days: number; reason: string }>({
+    mutationFn: (body) => api.put('/settings/calendar/reminder-days', { body }),
+    onSettled: () => refresh(qc, 'calendar-reminder-days'),
+  });
+}; 

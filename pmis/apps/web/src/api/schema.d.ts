@@ -2160,6 +2160,48 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/users/{user_id}/effective-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What one person can open today (read-only)
+         * @description N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+         */
+        get: operations["getUserEffectiveAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permissions/unopenable-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modules that no active profile gives View to (read-only warning)
+         * @description N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+         */
+        get: operations["getUnopenableModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions/catalogue": {
         parameters: {
             query?: never;
@@ -2950,6 +2992,30 @@ export interface paths {
         /** Workflow steps (timeline), including auto-skips and overrides */
         get: operations["getTaskHistory"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/comment-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comment thread settings (0.15.833)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. Replies and field comments are on by default.
+         */
+        get: operations["getCommentThreadSettings"];
+        /**
+         * Change the comment thread settings (System Admin, reason, step-up, If-Match, audited) (0.15.833)
+         * @description System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `comment_threads_update` with the before and after.
+         */
+        put: operations["setCommentThreadSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6189,6 +6255,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/company-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company score ranking (computed on read)
+         * @description K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+         *     adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
+         *     and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
+         */
+        get: operations["getCompanyScoreRanking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Score of one company with its factors
+         * @description K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
+         */
+        get: operations["getCompanyScore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score/adjustment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the bounded manual adjustment of the total (reason required, audited)
+         * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+         */
+        post: operations["setCompanyScoreAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/company-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weights, adjustment bound and delay ceiling of the company score
+         * @description K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getCompanyScoreSettings"];
+        /**
+         * Save the settings (reason, If-Match, audited)
+         * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
+         */
+        put: operations["setCompanyScoreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/contractor-performance": {
         parameters: {
             query?: never;
@@ -6875,6 +7027,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/calendar/reminder-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days before a tentative holiday that the daily job reminds (B-025)
+         * @description 0.15.849. Every signed-in user may read it. The setting `calendar.tentative_reminder_days`, default 14.
+         */
+        get: operations["getCalendarReminderDays"];
+        /**
+         * Set the tentative-holiday reminder days (reason, audited)
+         * @description 0.15.849. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason. Audited as `cal_reminder_days_set`
+         *     with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
+         */
+        put: operations["setCalendarReminderDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/calendar-confirmation": {
         parameters: {
             query?: never;
@@ -7330,6 +7507,50 @@ export interface paths {
          */
         put: operations["setImportsUploadPolicy"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The score thresholds of the data intake match engine (imports.match)
+         * @description 0.15.931. Every signed-in user may read it. `auto` (50 to 100, default 90): the top score at which a name counts as a match. `review` (10 up to `auto`, default 60): the lowest top score that is worth a reviewer. `gap` (0 to 50, default 10): how far the top candidate must lead the second one for a match.
+         */
+        get: operations["getImportsMatch"];
+        /**
+         * Change the thresholds (reason, If-Match, audited)
+         * @description 0.15.931. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range or `review` is above `auto`. Audited `imports_match_update` with before and after.
+         */
+        put: operations["setImportsMatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/match/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try written names against the match engine (writes nothing)
+         * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
+         */
+        post: operations["testImportsMatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8595,6 +8816,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/site-relations/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The relations map of a site, from the declared links (0.15.859)
+         * @description 0.15.859 (L8, migration 0859). `nodes`: the enabled site registers with current records of the site the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register has records at the site, with `rows` (records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts over all the records of the site. Read only.
+         */
+        get: operations["getSiteRelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -8810,6 +9051,28 @@ export interface paths {
          *     the caller cannot see, or an id with no current record, answers an empty list.
          */
         get: operations["listRelatedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+         * @description 0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+         *     group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+         *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+         */
+        get: operations["listEntityRelated"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10064,6 +10327,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Does another record already hold this PR / PO number (warn only)
+         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
+         */
+        get: operations["checkRegisterDuplicateNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records": {
         parameters: {
             query?: never;
@@ -10769,6 +11055,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-batches/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The size and row limits a template upload is checked against
+         * @description 0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.
+         */
+        get: operations["getImportLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-batches/{batch_id}": {
         parameters: {
             query?: never;
@@ -11151,7 +11457,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The values of other files that mean a region or a PMIS role (Q8, Q10) */
+        /** The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1) */
         get: operations["listImportAliases"];
         /**
          * Create or change one alias (reason, audited)
@@ -14072,6 +14378,76 @@ export interface paths {
          * @description Clears the resolved mark (`resolved_at` and `resolved_by` read as null again). 404 for a comment the caller cannot read.
          */
         delete: operations["unresolveComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plan-freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frozen plans (0.15.480)
+         * @description 0.15.480 (migration 0621). The frozen plans that are not hidden, newest first, and whether the caller may freeze (`can_freeze`, a System Admin). Needs `view` on the dashboard module.
+         */
+        get: operations["listPlanFreezes"];
+        put?: never;
+        /**
+         * Freeze the plan now (0.15.480)
+         * @description System Admin only. Copies, for every active site, the approved baseline date of each milestone as it stands now. The official baselines are not changed. Audit `plan_freeze_create`. At most 50 frozen plans (412).
+         */
+        post: operations["createPlanFreeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plan-freezes/{freeze_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a frozen plan (0.15.480)
+         * @description System Admin only. Hides it from the list and the report; the rows are kept. Audit `plan_freeze_hide`.
+         */
+        delete: operations["hidePlanFreeze"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plan-freezes/{freeze_id}/report": {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Variance of what was done against a frozen plan (0.15.480)
+         * @description Per stage, per region and the 50 worst rows. Calendar days, actual minus the frozen date (negative is early); an open row past its frozen date counts as overdue up to today. Needs `view` on the dashboard module; rows are limited to the caller's regions.
+         */
+        get: operations["getPlanFreezeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -17203,8 +17579,98 @@ export interface components {
             /** @description 0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted. */
             reactions?: components["schemas"]["CommentReaction"][];
             resolved?: components["schemas"]["CommentResolved"];
+            /**
+             * Format: uuid
+             * @description 0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.
+             */
+            parent_id?: string | null;
+            /** @description 0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread. */
+            cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        PlanFreeze: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            note?: string | null;
+            site_count: number;
+            row_count: number;
+            /** Format: date-time */
+            frozen_at: string;
+            frozen_by_name?: string | null;
+        };
+        PlanFreezeList: {
+            items: components["schemas"]["PlanFreeze"][];
+            can_freeze: boolean;
+        };
+        PlanFreezeCounts: {
+            rows?: number;
+            done?: number;
+            done_late?: number;
+            open_overdue?: number;
+            avg_days?: number | null;
+        };
+        PlanFreezeReport: {
+            freeze: {
+                /** Format: uuid */
+                id: string;
+                label: string;
+                note?: string | null;
+                /** Format: date-time */
+                frozen_at: string;
+            };
+            /** Format: date */
+            as_of: string;
+            totals: components["schemas"]["PlanFreezeCounts"];
+            stages: (components["schemas"]["PlanFreezeCounts"] & {
+                code: string;
+                name_en?: string | null;
+                name_ar?: string | null;
+                worst_days?: number | null;
+            })[];
+            regions: (components["schemas"]["PlanFreezeCounts"] & {
+                region_id: number;
+            })[];
+            contractors: (components["schemas"]["PlanFreezeCounts"] & {
+                contractor: string | null;
+                worst_days?: number | null;
+            })[];
+            contractor_source: {
+                field: string;
+                source: string;
+            };
+            worst: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                region_id: number;
+                code: string;
+                /** Format: date */
+                base: string;
+                /** Format: date */
+                actual?: string | null;
+                days: number;
+                open: boolean;
+            }[];
+        };
+        /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
+        CommentThreadSettings: {
+            /** @description Replies and field comments are accepted. Off refuses new ones; existing comments read as before. */
+            enabled: boolean;
+            /** @description A reply tells the author of the comment it answers (when that person can read the record). */
+            notify_parent_author: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            notify_parent_author: boolean;
         };
         CommentReactionInput: {
             /**
@@ -19429,11 +19895,11 @@ export interface components {
         };
         ImportAlias: {
             /** @enum {string} */
-            kind: "region" | "role";
-            /** @description The value in lower case. */
+            kind: "region" | "role" | "site" | "contractor" | "user";
+            /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
-            /** @description The region id, or the role code. */
+            /** @description The region id, the role code, the Site ID, the contractor name or the email of the person. */
             target?: string | null;
             target_name?: string | null;
             /** @enum {string} */
@@ -19445,7 +19911,7 @@ export interface components {
         };
         ImportAliasInput: {
             /** @enum {string} */
-            kind: "region" | "role";
+            kind: "region" | "role" | "site" | "contractor" | "user";
             alias: string;
             label?: string;
             target?: string | null;
@@ -20027,6 +20493,8 @@ export interface components {
             zebra: boolean;
             /** @description 0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             groupbar?: boolean;
+            /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
+            rangeedit?: boolean;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];
@@ -20076,6 +20544,30 @@ export interface components {
                 /** @enum {string} */
                 master_import: "cards" | "rows" | "table" | "compact";
             };
+            /** @description 0.15.849 (B-025): how far back the "changed since" window of the hub reaches (was a constant 45). Missing takes the seed 45. */
+            change_days?: number;
+        };
+        CalendarReminderDays: {
+            /** @description 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
+            reminder_days: number;
+        };
+        CalendarReminderDaysInput: {
+            reminder_days: number;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.849 (B-025). The refresh intervals (Settings > Screens > Interface): `menu_seconds` the menu counts and threads, `presence_seconds` who is online, `data_hub_seconds` the Data hub summary badge. */
+        UiPolling: {
+            menu_seconds?: number;
+            presence_seconds?: number;
+            data_hub_seconds?: number;
+        };
+        /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
+        UiRecords: {
+            recent_max?: number;
+        };
+        /** @description 0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
+        UiCharts: {
+            tones?: string[];
         };
         DataHubBatch: {
             /** Format: uuid */
@@ -20229,6 +20721,9 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            polling: components["schemas"]["UiPolling"];
+            records: components["schemas"]["UiRecords"];
+            charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
         };
         UiFeaturesPatch: {
@@ -20241,6 +20736,9 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            polling?: components["schemas"]["UiPolling"];
+            records?: components["schemas"]["UiRecords"];
+            charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
         };
         UiFeaturesSetting: {
@@ -20255,8 +20753,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -20282,7 +20780,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -20927,13 +21425,32 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "child_list";
         /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
+        /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
+        RegisterColumnAutoNumber: {
+            prefix?: string;
+            pad?: number;
+            yearly?: boolean;
+            start?: number;
+        };
+        /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
             op: "sum" | "diff" | "product" | "ratio" | "days_between";
             a: string;
             b: string;
+        } | {
+            expr: components["schemas"]["RegisterColumnExpr"];
+        };
+        /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
+        RegisterColumnExpr: {
+            field?: string;
+            const?: number;
+            /** @enum {string} */
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            args?: components["schemas"]["RegisterColumnExpr"][];
+            digits?: number;
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -20962,6 +21479,7 @@ export interface components {
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
             system_reason?: string | null;
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -21006,6 +21524,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -21027,6 +21546,7 @@ export interface components {
             list_catalogue?: string | null;
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
+            auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -21853,6 +22373,56 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        ImportsMatch: {
+            auto: number;
+            review: number;
+            gap: number;
+            defaults: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsMatchInput: {
+            auto: number;
+            review: number;
+            gap: number;
+            reason: string;
+        };
+        ImportsMatchTestInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: string[];
+        };
+        ImportsMatchTest: {
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+            results: {
+                value: string;
+                normalised: string;
+                /** @enum {string} */
+                decision: "match" | "review" | "none";
+                candidates: {
+                    /** Format: uuid */
+                    target_id: string;
+                    code: string;
+                    label: string;
+                    score: number;
+                    /** @enum {string} */
+                    reason: "code" | "alias" | "name" | "similar";
+                }[];
+            }[];
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -25550,6 +26120,7 @@ export interface components {
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
+                rangeedit?: boolean;
             };
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
             rules?: {
@@ -30813,6 +31384,69 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getUserEffectiveAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        user_id: string;
+                        effective: components["schemas"]["EffectivePermissions"];
+                        assignments: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getUnopenableModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modules nobody but a System Admin can open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            name_en: string;
+                            suggested_profile: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name_en: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getPermissionCatalogue: {
         parameters: {
             query?: never;
@@ -32295,6 +32929,61 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getCommentThreadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCommentThreadSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentThreadSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listTaskComments: {
         parameters: {
             query?: {
@@ -32340,6 +33029,13 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    /**
+                     * Format: uuid
+                     * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).
+                     */
+                    parent_id?: string;
+                    /** @description 0.15.833. The field of the task this comment is about. */
+                    cell_key?: string;
                 };
             };
         };
@@ -38319,6 +39015,152 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getCompanyScoreRanking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The score. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setCompanyScoreAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    points: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCompanyScoreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyScoreSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    weights: {
+                        [key: string]: number;
+                    };
+                    /**
+                     * @description Cap of the manual adjustment in points, plus or minus; 100 means no limit.
+                     * @enum {integer}
+                     */
+                    adjust_bound: 5 | 10 | 20 | 100;
+                    delay_ceiling: number;
+                    grace_days: number;
+                    cost_ceiling_pct: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getContractorPerformanceThresholds: {
         parameters: {
             query?: never;
@@ -39573,6 +40415,54 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getCalendarReminderDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarReminderDays"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCalendarReminderDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarReminderDaysInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarReminderDays"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getCalendarConfirmation: {
         parameters: {
             query?: never;
@@ -40368,6 +41258,89 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thresholds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testImportsMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMatchTestInput"];
+            };
+        };
+        responses: {
+            /** @description One result per name, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMatchTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPmSchedules: {
@@ -42523,6 +43496,47 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes and the edges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nodes: {
+                            register_key: string;
+                            name_en: string;
+                            name_ar?: string | null;
+                            count: number;
+                            linked: boolean;
+                        }[];
+                        edges: {
+                            from: string;
+                            field: string;
+                            to: string;
+                            rows: number;
+                            resolved: number;
+                            broken: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -42833,6 +43847,48 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityRelated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        groups: {
+                            /** @enum {string} */
+                            group: "register" | "task" | "snag" | "document" | "warehouse_movement";
+                            register_key: string | null;
+                            count: number;
+                            truncated: boolean;
+                            items: {
+                                id: string;
+                                title: string;
+                                state: string | null;
+                                href: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -45104,6 +46160,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    checkRegisterDuplicateNumber: {
+        parameters: {
+            query: {
+                field: "pr_no" | "po_wo_no";
+                value: string;
+                /** @description The record being edited, left out of the count. */
+                entity_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count of other records holding the number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        field: string;
+                        count: number;
+                        /** @description Site IDs of up to five of those records. */
+                        sites: string[];
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterRecords: {
         parameters: {
             query?: {
@@ -46472,6 +47562,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getImportLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        max_bytes: number;
+                        max_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getImportBatch: {
         parameters: {
             query?: never;
@@ -47079,7 +48193,7 @@ export interface operations {
     listImportAliases: {
         parameters: {
             query?: {
-                kind?: "region" | "role";
+                kind?: "region" | "role" | "site" | "contractor" | "user";
             };
             header?: never;
             path?: never;
@@ -50530,6 +51644,13 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    /**
+                     * Format: uuid
+                     * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).
+                     */
+                    parent_id?: string;
+                    /** @description 0.15.833. The field of the record this comment is about. */
+                    cell_key?: string;
                 };
             };
         };
@@ -52521,6 +53642,115 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listPlanFreezes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frozen plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFreezeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPlanFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Frozen. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        sites: number;
+                        rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hidePlanFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPlanFreezeReport: {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFreezeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRecordTemplates: {
