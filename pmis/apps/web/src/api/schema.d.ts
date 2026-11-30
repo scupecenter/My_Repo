@@ -9162,7 +9162,7 @@ export interface paths {
         put?: never;
         /**
          * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
-         * @description 0.15.803 (migration 0824; owner decisions 2026-11-28). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
          *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
          *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
          *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
@@ -9188,7 +9188,7 @@ export interface paths {
         };
         /**
          * The plan-row request dots of one site (0.15.803)
-         * @description One status per request kind of the site (owner voice 2026-11-28): `green` done (booking/advance approved, the signed letter scan in its
+         * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
          *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
          *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
          */
@@ -21362,7 +21362,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
