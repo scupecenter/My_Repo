@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
 import { TreeChevron } from "@/components/Tree";
@@ -77,16 +78,16 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
                       {a.measured ? pct(a.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}
                     </td>
                     <td className="px-2 text-end tnum">{a.weight}%</td>
-                    <td className="ps-2 text-end tnum">{items.length > 0 ? <bdi dir="ltr">{`${sum("done")} / ${sum("applicable")}`}</bdi> : "–"}</td>
+                    <td className="ps-2 text-end tnum">{items.length > 0 ? <bdi dir="ltr">{`${sum("done")} / ${sum("applicable")}`}</bdi> : na()}</td>
                   </tr>
                   {isOpen &&
                     items.map((i) => (
                       <tr key={i.code} className="text-mute" data-testid={`dash-pst-item-${i.code}`}
                         title={i.reason ? t(`dash.pst.reason_${i.reason}`) : undefined}>
                         <td className="py-0.5 ps-5 pe-2"><span className="tnum">{i.code}</span> {name(i)}</td>
-                        <td className="px-2 text-end tnum">{i.measured ? pct(i.progress_pct) : "–"}</td>
+                        <td className="px-2 text-end tnum">{i.measured ? pct(i.progress_pct) : na()}</td>
                         <td className="px-2 text-end tnum">{i.weight}%</td>
-                        <td className="ps-2 text-end tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : "–"}</td>
+                        <td className="ps-2 text-end tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : na()}</td>
                       </tr>
                     ))}
                 </RowGroup>
