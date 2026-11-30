@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useGecolHlcCounts } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
-import { DataTable } from '@/components/DataTable';
 
 type StateRow = { state: string; count: number };
 
@@ -59,20 +58,12 @@ export function GecolHlcCounts() {
       <div>
         <h3 className="mb-1 font-semibold">{t('gecolHlcCounts.procurement')} ({d.procurement.total})</h3>
         {d.procurement.by_scope_state.length === 0 ? <p className="text-sm text-mute">{empty}</p> : (
-          <DataTable
-            className="w-full max-w-md text-sm"
-            testid="ghc-procurement"
-            headRowClass="text-start text-mute"
-            thClass="text-start"
-            tdClass=""
-            rows={d.procurement.by_scope_state}
-            rowKey={(r) => `${r.scope ?? ''}|${r.state}`}
-            cols={[
-              { id: 'scope', head: t('gecolHlcCounts.scope'), cell: (r) => r.scope ?? t('gecolHlcCounts.no_scope') },
-              { id: 'state', head: t('gecolHlcCounts.state'), cell: (r) => r.state },
-              { id: 'count', head: t('gecolHlcCounts.count'), th: 'text-end', td: 'text-end tabular-nums', cell: (r) => r.count },
-            ]}
-          />
+          <table className="w-full max-w-md text-sm" data-testid="ghc-procurement">
+            <thead><tr className="text-start text-mute"><th className="text-start">{t('gecolHlcCounts.scope')}</th><th className="text-start">{t('gecolHlcCounts.state')}</th><th className="text-end">{t('gecolHlcCounts.count')}</th></tr></thead>
+            <tbody>
+              {d.procurement.by_scope_state.map((r) => <tr key={`${r.scope ?? ''}|${r.state}`}><td>{r.scope ?? t('gecolHlcCounts.no_scope')}</td><td>{r.state}</td><td className="text-end tabular-nums">{r.count}</td></tr>)}
+            </tbody>
+          </table>
         )}
       </div>
     </section>
