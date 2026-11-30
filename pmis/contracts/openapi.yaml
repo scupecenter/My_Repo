@@ -48,6 +48,7 @@ info:
     - 0.15.593 (2026-11-28): budget and cost tracking (migration 0673, mirror `db/sql/672_budget_cost.sql`). Additive. New setting `finance.budgets` (planned amount per site and per contractor or supplier; `GET`/`PUT /settings/finance-budgets`, reason, If-Match, audited as `finance_budgets_update`) and `GET /finance-hub/budget` (`getFinanceBudget`): planned against the actual cost read from the Invoices register, by the invoice's site and by its supplier company. No table, no grant, no permission change.
     - 0.15.594 (2026-11-28): Earned Value on the budget lines (no migration, no new endpoint). `GET /finance-hub/budget` lines gain `progress_pct`, `ev`, `cpi`, `eac`, `vac` (site lines: progress = approved share of the milestone-counting tasks of the site, EV = planned x progress, CPI = EV / actual, EAC = planned / CPI, VAC = planned - EAC; null where a figure cannot be computed, and always null on a contractor line). Read only.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
+    - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
@@ -205,6 +206,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
     - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
@@ -21871,6 +21873,22 @@ paths:
               schema: {$ref: '#/components/schemas/Sparklines'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/alerts-strip:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardAlertsStrip
+      summary: The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+      description: |
+        FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+        Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+      responses:
+        '200':
+          description: The strip.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -30100,6 +30118,13 @@ components:
       properties:
         grouping: { type: boolean }
         arabic_digits: { type: boolean }
+    UiDashEmptyState:
+      type: object
+      description: '0.15.1072: DB-P13: a clear empty state on the dashboard and not available shown apart from zero (Settings > Screens > Dashboard).'
+      additionalProperties: false
+      properties:
+        na_label: { type: boolean }
+        empty_actions: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30151,6 +30176,7 @@ components:
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
+        dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30169,6 +30195,7 @@ components:
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
+        dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -37293,6 +37320,32 @@ components:
             properties:
               region_id: {$ref: '#/components/schemas/RegionId'}
               points: {type: array, items: {type: object, required: [date, actual_pct], properties: {date: {type: string, format: date}, actual_pct: {type: number}}}}
+    AlertsStrip:
+      type: object
+      description: '0.15.1070: the alerts strip of the dashboard (FINAL-D3).'
+      required: [expiries, failed_jobs, link_health]
+      properties:
+        expiries:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, field, expired, soon, lead_days]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              field: {type: string}
+              expired: {type: integer}
+              soon: {type: integer}
+              lead_days: {type: integer, description: 'The longest lead time of the setting.'}
+        failed_jobs:
+          type: [object, 'null']
+          required: [count, names]
+          properties: {count: {type: integer}, names: {type: array, items: {type: string}}}
+        link_health:
+          type: [object, 'null']
+          required: [links, orphan_rows]
+          properties: {links: {type: integer}, orphan_rows: {type: integer}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'

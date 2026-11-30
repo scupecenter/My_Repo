@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { IndexReading } from "./dashboardIndexReading";
+import { na } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
@@ -44,13 +45,13 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   const dates = useMemo(() => (showForecast ? [...series.map((x) => x.date), forecast] : series.map((x) => x.date)), [series, showForecast, forecast]);
   const lastSnap = (snaps?.items ?? []).filter((s) => s.scope !== "region").sort((a, b) => (a.taken_on < b.taken_on ? 1 : -1))[0];
   const fmtDate = (iso: string | null) =>
-    iso === null ? "–" : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
+    iso === null ? na() : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
 
   const build = useMemo(
     () => (p: Palette, rtl: boolean) => ({
       textStyle: { fontFamily: FONT },
       aria: { enabled: true },
-      tooltip: { trigger: "axis", valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : "–") },
+      tooltip: { trigger: "axis", valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : na()) },
       legend: { top: 0, textStyle: { color: p.mute } },
       grid: { left: 16, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: {
@@ -137,7 +138,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
             <span className={`card px-3 py-1.5 text-sm ${velTone ? RAG_CLASS[velTone] : ""}`} data-testid="dash-scurve-velocity" data-rag={velTone ?? undefined}>
               {t("dash.scurve.velocity")}{" "}
               <b className="tnum">
-                {velocity === null ? "–" : `${signed(Number(velocity.toFixed(1)))}${t("dash.scurve.per_week")}`}
+                {velocity === null ? na() : `${signed(Number(velocity.toFixed(1)))}${t("dash.scurve.per_week")}`}
               </b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-forecast">
