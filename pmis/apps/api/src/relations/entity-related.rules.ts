@@ -6,6 +6,8 @@ export const ENTITY_KINDS = ["site", "company", "task", "snag", "document", "war
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export const MAX_ITEMS = 5;
+/** L-A2: the most items one group lists when a caller asks for that one group (`?group=`), the same cap as the row reader. */
+export const MAX_ITEMS_ONE_GROUP = 200;
 
 /** The regions of a module view: null = every region, [] = none. */
 export type Regions = number[] | null;
@@ -39,7 +41,7 @@ export interface RawRow { group: string; register_key: string | null; region_id:
  * Rows already read (newest first) into groups: a row is kept only when `allowed` says its group may be read in its region; each group lists the first MAX_ITEMS
  * and the number of rows that passed. `capped` says the reader stopped at its row cap, so the counts are lower bounds.
  */
-export function buildGroups(rows: RawRow[], allowed: (group: string, registerKey: string | null, regionId: number | null, isGlobal: boolean) => boolean, capped: boolean): RelatedGroup[] {
+export function buildGroups(rows: RawRow[], allowed: (group: string, registerKey: string | null, regionId: number | null, isGlobal: boolean) => boolean, capped: boolean, maxItems: number = MAX_ITEMS): RelatedGroup[] {
   const by = new Map<string, RelatedGroup>();
   for (const r of rows) {
     if (!allowed(r.group, r.register_key, r.region_id, r.is_global === true)) continue;
@@ -50,7 +52,7 @@ export function buildGroups(rows: RawRow[], allowed: (group: string, registerKey
       by.set(key, g);
     }
     g.count += 1;
-    if (g.items.length < MAX_ITEMS) g.items.push(r.item);
+    if (g.items.length < maxItems) g.items.push(r.item);
   }
   return [...by.values()].sort((a, b) => b.count - a.count || a.group.localeCompare(b.group) || (a.register_key ?? "").localeCompare(b.register_key ?? ""));
 }

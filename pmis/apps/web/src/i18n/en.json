@@ -9399,6 +9399,7 @@
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
+    "show_all": "Show all",
     "group": {
       "task": "Tasks",
       "snag": "Snags",

@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
+import { buildGroups, ENTITY_KINDS, MAX_ITEMS_ONE_GROUP, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
 type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; id: string; title: string | null; state: string | null; href: string | null };
@@ -20,7 +20,7 @@ type Row = { grp: string; register_key: string | null; region_id: number | null;
 export class EntityRelatedService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
+  async related(_auth: AuthContext, kind: string, id: string, only?: { group?: string; register_key?: string }): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     const k = kind as EntityKind;
@@ -30,7 +30,10 @@ export class EntityRelatedService {
       if (!mods.has(m)) mods.set(m, await this.access.regions(m, 'view'));
       return mods.get(m) as Regions;
     };
-    const rows = await this.read(k, id, anchor);
+    if (only?.group !== undefined && !/^[a-z_]{1,40}$/.test(only.group)) throw problems.validation([{ path: '/group', code: 'invalid', message: 'Not a group.' }]);
+    if (only?.register_key !== undefined && !/^[a-z][a-z0-9_]{0,63}$/.test(only.register_key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
+    // L-A2: with ?group= (and ?register_key= for the register group) only that group is returned, with all its items (up to the row cap), not the first five.
+    const rows = (await this.read(k, id, anchor)).filter((r) => only?.group === undefined || (r.grp === only.group && (only.register_key === undefined || r.register_key === only.register_key)));
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>`SELECT register_key, module_key FROM register_definitions`;
     const modOf = new Map(defs.map((d) => [d.register_key, d.module_key]));
     const needed = new Set<string>();
@@ -44,7 +47,7 @@ export class EntityRelatedService {
     const groups = buildGroups(raw, (g, rk, region, glob) => {
       const m = rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(g);
       return regionAllows(have.get(m) ?? [], region, glob);
-    }, rows.length >= ROW_CAP);
+    }, rows.length >= ROW_CAP, only?.group === undefined ? undefined : MAX_ITEMS_ONE_GROUP);
     return { kind: k, groups };
   }
 

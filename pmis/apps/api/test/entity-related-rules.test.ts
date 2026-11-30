@@ -43,3 +43,13 @@ describe('entity related: groups', () => {
     expect(g.map((x) => x.group)).toEqual(['task', 'snag']);
   });
 });
+
+describe('entity related: one group in full (L-A2)', () => {
+  it('lists up to the given cap instead of the first MAX_ITEMS', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => row('task', 1, i));
+    expect(buildGroups(rows, () => true, false)[0]?.items.length).toBe(MAX_ITEMS);
+    const g = buildGroups(rows, () => true, false, 200)[0];
+    expect(g?.items.length).toBe(12);
+    expect(g?.count).toBe(12);
+  });
+});
