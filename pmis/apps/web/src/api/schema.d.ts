@@ -88,6 +88,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own personal alert rules
+         * @description 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+         */
+        get: operations["listMyAlertRules"];
+        put?: never;
+        /**
+         * Create a personal alert rule
+         * @description 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+         */
+        post: operations["createMyAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/alert-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch off one of the caller's own alert rules
+         * @description 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+         */
+        put: operations["saveMyAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-personal": {
         parameters: {
             query?: never;
@@ -5015,33 +5059,6 @@ export interface paths {
         /** Settings visible to the caller (admin sees all keys) */
         get: operations["listSettings"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/link-fills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The fill rules of the register links, with the declared links and the fields to pick from
-         * @description 0.15.648 (migration 0772, automation item 9). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
-         */
-        get: operations["getLinkFills"];
-        /**
-         * Save link fill rules (reason, If-Match, audited)
-         * @description 0.15.648. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
-         *     "when a record of this register gets its final approval, copy this field of it into that field of the record it links to". Only a linked record still in entry is filled,
-         *     only an empty field, never over a value a person typed, and each fill is audited (`register_link_fill`). Seeded empty.
-         *     Field errors: `unknown_link`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
-         */
-        put: operations["setLinkFills"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10139,26 +10156,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/start-checklist": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The project start checklist (0.15.660)
-         * @description 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
-         */
-        get: operations["getStartChecklist"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/mail-notification-kinds": {
         parameters: {
             query?: never;
@@ -14152,27 +14149,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dashboard/alerts-strip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
-         * @description FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
-         *     Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
-         */
-        get: operations["getDashboardAlertsStrip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -14343,59 +14319,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/tasks/{task_id}/checklist": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The checklist of a task (0.15.887, N-067)
-         * @description Needs `sites.view` in the task's region (otherwise 404). `can_edit` says whether the caller holds `sites.edit` in that region and may add, tick or remove items.
-         */
-        get: operations["listTaskChecklist"];
-        put?: never;
-        /**
-         * Add an item to the checklist of a task (0.15.887, N-067)
-         * @description Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
-         */
-        post: operations["addTaskChecklistItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tasks/{task_id}/checklist/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove an item from the checklist (0.15.887, N-067)
-         * @description Needs `sites.edit` in the task's region. The later items move up one place.
-         */
-        delete: operations["removeTaskChecklistItem"];
-        options?: never;
-        head?: never;
-        /**
-         * Tick or untick an item (0.15.887, N-067)
-         * @description Needs `sites.edit` in the task's region. Records who ticked and when; unticking clears both. Idempotent.
-         */
-        patch: operations["setTaskChecklistItem"];
         trace?: never;
     };
     "/tasks/{task_id}/delay-periods": {
@@ -15115,130 +15038,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/link-triggers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The link triggers and the declared links with their copyable fields (0.15.488)
-         * @description 0.15.488 (migration 0629). System Admin. Date and list fields only, same type on both sides, never derived.
-         */
-        get: operations["getLinkTriggers"];
-        put?: never;
-        /**
-         * Declare a link trigger (0.15.488)
-         * @description 0.15.488 (migration 0629). System Admin, with a reason. Off unless `enabled` is true. One trigger per link and target field (422 `duplicate`).
-         */
-        post: operations["createLinkTrigger"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/link-triggers/{trigger_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Change or switch a link trigger (0.15.488)
-         * @description 0.15.488 (migration 0629). System Admin, with a reason. The link and the target field of a trigger never change.
-         */
-        put: operations["updateLinkTrigger"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/link-triggers/{trigger_id}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dry run of a link trigger (0.15.488)
-         * @description 0.15.488 (migration 0629). System Admin. What a run would propose now (at most 200 rows shown, the total counted). Writes nothing.
-         */
-        post: operations["previewLinkTrigger"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/link-proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The caller's proposed updates from link triggers (0.15.488)
-         * @description 0.15.488 (migration 0629). Entry holders of the target row of the Matrix, or an admin of settings. `status` is open (default), applied, dismissed or all.
-         */
-        get: operations["getLinkProposals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/link-proposals/{proposal_id}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Make the proposed new version (0.15.488)
-         * @description 0.15.488 (migration 0629). Makes a new version of the approved target record with the proposed value through the existing new-version and edit calls, as the caller; it stays in entry and goes through the approval chain. 404 for a proposal the caller may not see, 409 when it is closed.
-         */
-        post: operations["applyLinkProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/link-proposals/{proposal_id}/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dismiss a proposed update (0.15.488)
-         * @description 0.15.488 (migration 0629). Closes the proposal without changing any record.
-         */
-        post: operations["dismissLinkProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -15393,52 +15192,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        LinkFillField: {
-            code: string;
-            label_en: string;
-            label_ar?: string | null;
-            field_type: string;
+        MyAlertRuleInput: {
+            label?: string | null;
+            /** @description Null watches every register. */
+            register_key?: string | null;
+            states: ("entry" | "in_review" | "in_approval")[];
+            days: number;
+            enabled?: boolean;
         };
-        LinkFill: {
-            register_key: string;
-            link_field: string;
-            target_field: string;
-            source_field: string;
-            sort_order: number;
-            is_active: boolean;
-        };
-        LinkFills: {
-            rows: components["schemas"]["LinkFill"][];
-            links: {
-                register_key: string;
-                link_field: string;
-                target_register: string;
-                source_fields: components["schemas"]["LinkFillField"][];
-                target_fields: components["schemas"]["LinkFillField"][];
-            }[];
+        MyAlertRuleSaved: {
+            /** Format: uuid */
+            id: string;
             version: number;
-            can_edit: boolean;
         };
-        LinkFillsInput: {
-            reason: string;
-            rows: {
-                register_key: string;
-                link_field: string;
-                target_field: string;
-                source_field: string;
-                sort_order?: number;
-                is_active?: boolean;
-            }[];
-        };
-        StartChecklist: {
-            done: number;
-            total: number;
+        MyAlertRuleList: {
+            allowed: boolean;
+            max_rules: number;
             items: {
-                /** @enum {string} */
-                key: "calendar" | "holidays" | "sla_rules" | "weights" | "mail_kinds" | "alert_rules" | "register_links" | "budgets" | "staff";
-                done: boolean;
-                count: number;
-                link: string;
+                /** Format: uuid */
+                id: string;
+                label: string | null;
+                register_key: string | null;
+                states: string[];
+                days: number;
+                enabled: boolean;
+                version: number;
+                /** Format: date-time */
+                created_at: string;
             }[];
         };
         Label: {
@@ -15657,6 +15437,8 @@ export interface components {
             allow_dnd: boolean;
             dedupe_minutes: number;
             decision_retention_days: number;
+            /** @description Most personal alert rules per person (0.15.838, default 25). */
+            max_alert_rules?: number;
             version: number;
         };
         MyPush: {
@@ -18257,28 +18039,6 @@ export interface components {
             cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
-        };
-        TaskChecklistItem: {
-            /** Format: uuid */
-            id: string;
-            position: number;
-            label: string;
-            done: boolean;
-            done_by: null | {
-                /** Format: uuid */
-                id: string;
-                display_name: string;
-            };
-            /** Format: date-time */
-            done_at: string | null;
-        };
-        TaskChecklist: {
-            /** Format: uuid */
-            task_id: string;
-            can_edit: boolean;
-            done: number;
-            total: number;
-            items: components["schemas"]["TaskChecklistItem"][];
         };
         PlanFreeze: {
             /** Format: uuid */
@@ -21368,11 +21128,6 @@ export interface components {
             grouping?: boolean;
             arabic_digits?: boolean;
         };
-        /** @description 0.15.1072: DB-P13: a clear empty state on the dashboard and not available shown apart from zero (Settings > Screens > Dashboard). */
-        UiDashEmptyState: {
-            na_label?: boolean;
-            empty_actions?: boolean;
-        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21418,7 +21173,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-            dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -21435,7 +21189,6 @@ export interface components {
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
-            dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -22262,8 +22015,6 @@ export interface components {
             is_system: boolean;
             system_reason?: string | null;
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
-            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
-            currency?: string | null;
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -22309,8 +22060,6 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
-            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
-            currency?: string | null;
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -22333,8 +22082,6 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
-            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
-            currency?: string | null;
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -27183,72 +26930,6 @@ export interface components {
             };
             position: number;
         };
-        LinkTriggerInput: {
-            register_key: string;
-            /** @description The declared link (a field of register_key). */
-            field_code: string;
-            source_field: string;
-            target_field: string;
-            enabled?: boolean;
-            reason: string;
-        };
-        LinkTriggerField: {
-            code: string;
-            field_type: string;
-        };
-        LinkTriggersResponse: {
-            links: {
-                register_key: string;
-                field_code: string;
-                target_register: string;
-                source_fields: components["schemas"]["LinkTriggerField"][];
-                target_fields: components["schemas"]["LinkTriggerField"][];
-            }[];
-            triggers: {
-                /** Format: uuid */
-                id: string;
-                register_key: string;
-                field_code: string;
-                target_register: string;
-                source_field: string;
-                target_field: string;
-                enabled: boolean;
-                rev: number;
-                open_proposals: number;
-            }[];
-        };
-        LinkTriggerPreview: {
-            /** @enum {boolean} */
-            dry_run: true;
-            total: number;
-            items: {
-                source_code?: string | null;
-                target_register: string;
-                target_code?: string | null;
-                before?: string | null;
-                after?: string | null;
-            }[];
-        };
-        LinkProposal: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "open" | "applied" | "dismissed";
-            target_register: string;
-            /** Format: uuid */
-            target_record: string;
-            target_version?: number;
-            target_code?: string | null;
-            target_field: string;
-            before?: string | null;
-            after: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            closed_at?: string | null;
-            /** Format: uuid */
-            new_record?: string | null;
-        };
         /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
         UserDashboardTab: {
             /** @description The shown cards, in display order. */
@@ -28806,27 +28487,6 @@ export interface components {
                 }[];
             }[];
         };
-        /** @description 0.15.1070: the alerts strip of the dashboard (FINAL-D3). */
-        AlertsStrip: {
-            expiries: {
-                register_key: string;
-                name_en: string;
-                name_ar: string | null;
-                field: string;
-                expired: number;
-                soon: number;
-                /** @description The longest lead time of the setting. */
-                lead_days: number;
-            }[];
-            failed_jobs: {
-                count: number;
-                names: string[];
-            } | null;
-            link_health: {
-                links: number;
-                orphan_rows: number;
-            } | null;
-        };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
             /** Format: date */
@@ -29313,6 +28973,91 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listMyAlertRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMyAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMyAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPersonalSettings: {
         parameters: {
             query?: never;
@@ -29352,6 +29097,8 @@ export interface operations {
                     allow_dnd?: boolean;
                     dedupe_minutes?: number;
                     decision_retention_days?: number;
+                    /** @description Most personal alert rules per person (0.15.838, default 25). */
+                    max_alert_rules?: number;
                     reason: string;
                 };
             };
@@ -37687,61 +37434,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getLinkFills: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rules. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkFills"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setLinkFills: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkFillsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkFills"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getSiteMergePreview: {
         parameters: {
             query: {
@@ -37801,6 +37493,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
@@ -46770,28 +46463,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getStartChecklist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The checklist. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StartChecklist"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getMailNotificationKinds: {
         parameters: {
             query?: never;
@@ -54225,28 +53896,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getDashboardAlertsStrip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The strip. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertsStrip"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getDashboardExtras: {
         parameters: {
             query?: {
@@ -54509,119 +54158,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManualPlan"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listTaskChecklist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The items in order, with the count done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TaskChecklist"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    addTaskChecklistItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    label: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The new item. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TaskChecklistItem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    removeTaskChecklistItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The item is removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setTaskChecklistItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    done: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description The item. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TaskChecklistItem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -55939,202 +55475,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getLinkTriggers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The triggers and the links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkTriggersResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createLinkTrigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkTriggerInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    updateLinkTrigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                trigger_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkTriggerInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    previewLinkTrigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                trigger_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The proposals a run would write. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkTriggerPreview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getLinkProposals: {
-        parameters: {
-            query?: {
-                status?: "open" | "applied" | "dismissed" | "all";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The proposals, newest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["LinkProposal"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    applyLinkProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Applied. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** @enum {string} */
-                        status: "applied";
-                        /** Format: uuid */
-                        new_record: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    dismissLinkProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dismissed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** @enum {string} */
-                        status: "dismissed";
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
         };
     };
     getMyDashboardLayouts: {
