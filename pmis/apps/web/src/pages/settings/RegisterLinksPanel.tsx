@@ -4,6 +4,7 @@ import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLi
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { DataTable } from '@/components/DataTable';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
@@ -40,25 +41,32 @@ export function RegisterLinksPanel() {
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
-          <tbody>
-            {links.map((l, i) => (
-              <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
-                <td className="p-2">{nameOf(l.from_register)}</td>
-                <td className="p-2"><code>{l.field}</code></td>
-                <td className="p-2">{nameOf(l.to_register)}</td>
-                <td className="p-2 text-mute">{l.target_state}{l.target_record_type ? ` / ${l.target_record_type}` : ''}</td>
-                {(['enabled', 'enforce', 'same_site'] as const).map((f) => (
-                  <td key={f} className="p-2">
-                    <input type="checkbox" role="switch" data-testid={`link-${f}-${l.from_register}-${l.field}`} aria-label={`${t(`links.${f}`)} ${l.field}`} disabled={!q.data?.can_edit}
-                      checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          thClass="p-2 text-start text-mute"
+          tdClass="p-2"
+          rowClass="border-t border-line"
+          rows={links}
+          rowKey={(l) => `${l.from_register}.${l.field}`}
+          rowTestId={(l) => `link-row-${l.from_register}-${l.field}`}
+          cols={[
+            { id: 'from', head: t('links.from'), cell: (l) => nameOf(l.from_register) },
+            { id: 'field', head: t('links.field'), cell: (l) => <code>{l.field}</code> },
+            { id: 'to', head: t('links.to'), cell: (l) => nameOf(l.to_register) },
+            { id: 'state', head: t('links.state'), td: 'text-mute', cell: (l) => <>{l.target_state}{l.target_record_type ? ` / ${l.target_record_type}` : ''}</> },
+            { id: 'enabled', head: t('links.enabled'), cell: (l) => (
+              <input type="checkbox" role="switch" data-testid={`link-enabled-${l.from_register}-${l.field}`} aria-label={`${t('links.enabled')} ${l.field}`} disabled={!q.data?.can_edit}
+                checked={l.enabled === true} onChange={() => setDlg({ k: 'flag', i: links.indexOf(l), flag: 'enabled' })} />
+            ) },
+            { id: 'enforce', head: t('links.enforce'), cell: (l) => (
+              <input type="checkbox" role="switch" data-testid={`link-enforce-${l.from_register}-${l.field}`} aria-label={`${t('links.enforce')} ${l.field}`} disabled={!q.data?.can_edit}
+                checked={l.enforce === true} onChange={() => setDlg({ k: 'flag', i: links.indexOf(l), flag: 'enforce' })} />
+            ) },
+            { id: 'same_site', head: t('links.same_site'), cell: (l) => (
+              <input type="checkbox" role="switch" data-testid={`link-same_site-${l.from_register}-${l.field}`} aria-label={`${t('links.same_site')} ${l.field}`} disabled={!q.data?.can_edit}
+                checked={l.same_site === true} onChange={() => setDlg({ k: 'flag', i: links.indexOf(l), flag: 'same_site' })} />
+            ) },
+          ]}
+        />
       </div>
       <FormDialog inline open={dlg?.k === 'flag'} onClose={close} testid="link-flag-dialog" title={t('links.toggle_title')} error={err} busy={save.isPending}
         onSubmit={(reason) => {

@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { QuickFilter } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
+import { DataTable } from '@/components/DataTable';
 
 const STATE_TONE: Record<MailStatus['state'], string> = {
   disabled: 'bg-lockBg text-lockInk', unverified: 'bg-waitBg text-waitInk', verified: 'bg-doneBg text-doneInk', failing: 'bg-lateBg text-lateInk',
@@ -67,22 +68,26 @@ export function MailDelivery() {
         {FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
-        <div className="card overflow-x-auto"><table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>{['at', 'kind', 'to', 'subject', 'status', 'attempts', 'error', ''].map((k) => <th key={k} className="p-2 text-start">{k ? t(`mail.h_${k}`) : ''}</th>)}</tr></thead>
-          <tbody data-testid="mail-outbox">
-            {box.items.map((m) => (
-              <tr key={m.id} className="border-b border-line" data-testid={`mail-row-${m.id}`}>
-                <td className="mono p-2 text-xs" dir="ltr">{stamp(m.created_at)}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{m.kind}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{m.to}</td>
-                <td className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</td>
-                <td className="p-2"><span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
-                <td className="mono p-2 text-xs">{m.attempts}</td>
-                <td className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>
-                <td className="p-2 text-end">{m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>
-              </tr>))}
-          </tbody>
-        </table>{!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}</div>
+        <div className="card overflow-x-auto"><DataTable
+          headClass="border-b border-line bg-card2 text-mute"
+          thClass="p-2 text-start"
+          tdClass="p-2"
+          bodyTestId="mail-outbox"
+          rowClass="border-b border-line"
+          rows={box.items}
+          rowKey={(m) => m.id}
+          rowTestId={(m) => `mail-row-${m.id}`}
+          cols={[
+            { id: 'at', head: t('mail.h_at'), td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (m) => stamp(m.created_at) },
+            { id: 'kind', head: t('mail.h_kind'), td: 'mono text-xs', cell: (m) => m.kind },
+            { id: 'to', head: t('mail.h_to'), td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (m) => m.to },
+            { id: 'subject', head: t('mail.h_subject'), tdAttrs: () => ({ dir: 'auto' }), cell: (m) => m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject },
+            { id: 'status', head: t('mail.h_status'), cell: (m) => <span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span> },
+            { id: 'attempts', head: t('mail.h_attempts'), td: 'mono text-xs', cell: (m) => m.attempts },
+            { id: 'error', head: t('mail.h_error'), td: 'text-xs text-lateInk', tdAttrs: () => ({ dir: 'ltr' }), cell: (m) => m.last_error ?? '' },
+            { id: 'actions', head: '', td: 'text-end', cell: (m) => m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button> },
+          ]}
+        />{!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}</div>
       )}
       {box.hasNextPage && <div className="text-center"><button className="btn" data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</button></div>}
       {target && (

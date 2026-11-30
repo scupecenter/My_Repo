@@ -23,6 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { DataTable } from '@/components/DataTable';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -664,59 +665,40 @@ export function WeightSets() {
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why"].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`slaSet.vcol_${k}`)}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="weights-versions">
-            {sets.map((w) => (
-              <tr
-                key={w.id}
-                className="border-t border-line"
-                data-testid={`weights-version-${w.code}-${w.version}`}
-              >
-                <td className="p-2">
-                  v{w.version}{" "}
-                  <span
-                    className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${w.status}`)}
+        <DataTable
+          headClass="text-mute"
+          thClass="p-2 text-start"
+          tdClass="p-2"
+          bodyTestId="weights-versions"
+          rowClass="border-t border-line"
+          rows={sets}
+          rowKey={(w) => String(w.id)}
+          rowTestId={(w) => `weights-version-${w.code}-${w.version}`}
+          cols={[
+            { id: 'version', head: t('slaSet.vcol_version'), cell: (w) => (
+              <>
+                v{w.version}{" "}
+                <span className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}>
+                  {t(`rules.status_${w.status}`)}
+                </span>
+                {w.is_active && (
+                  <span className="chip ms-1 bg-doneBg text-doneInk">
+                    {t("rules.current")}
                   </span>
-                  {w.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">
-                  {w.effective_from}
-                  {w.effective_to ? ` → ${w.effective_to}` : ""}
-                </td>
-                <td className="p-2">{w.changed_by?.display_name}</td>
-                <td className="mono p-2 text-xs">
-                  {(w.published_at ?? w.created_at ?? "").slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{w.reason}</td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`weights-view-${w.code}-${w.version}`}
-                    onClick={() => setSel(w.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                )}
+              </>
+            ) },
+            { id: 'effective', head: t('slaSet.vcol_effective'), td: 'mono text-xs', cell: (w) => <>{w.effective_from}{w.effective_to ? ` → ${w.effective_to}` : ""}</> },
+            { id: 'who', head: t('slaSet.vcol_who'), cell: (w) => w.changed_by?.display_name },
+            { id: 'when', head: t('slaSet.vcol_when'), td: 'mono text-xs', cell: (w) => (w.published_at ?? w.created_at ?? "").slice(0, 10) },
+            { id: 'why', head: t('slaSet.vcol_why'), td: 'text-mute', cell: (w) => w.reason },
+            { id: 'actions', head: '', td: 'text-end', cell: (w) => (
+              <button className="btn" data-testid={`weights-view-${w.code}-${w.version}`} onClick={() => setSel(w.id)}>
+                {t("slaSet.view")}
+              </button>
+            ) },
+          ]}
+        />
       </section>
       {open && (
         <FormDialog inline
