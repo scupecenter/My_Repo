@@ -147,6 +147,30 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
+  it('offers the empty-link reminder with the same register, field and minimum rows form', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_empty');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the DLP ending kind with its days and the failed result kind with its register, field and values', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'dlp_ending');
+    expect(screen.getByTestId('ar-days')).toHaveValue(30);
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'result_failed');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-fail-values')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-snag-field')).toBeInTheDocument();
+  });
+
   it('offers the three anomaly kinds with their own params and sends them', async () => {
     const u = userEvent.setup();
     await signIn('pm');
