@@ -1595,6 +1595,23 @@ model RoleAlias {
   @@map("role_aliases")
 }
 
+// DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
+model EntityAlias {
+  kind       String
+  alias      String
+  label      String
+  target_id  String   @db.Uuid
+  source     String   @default("manual")
+  is_active  Boolean  @default(true)
+  note       String?
+  updated_by String?  @db.Uuid
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([kind, alias])
+  @@index([kind, target_id])
+  @@map("entity_aliases")
+}
+
 // Q1 / Q211 (0060): one upload of the real Site Master through the admin-only legacy path. Written only by mi_stage_run and mi_apply_run.
 model MasterReconciliationRun {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
