@@ -84,15 +84,19 @@ END $$;
 GRANT SELECT, DELETE ON public.wh_gate_log TO pmis_reset_owner;
 
 -- The delete order of data_reset_core lists every table once, children before parents. wh_gate_log points at wh_movements, so it goes before wh_movement_lines.
--- Patched in place on the stored function text (0477 pattern), idempotent; it raises if the anchor is missing.
+-- Patched in place on the stored function text (0477 pattern), idempotent. data_reset_core has two overloads and only the one with the
+-- table list carries the anchor; the call raises if no overload has the anchor or the table already.
 DO $$
-DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'',';
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    IF position('''wh_gate_log''' IN def) = 0 THEN
-      IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+    IF position('''wh_gate_log''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
       EXECUTE replace(def, marker, '''wh_gate_log'', ' || marker);
+      found := true;
     END IF;
   END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
 END $$;
