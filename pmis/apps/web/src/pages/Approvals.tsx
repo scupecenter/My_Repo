@@ -1,3 +1,4 @@
+import { FlipList } from '@/components/ListMotion';
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -143,9 +144,9 @@ export function Approvals() {
           <div className="flex items-center gap-3 border-b border-line p-3" data-testid="approvals-list-header">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
           </div>
-          <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
+          <FlipList data-testid="approvals-list" {...displayAttrs(tbl.display)}>
             {items.map((i, k) => (
-              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
+              <li key={i.task.id} data-flip-key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
@@ -160,7 +161,7 @@ export function Approvals() {
               </li>
             ))}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
-          </ul>
+          </FlipList>
         </section>
         <section className="card self-start" data-testid="approval-detail">
           {current ? <Detail item={current} onAct={act} onReject={() => setRejecting(current)} busy={decide.isPending} /> : <p className="p-6 text-mute">{t('approvals.select_one')}</p>}

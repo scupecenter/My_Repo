@@ -2768,6 +2768,12 @@
     "processing_started": "The batch is being processed in the background. The bar shows the progress.",
     "processing_busy": "Processing…"
   },
+  "lmo": {
+    "title": "List motion",
+    "note": "Rows and cards glide when one is added, removed, moved, filtered or sorted, and figures count up or down. It switches itself off with reduced motion (Settings > Screens > Motion or the system setting), in the Field app, and on lists of more than 120 rows.",
+    "rows": "Animate rows and cards (kanban, Inbox, Approvals, My Work)",
+    "counters": "Count figures up and down on the dashboard"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
