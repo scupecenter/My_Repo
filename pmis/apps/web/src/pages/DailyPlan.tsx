@@ -25,6 +25,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -34,7 +35,7 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
  * My Work > Daily Plan (plan W7, owner decisions 2026-11-23): Daily Progress of a day and Tomorrow Plan of the next working day, one plan per region per day.
  * The rows come filled from system data; L1 changes them by hand (audited), adds or removes sites and gives the Reason and Remark; L2 locks the day.
  * Toolbar: saved views, + Filter (region, contractor, AAT SE, SOW), search, count, density, columns, Export (Excel in the owner's column order) and Copy for email.
- * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
+ * The table is a plain table so the shared table toolbar of W8 can wrap it later.
  */
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
@@ -186,44 +187,51 @@ export function DailyPlan() {
 
       {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : (
         <div className="card overflow-x-auto" dir="ltr" data-testid="daily-plan-table-wrap" {...displayAttrs(table.display)}>
-          <table className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`} data-testid="daily-plan-table" data-tab={tab}>
-            <thead className="sticky top-0 bg-card text-mute">
-              <tr>
-                {table.cols.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap border-b border-line p-2 text-start" style={{ minWidth: c.px }} data-testid={`daily-plan-th-${c.id}`}>{t(`dailyPlan.col.${c.id}`)}</th>)}
-                <th scope="col" className="border-b border-line p-2"><span className="sr-only">{t('dailyPlan.actions')}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
-              {rows.map((r, i) => {
-                const p = planOf(r.region_id);
-                return (
-                  <tr key={`${r.region_id}-${r.site_id}`} className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
-                    {table.cols.map((c) => {
-                      const id = c.id as DpColumn;
-                      const manual = (r.overridden as string[]).includes(id);
-                      const v = cellValue(r, id, i + 1);
-                      return (
-                        <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
+          <DataTable
+            className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`}
+            testid="daily-plan-table"
+            tableAttrs={{ 'data-tab': tab }}
+            headClass="sticky top-0 bg-card text-mute"
+            thClass="border-b border-line p-2"
+            tdClass=""
+            rows={rows}
+            rowKey={(r) => `${r.region_id}-${r.site_id}`}
+            rowClass={(r) => `border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`}
+            rowTestId={(r) => `daily-plan-row-${r.site_code}`}
+            emptyRow={<tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
+            cols={[
+              ...table.cols.map((c) => ({
+                id: c.id, head: t(`dailyPlan.col.${c.id}`), th: 'whitespace-nowrap text-start', thStyle: { minWidth: c.px }, thAttrs: { 'data-testid': `daily-plan-th-${c.id}` },
+                td: `${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`,
+                tdAttrs: (r: DailyPlanRow) => ({ 'data-testid': `daily-plan-cell-${r.site_code}-${c.id}` }),
+                cell: (r: DailyPlanRow) => {
+                  const id = c.id as DpColumn;
+                  const manual = (r.overridden as string[]).includes(id);
+                  const v = cellValue(r, id, rows.indexOf(r) + 1);
+                  return (
+                    <>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
                           {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
-                        </td>
-                      );
-                    })}
-                    <td className="whitespace-nowrap p-1 text-end">
+                    </>
+                  );
+                },
+              })),
+              { id: 'actions', head: <span className="sr-only">{t('dailyPlan.actions')}</span>, th: '', td: 'whitespace-nowrap p-1 text-end', cell: (r: DailyPlanRow) => {
+                const p = planOf(r.region_id);
+                return (
+                  <>
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
                           onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
                       </>}
-                    </td>
-                  </tr>
+                  </>
                 );
-              })}
-            </tbody>
-          </table>
+              } },
+            ]}
+          />
         </div>
       )}
 

@@ -263,87 +263,61 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
-          <table className="w-full text-sm" data-testid="lists-values">
-            <thead className="text-mute">
+          <DataTable
+            testid="lists-values"
+            headClass="text-mute"
+            rows={cur.values}
+            rowKey={(v) => String(v.id)}
+            rowClass={(v) => `border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""}`}
+            rowTestId={(v) => `lists-value-${v.code}`}
+            rowProps={(v) => ({
+              onDragOver: (e) => { if (drag) e.preventDefault(); },
+              onDrop: () => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); },
+              onDragEnd: () => setDrag(null),
+            })}
+            emptyRow={!cur.values.length ? (
               <tr>
-                <th className="p-2 text-start">{t("lists.code")}</th>
-                <th className="p-2 text-start">{t("lists.label_en")}</th>
-                <th className="p-2 text-start">{t("lists.label_ar")}</th>
-                <th className="p-2 text-start">{t("lists.aliases")}</th>
-                <th className="p-2 text-start">{t("lists.groups")}</th>
-                <th className="p-2 text-start">{t("lists.colour")}</th>
-                <th className="p-2 text-start">{t("lists.parent_value")}</th>
-                <th />
+                <td colSpan={8} className="p-2 text-mute">
+                  {t("lists.no_values")}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {cur.values.map((v) => (
-                <tr
-                  key={v.id}
-                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""}`}
-                  data-testid={`lists-value-${v.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }}
-                  onDrop={() => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }}
-                  onDragEnd={() => setDrag(null)}
-                >
-                  <td className="p-2 mono">
-                    {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
-                    {v.code}
-                    {!v.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
-                        {t("lists.inactive")}
-                      </span>
-                    )}
-                    {v.is_default && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-default-${v.code}`}
-                      >
-                        {t("lists.default")}
-                      </span>
-                    )}
-                  </td>
-                  {rowEd?.id === v.id ? (
-                    <>
-                      <td className="p-2">
-                        <input className="input w-full" data-testid={`lists-row-en-${v.code}`} aria-label={t("lists.label_en")} value={rowEd.label_en} onChange={(e) => setRowEd({ ...rowEd, label_en: e.target.value })} />
-                      </td>
-                      <td className="p-2" dir="rtl">
-                        <input className="input w-full" data-testid={`lists-row-ar-${v.code}`} aria-label={t("lists.label_ar")} value={rowEd.label_ar} onChange={(e) => setRowEd({ ...rowEd, label_ar: e.target.value })} />
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="p-2">{v.label_en}</td>
-                      <td className="p-2" dir="rtl">
-                        {v.label_ar ?? "-"}
-                      </td>
-                    </>
+            ) : null}
+            cols={[
+              { id: "code", head: t("lists.code"), td: "mono", cell: (v) => (
+                <>
+                  {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
+                  {v.code}
+                  {!v.is_active && (
+                    <span className="chip ms-1 bg-lockBg text-lockInk">
+                      {t("lists.inactive")}
+                    </span>
                   )}
-                  <td className="p-2 text-mute">
-                    {v.aliases.join(", ") || "-"}
-                  </td>
-                  <td className="p-2 text-mute">
-                    {v.groups.join(", ") || "-"}
-                  </td>
-                  <td className="p-2">
-                    {v.colour ? (
-                      <span className="inline-flex items-center gap-1 mono">
-                        <span
-                          className="inline-block h-3 w-3 rounded-full border border-line"
-                          style={{ background: v.colour }}
-                          aria-hidden="true"
-                        />
-                        {v.colour}
-                      </span>
-                    ) : (
-                      ", "
-                    )}
-                  </td>
-                  <td className="p-2 mono text-mute">
-                    {v.parent_code ?? "-"}
-                  </td>
-                  <td className="p-2 text-end whitespace-nowrap">
+                  {v.is_default && (
+                    <span className="chip ms-1 bg-card2" data-testid={`lists-default-${v.code}`}>
+                      {t("lists.default")}
+                    </span>
+                  )}
+                </>
+              ) },
+              { id: "label_en", head: t("lists.label_en"), cell: (v) => (rowEd?.id === v.id ? (
+                <input className="input w-full" data-testid={`lists-row-en-${v.code}`} aria-label={t("lists.label_en")} value={rowEd.label_en} onChange={(e) => setRowEd({ ...rowEd, label_en: e.target.value })} />
+              ) : v.label_en) },
+              { id: "label_ar", head: t("lists.label_ar"), tdAttrs: () => ({ dir: "rtl" }), cell: (v) => (rowEd?.id === v.id ? (
+                <input className="input w-full" data-testid={`lists-row-ar-${v.code}`} aria-label={t("lists.label_ar")} value={rowEd.label_ar} onChange={(e) => setRowEd({ ...rowEd, label_ar: e.target.value })} />
+              ) : (v.label_ar ?? "-")) },
+              { id: "aliases", head: t("lists.aliases"), td: "text-mute", cell: (v) => v.aliases.join(", ") || "-" },
+              { id: "groups", head: t("lists.groups"), td: "text-mute", cell: (v) => v.groups.join(", ") || "-" },
+              { id: "colour", head: t("lists.colour"), cell: (v) => (v.colour ? (
+                <span className="inline-flex items-center gap-1 mono">
+                  <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: v.colour }} aria-hidden="true" />
+                  {v.colour}
+                </span>
+              ) : (
+                ", "
+              )) },
+              { id: "parent", head: t("lists.parent_value"), td: "mono text-mute", cell: (v) => v.parent_code ?? "-" },
+              { id: "act", head: "", td: "text-end whitespace-nowrap", cell: (v) => (
+                <>
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
@@ -385,18 +359,10 @@ export function Lists() {
                         </button>
                       </>
                     )}
-                  </td>
-                </tr>
-              ))}
-              {!cur.values.length && (
-                <tr>
-                  <td colSpan={8} className="p-2 text-mute">
-                    {t("lists.no_values")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                </>
+              ) },
+            ]}
+          />
         </div>
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
