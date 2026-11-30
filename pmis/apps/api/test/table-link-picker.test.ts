@@ -26,7 +26,6 @@ describe('table link picker (migration 1088)', () => {
     await expect(db.query(`SELECT table_link_options('cluster')`)).rejects.toThrow(/no signed-in actor/);
   });
 });
-<<<<<<< HEAD
 
 describe('more table link sources (migration 1089)', () => {
   it('declares the task and gate links of deliverables and the minutes document of meetings', async () => {
@@ -38,5 +37,3 @@ describe('more table link sources (migration 1089)', () => {
     ]);
   });
 });
-=======
->>>>>>> origin/main
