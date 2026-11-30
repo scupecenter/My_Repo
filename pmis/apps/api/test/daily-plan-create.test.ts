@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Migration 0826 (owner voice decisions 2026-11-28 17:45-17:58): the Create-plan door (GET /daily-plans/needs-action) - every site that needs
+ * Migration 0826: the Create-plan door (GET /daily-plans/needs-action) - every site that needs
  * action (closed = completed by the workflow's final milestone AND no open problem, computed live), the plan type + engineer + company on the
  * row (dp_save_row), and the discipline default view (a view, not a permission). Region 6; synthetic sites only.
  */
