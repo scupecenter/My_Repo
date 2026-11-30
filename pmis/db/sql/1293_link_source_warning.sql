@@ -1,5 +1,5 @@
--- 1197 (LH-11 follow-up, R3-26): a WARNING (never a block) when a link makes a second record a source of the same open task of the same site.
--- Additive. Stacked on 1190 (link guards). No permission, RLS or grant change on an existing table.
+-- 1293 (LH-11 follow-up, R3-26): a WARNING (never a block) when a link makes a second record a source of the same open task of the same site.
+-- Additive. Stacked on 1292 (link guards). No permission, RLS or grant change on an existing table.
 -- Interpretation (please correct): "conflict with task_source_rules" = two current records of one site that are linked to each other and both match a
 -- task_source_rules row (register_task_sources) of the same task code while that task is still open. The link is never refused; the warning is a read.
 --   * link_types.warn_task_source (default on): Settings > Registers > Link types switch for the warning. link_types_json() and admin_save_link_type() carry it.

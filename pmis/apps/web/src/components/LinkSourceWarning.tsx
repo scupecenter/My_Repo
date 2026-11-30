@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useRecordLinks } from '@/api/linkTypes';
 
-/** LH-11 (1197): a warning, never a block, when linked records of this site are also a source of the same open task. Shown only when the server returns one;
+/** LH-11 (1293): a warning, never a block, when linked records of this site are also a source of the same open task. Shown only when the server returns one;
  *  it names the task and a count, no other record. The switch is Settings > Registers > Link types. */
 export function LinkSourceWarning({ entityId }: { entityId: string }) {
   const { t } = useTranslation();

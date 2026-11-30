@@ -80,7 +80,7 @@ export class LinkTypesService {
         items.push(pub);
       } else hidden += 1;
     }
-    // LH-11 (1197): a warning, never a block: linked records of this site that are also a source of the same open task. Row security applies (invoker read); only a task code and a count leave.
+    // LH-11 (1293): a warning, never a block: linked records of this site that are also a source of the same open task. Row security applies (invoker read); only a task code and a count leave.
     const types = await this.db.tx.$queryRaw<{ j: { code: string; is_active: boolean; warn_task_source: boolean }[] }[]>`SELECT link_types_json() AS j`;
     const on = (types[0]?.j ?? []).filter((t) => t.is_active && t.warn_task_source).map((t) => t.code);
     const w = on.length ? await this.db.tx.$queryRaw<{ j: { task_code: string; count: number }[] }[]>`SELECT link_source_warnings(${kind}::text, ${id}::uuid, ${on}::text[]) AS j` : [];

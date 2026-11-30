@@ -1,4 +1,4 @@
-## 2026-11-29: warning for linked task sources (LH-11 follow-up, migration 1197, contract 0.15.1197)
+## 2026-11-29: warning for linked task sources (LH-11 follow-up, migration 1293, contract 0.15.1293)
 ### إضافة
 - تحذير (دون منع) في نافذة السجل عندما يرتبط سجل بسجل آخر في نفس الموقع وكلاهما مصدر لنفس المهمة المفتوحة. يُضبط من الإعدادات > السجلات > أنواع الروابط (يعمل افتراضيا). تفسير مقترح للقاعدة، يرجى التصحيح.
 - Warning (never a block) in the record drawer when linked records of one site are all a source (task_source_rules) of the same open task. Switch per link type in Settings. Interpretation, please correct.

@@ -23476,7 +23476,7 @@ export interface components {
             block_duplicate: boolean;
             /** @description Refuse a link that makes a loop through declared links. */
             block_loop: boolean;
-            /** @description Warn (never refuse) when a link makes a second record a source of the same open task of the site (0.15.1197). */
+            /** @description Warn (never refuse) when a link makes a second record a source of the same open task of the site (0.15.1293). */
             warn_task_source: boolean;
             sort_order: number;
             version: number;
@@ -23521,7 +23521,7 @@ export interface components {
             id: string;
             items: components["schemas"]["RecordLink"][];
             hidden: number;
-            /** @description 0.15.1197 (LH-11). A warning, never a block; no record is named. */
+            /** @description 0.15.1293 (LH-11). A warning, never a block: tasks of the record's site that this record and `count` linked records are all a source of while the task is open. No record is named. */
             source_warnings: {
                 task_code: string;
                 count: number;
