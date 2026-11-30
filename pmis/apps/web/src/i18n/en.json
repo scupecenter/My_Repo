@@ -2734,6 +2734,11 @@
     "processing_started": "The batch is being processed in the background. The bar shows the progress.",
     "processing_busy": "Processing…"
   },
+  "tabsx": {
+    "title": "Tab strips",
+    "note": "Applies to every tab strip of the app: Library, Settings, the bell panel, saved views, People and the studio add dialog.",
+    "arrow_keys": "Move between tabs with the arrow keys (Left, Right, Home, End; mirrored in Arabic)"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
