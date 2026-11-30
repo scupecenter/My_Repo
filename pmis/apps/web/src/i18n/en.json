@@ -387,6 +387,8 @@
     "key_move": "move",
     "key_open": "open",
     "key_close": "close",
+    "recent_pages": "Recent pages",
+    "clear_pages": "Clear recent pages",
     "pinned": "Pinned",
     "recent": "Recent",
     "create": "Create",

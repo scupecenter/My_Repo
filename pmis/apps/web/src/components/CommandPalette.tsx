@@ -8,6 +8,7 @@ import { useRecordClaim, useRegisterRecord } from '@/api/registers';
 import { useToast } from '@/components/Toast';
 import { NAV } from '@/components/navItems';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { loadPref, savePref } from '@/lib/localPref';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
@@ -87,7 +88,16 @@ function hitOption(hit: SearchHit, type: SearchType, badge: string, go: (to: str
   };
 }
 
-export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[] }) {
+/** DS-7: the pages opened last from the bar, kept in the browser. */
+export const PAGES_KEY = 'pmis.palette.pages';
+export const PAGES_MAX = 5;
+export const loadPages = (): string[] => {
+  const v = loadPref<unknown>(PAGES_KEY, []);
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string').slice(0, PAGES_MAX) : [];
+};
+export const pushPage = (list: string[], key: string): string[] => [key, ...list.filter((k) => k !== key)].slice(0, PAGES_MAX);
+
+export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string; group?: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const loc = useLocation();
@@ -108,6 +118,10 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const debounced = useDebounced(term, 250);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
   const lookup = useSiteIdLookup(ids ?? []);
+
+  const [pages, setPages] = useState<string[]>(loadPages);
+  const rememberPage = (key: string) => { const next = pushPage(pages, key); setPages(next); savePref(PAGES_KEY, next); };
+  const clearPages = () => { setPages([]); savePref(PAGES_KEY, []); };
 
   const go = (to: string) => {
     onOpenChange(false);
@@ -140,10 +154,20 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
       if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
     }
-    const navOptions = items
-      .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
-      .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') }));
-    if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    const navOption = (i: { key: string; to: string }, prefix = 'palette'): Option => ({ testid: `${prefix}-${i.key}`, run: () => { rememberPage(i.key); go(i.to); }, content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') });
+    const matched = items.filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()));
+    // DS-7: with nothing typed, the pages opened last come first
+    if (term === '') {
+      const lastPages = pages.map((k) => items.find((i) => i.key === k)).filter((i): i is NonNullable<typeof i> => !!i);
+      if (lastPages.length > 0) sections.push({ key: 'recent-pages', heading: t('palette.recent_pages'), options: lastPages.map((i) => navOption(i, 'palette-lastpage')) });
+    }
+    // DS-7: the pages under their menu group, in the menu's order
+    const groupOrder: string[] = [];
+    for (const i of matched) { const g = i.group ?? 'other'; if (!groupOrder.includes(g)) groupOrder.push(g); }
+    for (const g of groupOrder) {
+      const options = matched.filter((i) => (i.group ?? 'other') === g).map((i) => navOption(i));
+      sections.push({ key: g === 'other' ? 'nav' : `nav-${g}`, heading: g === 'other' ? t('palette.nav') : t(`nav.group_${g}`, { defaultValue: t('palette.nav') }), options });
+    }
     const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
     // context commands: copy the address of the page (no right needed), and take or give back the claim of a record level (only when the record says the person may)
@@ -262,6 +286,9 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
             <span><kbd className="chip">↵</kbd> {t('palette.key_open')}</span>
             <span><kbd className="chip">Esc</kbd> {t('palette.key_close')}</span>
           </p>
+          {term === '' && pages.length > 0 && (
+            <div className="px-2 pt-1"><button type="button" className="text-xs text-mute underline" data-testid="palette-clear-pages" onClick={clearPages}>{t('palette.clear_pages')}</button></div>
+          )}
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>
