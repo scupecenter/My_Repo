@@ -263,3 +263,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Match engine (0931, DI-2).** `data_match` reads `sites` (code, owner id, name, Arabic name), `external_parties` (name), `users` (email, employee id, display name) and `entity_aliases` (0930), all through the definer, so it sees what row security hides and is not granted to the application role. `data_match_test` is its one API door (templates edit for all regions). Thresholds: the setting `imports.match`. The answer is a label; no table is written.
 
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
+
+**Dashboard skeleton (FINAL-D5, part).** Display only: the dashboard page shows a skeleton until the first `GET /dashboard` answer. No data, endpoint or permission link.

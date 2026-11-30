@@ -37,6 +37,7 @@ import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
@@ -964,6 +965,8 @@ export function Dashboard() {
   );
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
+
+  if (dash.isLoading && !d) return <DashboardSkeleton />;
 
   if (dash.isError && !d) {
     return (
