@@ -36,3 +36,12 @@ describe("DashTabStrip counts", () => {
     expect(screen.queryByTestId("dash-tab-count-te")).toBeNull();
   });
 });
+
+describe("DashTabStrip progress", () => {
+  it("shows the percent of each part that has one, and nothing for the others", () => {
+    render(<DashTabStrip tabs={["pmo", "cw", "te"]} tab="pmo" available={ok} onSelect={() => {}} pcts={{ pmo: 41.26, cw: 55, te: null }} />);
+    expect(screen.getByTestId("dash-tab-pct-pmo").textContent).toContain("41.3%");
+    expect(screen.getByTestId("dash-tab-pct-cw").textContent).toContain("55.0%");
+    expect(screen.queryByTestId("dash-tab-pct-te")).toBeNull();
+  });
+});
