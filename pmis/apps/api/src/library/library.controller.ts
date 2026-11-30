@@ -55,6 +55,17 @@ export class LibraryMenuController {
     return this.lib.voidDoc(auth, id, body);
   }
 
+  @Get('library/generated/:id/signatures')
+  signatures(@Param('id') id: string) {
+    return this.lib.signatures(id);
+  }
+
+  @Post('library/generated/:id/signatures')
+  @HttpCode(200)
+  sign(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.sign(id, body);
+  }
+
   @Get('library/archive')
   archive() {
     return this.lib.archive();

@@ -71,6 +71,7 @@ info:
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
+    - 0.15.1173 (2026-11-30): FR-14, signature capture on a generated document (migration 1168, mirror `db/sql/1167_form_signatures.sql`). Additive. `GET` and `POST /library/generated/{doc_id}/signatures` (`listLibrarySignatures`, `signLibraryDocument`): a signed-in user draws or types a signature with a name and a role. Same right as voiding or reading the document, no permission added. Audited (`library_document_sign`).
     - 0.15.1172 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1166_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
@@ -18287,6 +18288,45 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /library/generated/{doc_id}/signatures:
+    parameters:
+    - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [library]
+      operationId: listLibrarySignatures
+      summary: The signatures of a generated document (0.15.1173)
+      description: 'Anyone who can see the document. Oldest first.'
+      x-db-path: lib_signatures_list
+      responses:
+        '200':
+          description: The signatures.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySignatureList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [library]
+      operationId: signLibraryDocument
+      summary: Sign a generated document by drawing or typing (0.15.1173)
+      description: 'The person who generated it, anyone who may generate it, or a System Admin (the right the Library already uses to void). A voided document, a second signature of the same person and a bad image are refused. The document and its hash are not changed. Audited (`library_document_sign`).'
+      x-db-path: lib_sign_generated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibrarySignatureInput'}
+      responses:
+        '200':
+          description: The signatures after this one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySignatureList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /library/archive:
     get:
       tags: [library]
@@ -23848,6 +23888,35 @@ components:
         html: {type: string, description: 'The filled form (number `PREVIEW`).'}
         task_id: {type: [string, 'null'], format: uuid}
         warnings: {type: array, items: {type: string}, description: 'Placeholders with no value for this site.'}
+    LibrarySignatureInput:
+      type: object
+      additionalProperties: false
+      required: [method, name, role]
+      properties:
+        method: {type: string, enum: [draw, type]}
+        name: {type: string, minLength: 1, maxLength: 200}
+        role: {type: string, minLength: 1, maxLength: 120}
+        image: {type: string, nullable: true, maxLength: 300000, description: A PNG data URL, required for draw and absent for type.}
+    LibrarySignature:
+      type: object
+      required: [id, doc_id, signer, signer_name, role_label, method, image, signed_at]
+      properties:
+        id: {type: string, format: uuid}
+        doc_id: {type: string, format: uuid}
+        signer: {type: object, additionalProperties: true}
+        signer_name: {type: string}
+        role_label: {type: string}
+        method: {type: string, enum: [draw, type]}
+        image: {type: string, nullable: true}
+        signed_at: {type: string, format: date-time}
+    LibrarySignatureList:
+      type: object
+      required: [doc_id, signatures]
+      properties:
+        doc_id: {type: string, format: uuid}
+        signatures:
+          type: array
+          items: {$ref: '#/components/schemas/LibrarySignature'}
     LibraryGeneratedDocument:
       type: object
       required: [id, number, status, site_id, site_code, task_id, doc_code, generated_at]

@@ -23,6 +23,7 @@ const MAX_LIMIT = 200;
 const siteBody = z.object({ site_id: uuidSchema }).strict();
 const generateBody = z.object({ site_id: uuidSchema, remarks: z.string().max(1000).nullable().optional() }).strict();
 const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
+const signBody = z.object({ method: z.enum(['draw', 'type']), name: z.string().trim().min(1).max(200), role: z.string().trim().min(1).max(120), image: z.string().max(300000).nullable().optional() }).strict();
 const zipBody = z.object({
   doc_code: z.string().trim().min(1).max(40).optional(),
   site_id: uuidSchema.optional(),
@@ -232,6 +233,17 @@ export class LibraryMenuService {
     const b = parse(reasonBody, raw);
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT lib_generated_void(${docId}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  async signatures(docId: string) {
+    if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
+    return this.one(Prisma.sql`SELECT lib_signatures_list(${docId}::uuid) AS j`);
+  }
+
+  async sign(docId: string, raw: unknown) {
+    if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
+    const b = parse(signBody, raw);
+    return this.one(Prisma.sql`SELECT lib_sign_generated(${docId}::uuid, ${b.method}::text, ${b.name}::text, ${b.role}::text, ${b.image ?? null}::text) AS j`);
   }
 
   // ----------------------------------------------------------------------------------------------------------------- Form templates (Settings)

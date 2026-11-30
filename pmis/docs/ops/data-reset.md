@@ -546,6 +546,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_site_overrides | Document "not required" per site. |
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
+| library_generated_signatures | Signatures of users on generated documents (FR-14, migration 1168). They go with their document (DELETE, documents part). |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |

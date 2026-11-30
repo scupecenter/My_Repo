@@ -11909,6 +11909,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/generated/{doc_id}/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The signatures of a generated document (0.15.1173)
+         * @description Anyone who can see the document. Oldest first.
+         */
+        get: operations["listLibrarySignatures"];
+        put?: never;
+        /**
+         * Sign a generated document by drawing or typing (0.15.1173)
+         * @description The person who generated it, anyone who may generate it, or a System Admin (the right the Library already uses to void). A voided document, a second signature of the same person and a bad image are refused. The document and its hash are not changed. Audited (`library_document_sign`).
+         */
+        post: operations["signLibraryDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/archive": {
         parameters: {
             query?: never;
@@ -15579,6 +15605,35 @@ export interface components {
             task_id: string | null;
             /** @description Placeholders with no value for this site. */
             warnings: string[];
+        };
+        LibrarySignatureInput: {
+            /** @enum {string} */
+            method: "draw" | "type";
+            name: string;
+            role: string;
+            /** @description A PNG data URL */
+            image?: string | null;
+        };
+        LibrarySignature: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            doc_id: string;
+            signer: {
+                [key: string]: unknown;
+            };
+            signer_name: string;
+            role_label: string;
+            /** @enum {string} */
+            method: "draw" | "type";
+            image: string | null;
+            /** Format: date-time */
+            signed_at: string;
+        };
+        LibrarySignatureList: {
+            /** Format: uuid */
+            doc_id: string;
+            signatures: components["schemas"]["LibrarySignature"][];
         };
         LibraryGeneratedDocument: {
             /** Format: uuid */
@@ -49287,6 +49342,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryGeneratedDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLibrarySignatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signatures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySignatureList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    signLibraryDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibrarySignatureInput"];
+            };
+        };
+        responses: {
+            /** @description The signatures after this one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySignatureList"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -900,6 +900,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/library/forms/:id/generate'],
   ['get', '/library/generated/:id/download'],
   ['post', '/library/generated/:id/void'],
+  ['get', '/library/generated/:id/signatures'],
+  ['post', '/library/generated/:id/signatures'],
   ['get', '/library/archive'],
   ['get', '/library/archive/rows'],
   ['post', '/library/archive/zip'],
