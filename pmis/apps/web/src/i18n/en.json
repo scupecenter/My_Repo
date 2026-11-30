@@ -6836,6 +6836,7 @@
     }
   },
   "siteMap": {
+    "map_empty": "No site on the map has coordinates yet. Use the list layout to see them, or add coordinates in Site Master.",
     "title": "Sites on the map",
     "forbidden": "The map needs the view right on the Site Master.",
     "count": "{{shown}} drawn of {{total}} sites",
