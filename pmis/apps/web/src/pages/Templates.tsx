@@ -9,7 +9,6 @@ import { downloadTemplate, useBatches, useTemplates } from '@/api/registers';
 import { batchPath, type ImportBatch, type Template } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
-import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { WhatChangedButton } from '@/components/TemplateChanges';
 import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
@@ -54,16 +53,6 @@ export function TemplatesPage() {
   const registers = all.filter((x) => kindOf(x) === 'register');
   const items: ImportBatch[] = batches.data?.items ?? [];
   const tplName = (id: string) => { const x = templates.data?.find((y) => y.template_id === id); return x ? nameOf(x) : id; };
-  const countsText = (b: ImportBatch) => `${t('batch.diff', { create: b.counts.create ?? 0, update: b.counts.update ?? 0, unchanged: b.counts.unchanged ?? 0 })}${b.counts.error ? ` · ${t('batch.invalid', { count: b.counts.error })}` : ''}${b.counts.held ? ` · ${t('batch.held_count', { count: b.counts.held })}` : ''}${b.counts.saved ? ` · ${t('batch.saved_count', { count: b.counts.saved })}` : ''}`;
-  const batchCols: StdCol<ImportBatch>[] = [
-    { id: 'file', label: t('tpl.col_file'), w: 260, pinned: true, card: 'title', multi: true, text: (b) => b.file_name, cell: (b) => (
-      <span className="font-semibold"><Link to={batchPath(b)} data-testid={`batch-link-${b.id}`} onClick={(e) => e.stopPropagation()}>{b.file_name}</Link>
-        {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}</span>) },
-    { id: 'template', label: t('tpl.col_template'), w: 220, card: 'line', text: (b) => `${tplName(b.template_id)} v${b.template_version}`, cell: (b) => <>{tplName(b.template_id)} <span className="mono text-mute">v{b.template_version}</span></> },
-    { id: 'status', label: t('tpl.col_status'), w: 150, card: 'status', text: (b) => t(`batchStatus.${b.status}`, { defaultValue: b.status }), cell: (b) => <span className={`chip ${TONE[b.status] ?? 'bg-lockBg text-lockInk'}`}>{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span> },
-    { id: 'rows', label: t('tpl.col_rows'), w: 300, multi: true, text: (b) => `${countsText(b)}${b.mode === 'draft' ? ` ${t('tpl.mode_draft')}` : ''}`, cell: (b) => <span className="text-mute">{countsText(b)}{b.mode === 'draft' && <span className="chip ms-1 bg-card2 text-mute" data-testid={`batch-draft-${b.id}`}>{t('tpl.mode_draft')}</span>}</span> },
-    { id: 'uploaded', label: t('tpl.col_uploaded'), w: 200, card: 'line', text: (b) => `${b.uploaded_by?.display_name ?? '—'} · ${dateOf(b.uploaded_at)}`, cell: (b) => <span className="text-mute">{b.uploaded_by?.display_name ?? '—'} · {dateOf(b.uploaded_at)}</span> },
-  ];
 
   return (
     <div data-testid="page-templates">
@@ -72,7 +61,7 @@ export function TemplatesPage() {
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
         </span>} />
-      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line" data-testid="tpl-tabs">
+      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
         {(['templates', 'exports'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
@@ -137,7 +126,24 @@ export function TemplatesPage() {
           </select>
         </div>
         <div className="card overflow-x-auto">
-          {items.length > 0 && <StandardTable<ImportBatch> screen="import-batches" testid="batches-table" cols={batchCols} rows={items} rowId={(b) => b.id} rowTestId={(b) => `batch-list-row-${b.id}`} rowAttrs={(b) => ({ 'data-status': b.status, 'data-stream': b.stream ?? '' })} onOpen={(b) => nav(batchPath(b))} noun="items" exportName="import-batches" />}
+          <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">
+            <thead className="bg-card2 text-mute"><tr>{['file', 'template', 'status', 'rows', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`tpl.col_${c}`)}</th>)}</tr></thead>
+            <tbody>
+              {items.map((b) => (
+                <tr key={b.id} className="cursor-pointer border-t border-line hover:bg-hover" data-testid={`batch-list-row-${b.id}`} data-status={b.status} data-stream={b.stream ?? ''} tabIndex={0}
+                  onClick={() => nav(batchPath(b))} onKeyDown={(e) => { if (e.key === 'Enter') nav(batchPath(b)); }}>
+                  <td className="p-2 font-semibold">
+                    <Link to={batchPath(b)} data-testid={`batch-link-${b.id}`} onClick={(e) => e.stopPropagation()}>{b.file_name}</Link>
+                    {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}
+                  </td>
+                  <td className="p-2">{tplName(b.template_id)} <span className="mono text-mute">v{b.template_version}</span></td>
+                  <td className="p-2"><span className={`chip ${TONE[b.status] ?? 'bg-lockBg text-lockInk'}`}>{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span></td>
+                  <td className="p-2 text-mute">{t('batch.diff', { create: b.counts.create ?? 0, update: b.counts.update ?? 0, unchanged: b.counts.unchanged ?? 0 })}{!!b.counts.error && ` · ${t('batch.invalid', { count: b.counts.error })}`}{!!b.counts.held && ` · ${t('batch.held_count', { count: b.counts.held })}`}{!!b.counts.saved && ` · ${t('batch.saved_count', { count: b.counts.saved })}`}{b.mode === 'draft' && <span className="chip ms-1 bg-card2 text-mute" data-testid={`batch-draft-${b.id}`}>{t('tpl.mode_draft')}</span>}</td>
+                  <td className="p-2 text-mute">{b.uploaded_by?.display_name ?? '—'} · {dateOf(b.uploaded_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {batches.isLoading && <LoadingSkeleton />}
           {batches.isSuccess && !items.length && <EmptyState testid="batches-empty" title={t('tpl.no_batches')} />}
           {batches.isError && <ErrorState onRetry={() => void batches.refetch()} />}
