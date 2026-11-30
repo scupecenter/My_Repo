@@ -425,6 +425,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -1548,6 +1549,7 @@
     "section_alerts_outbound": "Outbound",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
+    "section_security_guests": "Guest access",
     "section_security_dlp": "DLP months",
     "section_screens_dashboard": "Dashboard",
     "section_screens_tables": "Tables (Display)",
@@ -1625,6 +1627,7 @@
     "section_workflow_simulate": "Who approves?",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
+    "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
     "section_security_limits": "Limits",
     "index_sla": "Rules, calendar and weights that set due dates and scoring.",
@@ -2893,6 +2896,18 @@
     "na_label": "Show \"n/a\" for a figure that is not available (so it is never read as 0)",
     "empty_actions": "When the filters leave no sites, say so and offer Clear filters"
   },
+  "ddf": {
+    "title": "Dashboard default filter",
+    "note": "Each person can save the filter they use most (for example their region) as their default. It applies when the dashboard opens without a filter, shows clearly while active and can be removed at any time. It is kept in the person's browser and never widens what they may see. Saved with a reason and recorded in the settings history.",
+    "enabled": "Let people save a default dashboard filter (off by default)",
+    "banner": "Show a \"Default filter active\" label while it is in force",
+    "active": "Default filter active",
+    "clear_view": "Show everything",
+    "save": "Save as my default",
+    "save_hint": "Open the dashboard with this filter next time",
+    "remove": "Remove my default",
+    "remove_hint": "Stop opening the dashboard with a saved filter"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
@@ -3658,6 +3673,7 @@
     "t_a_company_document_has_expired": "A company document has expired",
     "t_a_company_document_expires_soon": "A company document expires soon",
     "t_holiday_dates_are_tentative": "Holiday dates are tentative",
+    "t_proposed_update_from_a_linked_record": "Proposed update from a linked record",
     "t_you_are_assigned_to_a_field_visit_the_work_is_in_progress": "You are assigned to a field visit: the work is in progress",
     "t_the_vehicle_for_the_field_trip_is_issued": "The vehicle for the field trip is issued",
     "t_the_field_advance_is_issued_go_collect_it": "The field advance is issued: go collect it",
@@ -3817,7 +3833,31 @@
     "no_templates": "No templates yet.",
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
+  "dashView": {
+    "title": "View",
+    "density": "Density",
+    "density_comfortable": "Comfortable",
+    "density_compact": "Compact",
+    "density_hint": "Compact fits more cards on the screen. Only the spacing changes, not the numbers.",
+    "saved_here": "These settings are saved in this browser and change only your own view.",
+    "reset": "Reset view"
+  },
   "dash": {
+    "kpis": {
+      "title": "KPI per discipline",
+      "hint": "Sites that reached the last stage of each stream",
+      "design": "Design",
+      "procurement": "Procurement",
+      "civil": "Civil",
+      "te": "TE",
+      "handover": "Handover",
+      "power": "Power readiness",
+      "fiber": "Fiber readiness",
+      "sites_of": "{{done}} of {{total}} sites",
+      "open_orders": "open orders",
+      "received": "{{pct}}% of materials received",
+      "unavailable": "Not available to you"
+    },
     "custom": {
       "days": "days",
       "of": "{{matching}} of {{total}} records",
@@ -6348,6 +6388,14 @@
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
+  "curveSource": {
+    "title": "Progress curve source",
+    "note": "Where the progress curve (planned against actual, weekly velocity and forecast) reads its figures. Snapshots: the saved weekly Project Status snapshots (default). Task data: computed from the tasks, planned dates against approved dates. Task data and daily reports: the same, with the Site Daily Reports added once that register exists. Values typed by hand in Project Status stay there as an override and are not part of the curve unless the source is Snapshots.",
+    "source": "Source",
+    "snapshots": "Saved weekly snapshots",
+    "tasks": "Task data",
+    "tasks_reports": "Task data and daily reports"
+  },
   "forecastMethod": {
     "title": "Forecast method",
     "note": "How the progress curve forecast takes the weekly pace from the saved weekly snapshots: the mean weekly gain of the last weeks (default), or the slope of a straight line fitted through the actual points of the same weeks, which is steadier when one week jumped. The forecast date and the dashed forecast line are drawn when the card opens, so nothing stored is recomputed or rewritten.",
@@ -6847,6 +6895,7 @@
     }
   },
   "siteMap": {
+    "map_empty": "No site on the map has coordinates yet. Use the list layout to see them, or add coordinates in Site Master.",
     "title": "Sites on the map",
     "forbidden": "The map needs the view right on the Site Master.",
     "count": "{{shown}} drawn of {{total}} sites",
@@ -7601,6 +7650,44 @@
     "sahara": "Sahara",
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
+  },
+  "guestaccess": {
+    "title": "Guest access",
+    "note": "Give a person outside the staff a view-only account for a short time. It is off until you turn it on. A guest sees only the regions and modules you choose, can change nothing, cannot download or export, and is signed out at the end date. You can end it at any time and nothing is deleted.",
+    "enable": "Allow guest access",
+    "enable_note": "While this is off no guest can be created. Guests already made keep working until they end or you end them.",
+    "max_days": "Longest guest period (days)",
+    "default_days": "Usual guest period (days)",
+    "save": "Save settings",
+    "readonly": "Only a System Admin manages guest access.",
+    "off": "Guest access is off. Turn it on above to create a guest.",
+    "create": "Create a guest",
+    "view_only": "A guest can only look. Writes, exports, downloads and messages are not available to a guest.",
+    "email": "Email",
+    "name": "Name",
+    "regions": "Regions the guest may see",
+    "modules": "Modules the guest may see",
+    "days": "Days",
+    "note_field": "Note (optional)",
+    "create_btn": "Create guest",
+    "password_title": "Temporary password for {{email}}",
+    "password_note": "Shown once. Give it to the guest in person or by phone. The guest must choose a new password at first sign-in.",
+    "password_done": "I have noted it",
+    "guests": "Guests",
+    "none": "No guests yet.",
+    "until": "Until {{when}}",
+    "state_active": "Active",
+    "state_expired": "Ended by time",
+    "state_ended": "Ended",
+    "extend": "Extend",
+    "extend_days": "Days from now",
+    "end": "End now",
+    "confirm_set": "Guest access: {{enabled}}, longest {{max}} days, usual {{def}} days. Your password is asked again and the change is written to the audit log.",
+    "confirm_create": "Create a view-only guest account for {{who}} for {{days}} days. It ends by itself.",
+    "confirm_extend": "The new end date is counted from now and may not pass {{max}} days.",
+    "confirm_end": "End this guest now. The guest is signed out at once.",
+    "on": "on",
+    "off_word": "off"
   },
   "supportaccess": {
     "title": "Support access",
@@ -9770,6 +9857,30 @@
     "rule": "rule",
     "nobody": "Nobody holds this level.",
     "fallback": "Who could act through the admin path:"
+  },
+  "linkTriggers": {
+    "title": "Link triggers",
+    "intro": "Per declared link, switch on a proposal: when the approved record that holds the link differs from the approved record it links to in a date or list field, the daily job proposes a new version of the linked record. It never writes a record; an entry holder of the linked register applies the proposal and it goes through the approval chain.",
+    "empty": "No link trigger yet. Add one below; it starts switched off.",
+    "open": "{{n}} open proposals",
+    "enabled": "On",
+    "enabled_help": "A change asks for a reason and is written to the audit log.",
+    "dry_run": "Dry run",
+    "dry_total": "A run would propose {{n}} updates now.",
+    "dry_note": "A dry run writes nothing.",
+    "link": "Link",
+    "source_field": "Copy from (this register)",
+    "target_field": "To (linked register)",
+    "reason": "Reason",
+    "add": "Add trigger",
+    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on."
+  },
+  "linkProposals": {
+    "title": "Proposed updates",
+    "intro": "A linked record changed. Make the new version of the record below, or dismiss the proposal. The approved version stays in force until the new version is approved.",
+    "empty": "No proposed updates.",
+    "apply": "Make the new version",
+    "dismiss": "Dismiss"
   },
   "automation": {
     "title": "Automation centre",
