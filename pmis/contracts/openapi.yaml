@@ -32,13 +32,16 @@ info:
 
     ## Versions
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
+    - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
+    - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
     - 0.15.848 (2026-11-29): no endpoint or field shape change (N-029; migration 0848, mirror `db/sql/848_permit_type_label.sql`). The permit type field of the Permits & HSE register is titled "Permit type" (Arabic: نوع التصريح) instead of "Type", so it no longer repeats the title of the record type column. A title an admin already changed is kept.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
+    - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
@@ -188,6 +191,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
     - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
@@ -377,6 +381,7 @@ info:
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -15039,6 +15044,53 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/custom-widgets:
+    get:
+      tags: [settings]
+      operationId: getCustomWidgets
+      summary: The custom metric widgets of the dashboard (0.15.594)
+      description: '0.15.594. The setting `dashboard.custom_widgets`. `version` is 0 until the first save. Needs `dashboard.view`.'
+      responses:
+        '200':
+          description: The widgets.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomWidgets'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCustomWidgets
+      summary: Save the custom metric widgets (reason, If-Match, audited)
+      description: |
+        0.15.594. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Replaces the list (at most 30; codes `custom_<n>`).
+        422 when a filter or a date field is not one of the register's fields. One audit row `custom_widgets_update` with before and after values and the reason.
+      x-db-path: admin_save_custom_widgets
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/CustomWidgetsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomWidgets'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/snapshot-schedule:
     get:
       tags: [settings]
@@ -21242,6 +21294,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/custom-widgets/{code}:
+    get:
+      tags: [dashboard]
+      operationId: getCustomWidget
+      summary: The value of one custom metric widget (0.15.594)
+      description: |
+        0.15.594. Needs `dashboard.view`. The value is read from the register with the filter of the register list, limited to the caller's regions on the register's module and to the latest version of each record.
+        `share` is the matching records over all records the caller sees, in percent; `avg_days` is the average of date_to minus date_from over matching records with both dates. `available` is false (with a `reason`)
+        when the register is switched off, the caller has no access to it or a date field is hidden; the value is then null. 404 for an unknown code.
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^custom_[0-9]{1,6}$'}}
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomWidgetValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /dashboard/issues-trend:
     get:
       tags: [dashboard]
@@ -21629,6 +21701,22 @@ paths:
               schema: {$ref: '#/components/schemas/Sparklines'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/alerts-strip:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardAlertsStrip
+      summary: The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+      description: |
+        FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+        Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+      responses:
+        '200':
+          description: The strip.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -21892,6 +21980,89 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /tasks/{task_id}/checklist:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [tasks]
+      operationId: listTaskChecklist
+      summary: The checklist of a task (0.15.887, N-067)
+      description: Needs `sites.view` in the task's region (otherwise 404). `can_edit` says whether the caller holds `sites.edit` in that region and may add, tick or remove items.
+      responses:
+        '200':
+          description: The items in order, with the count done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addTaskChecklistItem
+      summary: Add an item to the checklist of a task (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
+      x-db-path: task_checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /tasks/{task_id}/checklist/{item_id}:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setTaskChecklistItem
+      summary: Tick or untick an item (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: task_checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeTaskChecklistItem
+      summary: Remove an item from the checklist (0.15.887, N-067)
+      description: Needs `sites.edit` in the task's region. The later items move up one place.
+      x-db-path: task_checklist_remove
+      responses:
+        '204': {description: The item is removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/delay-periods:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -26295,6 +26466,34 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
+    TaskChecklistItem:
+      type: object
+      required: [id, position, label, done, done_by, done_at]
+      properties:
+        id: {type: string, format: uuid}
+        position: {type: integer, minimum: 0}
+        label: {type: string}
+        done: {type: boolean}
+        done_by:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [id, display_name]
+            properties:
+              id: {type: string, format: uuid}
+              display_name: {type: string}
+        done_at: {type: [string, 'null'], format: date-time}
+    TaskChecklist:
+      type: object
+      required: [task_id, can_edit, done, total, items]
+      properties:
+        task_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/TaskChecklistItem'}
     PlanFreeze:
       type: object
       required: [id, label, site_count, row_count, frozen_at]
@@ -29244,6 +29443,13 @@ components:
       properties:
         grouping: { type: boolean }
         arabic_digits: { type: boolean }
+    UiDashEmptyState:
+      type: object
+      description: '0.15.1072: DB-P13: a clear empty state on the dashboard and not available shown apart from zero (Settings > Screens > Dashboard).'
+      additionalProperties: false
+      properties:
+        na_label: { type: boolean }
+        empty_actions: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -29295,6 +29501,7 @@ components:
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
+        dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -29313,6 +29520,7 @@ components:
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
+        dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -32683,6 +32891,52 @@ components:
       additionalProperties: false
       properties:
         weekday: { type: integer, minimum: 0, maximum: 6, description: 'The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday.' }
+    CustomWidget:
+      type: object
+      required: [code, name_en, register_key, measure]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: '^custom_[0-9]{1,6}$' }
+        name_en: { type: string, minLength: 1, maxLength: 80 }
+        name_ar: { type: string, maxLength: 80 }
+        register_key: { type: string }
+        filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
+        measure: { type: string, enum: [count, share, avg_days] }
+        date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
+        date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
+        chart: { type: string, enum: [none, bar, donut], default: none }
+    CustomWidgetsInput:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CustomWidget' } }
+    CustomWidgets:
+      description: '0.15.594. The setting dashboard.custom_widgets.'
+      type: object
+      required: [version, items]
+      properties:
+        version: { type: integer, minimum: 0 }
+        items: { type: array, items: { $ref: '#/components/schemas/CustomWidget' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    CustomWidgetValue:
+      type: object
+      required: [code, name_en, register_key, measure, chart, available, value, unit, matching, total, by_state]
+      properties:
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: string }
+        register_key: { type: string }
+        measure: { type: string, enum: [count, share, avg_days] }
+        chart: { type: string, enum: [none, bar, donut] }
+        available: { type: boolean }
+        reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
+        value: { type: [number, 'null'] }
+        unit: { type: [string, 'null'], enum: [count, pct, days, null] }
+        matching: { type: integer }
+        total: { type: integer }
+        by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
       allOf:
@@ -36381,6 +36635,32 @@ components:
             properties:
               region_id: {$ref: '#/components/schemas/RegionId'}
               points: {type: array, items: {type: object, required: [date, actual_pct], properties: {date: {type: string, format: date}, actual_pct: {type: number}}}}
+    AlertsStrip:
+      type: object
+      description: '0.15.1070: the alerts strip of the dashboard (FINAL-D3).'
+      required: [expiries, failed_jobs, link_health]
+      properties:
+        expiries:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, field, expired, soon, lead_days]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              field: {type: string}
+              expired: {type: integer}
+              soon: {type: integer}
+              lead_days: {type: integer, description: 'The longest lead time of the setting.'}
+        failed_jobs:
+          type: [object, 'null']
+          required: [count, names]
+          properties: {count: {type: integer}, names: {type: array, items: {type: string}}}
+        link_health:
+          type: [object, 'null']
+          required: [links, orphan_rows]
+          properties: {links: {type: integer}, orphan_rows: {type: integer}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'
