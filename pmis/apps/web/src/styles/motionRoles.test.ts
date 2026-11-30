@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('./motion.css', import.meta.url), 'utf8');
+const css = readFileSync(`${process.cwd()}/src/styles/motion.css`, 'utf8');
 
 describe('MO-1 motion roles', () => {
   it('defines the three role durations, scaled by one speed variable', () => {
