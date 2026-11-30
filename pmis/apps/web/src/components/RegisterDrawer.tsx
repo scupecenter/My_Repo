@@ -174,7 +174,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>(fromShortage && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
+  const [site, setSite] = useState<SiteSel>((fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
   const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
