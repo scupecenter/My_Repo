@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
   | 'scope_scenario_conflict' | 'override_not_revertible'
+  | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan'
   | 'list_not_configured' | 'confirmation_mismatch'
@@ -21,7 +22,9 @@ export type ErrorCode =
   // 0146 (0.15.62): the project data reset in Settings
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0396 (0.15.292): the Media gallery thumbnails
-  | 'thumbnail_unsupported' | 'thumbnails_unavailable';
+  | 'thumbnail_unsupported' | 'thumbnails_unavailable'
+  // 0371 (0.15.266): the archive before a project data reset
+  | 'archive_required' | 'archive_expired' | 'cooloff_active';
 
 export interface FieldError {
   path: string;
@@ -103,6 +106,9 @@ const TITLES: Record<string, string> = {
   request_expired: 'The request expired',
   reset_running: 'A reset is running',
   plan_incomplete: 'The reset plan does not cover every table',
+  archive_required: 'The archive of this reset is not ready',
+  archive_expired: 'The archive is no longer kept',
+  cooloff_active: 'The waiting period is not over',
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',

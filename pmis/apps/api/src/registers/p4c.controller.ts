@@ -80,6 +80,30 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** D60 phase 3: the Linked records view of a site. */
+  @Get('site-linked/:site_id')
+  siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteLinked(auth, siteId);
+  }
+
+  /** D60 follow-up: the orphan counts of every declared link, for the Settings links editor (System Admin). */
+  @Get('links/orphans')
+  registerLinkOrphans(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkOrphans(auth);
+  }
+
+  /** D60: the declared links of a register (the generic link declaration, table register_links). */
+  @Get(':key/links')
+  registerLinks(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.p4c.registerLinks(auth, key);
+  }
+
+  /** D60: the generic picker of a declared link field. */
+  @Get(':key/link-options/:field')
+  registerLinkOptions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkOptions(auth, key, field, q);
+  }
+
   @Get('issues/risk-options')
   issueRiskOptions(@Auth() auth: AuthContext) {
     return this.p4c.issueRiskOptions(auth);

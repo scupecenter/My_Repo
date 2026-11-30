@@ -124,6 +124,8 @@ export const meetings: RegisterDefinition = {
         options: [{ value: 'Open', label_en: 'Open', label_ar: 'مفتوح' }, { value: 'In Progress', label_en: 'In Progress', label_ar: 'قيد التنفيذ' }, { value: 'Done', label_en: 'Done', label_ar: 'منجز', groups: ['closed'] }, { value: 'Cancelled', label_en: 'Cancelled', label_ar: 'ملغى', groups: ['closed'] }] },
       { code: 'closed_date', label_en: 'Closed date', label_ar: 'تاريخ الإغلاق', type: 'date', required: false },
       { code: 'task_id', label_en: 'Task', label_ar: 'المهمة', type: 'task', required: false },
+      { code: 'issue_id', label_en: 'Issue', label_ar: 'المشكلة', type: 'issue', required: false },
+      { code: 'risk_id', label_en: 'Risk', label_ar: 'الخطر', type: 'risk', required: false },
     ] },
     F('attendees', 'Attendees (old text)', 'الحضور (نص قديم)', 'text', 'Old text (to convert)', { read_only: true }),
     F('linked_sites', 'Linked sites (old text)', 'المواقع (نص قديم)', 'text', 'Old text (to convert)', { read_only: true }),
@@ -184,6 +186,40 @@ export const lessonsLearned: RegisterDefinition = {
     F('recommendation', 'Recommendation', 'التوصية', 'text', 'Follow-up'),
     F('applied_to', 'Applied To', 'طُبّق على', 'text', 'Follow-up', { in_list: true }),
     F('closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', 'Follow-up', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+// C4 (migration 0597): Tools & Equipment, with the custodian and the next calibration or inspection due date.
+export const toolsEquipment: RegisterDefinition = {
+  register_key: 'tools_equipment', name_en: 'Tools & Equipment', name_ar: 'الأدوات والمعدات', module_key: 'tools_equipment', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('equipment_no', 'Equipment No.', 'رقم المعدة', 'text', 'Equipment', { required: true, in_list: true }),
+    F('name', 'Name', 'الاسم', 'text', 'Equipment', { required: true, in_list: true }),
+    F('category', 'Category', 'الفئة', 'list', 'Equipment', { required: true, in_list: true, options: ['TestInstrument', 'HandTool', 'PowerTool', 'Lifting', 'Safety', 'Climbing', 'Other'] }),
+    F('manufacturer', 'Manufacturer', 'الشركة المصنعة', 'text', 'Equipment'),
+    F('model', 'Model', 'الطراز', 'text', 'Equipment'),
+    F('serial_no', 'Serial No.', 'الرقم التسلسلي', 'text', 'Equipment', { in_list: true }),
+    F('equipment_status', 'Status', 'الحالة', 'list', 'Equipment', { in_list: true, options: ['InUse', 'InStore', 'UnderRepair', 'Lost', 'Retired'] }),
+    F('custodian', 'Custodian', 'المسؤول عن العهدة', 'user', 'Custody', { in_list: true }),
+    F('custody_date', 'Custody Since', 'تاريخ التسليم', 'date', 'Custody'),
+    F('due_kind', 'Due For', 'الاستحقاق لـ', 'list', 'Calibration and inspection', { in_list: true, options: ['Calibration', 'Inspection'] }),
+    F('last_checked_date', 'Last Calibrated or Inspected', 'تاريخ آخر معايرة أو فحص', 'date', 'Calibration and inspection'),
+    F('next_due_date', 'Next Due Date', 'تاريخ الاستحقاق القادم', 'date', 'Calibration and inspection', { in_list: true }),
+    F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Calibration and inspection'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+// G-9 (migration 1134): Stakeholder Directory.
+export const stakeholderDirectory: RegisterDefinition = {
+  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
+    F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
+    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { in_list: true }),
+    F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
+    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
+    F('email', 'Email', 'البريد', 'text', 'Contact'),
+    F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -264,7 +300,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, invoices, deliverables, siteContacts,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, stakeholderDirectory, invoices, deliverables, toolsEquipment, siteContacts,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -280,6 +316,8 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   site_contacts: 'TPL-SITE-CONTACTS',
   incidents: 'TPL-INCIDENTS',
+  tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  stakeholder_directory: 'TPL-STAKEHOLDER-DIRECTORY',
 };
 
 export type MockRecord = {

@@ -1,8 +1,11 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useApprovals, useBulk, useDecide } from '@/api/hooks';
+import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useDelegations } from '@/api/admin';
+import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { LayoutPanel } from '@/components/LayoutPanel';
@@ -22,6 +25,25 @@ const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
 const VIEW_EMPTY = { tab: 'all', q: '', colours: '', stale: '' };
 const NO_COLS: never[] = [];
+
+const standInKey = () => `approvals.standin.dismissed.${new Date().toISOString().slice(0, 10)}`;
+/** Item 10: an approver with waiting items and no active delegation of their own is asked once a day to name a stand-in. Only shown to people who may open the delegation screen; it presets nothing. */
+function StandInPrompt({ waiting }: { waiting: number }) {
+  const { t } = useTranslation();
+  const me = useMe(true);
+  const can = permittedNavItems(me.data).some((n) => n.key === 'admin.delegation');
+  const mine = useDelegations('active');
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem(standInKey()) === '1'; } catch { return false; } });
+  const has = (mine.data ?? []).some((d) => d.from_user.id === me.data?.user.id);
+  if (!can || !mine.isSuccess || has || gone || waiting < 1) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
+      <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
+      <Link className="btn btn-accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Link>
+      <button className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
+    </div>
+  );
+}
 
 export function Approvals() {
   const { t } = useTranslation();
@@ -71,6 +93,7 @@ export function Approvals() {
     <div data-testid="page-approvals">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
+      <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
       <TableToolbar testid="approvals-toolbar" kind="list"
         views={<SavedViews screen="approvals" value={{ tab, q, colours: colours.join(','), stale: stale ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={VIEW_EMPTY} table={tbl}
@@ -122,7 +145,7 @@ export function Approvals() {
           </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
             {items.map((i, k) => (
-              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-selected={sel === i.task.id}
+              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>

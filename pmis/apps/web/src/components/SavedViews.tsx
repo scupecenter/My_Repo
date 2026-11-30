@@ -1,19 +1,37 @@
-import { Bookmark, Pin, PinOff, Save, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Bookmark, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
-import { importLocalViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
-import { loadPref } from '@/lib/localPref';
+import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { loadPref, savePref } from '@/lib/localPref';
+import { useExtra } from '@/lib/uiExtras';
+import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
 import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
-export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void };
+export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
+
+/**
+ * Column isolation: a view stores the columns of the table it was saved from, and stamps that table's key in its filters
+ * (`_columns_for`). When one view screen serves two tables (Site tasks: grid and timeline; Library archive: set and seed;
+ * Daily Plan: its tabs; Site Master menus), a view applies its columns only to the table that saved it, so hiding, ordering or
+ * sizing a column in one list never changes another. The filters still apply everywhere. A view saved before the stamp existed
+ * has none: on a `sharedScreen` its columns are skipped, elsewhere they apply as before.
+ */
+export const COLUMNS_FOR = '_columns_for';
+export const columnsApply = (v: { filters?: Record<string, unknown>; columns?: unknown }, table: { screen?: string } | undefined, sharedScreen: boolean): boolean => {
+  if (!table || !Object.keys((v.columns ?? {}) as object).length) return false;
+  const stamp = v.filters?.[COLUMNS_FOR];
+  if (typeof stamp === 'string') return !table.screen || stamp === table.screen;
+  return !sharedScreen;
+};
+const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLUMNS_FOR]: _drop, [FOLDER_KEY]: _folder, ...rest } = f ?? {}; void _drop; void _folder; return rest; };
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
@@ -23,8 +41,10 @@ export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
  * and its sort, kept on the server per user. The owner may share it with roles, groups, people or everyone when they hold views.share; the server
  * strips columns a reader may not see and never shows another user's private view. Views are versioned and deactivated, never deleted.
  */
-export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSort }: {
+export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSort, sharedScreen = false }: {
   screen: string; value: F; onApply: (f: F) => void; empty: F; table?: ViewTable; sort?: SavedViewSort[]; onSort?: (s: SavedViewSort[]) => void;
+  /** another table uses this view screen too (see COLUMNS_FOR) */
+  sharedScreen?: boolean;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -32,9 +52,19 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
   const pinOps = useHomePinOps();
+  const defQ = useDefaultViews();
+  const defOps = useDefaultViewOps();
+  const defApplied = useRef(false);
+  const myDefault = (defQ.data ?? []).find((d) => d.screen_key === screen);
   const [cur, setCur] = useState('');
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
+  // N-089: view folders (a text kept in the view's filters), the folder shown in the tabs, and the filters used lately on this screen (this browser only)
+  const foldersOn = useExtra('filter_folders');
+  const [newFolder, setNewFolder] = useState('');
+  const [folder, setFolder] = useState('');
+  const recentKey = `pmis.recentfilters.${screen}`;
+  const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);
   const imported = useRef(false);
@@ -56,13 +86,13 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   }, [q.isSuccess, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const content = () => ({
-    filters: value as unknown as Record<string, unknown>,
-    ...(table ? { columns: { order: table.prefs.order, hidden: table.prefs.hidden, width: table.prefs.width, density: table.prefs.density, ...(table.prefs.display ? { display: table.prefs.display } : {}) } } : {}),
+    filters: { ...(value as unknown as Record<string, unknown>), ...(table?.screen ? { [COLUMNS_FOR]: table.screen } : {}), ...(newFolder.trim() ? { [FOLDER_KEY]: newFolder.trim().slice(0, 60) } : {}) },
+    ...(table ? { columns: { order: table.prefs.order, hidden: table.prefs.hidden, width: table.prefs.width, density: table.prefs.density, ...(table.prefs.display ? { display: table.prefs.display } : {}), ...(table.prefs.rules ? { rules: table.prefs.rules } : {}) } } : {}),
     ...(sort ? { sort } : {}),
   });
   const apply = (v: SavedView | undefined) => {
-    onApply(v ? ({ ...(empty as object), ...v.filters } as F) : empty);
-    if (v && table && Object.keys(v.columns ?? {}).length) table.apply(v.columns);
+    onApply(v ? ({ ...(empty as object), ...withoutStamp(v.filters) } as F) : empty);
+    if (v && table && columnsApply(v, table, sharedScreen)) table.apply(v.columns);
     if (onSort) onSort(v?.sort ?? []);
   };
 
@@ -76,36 +106,71 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     if (v) { setCur(v.id); apply(v); }
     const next = new URLSearchParams(sp); next.delete('view_id'); setSp(next, { replace: true });
   }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 0.15.582: the person's default view of this screen opens by itself, once, when the link names no filter or view of its own.
+  useEffect(() => {
+    if (defApplied.current || !q.isSuccess || !defQ.isSuccess) return;
+    defApplied.current = true;
+    if (wantView || sp.toString() !== '') return;
+    const v = (q.data?.items ?? []).find((x) => x.id === myDefault?.view_id);
+    if (v) { setCur(v.id); apply(v); }
+  }, [q.isSuccess, defQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
+  // the filters the person used lately: kept after a pause, only when something is filtered, and not twice
+  const valueKey = JSON.stringify(value), emptyKey = JSON.stringify(empty);
+  useEffect(() => {
+    if (valueKey === emptyKey) return;
+    const id = window.setTimeout(() => {
+      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) savePref(recentKey, next); return next; });
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [valueKey, emptyKey, recentKey]);
   const save = () => {
     const n = name.trim();
     if (!n) return;
-    ops.create.mutate({ name: n, ...content() }, { onSuccess: (v) => { setCur(v.id); setName(''); setNaming(false); toast(t('savedViews.saved')); }, onError: fail });
+    ops.create.mutate({ name: n, ...content() }, { onSuccess: (v) => { setCur(v.id); setName(''); setNewFolder(''); setNaming(false); toast(t('savedViews.saved')); }, onError: fail });
   };
   const update = (v: SavedView) => ops.update.mutate({ view: v, patch: content() }, { onSuccess: () => toast(t('savedViews.updated')), onError: fail });
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
       <Bookmark size={14} aria-hidden className="text-mute" />
-      <ViewTabs screen={screen} cur={cur} items={items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
+      {foldersOn && foldersOf(items).length > 0 && (
+        <select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
+          <option value="">{t('savedViews.all_folders')}</option>
+          {foldersOf(items).map((f) => <option key={f} value={f}>{f}</option>)}
+        </select>
+      )}
+      <ViewTabs screen={screen} cur={cur} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
       <select className="input w-auto md:hidden" aria-label={t('savedViews.label')} data-testid="views-select" value={cur}
         onChange={(e) => { setCur(e.target.value); apply(items.find((x) => x.id === e.target.value)); }}>
         <option value="">{t('savedViews.default')}</option>
         {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
         {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.owner.display_name}</option>)}</optgroup>}
       </select>
+      {foldersOn && recent.length > 0 && (
+        <select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
+          <option value="">{t('savedViews.recent')}</option>
+          {recent.map((r, i) => <option key={i} value={i}>{Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…'}</option>)}
+        </select>
+      )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
       {view?.owner_left && <span className="chip bg-lateBg text-lateInk" data-testid="views-owner-left">{t('savedViews.owner_left')}</span>}
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-update" aria-label={t('savedViews.update')} title={t('savedViews.update')} disabled={ops.update.isPending} onClick={() => update(view)}><Save size={14} aria-hidden /></button>}
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home')), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
+        return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
+          onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
+          <Star size={14} aria-hidden fill={isDef ? 'currentColor' : 'none'} /></button>; })()}
       {view?.can_share && <button type="button" className="btn px-2" data-testid="views-share" aria-label={t('savedViews.share')} title={t('savedViews.share')} onClick={() => setSharing(view)}><Share2 size={14} aria-hidden /></button>}
       {view?.can_edit && view.shared && <button type="button" className="btn px-2" data-testid="views-transfer" aria-label={t('savedViews.transfer')} title={t('savedViews.transfer')} onClick={() => setHanding(view)}><UserCheck size={14} aria-hidden /></button>}
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
         onClick={() => ops.deactivate.mutate({ view, reason: view.is_owner ? undefined : t('savedViews.deactivate') }, { onSuccess: () => { setCur(''); toast(t('savedViews.deactivated')); }, onError: fail })}><Trash2 size={14} aria-hidden /></button>}
       {naming
-        ? <><input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+        ? <>{foldersOn && <input className="input w-32" data-testid="views-folder-name" aria-label={t('savedViews.folder')} placeholder={t('savedViews.folder')} maxLength={60} list={`views-folders-${screen}`} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} />}
+          {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
+          <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
           <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
         : <button type="button" className="btn" data-testid="views-save" onClick={() => setNaming(true)}>{t('savedViews.save')}</button>}
       {sharing && <ShareDialog view={sharing} scope={q.data?.can_share ?? 'none'} manager={!!q.data?.can_manage} onClose={() => setSharing(null)}

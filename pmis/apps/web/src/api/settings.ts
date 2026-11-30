@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { OpsLimits, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList,
-  ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, SupportLink, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting,
+import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
@@ -108,8 +107,26 @@ export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: 
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
-  return useMutation<LoginPage, ApiError, { version: number; announcement_en: string; announcement_ar: string; announcement_kind: 'info' | 'maintenance'; animation: boolean; default_locale: 'en' | 'ar' | null; support_links: SupportLink[]; reason: string }>({
+  return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({
     mutationFn: ({ version, ...body }) => api.put('/settings/login-page', { version, body }), onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
+  });
+};
+/** 0.15.828 (migration 0828): the background images of the sign-in page (slots 1 to 6). Upload enables; hide never deletes. */
+export const usePutLoginBackground = () => {
+  const qc = useQueryClient();
+  return useMutation<LoginPage, ApiError, { slot: number; version?: number; file: File; reason: string }>({
+    mutationFn: ({ slot, version, file, reason }) => {
+      const fd = new FormData(); fd.append('file', file); fd.append('reason', reason);
+      return api.put<LoginPage>(`/settings/login-page/background/${slot}`, { version, body: fd });
+    },
+    onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
+  });
+};
+export const useSetLoginBackgroundEnabled = () => {
+  const qc = useQueryClient();
+  return useMutation<LoginPage, ApiError, { slot: number; version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ slot, version, enabled, reason }) => api.patch<LoginPage>(`/settings/login-page/background/${slot}`, { version, body: { enabled, reason } }),
+    onSettled: () => refresh(qc, 'login-page', 'login-page-public'),
   });
 };
 /** 0.15.190 (migration 0290): the admin lock keys (setting security.locks). Read by everyone, changed by a System Admin only, with a reason and a step-up. */
@@ -204,6 +221,14 @@ export const useSetOpsLimits = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/ops-limits', { version, body }), onSettled: () => refresh(qc, 'ops-limits'),
   });
 };
+/** 0.15.829 (migration 0829): the training mode banner (setting ui.training_mode). Every signed-in user reads it; a System Admin changes it. */
+export const useTrainingMode = () => useQuery({ queryKey: ['training-mode'], queryFn: () => api.get<TrainingMode>('/settings/training-mode'), staleTime: 60_000 });
+export const useSetTrainingMode = () => {
+  const qc = useQueryClient();
+  return useMutation<TrainingMode, ApiError, { version: number; on: boolean; text_en: string; text_ar: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/training-mode', { version, body }), onSettled: () => refresh(qc, 'training-mode'),
+  });
+};
 /** 0.15.194 (migration 0294): passkeys as an alternative second step (setting security.passkeys), the own passkeys, and the admin recovery. */
 export const usePasskeySetting = () => useQuery({ queryKey: ['passkey-setting'], queryFn: () => api.get<PasskeySetting>('/settings/passkeys') });
 export const useSetPasskeys = () => {
@@ -224,6 +249,14 @@ export const useRemovePasskey = () => {
 };
 export const useAdminRevokePasskeys = (userId: string) =>
   useMutation<{ revoked: number }, ApiError, { reason: string }>({ mutationFn: (body) => api.post(`/users/${userId}/passkeys/revoke`, { body }) });
+/** 0.15.206 (migration 0307): who sees the restricted financial summary card of the dashboard. */
+export const useFinanceReaders = () => useQuery({ queryKey: ['dash-finance-readers'], queryFn: () => api.get<DashboardFinanceReaders>('/settings/dashboard-finance-readers') });
+export const useSetFinanceReaders = () => {
+  const qc = useQueryClient();
+  return useMutation<DashboardFinanceReaders, ApiError, { version: number; enabled: boolean; role_codes: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/dashboard-finance-readers', { version, body }), onSettled: () => refresh(qc, 'dash-finance-readers', 'dashboard-ops'),
+  });
+};
 export const useImportsSettings = () => useQuery({ queryKey: ['imports-settings'], queryFn: () => api.get<ImportsSettings>('/settings/imports') });
 export const useSetImportsSettings = () => {
   const qc = useQueryClient();
@@ -599,6 +632,15 @@ export const useUpdateAlertRule = () => {
   });
 };
 
+/** 0.15.367 (migration 0524): whether the typed dashboard targets may override the derived ones (off by default). */
+export const useDashboardTargetPolicy = () => useQuery({ queryKey: ['dash-target-policy'], queryFn: () => api.get<DashboardTargetPolicy>('/settings/dashboard-target-policy') });
+export const useSetDashboardTargetPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation<DashboardTargetPolicy, ApiError, { version: number; manual_override: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/dashboard-target-policy', { version, body }),
+    onSettled: () => refresh(qc, 'dash-target-policy', 'dashboard'),
+  });
+};
 /** 0.15.345 (migration 0432): how a record that is in an upload file twice is treated (imports.duplicate_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useDuplicateRowsSettings = () => useQuery({ queryKey: ['duplicate-rows-settings'], queryFn: () => api.get<DuplicateRowsSettings>('/settings/duplicate-rows') });
 export const useSetDuplicateRowsSettings = () => {

@@ -41,6 +41,7 @@ import {
   cleanDisplay,
   isDensity,
 } from "@/lib/tablePrefs";
+import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
 
 export const SEL_W = 36;
@@ -68,6 +69,8 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     storePrefs(screen, user, n);
   };
   return {
+    /** the storage key of this table's column prefs: a saved view stamps it so its columns only apply to this table */
+    screen,
     prefs,
     defs: eff,
     cols: visibleCols(prefs, eff, autoNow),
@@ -97,9 +100,12 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     setDensity: (d: Density) => set((p) => ({ ...p, density: d })),
     setDisplay: (d: Partial<DisplayOpts>) => set((p) => ({ ...p, display: { ...p.display, ...d } })),
     /** Back to the defaults of Settings > Display (the columns keep their order and widths) */
-    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}) })),
+    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.rules ? { rules: p.rules } : {}) })),
+    /** the person's conditional formatting rules (Layout panel); an empty list removes them */
+    rules: prefs.rules,
+    setRules: (rules: FormatRule[]) => set((p) => { const rest: Prefs = { ...p }; delete rest.rules; return rules.length ? { ...rest, rules } : rest; }),
     reset: () =>
-      set(() => ({ order: [], hidden: [], width: {} })),
+      set((p) => ({ order: [], hidden: [], width: {}, ...(p.rules ? { rules: p.rules } : {}) })),
     /** Applies the columns of a saved view (P10): unknown or forbidden columns are dropped by reconcile. */
     apply: (c: Partial<Prefs>) =>
       set(() => ({
@@ -108,6 +114,7 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
         width: c.width ?? {},
         ...(isDensity(c.density) ? { density: c.density } : {}),
         ...(cleanDisplay(c.display) ? { display: cleanDisplay(c.display) } : {}),
+        ...(cleanRules(c.rules) ? { rules: cleanRules(c.rules) } : {}),
       })),
   };
 }
@@ -440,9 +447,12 @@ export function HeaderRow({
 export function ColumnMenu({
   api,
   label,
+  density = true,
 }: {
   api: TableApi;
   label: (id: string) => string;
+  /** P4: false on a screen with the Layout panel, where Display > Density is the one place for it */
+  density?: boolean;
 }) {
   const { t } = useTranslation();
   const ico = "btn px-1.5 py-1";
@@ -531,24 +541,24 @@ export function ColumnMenu({
               );
             })}
           </ul>
-          <div
-            className="mt-3 flex items-center gap-2 border-t border-line pt-3"
-            role="radiogroup"
-            aria-label={t("table.density")}
-          >
-            {(["comfortable", "normal", "compact"] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                role="radio"
-                aria-checked={api.density === d}
-                data-testid={`density-${d}`}
-                className={`btn ${api.density === d ? "bg-accentSoft text-accentText" : ""}`}
-                onClick={() => api.setDensity(d)}
-              >
-                {t(`table.${d}`)}
-              </button>
-            ))}
+          <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+            {density && (
+              <div className="flex items-center gap-2" role="radiogroup" aria-label={t("table.density")}>
+                {(["comfortable", "normal", "compact"] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={api.density === d}
+                    data-testid={`density-${d}`}
+                    className={`btn ${api.density === d ? "bg-accentSoft text-accentText" : ""}`}
+                    onClick={() => api.setDensity(d)}
+                  >
+                    {t(`table.${d}`)}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               className="btn ms-auto"
