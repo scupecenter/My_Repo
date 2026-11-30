@@ -31554,7 +31554,7 @@ components:
         by_register: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
         by_region: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
         by_contractor: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
-        trend: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'}, description: By the month the record was created, last 12 months. }
+        trend: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'}, description: 'By the month the record was created, last 12 months.' }
     DataCompletenessRow:
       type: object
       required: [total, complete, pct]

@@ -27,7 +27,7 @@ export function DataQualityScreen() {
   const [open, setOpen] = useState(false);
   const rep = useDataQualityReport(check, region, !!q.data?.enabled);
   const dict = useDataDictionary();
-  const comp = useDataCompleteness(!!q.data && q.data.stage_rules.length > 0);
+  const comp = useDataCompleteness(!!q.data && (q.data.stage_rules?.length ?? 0) > 0);
   const [rk, setRk] = useState(''), [fc, setFc] = useState(''), [st, setSt] = useState<string>('approved');
   if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
   const cur = q.data;
@@ -91,7 +91,7 @@ export function DataQualityScreen() {
       <section className="card space-y-3 p-4" data-testid="dq-completeness">
         <h2 className="font-bold">{t('dq.completeness')}</h2>
         <p className="text-xs text-mute">{t('dq.completeness_note')}</p>
-        {cur.stage_rules.length === 0 ? <p className="text-sm text-mute" data-testid="dq-comp-none">{t('dq.comp_none')}</p>
+        {(cur.stage_rules?.length ?? 0) === 0 ? <p className="text-sm text-mute" data-testid="dq-comp-none">{t('dq.comp_none')}</p>
           : !comp.data ? <QueryFallback queries={[comp]} testid="dq-comp-loading" />
           : [['by_register', comp.data.by_register], ['by_region', comp.data.by_region], ['by_contractor', comp.data.by_contractor], ['trend', comp.data.trend]].map(([k, rows]) => (
             <div key={k as string} data-testid={`dq-comp-${k as string}`}>
