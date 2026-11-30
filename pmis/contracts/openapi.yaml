@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1401 (2026-11-30): UX-13 phase 2, table preferences on the server (migration 1401, mirror `db/sql/1401_user_table_prefs.sql`). Additive. `GET /me/table-prefs`, `PUT /me/table-prefs/{screen}` and `POST /me/table-prefs/import`: the caller's own column order, hidden columns, widths, density and display options per screen replace the browser keys `pmis.table.<screen>.<user>`; the import is one-time and idempotent (a screen that already has server preferences is kept). Own rows only, no permission change.
     - 0.15.1400 (2026-11-30): UX-13 phase 1, card notes on the server (migration 1400, mirror `db/sql/1400_dash_card_notes.sql`). Additive. `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}` and `POST /me/dashboard-card-notes/import`: the caller's own note per Dashboard card (1 to 500 characters, an empty text removes it) replaces the browser key `pmis.dash.card_notes`; the import is one-time and idempotent (a server note is never overwritten). dashboard.view only, own rows, no permission change.
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
@@ -23510,6 +23511,87 @@ paths:
                   reset: {type: boolean, enum: [true]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs:
+    get:
+      tags: [me]
+      operationId: getMyTablePrefs
+      summary: The caller's own table preferences by screen (0.15.1401)
+      description: "0.15.1401 (migration 1401, UX-13 phase 2). Column order, hidden columns, widths, density and display options per screen. Personal: only the caller's rows."
+      x-db-path: my_table_prefs
+      responses:
+        '200':
+          description: Preferences by screen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prefs]
+                properties:
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/table-prefs/import:
+    post:
+      tags: [me]
+      operationId: importMyTablePrefs
+      summary: One-time move of the table preferences kept in the browser (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). Idempotent: a screen that already has server preferences is skipped (the server copy wins); empty or invalid entries are skipped and counted. At most 200 screens."
+      x-db-path: my_table_prefs_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Counts and the preferences after the import.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, prefs]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs/{screen}:
+    parameters:
+      - {name: screen, in: path, required: true, schema: {type: string, maxLength: 80}}
+    put:
+      tags: [me]
+      operationId: saveMyTablePrefs
+      summary: Save or remove the caller's preferences of one screen (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). An empty object removes the screen's preferences. At most 16 kB; a larger or non-object value answers 422 `validation_failed`."
+      x-db-path: my_table_pref_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The saved preferences (null after a removal).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen, prefs]
+                properties:
+                  screen: {type: string}
+                  prefs: {type: [object, 'null'], additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /me/dashboard-card-notes:
     get:

@@ -102,3 +102,25 @@ export const loadPrefs = (screen: string, user: string, defs: ColDef[]): Prefs =
   return reconcile({ ...EMPTY_PREFS, ...raw, width: raw.width ?? {}, hidden: raw.hidden ?? defaultHidden(defs), order: raw.order ?? [] }, defs);
 };
 export const storePrefs = (screen: string, user: string, p: Prefs) => savePref(prefsKey(screen, user), p);
+
+/**
+ * UX-13 phase 2: the preferences now live on the server. The browser key is the legacy store: read once to move it (idempotent import, the server copy
+ * wins), still written as a fallback during the migration window, removed in phase 5.
+ */
+export function legacyTablePrefs(user: string): Record<string, Prefs> {
+  const out: Record<string, Prefs> = {};
+  const head = 'pmis.table.', tail = `.${user}`;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(head) || !k.endsWith(tail) || k.length <= head.length + tail.length) continue;
+      const v = loadPref<unknown>(k, null);
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) out[k.slice(head.length, k.length - tail.length)] = v as Prefs;
+    }
+  } catch { /* storage blocked */ }
+  return out;
+}
+
+/** Server prefs for one screen, merged with the current columns the same way the browser copy is. */
+export const prefsFromServer = (raw: Partial<Prefs>, defs: ColDef[]): Prefs =>
+  reconcile({ ...EMPTY_PREFS, ...raw, width: raw.width ?? {}, hidden: raw.hidden ?? defaultHidden(defs), order: raw.order ?? [] }, defs);
