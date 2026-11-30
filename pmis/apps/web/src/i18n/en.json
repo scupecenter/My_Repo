@@ -5195,15 +5195,12 @@
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
   },
-<<<<<<< HEAD
   "rchk": {
     "rollup": "Checklist progress",
     "count": "{{done}} of {{total}} done ({{pct}}%)",
     "weight": "weight {{n}}",
     "weight_label": "Weight (1 to 100)"
   },
-=======
->>>>>>> refs/remotes/o/main
   "tchk": {
     "tab": "Checklist",
     "title": "Checklist",

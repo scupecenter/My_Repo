@@ -14298,7 +14298,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-<<<<<<< HEAD
     "/checklists/{kind}/{entity_id}": {
         parameters: {
             query?: never;
@@ -14356,8 +14355,6 @@ export interface paths {
         patch: operations["setRecordChecklistItem"];
         trace?: never;
     };
-=======
->>>>>>> refs/remotes/o/main
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -18118,7 +18115,6 @@ export interface components {
             /** Format: date-time */
             done_at: string | null;
         };
-<<<<<<< HEAD
         RecordChecklistItem: components["schemas"]["TaskChecklistItem"] & {
             weight: number;
         };
@@ -18136,8 +18132,6 @@ export interface components {
             weighted: boolean;
             items: components["schemas"]["RecordChecklistItem"][];
         };
-=======
->>>>>>> refs/remotes/o/main
         TaskChecklist: {
             /** Format: uuid */
             task_id: string;
@@ -54230,7 +54224,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-<<<<<<< HEAD
     listRecordChecklist: {
         parameters: {
             query?: never;
@@ -54353,8 +54346,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-=======
->>>>>>> refs/remotes/o/main
     listTaskChecklist: {
         parameters: {
             query?: never;
