@@ -5,7 +5,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ContractorsReports } from './ContractorsReports';
 import { SettingsRoutes } from './settings/Settings';
 
-/** K5 (migration 0820): the company score is computed; only the weights, the limits and a bounded adjustment with a reason are typed. */
+/** K5 (migration 0878): the company score is computed; only the weights, the limits and a bounded adjustment with a reason are typed. */
 describe('company score', () => {
   it('shows the ranking with the computed factors, a missing factor without data, and a bounded manual adjustment with a reason', async () => {
     await signIn('pm');

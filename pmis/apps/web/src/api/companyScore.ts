@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** K5 (migration 0820): the company score, computed on read; the settings and the bounded adjustment. */
+/** K5 (migration 0878): the company score, computed on read; the settings and the bounded adjustment. */
 export const FACTORS = ['schedule', 'quality', 'snags', 'delays', 'cost_of_delay', 'completed_work', 'compliance', 'responsiveness'] as const;
 export type ScoreFactor = (typeof FACTORS)[number];
 export interface ScoreLine { factor: ScoreFactor; weight: number; value: number | null; source: 'computed' | 'none'; used_weight: number }

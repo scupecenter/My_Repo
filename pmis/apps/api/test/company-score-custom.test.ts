@@ -5,7 +5,7 @@ import { customValue, emptyFlow, scoreOf, type CustomFactor, type Flow, type Per
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** K8 (migration 0821): custom factors read a measure from the records the engine already computes; set in Settings with a reason, audited. */
+/** K8 (migration 1180): custom factors read a measure from the records the engine already computes; set in Settings with a reason, audited. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

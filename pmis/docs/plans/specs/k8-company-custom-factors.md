@@ -1,11 +1,11 @@
 # Spec: custom company score factors read from existing records (K8)
 
-Status: Built in this PR (API; web screen follows K5 web). Owner approval: the integrated companies proposal, item 4 ("new factors without code: pick a record type, a filter and a measure, read automatically"), approved by Ahmed on WhatsApp 2026-11-28 14:00. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K8.
+Status: Built in this PR (API; web screen follows K5 web). Source: the integrated companies proposal, item 4. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K8.
 
 ## Depends on
 K5 (#651, migration 0820, all factors computed, nothing typed). K8 adds a factor whose value is one measure of a closed list the engine already computes from existing records, so schedule, cost of delay and responsiveness stay as K5 defines them.
 
-## Design as built (additive, migration 0821, mirror db/sql/820)
+## Design as built (additive, migration 1180, mirror db/sql/1180)
 1. Setting `company_score_custom` (one row, ETag version, audited as `company_score_custom`): up to 20 factors with code (new, not a built-in), EN and AR label, `measure`, `good` and `bad` limits (different numbers), `weight` 1 to 50, `party_types` (company types it applies to, empty = all) and `enabled`.
 2. No formulas and no code. The measure is one of ten fixed names: snags_overdue_pct, snags_returned_pct, quality_fail_pct, orders_open_pct, tasks_late_pct, late_days, issue_delay_days, sites_started_in_time_pct, avg_days_access_to_start, avg_days_assigned_to_access. Each is a number the K5 engine already reads from snags, inspections, orders, SLA tasks and access permits. The database checks the list; no query is built from text.
 3. Value: `good` maps to 100 and `bad` to 0, linear and clamped, in either direction. A measure below the least sample (`min_sample`) has no value; the factor is left out and the others re-weighted, as in K5.

@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyScoreService } from './company-score.service';
 
-/** K5 (migration 0820): the company score, its settings and the manual input. See docs/plans/specs/k5-company-score-engine.md. */
+/** K5 (migration 0878): the company score, its settings and the manual input. See docs/plans/specs/k5-company-score-engine.md. */
 @Controller()
 export class CompanyScoreController {
   constructor(private readonly svc: CompanyScoreService) {}
@@ -49,6 +49,7 @@ export class CompanyScoreController {
   }
 
   @Post('companies/:party_id/score/adjustment')
+  @HttpCode(200)
   setAdjustment(@Param('party_id') party: string, @Body() body: unknown) {
     return this.svc.setAdjustment(party, body);
   }

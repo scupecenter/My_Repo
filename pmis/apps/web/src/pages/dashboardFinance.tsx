@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 
 type Ops = DashboardOps | undefined;
 
-const lyd = (n: number | null | undefined, lang: string): string =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-LY-u-nu-latn" : "en-US", { maximumFractionDigits: 0 }).format(n ?? 0);
+const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math.round(n ?? 0));
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
@@ -46,6 +46,16 @@ export function OpsFinanceCard({ ops }: { ops: Ops }) {
           </div>
           {f.open_aging && (
             <AgingRow label={t("dash.ops.finance_open_age")} aging={f.open_aging} testid="dash-finance-aging" />
+          )}
+          {f.invoices && (
+            <div className="mt-4" data-testid="dash-finance-invoices">
+              <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.finance_invoices")}</h4>
+              <div className="mb-3 flex flex-wrap gap-2 text-sm">
+                {stat(t("dash.ops.finance_invoices_open"), String(f.invoices.open), "dash-finance-invoices-open")}
+                {stat(t("dash.ops.finance_invoices_overdue"), String(f.invoices.overdue), "dash-finance-invoices-overdue")}
+              </div>
+              <AgingRow label={t("dash.ops.finance_invoices_age")} aging={f.invoices.aging} testid="dash-finance-invoices-aging" />
+            </div>
           )}
         </section>
         <section aria-label={t("dash.ops.finance_achievement")}>
