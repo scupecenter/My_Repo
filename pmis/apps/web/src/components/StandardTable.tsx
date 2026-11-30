@@ -31,7 +31,7 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowClass, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -39,6 +39,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** extra classes on a row (a dimmed inactive row); nothing added when omitted */
+  rowClass?: (r: T) => string;
   /** a full-width header row before the rows whose group key changed (a grouped matrix); nothing is rendered when omitted */
   group?: (r: T) => { key: string; label: ReactNode } | null;
   noun?: TableNoun;
@@ -70,6 +72,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   loadingMore?: boolean;
   /** the server total when only a page is loaded */
   total?: number;
+  /** accessible name of the table; defaults to the test id */
+  ariaLabel?: string;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -104,7 +108,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+      <div className="card overflow-x-auto" role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r, ri) => {
@@ -122,7 +126,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
-                className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
+                className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'} ${rowClass?.(r) ?? ''}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
