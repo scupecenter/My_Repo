@@ -209,6 +209,49 @@ function RunDetail({ id }: { id: string }) {
   const missing = (s.missing as { header: string }[] | undefined) ?? [];
   const sheetsMissing = (s.register_sheets_missing as string[] | undefined) ?? [];
   const down = (p: Promise<string>) => p.then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'));
+  const diffCols: StdCol<NonNullable<typeof diffs.data>['items'][number]>[] = [
+    { id: 'site', label: t('mi.col_site'), w: 110, pinned: true, card: 'title', text: (d) => d.site_code ?? '—', cell: (d) => (
+<>
+{d.site_code ?? '—'}
+</>) },
+    { id: 'source', label: t('mi.col_source'), w: 130, card: 'line', text: (d) => d.source_ref ?? '—', cell: (d) => (
+<>
+{d.source_ref ?? '—'}
+</>) },
+    { id: 'column', label: t('mi.col_column'), w: 90, card: 'line', text: (d) => d.master_col ?? '—', cell: (d) => (
+<>
+{d.master_col ?? '—'}
+</>) },
+    { id: 'field', label: t('mi.col_field'), w: 180, card: 'line', text: (d) => d.header ?? d.field ?? '—', cell: (d) => (
+<>
+{d.header ?? d.field ?? '—'}
+</>) },
+    { id: 'master', label: t('mi.col_master'), w: 160, card: 'line', text: (d) => String(d.master_value ?? '—'), cell: (d) => (
+<>
+{d.master_value ?? '—'}
+</>) },
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.pmis_value ?? '—'), cell: (d) => (
+<>
+{d.pmis_value ?? '—'}
+</>) },
+    { id: 'kind', label: t('mi.col_kind'), w: 130, card: 'status', text: (d) => t(`mi.kind_${d.kind}`), cell: (d) => (
+<>
+<span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span>
+</>) },
+    { id: 'reason', label: t('mi.col_reason'), w: 240, card: 'line', text: (d) => t(`mi.reason_${d.reason}`, { defaultValue: d.reason }), cell: (d) => (
+<>
+{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
+                  {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}
+</>) },
+    { id: 'resolution', label: t('mi.col_resolution'), w: 200, card: 'line', text: (d) => t(`mi.res_${d.resolution}`), cell: (d) => (
+<>
+{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}
+</>) },
+    { id: 'resolve', label: '', w: 110, card: 'line', action: true, text: () => '', cell: (d) => (
+<>
+<button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button>
+</>) },
+  ];
   return (
     <section className="space-y-3" aria-labelledby="mi-run-title" data-testid="mi-run-detail">
       <div className="flex flex-wrap items-center gap-2">
@@ -254,28 +297,9 @@ function RunDetail({ id }: { id: string }) {
         <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
-          <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {(diffs.data?.items ?? []).map((d) => (
-              <tr key={d.id} className="border-t border-line" data-testid={`mi-diff-${d.id}`} data-kind={d.kind} data-reason={d.reason}>
-                <td className="mono p-2">{d.site_code ?? '—'}</td>
-                <td className="mono p-2 text-mute">{d.source_ref ?? '—'}</td>
-                <td className="mono p-2">{d.master_col ?? '—'}</td>
-                <td className="p-2">{d.header ?? d.field ?? '—'}</td>
-                <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
-                <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
-                <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
-                  {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
-                <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>
-                <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<NonNullable<typeof diffs.data>['items'][number]> screen="master-import-diffs" testid="mi-diffs-table" cols={diffCols} rows={diffs.data?.items ?? []} rowId={(d) => String(d.id)} rowTestId={(d) => `mi-diff-${d.id}`} rowAttrs={(d) => ({ 'data-kind': d.kind, 'data-reason': d.reason })} noun="items" exportName="master-import-diffs" empty={t('mi.no_diffs')} />
+
         {diffs.isLoading && <LoadingSkeleton />}
-        {diffs.isSuccess && !diffs.data.items.length && <EmptyState testid="mi-no-diffs" title={t('mi.no_diffs')} />}
       </div>
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
       {r.status === 'applied' && <ImportSitesPanel source="run" id={r.id} canManage />}
