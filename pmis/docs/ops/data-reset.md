@@ -507,6 +507,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
