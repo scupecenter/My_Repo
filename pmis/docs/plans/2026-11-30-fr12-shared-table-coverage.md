@@ -40,12 +40,10 @@ other pages (18): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPla
 
 ## Converted (54, batches 4-18)
 
-components: BatchEditBar, CompanyScoreCard, pages/settings/SlaRuleAdmin.tsx converted in batch 19 (row checkboxes as a first action column with an sr-only header; the original header has no select-all)
-
-Batch 19 additions: SlaRuleAdmin. Converted components:, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
+components: BatchEditBar, CompanyScoreCard,, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
 pages/logs: ActivityReport, JobRuns, MailDelivery, OnlineSessions
-pages/settings: AlertRules, Calendar, CustomRegisters, DashboardSettings, DataReset, DocumentLibrary, ExportSchedules, FormTemplates, GecolHlcCounts, GoalsSettings, IssueTaskMap, ItemColumns, KanbanWip, MatrixCoverage, Notifications, NumberSequences, OutboundSettings, RecycleBin, RegisterColumns, RegisterLinksPanel, RegisterStatePanel, Rules, SequenceSettings, SiteMasterColumns, SlaRules, SlaTasksPanel, StreamColumns, SystemHealth, TaskSourceRules, TeamScopeMatch, WeightSets
+pages/settings: AlertRules, Calendar, CustomRegisters, DashboardSettings, DataReset, DocumentLibrary, ExportSchedules, FormTemplates, GecolHlcCounts, GoalsSettings, IssueTaskMap, ItemColumns, KanbanWip, MatrixCoverage, Notifications, NumberSequences, OutboundSettings, RecycleBin, RegisterColumns, RegisterLinksPanel, RegisterStatePanel, Rules, SequenceSettings, SiteMasterColumns, SlaRuleAdmin (batch 19: row checkboxes as a first action column with an sr-only header; the original header has no select-all), SlaRules, SlaTasksPanel, StreamColumns, SystemHealth, TaskSourceRules, TeamScopeMatch, WeightSets
 pages/settings/studio: StudioColumns
 
 Kit extensions so far (all additive, existing screens unchanged): group rows (b10), ariaLabel + rowClass (b11), custom header cells head/labelNode/tall (b16), rowHandlers for drag/drop (b17).
