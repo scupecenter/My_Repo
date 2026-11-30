@@ -3756,6 +3756,8 @@
     "size_large": "Large",
     "size_xlarge": "Extra large",
     "number_size_hint": "Makes the headline figures of the cards bigger. Labels and text stay the same.",
+    "lazy": "Load cards as they come into view",
+    "lazy_hint": "Cards below the first screen load their data when you scroll to them. Switch off to load everything at once.",
     "tv": "TV mode",
     "tv_zoom": "Text size on the wall screen",
     "tv_rotate": "Rotate through the tabs",

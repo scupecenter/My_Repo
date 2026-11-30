@@ -73,6 +73,7 @@ import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
+import { LazyBlock } from "@/components/LazyBlock";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
@@ -2816,6 +2817,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard />,
             },
+            dashPrefs.lazy && !tvOn,
           )}
         </>
       )}
@@ -2876,9 +2878,11 @@ function RegionHealthCard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  lazy = false,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
+  // DB-P6: the first two cards load at once; the others when they come near the viewport (when the reader keeps the option on)
+  return orderedVisible(layout, Object.keys(blocks)).map((code, i) => (
+    <Fragment key={code}>{lazy && i >= 2 ? <LazyBlock testid={`dash-lazy-${code}`}>{blocks[code]}</LazyBlock> : blocks[code]}</Fragment>
   ));
 }
 
