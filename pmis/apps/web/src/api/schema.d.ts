@@ -16642,8 +16642,6 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-
-
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -21456,10 +21454,8 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
-
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -23583,7 +23579,7 @@ export interface components {
             by_register: components["schemas"]["DataCompletenessRow"][];
             by_region: components["schemas"]["DataCompletenessRow"][];
             by_contractor: components["schemas"]["DataCompletenessRow"][];
-            /** @description By the month the record was created */
+            /** @description By the month the record was created, last 12 months. */
             trend: components["schemas"]["DataCompletenessRow"][];
         };
         DataCompletenessRow: {
