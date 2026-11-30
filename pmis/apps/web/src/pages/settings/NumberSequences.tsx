@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
 import type { NumberSequence } from '@/api/types';
 import { InlinePanel } from '@/components/InlinePanel';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
@@ -39,29 +40,22 @@ export function NumberSequences() {
   };
   const patch = row && f ? diff(row, f) : {};
   const badNext = !!f && !/^[1-9][0-9]{0,8}$/.test(f.next_value.trim());
+  const cols: StdCol<NumberSequence>[] = [
+    { id: 'key', label: t('seq.col_key'), w: 170, pinned: true, text: (s) => s.key, cell: (s) => <span className="mono" dir="ltr">{s.key}</span> },
+    { id: 'for', label: t('seq.col_for'), w: 150, text: (s) => `${(s.record_type ?? s.form_kind ?? '').toUpperCase()}${s.region_code ? ` ${s.region_code}` : ''}`, cell: (s) => <>{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</> },
+    { id: 'pattern', label: t('seq.col_pattern'), w: 210, text: (s) => s.pattern, cell: (s) => <span className="mono" dir="ltr">{s.pattern}</span> },
+    { id: 'reset', label: t('seq.col_reset'), w: 100, text: (s) => t(`seq.reset_${s.reset}`), cell: (s) => t(`seq.reset_${s.reset}`) },
+    { id: 'next', label: t('seq.col_next'), w: 80, text: (s) => String(s.next_value), cell: (s) => <span dir="ltr">{s.next_value}</span> },
+    { id: 'preview', label: t('seq.col_preview'), w: 170, text: (s) => s.next_preview ?? '', cell: (s) => <span className="mono" dir="ltr">{s.next_preview ?? '—'}</span> },
+    { id: 'active', label: t('seq.col_active'), w: 80, text: (s) => t(s.is_active === false ? 'wh.no' : 'wh.yes'), cell: (s) => t(s.is_active === false ? 'wh.no' : 'wh.yes') },
+    { id: 'act', label: '', w: 90, action: true, text: () => '', cell: (s) => (admin ? <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button> : null) },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-number-sequences">
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['key', 'for', 'pattern', 'reset', 'next', 'preview', 'active'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`seq.col_${c}`)}</th>)}<th /></tr></thead>
-          <tbody>
-            {q.data.map((s) => (
-              <tr key={s.key} className="border-b border-line last:border-0" data-testid={`seq-row-${s.key}`}>
-                <td className="mono px-3 py-2" dir="ltr">{s.key}</td>
-                <td className="px-3 py-2">{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.pattern}</td>
-                <td className="px-3 py-2">{t(`seq.reset_${s.reset}`)}</td>
-                <td className="px-3 py-2" dir="ltr">{s.next_value}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.next_preview ?? '—'}</td>
-                <td className="px-3 py-2">{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<NumberSequence> screen="number-sequences" testid="seq" cols={cols} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`}
+        empty={t('tstd.empty')} exportName="number-sequences" noun="items" />
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}
           error={save.isError ? registerErrorMessage(t, save.error) : null}

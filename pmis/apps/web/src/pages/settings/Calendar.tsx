@@ -1,5 +1,5 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
 import type { Holiday } from '@/api/types';
@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
 import { InlinePanel } from '@/components/InlinePanel';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
@@ -152,6 +153,18 @@ export function Calendar() {
       )}
     </>
   );
+  const cols: StdCol<Holiday>[] = [
+    { id: 'date', label: t('cal.date'), w: 130, pinned: true, text: (h) => h.date, cell: (h) => <span className="mono" dir="ltr"><InlineCell kind="date" value={h.date} label={t('cal.date')} testid={`holiday-cell-date-${h.date}`} onCommit={(v) => saveHoliday(h, { date: v })} /></span> },
+    { id: 'name', label: t('cal.name'), w: 260, multi: true, text: (h) => (ar && h.name_ar ? h.name_ar : h.name_en), cell: (h) => (ar && h.name_ar
+      ? <InlineCell value={h.name_ar} dir="rtl" label={t('cal.name_ar')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => saveHoliday(h, { name_ar: v })} />
+      : <InlineCell value={h.name_en} label={t('cal.name_en')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => v.trim() ? saveHoliday(h, { name_en: v }) : Promise.reject(new Error(t('cal.inline_need_name')))} />) },
+    { id: 'kind', label: t('cal.kind'), w: 130, text: (h) => t(`cal.kind_${h.kind}`), cell: (h) => <InlineCell kind="select" value={h.kind} display={t(`cal.kind_${h.kind}`)} options={['national', 'religious'].map((k) => ({ value: k, label: t(`cal.kind_${k}`) }))} label={t('cal.kind')} testid={`holiday-cell-kind-${h.date}`} onCommit={(v) => saveHoliday(h, { kind: v })} /> },
+    { id: 'status', label: t('users.status'), w: 110, text: (h) => t(h.tentative ? 'cal.tentative' : 'cal.confirmed'), cell: (h) => (h.tentative ? <span className="chip bg-waitBg text-waitInk" data-testid={`holiday-tentative-${h.date}`}>{t('cal.tentative')}</span> : <span className="chip bg-doneBg text-doneInk">{t('cal.confirmed')}</span>) },
+    { id: 'act', label: '', w: 230, action: true, text: () => '', cell: (h) => <span className="inline-flex justify-end gap-1">
+      {h.tentative && <button className="btn" data-testid={`holiday-confirm-${h.date}`} onClick={() => { setConfirmDate(''); setDlg({ kind: 'confirm', h }); }}><CalendarCheck size={14} />{t('cal.confirm')}</button>}
+      <button className="btn" aria-label={t('common.edit')} data-testid={`holiday-edit-${h.date}`} onClick={() => setDlg({ kind: 'edit', h })}><Pencil size={14} /></button>
+      <button className="btn" aria-label={t('common.remove')} data-testid={`holiday-delete-${h.date}`} onClick={() => setDlg({ kind: 'delete', h })}><Trash2 size={14} /></button></span> },
+  ];
   return (
     <div data-testid="page-calendar" className="space-y-4">
       {sum?.tentative_reminder_due && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-tentative"><AlertTriangle size={16} />{t('cal.banner_tentative', { date: sum.next_tentative_date })}</div>}
@@ -180,29 +193,9 @@ export function Calendar() {
         {dlg?.kind === 'edit' && !dlg.h && <div className="mb-3">{dlgPanel}</div>}
         <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('cal.date')}</th><th className="p-2 text-start">{t('cal.name')}</th><th className="p-2 text-start">{t('cal.kind')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
-          <tbody data-testid="cal-list">
-            {(list.data?.items ?? []).map((h) => (
-              <Fragment key={h.id}>
-              <tr className="border-t border-line" data-testid={`holiday-${h.date}`}>
-                <td className="mono p-2"><InlineCell kind="date" value={h.date} label={t('cal.date')} testid={`holiday-cell-date-${h.date}`} onCommit={(v) => saveHoliday(h, { date: v })} /></td>
-                <td className="p-2">{ar && h.name_ar
-                  ? <InlineCell value={h.name_ar} dir="rtl" label={t('cal.name_ar')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => saveHoliday(h, { name_ar: v })} />
-                  : <InlineCell value={h.name_en} label={t('cal.name_en')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => v.trim() ? saveHoliday(h, { name_en: v }) : Promise.reject(new Error(t('cal.inline_need_name')))} />}</td>
-                <td className="p-2"><InlineCell kind="select" value={h.kind} display={t(`cal.kind_${h.kind}`)} options={['national', 'religious'].map((k) => ({ value: k, label: t(`cal.kind_${k}`) }))} label={t('cal.kind')} testid={`holiday-cell-kind-${h.date}`} onCommit={(v) => saveHoliday(h, { kind: v })} /></td>
-                <td className="p-2">{h.tentative ? <span className="chip bg-waitBg text-waitInk" data-testid={`holiday-tentative-${h.date}`}>{t('cal.tentative')}</span> : <span className="chip bg-doneBg text-doneInk">{t('cal.confirmed')}</span>}</td>
-                <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  {h.tentative && <button className="btn" data-testid={`holiday-confirm-${h.date}`} onClick={() => { setConfirmDate(''); setDlg({ kind: 'confirm', h }); }}><CalendarCheck size={14} />{t('cal.confirm')}</button>}
-                  <button className="btn" aria-label={t('common.edit')} data-testid={`holiday-edit-${h.date}`} onClick={() => setDlg({ kind: 'edit', h })}><Pencil size={14} /></button>
-                  <button className="btn" aria-label={t('common.remove')} data-testid={`holiday-delete-${h.date}`} onClick={() => setDlg({ kind: 'delete', h })}><Trash2 size={14} /></button></span></td>
-              </tr>
-              {dlg && dlg.kind !== 'weekend' && dlg.h?.id === h.id && <tr data-testid={`holiday-inline-${h.date}`}><td colSpan={5} className="p-2">{dlgPanel}</td></tr>}
-              </Fragment>
-            ))}
-            {list.isSuccess && !list.data.items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="cal-empty">{t('cal.empty')}</td></tr>}
-          </tbody>
-        </table></div>
+        <StandardTable<Holiday> screen="calendar-holidays" testid="cal" cols={cols} rows={list.data?.items ?? []} rowId={(h) => h.id} rowTestId={(h) => `holiday-${h.date}`}
+          loading={list.isLoading} empty={t('cal.empty')} exportName={`holidays-${year}`} noun="items"
+          rowExpand={(h) => (dlg && dlg.kind !== 'weekend' && dlg.h?.id === h.id ? <div data-testid={`holiday-inline-${h.date}`} className="border-b border-line p-2">{dlgPanel}</div> : null)} />
       </section>
       {importFile && (
         <FormDialog open onClose={() => setImportFile(null)} testid="holiday-import-dialog" title={t('cal.import')} busy={imp.isPending} error={imp.isError ? errText(imp.error, t) : null}
