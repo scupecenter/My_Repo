@@ -131,6 +131,7 @@ DO $$
 DECLARE f text;
 BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.job_registry TO pmis_definer;
+  GRANT SELECT, UPDATE ON public.job_registry TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['notify(text,text,uuid,uuid[],text,text,text)', 'job_enabled(text)', 'job_registry_json()', 'admin_save_job_registry(jsonb,text,integer)', 'settings_registry_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
