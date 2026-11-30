@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * Time in stage (contract 0.15.482, migration 0623). Read only. A stage runs from its first start to the approval of its last counted task that applies;
@@ -58,27 +59,24 @@ export function StageTimesRanking({ region }: { region: string }) {
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="str-error" />;
   const d = q.data;
   const nm = (x: { name_en: string; name_ar?: string | null }) => (ar && x.name_ar ? x.name_ar : x.name_en);
+  type Stage = NonNullable<typeof d>['stages'][number];
+  const num = (v: number | null | undefined) => (v == null ? '—' : String(v));
+  const openText = (x: Stage) => `${x.open}${x.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: x.open_avg_days })})` : ''}`;
+  const cols: StdCol<Stage>[] = [
+    { id: 'rank', label: '#', w: 60, text: (x) => num(x.rank), cell: (x) => num(x.rank) },
+    { id: 'stage', label: t('stageTimes.col_stage'), w: 240, pinned: true, card: 'title', text: (x) => `${x.code} · ${nm(x)}`, cell: (x) => `${x.code} · ${nm(x)}` },
+    { id: 'done', label: t('stageTimes.col_done'), w: 90, num: (x) => x.finished, text: (x) => String(x.finished), cell: (x) => x.finished },
+    { id: 'avg', label: t('stageTimes.col_avg'), w: 90, card: 'line', text: (x) => num(x.avg_days), cell: (x) => num(x.avg_days) },
+    { id: 'p85', label: t('stageTimes.col_p85'), w: 90, card: 'line', text: (x) => num(x.p85_days), cell: (x) => num(x.p85_days) },
+    { id: 'worst', label: t('stageTimes.col_worst'), w: 90, text: (x) => num(x.worst_days), cell: (x) => num(x.worst_days) },
+    { id: 'open', label: t('stageTimes.col_open'), w: 170, card: 'status', text: openText, cell: openText },
+  ];
   return (
     <section aria-label={t('stageTimes.rank_title')} data-testid="stage-times-ranking">
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
-      <table className="w-full text-sm">
-        <thead><tr className="text-mute">
-          <th className="p-1 text-start">#</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
-          <th className="p-1 text-start">{t('stageTimes.col_avg')}</th><th className="p-1 text-start">{t('stageTimes.col_p85')}</th><th className="p-1 text-start">{t('stageTimes.col_worst')}</th>
-          <th className="p-1 text-start">{t('stageTimes.col_open')}</th>
-        </tr></thead>
-        <tbody>
-          {d.stages.map((s) => (
-            <tr key={s.code} className="border-t border-line" data-testid={`str-row-${s.code}`}>
-              <td className="p-1">{s.rank ?? '—'}</td><td className="p-1">{s.code} · {nm(s)}</td><td className="p-1">{s.finished}</td>
-              <td className="p-1">{s.avg_days ?? '—'}</td><td className="p-1">{s.p85_days ?? '—'}</td><td className="p-1">{s.worst_days ?? '—'}</td>
-              <td className="p-1">{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</td>
-            </tr>
-          ))}
-          {d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
-        </tbody>
-      </table>
+      {d.stages.length > 0 ? <StandardTable<Stage> screen="stage-times-ranking" testid="str-table" cols={cols} rows={d.stages} rowId={(x) => x.code} rowTestId={(x) => `str-row-${x.code}`} noun="items" exportName="stage-times-ranking" />
+        : <p className="p-2 text-center text-sm text-mute" data-testid="str-empty">{t('stageTimes.empty')}</p>}
       {d.slowest_sites.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold">{t('stageTimes.slow_sites')}</h3>

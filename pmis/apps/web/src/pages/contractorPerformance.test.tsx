@@ -14,7 +14,8 @@ describe('Contractor performance', () => {
     expect(await screen.findByTestId('perf-Delta Build')).toHaveTextContent('42');
     expect(screen.getByTestId('perf-level-Delta Build')).toHaveAttribute('data-level', 'red');
     expect(screen.getByTestId('perf-level-Omega Works')).toHaveAttribute('data-level', 'ok');
-    expect(screen.getByTestId('cr-performance').querySelectorAll('button, input')).toHaveLength(0);
+    // only the table's own toolbar (search, columns, export) has controls
+    expect([...screen.getByTestId('cr-performance').querySelectorAll('button, input')].filter((e) => !screen.getByTestId('cperf-table').contains(e))).toHaveLength(0);
   });
 
   it('an admin changes the thresholds with a reason', async () => {
