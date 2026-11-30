@@ -50,6 +50,7 @@ export type DocumentFile = S['DocumentFile'];
 export type WorkflowStep = S['WorkflowStep'];
 export type RegisterRecordStep = S['RegisterRecordStep'];
 export type Comment = S['Comment'];
+export type CommentThreadSettings = S['CommentThreadSettings'];
 export type Matrix = S['Matrix'];
 export type MatrixCell = S['MatrixCell'];
 export type MatrixCoverage = S['MatrixCoverage'];
@@ -111,6 +112,8 @@ export type TrainingMode = S['TrainingMode'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
+export type GuestAccessSetting = S['GuestAccessSetting'];
+export type Guest = S['Guest'];
 export type NewDeviceCodeSetting = S['NewDeviceCodeSetting'];
 export type PasskeySetting = S['PasskeySetting'];
 export type PasskeyItem = S['PasskeyItem'];
@@ -284,6 +287,8 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
+export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
+export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
 
