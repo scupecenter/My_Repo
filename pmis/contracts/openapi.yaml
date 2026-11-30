@@ -23704,12 +23704,6 @@ components:
       properties:
         allowed: { type: boolean }
         max_rules: { type: integer }
-    StartChecklist:
-      type: object
-      required: [items, done, total]
-      properties:
-        done: { type: integer }
-        total: { type: integer }
         items:
           type: array
           items:
@@ -23724,6 +23718,16 @@ components:
               enabled: { type: boolean }
               version: { type: integer }
               created_at: { type: string, format: date-time }
+    StartChecklist:
+      type: object
+      required: [items, done, total]
+      properties:
+        done: { type: integer }
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
             required: [key, done, count, link]
             properties:
               key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
