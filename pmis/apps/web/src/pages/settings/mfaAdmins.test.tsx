@@ -20,6 +20,7 @@ describe('Settings, Two-factor for administrators', () => {
     page();
     expect(await screen.findByTestId('page-mfa-admins')).toBeInTheDocument();
     expect(screen.getByTestId('mfaadmins-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('mfaadmins-self-enrol')).toHaveAttribute('href', '/profile#two-factor');
     expect(screen.getByTestId('mfaadmins-global-note')).toBeInTheDocument();
     expect(screen.getByTestId('mfaadmins-save')).toBeDisabled();
     await u.click(screen.getByTestId('mfaadmins-enabled'));

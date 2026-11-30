@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -10,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 
 /**
  * Settings, Security, Two-factor for administrators (S-1 of the security review; migration 0908, contract 0.15.908): while on, a System Admin without two-factor cannot
- * sign in with a password alone. Off in the database, so an upgrade changes nothing; the installer turns it on by default on a fresh install. System Admin only, a
+ * sign in with a password alone. Off in the database, so an upgrade changes nothing; fresh installs also leave it off. System Admin only, a
  * reason, a step-up, audited. The global require-mfa switch of 0143 is untouched; the MFA exemption rules still count. Turning the policy off is as easy as turning it on.
  */
 export function MfaAdmins() {
@@ -31,6 +32,7 @@ export function MfaAdmins() {
         <h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={16} aria-hidden />{t('mfaadmins.title')}</h2>
         <p className="text-sm text-mute">{t('mfaadmins.note')}</p>
       </div>
+      <p className="text-sm"><Link to="/profile#two-factor" className="text-link underline" data-testid="mfaadmins-self-enrol">{t('mfaadmins.self_enrol')}</Link></p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="mfaadmins-enabled" checked={v} disabled={ro} onChange={(e) => setDraft(e.target.checked)} />
         <span>

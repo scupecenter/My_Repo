@@ -25,8 +25,7 @@ interface MfaAdminsJson {
 /**
  * Two-factor required for System Admin accounts (S-1 of the security review, migration 0908, contract `settings`):
  * the guarded setting security.mfa_admins. System Admin only; the write needs a reason, step-up and If-Match and is
- * audited (admin_set_mfa_admins). Off in the database so an upgrade changes nothing; the installer turns it on by
- * default on a fresh install. The check itself runs in auth_mfa_required (0143+0908).
+ * audited (admin_set_mfa_admins). Off in the database so an upgrade changes nothing; fresh installs also leave it off. The check itself runs in auth_mfa_required (0143+0908).
  */
 @Injectable()
 export class MfaAdminsService {
