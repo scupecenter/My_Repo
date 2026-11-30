@@ -55,6 +55,7 @@ import {
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
+import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1538,6 +1539,13 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
+              warehouse_stock: (
+                <>
+                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
+                  <WarehouseStockCard />
+                </>
+              ),
+
               ops_phase: (
                 <>
                   {/* 0.15.367: sites per project phase with progress; targets derived from the scope */}
