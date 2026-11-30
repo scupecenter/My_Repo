@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceOrders, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -82,6 +82,7 @@ export function FinanceHubPage() {
   const s: FinanceHubSummary | undefined = summary.data;
   const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
   const ctl = useFinanceControls(!!w.controls).data;
+  const ord = useFinanceOrders(!!w.controls).data;
   const anyCard = w.advances || w.invoices || w.controls || w.cost || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && s.cost == null && outstanding.data?.rows == null;
   return (
@@ -116,7 +117,7 @@ export function FinanceHubPage() {
             </div>
           </Card>
         )}
-        {w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null) && (
+        {w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null || ord != null) && (
           <Card id="controls" icon="financeHub" title={t('fhub.ctl_title')}>
             <p className="text-xs text-mute">{t('fhub.ctl_note', { pct: ctl.tolerance_pct, days: ctl.grace_days })}</p>
             {ctl.match != null && (
@@ -146,6 +147,39 @@ export function FinanceHubPage() {
                     <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
                   </li>))}</ul>
               </div>)}
+            {ord != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ord">
+                <p className="text-xs text-mute">{t('fhub.ord_note')}</p>
+                <Stat label={t('fhub.ord_flagged')} value={`${ord.flagged}/${ord.orders}`} testid="fh-ord-count" tone={ord.flagged > 0 ? 'late' : undefined} />
+                {ord.rows.length === 0 && <p className="text-sm text-mute">{t('fhub.ord_none')}</p>}
+                {ord.rows.length > 0 && (
+                  <div className="overflow-x-auto" role="group" aria-label={t('fhub.ord_title')} tabIndex={0}>
+                    <table className="w-full text-xs" data-testid="fh-ord-table">
+                      <thead><tr className="text-start text-mute">
+                        <th className="py-1 text-start">{t('fhub.ord_order')}</th><th className="text-end">{t('fhub.ord_budget')}</th><th className="text-end">{t('fhub.ord_committed')}</th>
+                        <th className="text-end">{t('fhub.ord_invoiced')}</th><th className="text-end">{t('fhub.ord_advances')}</th><th className="text-end">{t('fhub.ord_remaining')}</th>
+                      </tr></thead>
+                      <tbody>
+                        {ord.rows.map((r) => {
+                          const fmt = (n: number | null) => (n == null ? '—' : fmtAmount(n, i18n.language));
+                          const flagText = r.flags.map((x) => t(`fhub.ord_flag_${x}`)).join(', ');
+                          return (
+                            <tr key={r.order_id} className="border-t border-line" data-testid="fh-ord-row" title={flagText || undefined}>
+                              <td className="mono py-1">{r.po_wo_no ?? r.order_id.slice(0, 8)}</td>
+                              <td className="text-end">{fmt(r.budget)}</td><td className="text-end">{fmt(r.committed)}</td>
+                              <td className="text-end">{fmt(r.invoiced)}</td><td className="text-end">{fmt(r.advances)}</td>
+                              <td className={`text-end font-semibold ${r.remaining != null && r.remaining < 0 ? 'text-lateInk' : ''}`}>{fmt(r.remaining)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {ord.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
+              </div>)}
+          </Card>
+        )}
         {w.cost && s?.cost && (
           <Card id="cost" icon="financeHub" title={t('fhub.cost_title')} link={{ to: '/registers/contract_boq', label: t('fhub.open_register') }}>
             <p className="text-xs text-mute">{t('fhub.cost_note')}</p>

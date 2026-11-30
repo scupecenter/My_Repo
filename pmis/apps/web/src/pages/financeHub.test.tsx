@@ -113,6 +113,22 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-ctl-dup-count')).toHaveTextContent('1');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('Sara');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('2 open, 1 overdue');
+  });
+
+  it('FINAL-H1: the controls card lists each order with budget, committed, invoiced, advances and the remaining amount, the overrun in red', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-ord-table')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-ord-count')).toHaveTextContent('1/2');
+    const rows = screen.getAllByTestId('fh-ord-row');
+    expect(rows[0]).toHaveTextContent('PO-7');
+    expect(rows[0]).toHaveTextContent('100,000');
+    expect(rows[0]).toHaveTextContent('-10,000');
+    expect(rows[0].innerHTML).toContain('text-lateInk');
+    expect(rows[1]).toHaveTextContent('40,000');
+  });
+
   it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
     await signIn('pm');
     renderApp(<FinanceHubPage />, { route: '/finance-hub' });
