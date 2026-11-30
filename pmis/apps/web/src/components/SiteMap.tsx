@@ -17,12 +17,14 @@ import { RoutePlanner } from './RoutePlanner';
 import type { Stop } from '@/lib/routePlan';
 import { EmptyState } from './States';
 import { QuickFilter } from './TableKit';
+import { useFixedListCodes } from '@/api/lists';
 import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
 
-const STATUSES = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
+// 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
+const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const LIST_LIMIT = 300;
 const OPEN_STATES = new Set(['open', 'entry', 'in_review', 'in_approval']);
@@ -81,6 +83,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.
  */
 export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: { outer?: OuterScope; height?: number; testid?: string }) {
+  const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const [sp, setSp] = useSearchParams();
@@ -239,6 +242,9 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: {
 
       {q.isLoading ? <div className="animate-pulse rounded bg-lockBg" style={{ height }} data-testid="map-loading" /> : layout === 'map' ? (
         <div className="overflow-hidden rounded border border-line" style={{ background: 'var(--map-sea)' }}>
+          {drawn.length === 0 && (
+            <p className="m-0 bg-bg p-3 text-sm text-mute" role="status" data-testid="map-empty">{shown.length === 0 ? t('siteMap.empty') : t('siteMap.map_empty')}</p>
+          )}
           {onTiles
             ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
             : <EChart build={build} renderer="canvas" height={full ? 'calc(100vh - 220px)' : height} label={summary} testid="map-chart"
