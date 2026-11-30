@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
@@ -47,6 +48,7 @@ info:
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.895 (2026-11-29): the template upload dialog shows the file size and row limits before a file is chosen (N-038, part 2). Additive and read only. `GET /import-batches/limits` answers `max_bytes` and `max_rows`, the same values the upload is checked against (the row limit is the setting `import.max_rows`). No migration.
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
@@ -206,6 +208,7 @@ info:
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
@@ -363,6 +366,8 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
+    - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -14052,6 +14057,107 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips:
+    post:
+      tags: [registers]
+      operationId: requestFieldTrip
+      summary: Request a vehicle, an advance and/or an assignment letter from any plan step or visit
+      description: |
+        0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+        data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
+        Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
+        two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
+        origin needs the region's Daily Plan entry. `letter` also opens the booking when no vehicle is asked for (the booking is the trip's carrier
+        record), opens an `assignment_letter` document slot on it for the signed PMO scan and notifies every picked engineer (`trip_assigned`).
+        Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one
+        registered access permit or permit request (422 `permit_missing`). Step-up like every financial action. `x-db-path`:
+        `field_trip_request(uuid,uuid,uuid[],date,date,boolean,boolean,boolean,text,text)`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldTripRequest'}
+      responses:
+        '201':
+          description: The trip ref and what was opened or found already open.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldTripResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/status:
+    get:
+      tags: [Fleet]
+      operationId: getFieldTripStatus
+      summary: The plan-row request dots of one site (0.15.803)
+      description: |
+        One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
+        slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
+        kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The per-kind status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldTripStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-trips/escalate:
+    post:
+      tags: [Fleet]
+      operationId: escalateFieldTrip
+      summary: Escalate a waiting field trip request one level up (0.15.803)
+      description: |
+        The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
+        who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
+        level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
+        `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldTripEscalateRequest'}
+      responses:
+        '200':
+          description: How many people were notified and the message that went out.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {notified: {type: integer}, message: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/open:
+    get:
+      tags: [registers]
+      operationId: listFieldTripOpen
+      summary: The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
+      description: |
+        0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+        Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: engineer_user_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The open advances and bookings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FieldTripOpenItem' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/procurement/records/{record_id}/readiness:
     get:
       tags: [registers]
@@ -15891,6 +15997,31 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorCompanyList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/{register_key}/duplicate-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: checkRegisterDuplicateNumber
+      summary: Does another record already hold this PR / PO number (warn only)
+      description: '0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.'
+      parameters:
+      - {name: field, in: query, required: true, schema: {type: string, enum: [pr_no, po_wo_no]}}
+      - {name: value, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: entity_id, in: query, description: 'The record being edited, left out of the count.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count of other records holding the number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [field, count, sites]
+                properties:
+                  field: {type: string}
+                  count: {type: integer}
+                  sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -24248,6 +24379,8 @@ components:
         - email_not_verified
         - batch_processing
         - vehicle_already_reserved
+        - procurement_pending
+        - permit_missing
         - upload_processing
         - workflow_invalid
         - master_impact_unconfirmed
@@ -29410,7 +29543,15 @@ components:
     # ---------------------------------------------------------- register columns admin (0.15.13)
     RegisterColumnType:
       type: string
-      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, child_list]
+      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, child_list]
+    RegisterColumnAutoNumber:
+      type: object
+      description: 'Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`).'
+      properties:
+        prefix: { type: string, maxLength: 12, pattern: '^[A-Za-z0-9_./-]*$', default: '' }
+        pad: { type: integer, minimum: 1, maximum: 10, default: 4 }
+        yearly: { type: boolean, default: false }
+        start: { type: integer, minimum: 1, maximum: 999999999, default: 1 }
     RegisterColumnFormula:
       description: A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns.
       oneOf:
@@ -29461,6 +29602,7 @@ components:
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -29518,6 +29660,7 @@ components:
         list_catalogue: { type: [string, 'null'] }
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -29539,6 +29682,7 @@ components:
         list_catalogue: { type: [string, 'null'] }
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
+        auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         is_active: { type: boolean }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -30045,6 +30189,57 @@ components:
         home_region: {type: [string, 'null']}
         driver_user_id: {type: [string, 'null'], format: uuid}
         driver_name: {type: [string, 'null']}
+    FieldTripKindStatus:
+      type: object
+      properties:
+        record_id: {type: string, format: uuid}
+        state: {type: string, enum: [green, yellow, red]}
+        holder: {type: [string, 'null']}
+        engineer: {type: [string, 'null'], format: uuid}
+    FieldTripStatus:
+      type: object
+      properties:
+        vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+        advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+        letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+    FieldTripEscalateRequest:
+      type: object
+      required: [record_id]
+      properties:
+        record_id: {type: string, format: uuid}
+        note: {type: string, maxLength: 2000}
+        recipient_user_id: {type: string, format: uuid}
+    FieldTripRequest:
+      type: object
+      required: [site_id, engineer_user_ids, from_date, to_date, vehicle, advance, reason]
+      properties:
+        site_id: {type: string, format: uuid}
+        task_id: {type: [string, 'null'], format: uuid, description: 'The origin plan step; null for an ad-hoc request from a plan row or the site page.'}
+        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
+        from_date: {type: string, format: date}
+        to_date: {type: string, format: date}
+        vehicle: {type: boolean}
+        advance: {type: boolean}
+        letter: {type: boolean, description: 'Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified.'}
+        reason: {type: string, enum: [installation, handover, inspection, warranty, surprise, theft, other], description: 'List catalogue TripReason (0824; the admin edits the labels).'}
+        note: {type: [string, 'null'], maxLength: 500}
+    FieldTripResult:
+      type: object
+      required: [field_trip_ref, bookings, advances, existing]
+      properties:
+        field_trip_ref: {type: string, description: 'One shared id per action; the booking and the advances of one trip carry it.'}
+        bookings: {type: array, items: {type: object, properties: {record_id: {type: string, format: uuid}, engineer: {type: string, format: uuid}}}}
+        advances: {type: array, items: {type: object, properties: {record_id: {type: string, format: uuid}, engineer: {type: string, format: uuid}}}}
+        existing: {type: array, items: {type: object, properties: {kind: {type: string, enum: [booking, advance]}, engineer: {type: string, format: uuid}}}, description: 'Already open and left alone: extend or top up from the registers instead.'}
+    FieldTripOpenItem:
+      type: object
+      required: [kind, entity_id, label, state, amount]
+      properties:
+        kind: {type: string, enum: [advance, booking]}
+        entity_id: {type: string, format: uuid}
+        label: {type: string}
+        state: {type: string}
+        amount: {type: [number, 'null'], description: 'The advance balance; null for bookings and for a caller who may not see amounts.'}
     AssignmentReadiness:
       type: object
       required: [entity_id, readiness, approved, vehicle, advance, open_advances_after_close, bookings, advances]
