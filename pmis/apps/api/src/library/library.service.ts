@@ -13,7 +13,7 @@ import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
-import { formData, renderForm } from './render';
+import { formData, renderForm, withSignatureBlock, type SignatureRow } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
 export const ARCHIVE_SCREEN = 'library-archive';
@@ -225,7 +225,9 @@ export class LibraryMenuService {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
     const p = purpose ?? 'download';
     if (!['download', 'print', 'view'].includes(p)) throw problems.validation([{ path: '/purpose', code: 'invalid', message: 'download, print or view.' }]);
-    return this.one<{ html: string; download_name: string }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
+    const r = await this.one<{ html: string; download_name: string }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
+    const sigs = await this.one<{ signatures: SignatureRow[] }>(Prisma.sql`SELECT lib_signatures_list(${docId}::uuid) AS j`);
+    return { ...r, html: withSignatureBlock(r.html, sigs.signatures) };
   }
 
   async voidDoc(auth: AuthContext, docId: string, raw: unknown) {
