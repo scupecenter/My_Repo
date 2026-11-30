@@ -127,7 +127,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   useEffect(() => {
     if (valueKey === emptyKey) return;
     const id = window.setTimeout(() => {
-      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) void memOps.save(recentKind(screen), next); return next; });
+      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) { savePref(recentKey, next); void memOps.save(recentKind(screen), next); } return next; });
     }, 1500);
     return () => window.clearTimeout(id);
   }, [valueKey, emptyKey, recentKey]);

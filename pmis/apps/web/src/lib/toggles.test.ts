@@ -16,12 +16,12 @@ describe('UX-13 phase 4: display toggles in the appearance frame', () => {
     localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'off' }));
     expect(toggleOn('swipe')).toBe(false);
   });
-  it('a change applies at once, does not write the old key and is pushed to the profile', () => {
+  it('a change applies at once, keeps the old key as fallback (dual-write) and is pushed to the profile', () => {
     const push = vi.fn();
     setTogglePush(push);
     setToggle('celebrate', false);
     expect(toggleOn('celebrate')).toBe(false);
-    expect(localStorage.getItem('pmis.celebrate')).toBeNull(); // phase 5: the old key is no longer written
+    expect(localStorage.getItem('pmis.celebrate')).toBe('false'); // dual-write during the migration window
     expect(push).toHaveBeenCalledWith('celebrate', 'off');
     setCelebrate(true);
     expect(celebrateOn()).toBe(true);

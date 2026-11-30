@@ -4,6 +4,7 @@
  * The effective set comes from the server (GET /me user.appearance: own choices, else the organization defaults); the last seen set is cached
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
  */
+import { currentMotion } from './motion';
 
 export const APPEARANCE_OPTIONS = {
   density: ['comfortable', 'standard', 'compact'],
@@ -79,9 +80,9 @@ export function paint(prefs: Appearance): void {
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
-    // `reduced` forces reduced; `full` (the standard) leaves the system setting (Settings > Screens > Motion).
+    // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {
-      if (v === 'reduced') el.setAttribute('data-motion', 'reduced');
+      if (v === 'reduced' || currentMotion() === 'reduced') el.setAttribute('data-motion', 'reduced');
       else el.removeAttribute('data-motion');
       continue;
     }

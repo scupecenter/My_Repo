@@ -58,7 +58,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(side).toHaveAttribute('data-auto', 'true');
     expect(side).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('sidebar-pin')).not.toBeInTheDocument();
-    expect(localStorage.getItem('pmis.nav.auto')).toBeNull(); // UX-13 phase 5: kept in the profile (sidebar.mode), not in a second browser key
+    expect(localStorage.getItem('pmis.nav.auto')).toBe('true'); // UX-13 phase 5: the profile (sidebar.mode) and the browser key (dual-write during the window)
     await u.hover(side);
     expect(await screen.findByTestId('sidebar-pin')).toHaveAttribute('aria-pressed', 'false');
     expect(side).not.toHaveStyle({ width: '56px' });
@@ -77,7 +77,7 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
     const u = userEvent.setup();
-    (db().identity.defaults as Record<string, string>).menu_style = 'autohide'; // the organization default (the old browser key is gone, UX-13 phase 5)
+    (db().identity.defaults as Record<string, string>).menu_style = 'autohide'; // the organization default (UX-13 phase 5: the appearance frame first, the old browser key as fallback)
     app();
     await screen.findByTestId('nav-my_work');
     const side = screen.getByTestId('sidebar');

@@ -105,7 +105,7 @@ export const storePrefs = (screen: string, user: string, p: Prefs) => savePref(p
 
 /**
  * UX-13 phase 2: the preferences now live on the server. The browser key is the legacy store: read once to move it (idempotent import, the server copy
- * wins), no longer written (UX-13 phase 5); `loadPrefs` and `storePrefs` stay as the local helpers the tests use.
+ * wins), still written as a fallback during the migration window, removed in phase 5.
  */
 export function legacyTablePrefs(user: string): Record<string, Prefs> {
   const out: Record<string, Prefs> = {};

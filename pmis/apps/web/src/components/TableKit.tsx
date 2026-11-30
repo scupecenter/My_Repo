@@ -28,11 +28,13 @@ import {
   fitWidth,
   type FitSample,
   legacyTablePrefs,
+  loadPrefs,
   prefsFromServer,
   moveCol,
   pinOffsets,
   reconcile,
   resizeCol,
+  storePrefs,
   toggleCol,
   visibleCols,
   type ColDef,
@@ -49,14 +51,14 @@ import { Tip } from "./Tip";
 export const SEL_W = 36;
 export const HEADER_H = 37;
 
-/** Per-user, per-screen column prefs (order, hidden, width, density) on the server (UX-13; the browser copy is only read once to move it, then removed by LegacySync). Hiding or moving a column never touches a field, a permission or the Master export (plan G11). */
+/** Per-user, per-screen column prefs (order, hidden, width, density) on the server (UX-13; the browser copy is the fallback until the migration window ends). Hiding or moving a column never touches a field, a permission or the Master export (plan G11). */
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
   const srv = useMyTablePrefs(user !== "anon");
   const ops = useTablePrefOps();
   const server = srv.data?.[screen];
-  const base = useMemo(() => (server ? prefsFromServer(server as Partial<Prefs>, defs) : prefsFromServer({}, defs)), [sig, server]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => (server ? prefsFromServer(server as Partial<Prefs>, defs) : loadPrefs(screen, user, defs)), [sig, server]); // eslint-disable-line react-hooks/exhaustive-deps
   const moved = useRef<string | null>(null);
   // Once per page load and user: send this browser's old preferences to the idempotent import.
   useEffect(() => {
@@ -86,6 +88,7 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
   const set = (fn: (p: Prefs) => Prefs) => {
     const n = reconcile(fn(prefs), defs);
     setOwn({ sig, p: n });
+    storePrefs(screen, user, n);
     if (user !== "anon") {
       window.clearTimeout(timer.current);
       pending.current = { screen, prefs: n };
