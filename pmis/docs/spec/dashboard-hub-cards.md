@@ -11,6 +11,7 @@ One dashboard card, `hub_cards`, with a tile per hub. No new endpoint and no new
 | Test pass rate | first time acceptance | quality register |
 | Safety | stop work orders in force, expired permits as the second line | permits register |
 | Contractors | contractors with a snag past its target date, of those compared | company ranking |
+| Warranty and DLP | warranty and DLP periods ended plus those within the longest lead time, from the alerts strip (`expiry.radar`, FINAL-D3); shown when the register has dates to watch | warranty register |
 | Finance | open advances, of all advances | finance hub |
 
 A tile shows only when its part of the ops answer is `available` for the caller. Nothing is computed in the browser beyond a count.
@@ -19,4 +20,7 @@ A tile shows only when its part of the ops answer is `available` for the caller.
 The card is in the catalogue of Settings, Screens, Dashboard (migration 1235). It shows on a tab only after an admin adds it there, so nothing changes for anyone until then.
 
 ## Not covered
-Finance per order (FINAL-H1 draws it in the finance hub), and warranty and DLP: no register exists on main yet. That tile is added with the register that ships it.
+Finance per order has its own tile in the stacked PR on FINAL-H1.
+
+## Warranty and DLP seed (migration 1236)
+The setting `expiry.radar` gets the entry `warranty_dlp` / `end_date` with lead times 90, 30 and 7 days, only when the register exists and the entry is missing. It is editable and removable in Settings. It feeds the bell notices, the alerts strip and this tile.
