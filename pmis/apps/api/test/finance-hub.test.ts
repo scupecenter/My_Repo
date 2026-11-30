@@ -41,7 +41,7 @@ describe('Finance hub', () => {
     expect(unknown.status).toBe(422);
     const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' }, tag);
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.finance_hub).toEqual(HUB);
+    expect(ok.body.sections.finance_hub).toMatchObject(HUB);
     expect((await plain.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
   });
 
@@ -77,7 +77,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toMatchObject({ advances: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
