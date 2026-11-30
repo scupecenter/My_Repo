@@ -16659,16 +16659,11 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
-<<<<<<< HEAD
         /** @description 0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens). */
         UiChecklists: {
             /** @description The record kinds whose roll-up counts the item weights; the others count each item once. */
             weighted_kinds?: ("task" | "snag" | "register_record")[];
         };
-=======
-
-
->>>>>>> refs/remotes/o/main
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -21498,10 +21493,8 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
-
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
