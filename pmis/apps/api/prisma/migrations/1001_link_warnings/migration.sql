@@ -1,7 +1,7 @@
 -- 1001_link_warnings (LH-4): a NON-BLOCKING warning for a link value that does not match its catalogue entry (table register_links).
 -- register_link_warnings(register, data, site) returns one warning per active link whose value is not a current record of the target register in the declared
 -- state (and type, filters, site rule) that the caller can see. It uses the same test as the check of migration 0410 (register_link_rules), but it only reports:
--- it never raises, never changes a row, and the `enforce` switch stays as it is (off unless an admin turns it on). SECURITY INVOKER, so it reads exactly what the
+-- a field the database fills (register_fields.derived) is skipped, since nobody typed it; it never raises, never changes a row, and the `enforce` switch stays as it is (off unless an admin turns it on). SECURITY INVOKER, so it reads exactly what the
 -- caller may read; it returns nothing about a record the caller cannot see beyond "not a linkable record". No table, no grant widening: new function, execute for pmis_app.
 CREATE OR REPLACE FUNCTION register_link_warnings(p_register text, p_data jsonb, p_site uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
@@ -9,7 +9,8 @@ DECLARE
   k public.register_links; v text; t public.register_records%ROWTYPE; regs int[]; out jsonb := '[]'::jsonb;
 BEGIN
   IF p_data IS NULL THEN RETURN out; END IF;
-  FOR k IN SELECT * FROM public.register_links x WHERE x.register_key = p_register AND x.is_active ORDER BY x.sort_order, x.field_code LOOP
+  FOR k IN SELECT * FROM public.register_links x WHERE x.register_key = p_register AND x.is_active
+       AND NOT EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = x.register_key AND f.code = x.field_code AND f.derived) ORDER BY x.sort_order, x.field_code LOOP
     v := p_data ->> k.field_code;
     IF coalesce(v, '') = '' THEN CONTINUE; END IF;
     IF v !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
