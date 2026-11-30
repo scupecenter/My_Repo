@@ -2863,6 +2863,12 @@
     "processing_started": "The batch is being processed in the background. The bar shows the progress.",
     "processing_busy": "Processing…"
   },
+  "dnf": {
+    "title": "Dashboard number format",
+    "note": "One format for every figure on the dashboard: cards, tables, charts and exports of the screen. Saved with a reason and recorded in the settings history.",
+    "grouping": "Thousands separator (12,345)",
+    "arabic_digits": "Arabic-Indic digits (١٢٣) instead of Western digits"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
