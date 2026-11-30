@@ -6,11 +6,14 @@
 export interface TabLayout {
   order: string[];
   hidden: string[];
+  /** DB-R: the cards shown at half width (absent or empty = every card full width). */
+  half?: string[];
 }
 
 export interface CardRow {
   code: string;
   shown: boolean;
+  half?: boolean;
 }
 
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
@@ -21,6 +24,8 @@ export function tabRows(
   const order = layout?.order ?? [];
   const hidden = layout?.hidden ?? [];
   const known = (c: string) => cards.includes(c);
+  const half = new Set(layout?.half ?? []);
+  const flag = (r: CardRow): CardRow => (half.has(r.code) ? { ...r, half: true } : r);
   return [
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
@@ -30,15 +35,27 @@ export function tabRows(
       .filter(known)
       .filter((c) => !order.includes(c))
       .map((code) => ({ code, shown: false })),
-  ];
+  ].map(flag);
 }
 
 /** The stored layout of the rows: every card is listed once, in `order` if shown, in `hidden` otherwise. */
 export function toLayout(rows: CardRow[]): TabLayout {
+  const half = rows.filter((r) => r.half).map((r) => r.code);
   return {
     order: rows.filter((r) => r.shown).map((r) => r.code),
     hidden: rows.filter((r) => !r.shown).map((r) => r.code),
+    ...(half.length ? { half } : {}),
   };
+}
+
+/** DB-R: flips one card between half and full width. */
+export function toggleWidth(rows: CardRow[], code: string): CardRow[] {
+  return rows.map((r) => (r.code === code ? { ...r, half: !r.half } : r));
+}
+
+/** DB-R: the CSS classes of one card cell on a tab whose layout has half-width cards (two columns from the medium breakpoint). */
+export function cellClass(half: boolean): string {
+  return half ? "min-w-0" : "min-w-0 md:col-span-2";
 }
 
 /** Moves the row at `index` one place up (`-1`) or down (`+1`); a move past either end changes nothing. */

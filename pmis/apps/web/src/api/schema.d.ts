@@ -26487,6 +26487,8 @@ export interface components {
             order: string[];
             /** @description The hidden cards. */
             hidden: string[];
+            /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
+            half?: string[];
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -26501,6 +26503,8 @@ export interface components {
         UserDashboardLayoutSave: {
             order: string[];
             hidden: string[];
+            /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
+            half?: string[];
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -26509,6 +26513,7 @@ export interface components {
             tab: "pmo" | "cw" | "te";
             order: string[];
             hidden: string[];
+            half?: string[];
             version: number;
         };
         UserDashboardTemplateTab: {

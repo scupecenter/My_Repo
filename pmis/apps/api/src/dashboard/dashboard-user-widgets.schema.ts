@@ -9,6 +9,7 @@ export const layoutSaveSchema = z
   .object({
     order: z.array(code).max(60),
     hidden: z.array(code).max(60),
+    half: z.array(code).max(60).default([]),
     version: z.number().int().min(0),
   })
   .strict();

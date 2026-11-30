@@ -25,6 +25,24 @@ afterAll(async () => {
 const viewer = () => actor(app, db, { level: "entry", grants: G("dashboard", "view"), regions: [7], modules: null });
 
 describe("per-user dashboard widgets (contract 0.15.585)", () => {
+  it("stores the cards shown at half width (DB-R, 1165), checks the codes, keeps them personal, and Reset clears them", async () => {
+    const a = await viewer();
+    const b = await viewer();
+    const put = (v: number, body: Record<string, unknown>) => a.api.call("put", "/me/dashboard-layout/cw", { order: ["sla"], hidden: [], version: v, ...body });
+    const first = await put(0, { half: ["sla", "headline"] });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ tab: "cw", half: ["sla", "headline"], version: 1 });
+    expect((await a.api.call("get", "/me/dashboard-layout")).body.tabs.cw.half).toEqual(["sla", "headline"]);
+    // a body without half is every card at full width again
+    expect((await put(1, {})).body.half).toEqual([]);
+    expect((await put(2, { half: ["nope"] })).status).toBe(422);
+    expect((await put(2, { half: ["sla", "sla"] })).status).toBe(422);
+    expect((await b.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
+    expect((await put(2, { half: ["sla"] })).status).toBe(200);
+    expect((await a.api.call("delete", "/me/dashboard-layout/cw")).body).toEqual({ tab: "cw", reset: true });
+    expect((await a.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
+  });
+
   it("stores the caller's own layout per tab with a version, validates it and keeps it personal", async () => {
     const a = await viewer();
     const b = await viewer();
@@ -37,7 +55,7 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
       a.api.call("put", "/me/dashboard-layout/pmo", { order: ["sla", "headline"], hidden: ["regions"], version: v, ...over });
     const first = await save(0);
     expect(first.status).toBe(200);
-    expect(first.body).toEqual({ tab: "pmo", order: ["sla", "headline"], hidden: ["regions"], version: 1 });
+    expect(first.body).toEqual({ tab: "pmo", order: ["sla", "headline"], hidden: ["regions"], half: [], version: 1 });
     // a stale version (or 0 once the tab exists) is refused; the stored layout stays
     expect((await save(0)).status).toBe(412);
     const second = await save(1, { order: ["headline"], hidden: [] });
@@ -55,7 +73,7 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
     // personal: another caller sees none of it, and the global settings are untouched
     expect((await b.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
     const mine = (await a.api.call("get", "/me/dashboard-layout")).body.tabs;
-    expect(mine.pmo).toEqual({ order: ["headline"], hidden: [], version: 2 });
+    expect(mine.pmo).toEqual({ order: ["headline"], hidden: [], half: [], version: 2 });
     expect((await a.api.call("get", "/settings/dashboard")).body.tabs.pmo).toEqual({ order: [], hidden: [] });
 
     // no audit row for a personal display preference

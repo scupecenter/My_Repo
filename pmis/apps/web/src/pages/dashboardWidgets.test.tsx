@@ -7,12 +7,12 @@ import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
-import { effectiveLayout, templateLayouts, tabRows } from './dashboardLayout';
+import { cellClass, effectiveLayout, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
 
-type Tabs = { tabs: Record<string, { order: string[]; hidden: string[]; version: number }> };
+type Tabs = { tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; version: number }> };
 const renderDash = () => renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
 
 describe('per-user dashboard widgets (0.15.585): layout rules', () => {
@@ -29,6 +29,20 @@ describe('per-user dashboard widgets (0.15.585): layout rules', () => {
     expect(out.pmo).toEqual({ order: ['sla', 'headline'], hidden: ['regions'] });
     expect(out.cw).toEqual({ order: [], hidden: ['counters'] });
     expect(out.te).toEqual({ order: ['streams'], hidden: [] });
+  });
+});
+
+describe('DB-R card width: layout rules', () => {
+  it('rows carry the half flag, toggling flips one card, and the stored layout lists only the half cards', () => {
+    const rows = tabRows({ order: ['a', 'b'], hidden: ['c'], half: ['b', 'c'] }, ['a', 'b', 'c']);
+    expect(rows.map((r) => [r.code, !!r.half])).toEqual([['a', false], ['b', true], ['c', true]]);
+    const next = toggleWidth(rows, 'a');
+    expect(toLayout(next)).toEqual({ order: ['a', 'b'], hidden: ['c'], half: ['a', 'b', 'c'] });
+    expect(toLayout(toggleWidth(toggleWidth(rows, 'b'), 'c'))).toEqual({ order: ['a', 'b'], hidden: ['c'] });
+  });
+  it('a full-width card spans both columns, a half-width card one', () => {
+    expect(cellClass(true)).not.toContain('col-span-2');
+    expect(cellClass(false)).toContain('md:col-span-2');
   });
 });
 
@@ -51,6 +65,22 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     await userEvent.click(screen.getByTestId('dw-reset'));
     await waitFor(() => expect(screen.getByTestId('dash-site-map')).toBeInTheDocument());
     expect((await api.get<Tabs>('/me/dashboard-layout')).tabs).toEqual({});
+  }, 40_000);
+
+  it('sets a card to half width, saves it, shows the two-column grid, and Reset brings every card back to full width', async () => {
+    await signIn('pm');
+    renderDash();
+    await userEvent.click(await screen.findByTestId('dash-widgets-toggle'));
+    await screen.findByTestId('dash-site-map');
+    expect(screen.queryByTestId('dash-half-grid')).toBeNull();
+    await userEvent.click(await screen.findByTestId('dw-width-site_map'));
+    expect(screen.getByTestId('dw-left-site_map')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('dw-save'));
+    await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.half).toEqual(['site_map']));
+    expect(await screen.findByTestId('dash-half-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-cell-site_map')).toHaveAttribute('data-width', 'half');
+    await userEvent.click(screen.getByTestId('dw-reset'));
+    await waitFor(() => expect(screen.queryByTestId('dash-half-grid')).toBeNull());
   }, 40_000);
 
   it('saves, applies and deletes a named template; a stale version is refused', async () => {
