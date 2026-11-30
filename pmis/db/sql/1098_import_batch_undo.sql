@@ -72,7 +72,7 @@ BEGIN
   RETURN jsonb_build_object('voided', n_void, 'corrected', n_corr, 'held', held, 'status', 'undone');
 END $$;
 
-COMMENT ON FUNCTION public.imp_undo_batch(uuid, integer, text) IS
+COMMENT ON FUNCTION public.imp_undo_batch(uuid, integer, text, boolean) IS
   '1098 (FR-9): undo an applied register import batch (the declared door of the contract, with a step-up); the void hides, a correction goes through the flow, refusals are listed.';
 
 DO $$
