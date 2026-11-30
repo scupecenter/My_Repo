@@ -7,7 +7,7 @@ import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
-import { apiPath, tokenMayCall } from './token-routes';
+import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from '../logs/security-log.service';
 import { contextFromRequest } from '../logs/context';
 import { apiPath, guestMayCall } from './guest-routes';
