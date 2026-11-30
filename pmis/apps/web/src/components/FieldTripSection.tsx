@@ -40,8 +40,10 @@ function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerI
  * plan step or visit. Embedded by the Daily Plan row (primary), the task data-entry form and the site page (ad-hoc); the props carry the context:
  * the site, the origin plan step, the picked engineer(s), the dates and the reason. Who may request is decided by the server through the matrix.
  */
-export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate, toDate, reason, defaultOpen = false }: {
+export function FieldTripSection({ siteId, siteCode, taskId, taskCode, engineer, fromDate, toDate, reason, defaultOpen = false }: {
   siteId: string;
+  /** The site's code, carried into the Site Requests prefill link (1078); optional because not every embedder knows it. */
+  siteCode?: string;
   taskId?: string | null;
   taskCode?: string | null;
   engineer?: UserPickerItem | null;
@@ -124,6 +126,15 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
             )}
           </div>
           {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}
+          {/* 1078: the rest of the request kinds open as drafts of the Site Requests register (0825), prefilled with the site and
+              the kind, in the register's own form - nothing is saved until the person submits (the A10 prefill pattern). */}
+          <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="trip-site-requests">
+            <span className="text-mute">{t('trip.site_requests')}:</span>
+            <Link className="btn btn-ghost px-2 py-1 text-xs" data-testid="trip-open-access"
+              to={`/registers/permits_hse?record=new&from=trip&site=${siteId}&site_code=${encodeURIComponent(siteCode ?? '')}&kind=access_permit`}>{t('trip.open_access')}</Link>
+            <Link className="btn btn-ghost px-2 py-1 text-xs" data-testid="trip-open-visit"
+              to={`/registers/permits_hse?record=new&from=trip&site=${siteId}&site_code=${encodeURIComponent(siteCode ?? '')}&kind=exploratory_visit`}>{t('trip.open_visit')}</Link>
+          </div>
           {req.isError && <p role="alert" className="text-xs text-lateInk" data-testid="trip-error">{(req.error as ApiError).message}</p>}
         </div>
       )}

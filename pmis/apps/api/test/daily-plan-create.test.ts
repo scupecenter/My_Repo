@@ -102,6 +102,31 @@ describe('the Create-plan door (0826)', () => {
     expect(listed(res.body, doneSite.id)).toBeUndefined();
   });
 
+  it('a completed site with an open field trip is listed with why open_trip, and leaves when the trip finishes (1078)', async () => {
+    // the vehicle leg: a trip-linked booking not returned and not cancelled keeps the site listed
+    const b = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at, state)
+       VALUES (gen_random_uuid(), 'car_dispatcher', 'booking', NULL, NULL, true, 2, $1::jsonb, $2, now(), 'entry') RETURNING id`,
+      [JSON.stringify({ field_trip_ref: 'syn-trip-1', site_id: doneSite.id, booking_state: 'on_trip' }), admin.user.id],
+    );
+    let res = await needs(l1);
+    expect(listed(res.body, doneSite.id)?.why).toEqual(['open_trip']);
+    await db.query(`UPDATE register_records SET data = data || '{"booking_state": "returned"}'::jsonb WHERE id = $1`, [b.rows[0].id]);
+    res = await needs(l1);
+    expect(listed(res.body, doneSite.id)).toBeUndefined();
+    // the Site Requests leg: a trip-linked request keeps the site listed only while it waits for a decision
+    const q = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at, state)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, 1, '{"field_trip_ref": "syn-trip-2", "request_kind": "exploratory_visit"}'::jsonb, $3, now(), 'entry') RETURNING id`,
+      [doneSite.id, REGION, admin.user.id],
+    );
+    res = await needs(l1);
+    expect(listed(res.body, doneSite.id)?.why).toEqual(['open_trip']);
+    await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [q.rows[0].id]);
+    res = await needs(l1);
+    expect(listed(res.body, doneSite.id)).toBeUndefined();
+  });
+
   it('the plan type, the engineer and the company ride the row through dp_save_row', async () => {
     const date = '2025-06-18';
     const dayBefore = await l1.api.call('get', `/daily-plans?date=${date}&region_id=${REGION}`);
