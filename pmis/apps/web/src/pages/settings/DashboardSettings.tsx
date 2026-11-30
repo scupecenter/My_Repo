@@ -19,12 +19,13 @@ import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
+import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
+import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
-import { DataTable } from '@/components/DataTable';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -64,6 +65,7 @@ export function DashboardSettings() {
     null,
   );
   const [open, setOpen] = useState(false);
+  const [addCustom, setAddCustom] = useState(false);
   const label = (x: { label_en: string; label_ar: string }) =>
     (i18n.language === "ar" && x.label_ar) || x.label_en;
 
@@ -161,6 +163,7 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <ProgressRag />
+      <CurveSource />
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
@@ -174,23 +177,37 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <DataTable
-  headRowClass="text-start text-mute"
-  rows={s.catalogue.kpis}
-  rowKey={(k) => k.code}
-  rowTestId={(k) => `dsettings-kpi-${k.code}`}
-  thClass="text-start font-semibold"
-  tdClass="py-1"
-  cols={[
-    { id: 'c0', head: t("dashSettings.kpi"), td: 'pe-2', cell: (k) => (
-<>{label(k)}{" "}
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-start text-mute">
+              <th className="text-start font-semibold">
+                {t("dashSettings.kpi")}
+              </th>
+              <th className="text-start font-semibold">
+                {t("dashSettings.direction")}
+              </th>
+              <th className="text-start font-semibold">
+                {t("dashSettings.green")}
+              </th>
+              <th className="text-start font-semibold">
+                {t("dashSettings.amber")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.catalogue.kpis.map((k) => (
+              <tr key={k.code} data-testid={`dsettings-kpi-${k.code}`}>
+                <td className="py-1 pe-2">
+                  {label(k)}{" "}
                   <span className="text-xs text-mute">
                     ({t(`dashSettings.unit_${k.unit}`)})
-                  </span></>
-) },
-    { id: 'c1', head: t("dashSettings.direction"), td: 'pe-2 text-mute', cell: (k) => t(`dashSettings.dir_${k.direction}`) },
-    { id: 'c2', head: t("dashSettings.green"), td: 'pe-2', cell: (k) => (
-<input
+                  </span>
+                </td>
+                <td className="py-1 pe-2 text-mute">
+                  {t(`dashSettings.dir_${k.direction}`)}
+                </td>
+                <td className="py-1 pe-2">
+                  <input
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.green")}`}
                     className="input w-24"
@@ -204,9 +221,9 @@ export function DashboardSettings() {
                       setThreshold(k.code, "green", e.target.value)
                     }
                   />
-) },
-    { id: 'c3', head: t("dashSettings.amber"), cell: (k) => (
-<input
+                </td>
+                <td className="py-1">
+                  <input
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.amber")}`}
                     className="input w-24"
@@ -220,9 +237,11 @@ export function DashboardSettings() {
                       setThreshold(k.code, "amber", e.target.value)
                     }
                   />
-) },
-  ]}
-/>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </fieldset>
 
       {TABS.map((tab) => {
@@ -288,9 +307,33 @@ export function DashboardSettings() {
                 </li>
               ))}
             </ol>
+            {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
+            <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
+              {t("dashSettings.add_widget")}
+              <select
+                className="input w-auto"
+                data-testid={`dsettings-add-${tab}`}
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__custom") setAddCustom(true);
+                  else if (v) {
+                    const row = rows.find((x) => x.code === v)!;
+                    setTab(tab, [...rows.filter((x) => x.shown), { ...row, shown: true }, ...rows.filter((x) => !x.shown && x.code !== v)]);
+                  }
+                }}
+              >
+                <option value="">{t("dashSettings.add_widget_pick")}</option>
+                {rows.filter((x) => !x.shown).map((x) => (
+                  <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
+                ))}
+                <option value="__custom">{t("customWidgets.new")}</option>
+              </select>
+            </label>
           </fieldset>
         );
       })}
+      <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
       <FinanceReadersPanel />
       {invalid && (
