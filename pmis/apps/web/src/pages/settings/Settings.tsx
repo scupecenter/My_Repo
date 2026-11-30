@@ -179,6 +179,7 @@ function Layout() {
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
+      <SettingsSearch />
       <div className="my-3 flex flex-col gap-4 md:flex-row">
         <nav className="shrink-0 space-y-3 md:w-56" aria-label={t('nav.admin.settings')} data-testid="settings-nav">
           <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={link}>{t('settings.tab_all')}</NavLink>
@@ -200,15 +201,6 @@ function Layout() {
         </nav>
         <div className="min-w-0 flex-1"><Outlet /></div>
       </div>
-      <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-          {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
-      </nav>
-      <Outlet />
     </div>
   );
 }
