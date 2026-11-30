@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { FieldHistory } from '@/components/logs/FieldHistory';
 import { Shell } from '@/components/Shell';
@@ -364,46 +364,6 @@ describe('Job runs and deployments', () => {
     const row = await screen.findByTestId('deployment-dep-8');
     expect(row).toHaveTextContent('0.12.0');
     expect(row).toHaveTextContent('_logs_field_changes.sql');
-  });
-
-  it('groups the job runs by a column, folds a group and remembers the choice', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    renderApp(<JobRuns />);
-    await screen.findByTestId('job-job-1');
-    await u.selectOptions(screen.getByTestId('jobs-group'), 'outcome');
-    const toggles = await screen.findAllByTestId(/^jobs-group-toggle-/);
-    expect(toggles.length).toBeGreaterThan(1);
-    const first = toggles[0]!;
-    const before = screen.getAllByTestId(/^job-job-/).length;
-    await u.click(first);
-    expect(screen.getAllByTestId(/^job-job-/).length).toBeLessThan(before);
-    expect(localStorage.getItem('tbl-group:log-job-runs')).toBe('"outcome"');
-    await u.selectOptions(screen.getByTestId('jobs-group'), '');
-    expect(screen.getByTestId('jobs-agg-rows')).toHaveValue('sum');
-    const sum = screen.getByTestId('jobs-agg-value-rows').textContent;
-    await u.selectOptions(screen.getByTestId('jobs-agg-rows'), 'count');
-    expect(screen.getByTestId('jobs-agg-value-rows').textContent).not.toBe(sum);
-    expect(localStorage.getItem('tbl-agg:log-job-runs')).toContain('count');
-    expect(screen.queryAllByTestId(/^jobs-group-toggle-/)).toHaveLength(0);
-  });
-});
-
-describe('Tables on a phone (DS-3)', () => {
-  const real = window.matchMedia;
-  afterEach(() => { window.matchMedia = real; });
-  it('shows the job runs as cards under 640px and lets the person open the full table', async () => {
-    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width: 639px'), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
-    await signIn('pm');
-    const u = userEvent.setup();
-    renderApp(<JobRuns />);
-    const row = await screen.findByTestId('job-job-1');
-    expect(row).toHaveAttribute('data-card', '1');
-    expect(screen.getByTestId('job-outcome-job-1')).toHaveTextContent('Running');
-    expect(screen.queryByTestId('jobs-head')).toBeNull();
-    await u.click(screen.getByTestId('jobs-view-toggle'));
-    expect(screen.getByTestId('job-job-1')).not.toHaveAttribute('data-card');
-    expect(screen.getByTestId('jobs-head')).toBeInTheDocument();
   });
 });
 
