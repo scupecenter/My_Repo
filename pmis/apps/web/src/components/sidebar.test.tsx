@@ -260,7 +260,7 @@ describe('Sidebar tree (N1-N12)', () => {
   it('has the two main menus with their sub-menus, and Dismantle sits under the Site Register', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-label', expect.stringContaining('Registers & Logs'));
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
@@ -410,10 +410,10 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.getByTestId('nav-dismantle')).toHaveTextContent('الفك');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-label', expect.stringContaining('السجلات والقيود'));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveAttribute('aria-label', expect.stringContaining('العمل'));
   });
 });
 
