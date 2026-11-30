@@ -92,6 +92,7 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
+import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { TxInterceptor } from './db/tx.interceptor';
@@ -293,9 +294,13 @@ import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
+import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -307,6 +312,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      WarehouseStockCardController, // 0.15.593 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
@@ -344,6 +350,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
     ],
     providers: [
+      CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, UserStateService, StepUpService,

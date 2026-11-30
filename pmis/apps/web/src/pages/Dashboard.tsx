@@ -7,6 +7,8 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { setDashFormat } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -34,6 +36,7 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -54,6 +57,7 @@ import {
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
+import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -567,6 +571,9 @@ const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project
 
 export function Dashboard() {
   const gate = useDownloadGate();
+  // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
+  const numFmt = useDashNumberFormatSettings();
+  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
@@ -1440,6 +1447,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [c.code, <CustomWidgetCard key={c.code} code={c.code} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
@@ -1535,6 +1548,13 @@ export function Dashboard() {
               ),
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
+
+              warehouse_stock: (
+                <>
+                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
+                  <WarehouseStockCard />
+                </>
+              ),
 
               ops_phase: (
                 <>
@@ -1653,9 +1673,7 @@ export function Dashboard() {
                               {" "}
                               ·{" "}
                               {t("dash.ps.central_pct", {
-                                pct: Number(
-                                  ps.central_line.progress_pct.toFixed(1),
-                                ),
+                                pct: num(Number(ps.central_line.progress_pct.toFixed(1))),
                               })}
                             </>
                           )}
@@ -1995,7 +2013,7 @@ export function Dashboard() {
                               <span>
                                 {ar && c.name_ar ? c.name_ar : c.name_en}{" "}
                                 <span className="text-mute">
-                                  ({Number(c.weight.toFixed(1))}%)
+                                  ({num(Number(c.weight.toFixed(1)))}%)
                                 </span>
                                 {c.draft && (
                                   <span
@@ -2014,7 +2032,7 @@ export function Dashboard() {
                                 <b className="tnum">
                                   {c.value === null
                                     ? "–"
-                                    : Number(c.value.toFixed(1))}
+                                    : num(Number(c.value.toFixed(1)))}
                                 </b>
                               )}
                             </li>
@@ -2076,7 +2094,7 @@ export function Dashboard() {
                                 <Bar value={r.progress_pct} tone="bg-open" />
                                 {r.planned_pct != null && (
                                   <div className="text-xs text-mute tnum">
-                                    {t("dash.ps.phase_planned", { n: r.planned_pct.toFixed(1) })}
+                                    {t("dash.ps.phase_planned", { n: num(Number(r.planned_pct.toFixed(1))) })}
                                   </div>
                                 )}
                               </li>
@@ -2779,7 +2797,7 @@ export function Dashboard() {
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null
                                   ? "–"
-                                  : Number(r.health_score.toFixed(0))}
+                                  : num(Number(r.health_score.toFixed(0)))}
                               </td>
                             </tr>
                           ))}
