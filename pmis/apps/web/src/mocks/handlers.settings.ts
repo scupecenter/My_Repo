@@ -920,6 +920,11 @@ export const settingsHandlers = [
     return HttpResponse.json(ragView(), tag(ragState.version));
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
+  // which saved settings differ from what the system shipped with (contract 0.15.1391): the demo has none changed
+  http.get(`${B}/settings/defaults`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
   http.get(`${B}/settings/change-log`, ({ request }) => {
     const g = guard(); if (g) return g;
     const scope = new URL(request.url).searchParams.get('scope');

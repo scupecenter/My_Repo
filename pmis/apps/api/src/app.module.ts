@@ -122,6 +122,8 @@ import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activit
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
+import { SettingsDefaultsController } from './settings/settings-defaults.controller';
+import { SettingsDefaultsService } from './settings/settings-defaults.service';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
@@ -359,6 +361,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
+      SettingsDefaultsController, // 0.15.1391 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -421,6 +424,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
+      SettingsDefaultsService, // 0.15.1391 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
