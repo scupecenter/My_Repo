@@ -33,34 +33,23 @@ describe('link fill trigger', () => {
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), $1, $2, $3, false, true, $4, 1, 3, 0, $5, $6::jsonb) RETURNING id, entity_id`,
       [key, site.id, REGION, state, adminId, JSON.stringify(data)]);
-    // some registers validate their data on insert (stock, receipts): take the first declared link whose two registers accept a plain test record
-    let p = pairs[0]!;
-    let empty: { id: string; entity_id: string } | undefined, full: typeof empty, src: typeof empty, src2: typeof empty;
-    for (const c of pairs) {
-      await db.query('SAVEPOINT pick');
-      try {
-        // no signed-in actor here: the trigger is data-level and the rule row is seeded directly (the Settings save is covered in link-fills.test.ts)
-        await db.query(`INSERT INTO register_link_fills (register_key, link_field, target_field, source_field) VALUES ($1, $2, $3, $4)`, [c.register_key, c.link_field, c.target_field, c.source_field]);
-        empty = (await ins(c.target_register, {})).rows[0];
-        full = (await ins(c.target_register, { [c.target_field]: 'kept' })).rows[0];
-        src = (await ins(c.register_key, { [c.link_field]: empty!.entity_id, [c.source_field]: 'copied' })).rows[0];
-        src2 = (await ins(c.register_key, { [c.link_field]: full!.entity_id, [c.source_field]: 'ignored' })).rows[0];
-        p = c;
-        await db.query('RELEASE SAVEPOINT pick');
-        break;
-      } catch {
-        await db.query('ROLLBACK TO SAVEPOINT pick');
-        empty = undefined;
-      }
-    }
-    expect(empty, 'a link whose registers accept a plain test record').toBeTruthy();
+    // plain test records: the other triggers of the registers (holder, stock and receipt checks) are not under test, so they are switched off for the
+    // transaction; only the link fill trigger is kept on, and both settings are rolled back with the transaction
+    await db.query('ALTER TABLE register_records ENABLE ALWAYS TRIGGER zz_reg_link_fills');
+    await db.query(`SET LOCAL session_replication_role = 'replica'`);
+    const p = pairs[0]!;
+    await db.query(`INSERT INTO register_link_fills (register_key, link_field, target_field, source_field) VALUES ($1, $2, $3, $4)`, [p.register_key, p.link_field, p.target_field, p.source_field]);
+    const empty = (await ins(p.target_register, {})).rows[0] as { id: string; entity_id: string };
+    const full = (await ins(p.target_register, { [p.target_field]: 'kept' })).rows[0] as { id: string; entity_id: string };
+    const src = (await ins(p.register_key, { [p.link_field]: empty.entity_id, [p.source_field]: 'copied' })).rows[0] as { id: string };
+    const src2 = (await ins(p.register_key, { [p.link_field]: full.entity_id, [p.source_field]: 'ignored' })).rows[0] as { id: string };
     const val = async (id: string) => (await db.query(`SELECT data ->> $2 AS v FROM register_records WHERE id = $1`, [id, p.target_field])).rows[0].v as string | null;
 
-    expect(await val(empty!.id)).toBeNull();
-    await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [src!.id]);
-    expect(await val(empty!.id)).toBe('copied');
-    await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [src2!.id]);
-    expect(await val(full!.id)).toBe('kept');
+    expect(await val(empty.id)).toBeNull();
+    await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [src.id]);
+    expect(await val(empty.id)).toBe('copied');
+    await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [src2.id]);
+    expect(await val(full.id)).toBe('kept');
     await db.query('ROLLBACK');
   });
 });
