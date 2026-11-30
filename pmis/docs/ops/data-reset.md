@@ -362,8 +362,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| user_alert_rules | KEEP | Personal alert rules of each person (0838): a personal preference, kept on a reset like the personal notification choices. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| user_alert_rule_fires | LOG | Firing journal of the personal alert rules (0838): one row per rule, day and record, so a rule tells a person once a day. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
