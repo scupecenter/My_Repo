@@ -6394,6 +6394,9 @@
     "transferred": "View handed over",
     "pin_home": "Pin to home",
     "unpin_home": "Unpin from home",
+    "chip_pin": "Pin as a chip",
+    "chip_unpin": "Remove the chip",
+    "chips": "Pinned views",
     "pinned_home": "Pinned to the home dashboard",
     "unpinned_home": "Unpinned from the home dashboard"
   },
@@ -9218,6 +9221,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_view_chips": "Pinned view chips",
+    "extra_view_chips_hint": "Lets you pin saved views as one-tap chips in a row of their own above each list. Off until you switch it on.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "guard_title": "Unsaved changes",
