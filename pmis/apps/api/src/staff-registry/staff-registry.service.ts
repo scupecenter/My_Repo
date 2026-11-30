@@ -6,7 +6,6 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
@@ -64,7 +63,7 @@ const patchBody = z
  */
 @Injectable()
 export class StaffRegistryService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(sql);
@@ -89,9 +88,8 @@ export class StaffRegistryService {
     return this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
   }
 
-  /** GET /staff-registry/visibility (a security settings page: admins and allowed roles only, N-050) */
+  /** GET /staff-registry/visibility */
   async visibility(): Promise<Json> {
-    await this.access.requireSecuritySettingsView();
     await this.requireAdmin();
     return this.one(Prisma.sql`SELECT people_staff_visibility_get() AS r`);
   }
