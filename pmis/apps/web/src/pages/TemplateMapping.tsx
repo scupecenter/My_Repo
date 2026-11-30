@@ -137,7 +137,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   );
 }
 
-function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
+function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useImportAliases(kind);
