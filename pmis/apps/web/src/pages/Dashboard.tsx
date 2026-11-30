@@ -7,6 +7,9 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
+import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { setDashFormat, na } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -34,12 +37,14 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -54,6 +59,7 @@ import {
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
+import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -87,6 +93,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -276,13 +283,13 @@ function F13Panel({
   const dec = ex.decisions;
   return (
     <div
-      className="grid gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
       <Card
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
         aside={
           rm.available && (
             <Link
@@ -295,12 +302,13 @@ function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess testid="dash-f13-risk-no-access" reason={t("dash.f13.risk_unavailable")} />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
+            <div className="overflow-x-auto">
             <table
-              className="w-full table-fixed text-center text-sm"
+              className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
               <thead>
@@ -339,6 +347,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
                 <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
@@ -389,7 +398,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess testid="dash-f13-dq-no-access" reason={t("dash.f13.dq_unavailable")} />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -453,7 +462,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess testid="dash-f13-decisions-no-access" reason={t("dash.f13.decisions_unavailable")} />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -490,12 +499,13 @@ function F13Panel({
       <Card
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -546,6 +556,7 @@ function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
@@ -563,8 +574,12 @@ const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project
 
 export function Dashboard() {
   const gate = useDownloadGate();
+  // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
+  const numFmt = useDashNumberFormatSettings();
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
+  const emptyCfg = useDashEmptyStateSettings();
+  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits, na: emptyCfg.na_label ? t("dash.na_short") : "" });
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
   const toast = useToast();
   const nav = useNavigate();
@@ -585,6 +600,9 @@ export function Dashboard() {
   );
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
+  const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
+  const savedCodes = new Set<string>(savedLayout?.order ?? []);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -938,7 +956,7 @@ export function Dashboard() {
               valueAnimation: false,
               formatter: (v: number) =>
                 h?.score === null || h?.score === undefined
-                  ? "–"
+                  ? na()
                   : `${Math.round(v)}`,
               fontSize: 26,
               fontWeight: 700,
@@ -1034,7 +1052,7 @@ export function Dashboard() {
         testid={`dash-kpi-${key}`}
         title={m ? name(m) : code}
         to={sites({ milestone_reached: code })}
-        value={m ? pct(m.done_pct) : "–"}
+        value={m ? pct(m.done_pct) : na()}
         sub={
           m ? (
             <>
@@ -1081,6 +1099,7 @@ export function Dashboard() {
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
@@ -1423,7 +1442,15 @@ export function Dashboard() {
         />
       )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty_no_sites")} />
+        <EmptyState
+          title={emptyCfg.empty_actions && activeFilters > 0 ? t("dash.empty_filtered") : t("dash.empty_no_sites")}
+          action={emptyCfg.empty_actions && activeFilters > 0 ? (
+            <button className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
+              <RotateCcw size={16} />
+              {t("dash.reset")}
+            </button>
+          ) : undefined}
+        />
       )}
 
       {!d ? (
@@ -1436,6 +1463,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [c.code, <CustomWidgetCard key={c.code} code={c.code} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
@@ -1518,7 +1551,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
                 </>
               ),
 
@@ -1531,6 +1564,13 @@ export function Dashboard() {
               ),
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
+
+              warehouse_stock: (
+                <>
+                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
+                  <WarehouseStockCard />
+                </>
+              ),
 
               ops_phase: (
                 <>
@@ -1649,9 +1689,7 @@ export function Dashboard() {
                               {" "}
                               ·{" "}
                               {t("dash.ps.central_pct", {
-                                pct: Number(
-                                  ps.central_line.progress_pct.toFixed(1),
-                                ),
+                                pct: num(Number(ps.central_line.progress_pct.toFixed(1))),
                               })}
                             </>
                           )}
@@ -1955,7 +1993,7 @@ export function Dashboard() {
                             build={gauge}
                             height={150}
                             label={t("dash.health.chart", {
-                              score: d.health.score ?? "–",
+                              score: d.health.score ?? na(),
                             })}
                             testid="dash-health-gauge"
                           />
@@ -1991,7 +2029,7 @@ export function Dashboard() {
                               <span>
                                 {ar && c.name_ar ? c.name_ar : c.name_en}{" "}
                                 <span className="text-mute">
-                                  ({Number(c.weight.toFixed(1))}%)
+                                  ({num(Number(c.weight.toFixed(1)))}%)
                                 </span>
                                 {c.draft && (
                                   <span
@@ -2009,8 +2047,8 @@ export function Dashboard() {
                               ) : (
                                 <b className="tnum">
                                   {c.value === null
-                                    ? "–"
-                                    : Number(c.value.toFixed(1))}
+                                    ? na()
+                                    : num(Number(c.value.toFixed(1)))}
                                 </b>
                               )}
                             </li>
@@ -2072,7 +2110,7 @@ export function Dashboard() {
                                 <Bar value={r.progress_pct} tone="bg-open" />
                                 {r.planned_pct != null && (
                                   <div className="text-xs text-mute tnum">
-                                    {t("dash.ps.phase_planned", { n: r.planned_pct.toFixed(1) })}
+                                    {t("dash.ps.phase_planned", { n: num(Number(r.planned_pct.toFixed(1))) })}
                                   </div>
                                 )}
                               </li>
@@ -2221,7 +2259,7 @@ export function Dashboard() {
                                       >
                                         {c
                                           ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
+                                          : na()}
                                       </td>
                                     );
                                   })}
@@ -2352,7 +2390,7 @@ export function Dashboard() {
                           className="chip border border-line tnum"
                           data-testid="dash-gates-total"
                         >
-                          {d.gates.blocked_total ?? "–"}
+                          {d.gates.blocked_total ?? na()}
                         </span>
                       }
                     >
@@ -2770,12 +2808,12 @@ export function Dashboard() {
                                 </div>
                               </td>
                               <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
+                                {fmtDate(r.forecast_date, i18n.language) || na()}
                               </td>
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null
-                                  ? "–"
-                                  : Number(r.health_score.toFixed(0))}
+                                  ? na()
+                                  : num(Number(r.health_score.toFixed(0)))}
                               </td>
                             </tr>
                           ))}
@@ -2849,9 +2887,28 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
