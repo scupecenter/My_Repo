@@ -15335,7 +15335,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-<<<<<<< HEAD
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -15368,7 +15367,6 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
-=======
         StartChecklist: {
             done: number;
             total: number;
@@ -15379,7 +15377,6 @@ export interface components {
                 count: number;
                 link: string;
             }[];
->>>>>>> origin/main
         };
         Label: {
             /** Format: uuid */

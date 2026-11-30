@@ -23763,7 +23763,6 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-<<<<<<< HEAD
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -23793,7 +23792,6 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
-=======
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -23810,7 +23808,6 @@ components:
               done: { type: boolean }
               count: { type: integer }
               link: { type: string }
->>>>>>> origin/main
     Label:
       type: object
       required: [id, name, colour, is_active, link_count]
