@@ -316,6 +316,29 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
   const skipped = ((o.skipped ?? []) as { sheet?: string; ref?: string; reason?: string; detail?: string }[]).filter((s) => s.sheet !== 'Master');
   const cs = o.create_sites;
   if (!batches.length && !skipped.length && !cs) return null;
+  const outCols: StdCol<(typeof batches)[number]>[] = [
+    { id: 'part', label: t('mi.outcome_part'), w: 260, pinned: true, card: 'title', text: (b) => b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref }), cell: (b) => (
+<>
+{b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref })}
+                {b.queued && <span className="ms-1 chip">{t('mi.outcome_queued')}</span>}
+</>) },
+    { id: 'rows', label: t('mi.outcome_rows'), w: 90, card: 'line', text: (b) => String(b.rows ?? '—'), cell: (b) => (
+<>
+{b.rows ?? '—'}
+</>) },
+    { id: 'approved', label: t('mi.outcome_approved'), w: 100, card: 'line', text: (b) => String(b.approved ?? 0), cell: (b) => (
+<>
+{b.approved ?? 0}
+</>) },
+    { id: 'errors', label: t('mi.outcome_errors'), w: 90, card: 'status', text: (b) => String(b.errors ?? 0), cell: (b) => (
+<>
+{b.errors ?? 0}
+</>) },
+    { id: 'skipped', label: t('mi.outcome_skipped'), w: 90, card: 'line', text: (b) => String(b.skipped ?? 0), cell: (b) => (
+<>
+{b.skipped ?? 0}
+</>) },
+  ];
   return (
     <section className="card p-3 text-sm" aria-labelledby="mi-outcome-title" data-testid="mi-outcome">
       <h3 id="mi-outcome-title" className="mb-2 font-semibold">{t('mi.outcome_title')}</h3>
@@ -331,21 +354,8 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
           )}
         </div>
       )}
-      <table className="w-full text-sm">
-        <thead className="text-mute"><tr>{['part', 'rows', 'approved', 'errors', 'skipped'].map((c) => <th key={c} className="p-1 text-start">{t(`mi.outcome_${c}`)}</th>)}</tr></thead>
-        <tbody>
-          {batches.map((b) => (
-            <tr key={b.id} className="border-t border-line" data-testid={`mi-outcome-${b.kind === 'register' ? b.ref : `stream-${b.ref}`}`}>
-              <td className="p-1">{b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref })}
-                {b.queued && <span className="ms-1 chip">{t('mi.outcome_queued')}</span>}</td>
-              <td className="p-1">{b.rows ?? '—'}</td>
-              <td className="p-1">{b.approved ?? 0}</td>
-              <td className="p-1">{b.errors ?? 0}</td>
-              <td className="p-1">{b.skipped ?? 0}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable<(typeof batches)[number]> screen="master-import-outcome" testid="mi-outcome-table" cols={outCols} rows={batches} rowId={(b) => String(b.id)} rowTestId={(b) => `mi-outcome-${b.kind === 'register' ? b.ref : `stream-${b.ref}`}`} noun="items" exportName="master-import-outcome" />
+
       {skipped.length > 0 && (
         <ul className="mt-2 list-disc ps-5 text-mute" data-testid="mi-outcome-skipped">
           {skipped.map((s, i) => <li key={i}>{t('mi.outcome_sheet_skipped', { sheet: s.sheet ?? s.ref ?? '', reason: s.detail ?? s.reason ?? '' })}</li>)}
