@@ -20724,6 +20724,12 @@ export interface components {
             has_expiry: boolean;
             is_active: boolean;
         };
+        CompanyDocumentTypes: {
+            types: components["schemas"]["CompanyDocumentType"][];
+            party_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
         PartyTypeMap: {
             map: {
                 /** @description The normalized Company Type value */
@@ -20742,12 +20748,6 @@ export interface components {
                 source: string;
                 party_type: string;
             }[];
-        };
-        CompanyDocumentTypes: {
-            types: components["schemas"]["CompanyDocumentType"][];
-            party_types: string[];
-            version: number;
-            can_edit: boolean;
         };
         CompanyDocumentTypesInput: {
             reason: string;
@@ -40519,7 +40519,10 @@ export interface operations {
         responses: {
             /** @description The map. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["PartyTypeMap"];
                 };
@@ -40531,7 +40534,10 @@ export interface operations {
     setPartyTypeMap: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -40543,7 +40549,10 @@ export interface operations {
         responses: {
             /** @description Saved. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["PartyTypeMap"];
                 };
