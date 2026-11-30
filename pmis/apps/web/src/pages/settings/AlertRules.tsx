@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useTranslation } from 'react-i18next';
 import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
@@ -109,33 +110,20 @@ export function AlertRules() {
     if (v.id) update.mutate({ id: v.id, version: v.version, body: { ...toBody(v), reason } }, { onSuccess: () => { toast(t('settings.audited')); setAskReason(false); setF(null); }, onError: () => setAskReason(false) });
     else create.mutate({ ...toBody(v), reason }, { onSuccess: () => { toast(t('settings.audited')); setAskReason(false); setF(null); }, onError: () => setAskReason(false) });
   };
+  const yn = (x: boolean) => (x ? t('common.yes') : t('common.no'));
+  const cols: StdCol<(typeof rules)[number]>[] = [
+    { id: 'code', label: t('alertRules.col_code'), w: 200, pinned: true, card: 'title', text: (r) => r.code, cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+    { id: 'kind', label: t('alertRules.col_kind'), w: 200, card: 'line', text: (r) => t(`alertRules.kind_${r.kind}`), cell: (r) => <>{t(`alertRules.kind_${r.kind}`)}</> },
+    { id: 'title', label: t('alertRules.col_title'), w: 260, card: 'line', text: (r) => (i18n.language === 'ar' ? r.title_ar : r.title_en), cell: (r) => <>{i18n.language === 'ar' ? r.title_ar : r.title_en}</> },
+    { id: 'enabled', label: t('alertRules.col_enabled'), w: 100, card: 'status', text: (r) => yn(r.enabled), cell: (r) => <>{yn(r.enabled)}</> },
+    { id: 'locked', label: t('alertRules.col_locked'), w: 100, card: 'line', text: (r) => yn(r.locked), cell: (r) => <>{yn(r.locked)}</> },
+    { id: 'edit', label: '', w: 90, action: true, card: 'line', text: () => '', cell: (r) => <button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button> },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
-      <table className="w-full text-sm">
-        <thead><tr className="text-start text-mute">
-          <th className="p-1 text-start">{t('alertRules.col_code')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_kind')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_title')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_enabled')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_locked')}</th>
-          <th className="p-1" />
-        </tr></thead>
-        <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
-        </tbody>
-      </table>
+      <StandardTable<(typeof rules)[number]> screen="alert-rules" testid="ar-table" cols={cols} rows={rules} rowId={(r) => String(r.id)} rowTestId={(r) => `ar-row-${r.code}`} noun="items" exportName="alert-rules" empty={t('alertRules.empty')} />
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">
