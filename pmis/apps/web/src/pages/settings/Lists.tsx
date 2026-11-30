@@ -15,7 +15,6 @@ import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
-import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 
@@ -80,23 +79,6 @@ export function Lists() {
         .includes(filter.trim().toLowerCase()),
   );
   const cur = all.find((c) => c.code === sel) ?? null;
-  const usedBy = (c: ListCatalogue) => c.used_by.map((u) => `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`).join(", ") || "-";
-  const cols: StdCol<ListCatalogue>[] = [
-    { id: 'code', label: t("lists.code"), w: 170, pinned: true, card: 'line', text: (c) => c.code, cell: (c) => <span className="mono">{c.code}</span> },
-    { id: 'name', label: t("lists.name"), w: 220, card: 'title', text: (c) => `${c.name_en} ${c.name_ar ?? ""}`, cell: (c) => <span className={c.is_active ? "" : "opacity-60"}>{nameOf(c, lang)}</span> },
-    { id: 'status', label: t("lists.status"), w: 320, multi: true, card: 'status', text: (c) => t(`lists.status_${c.status}`), cell: (c) => (
-      <>
-        <span className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`} data-testid={`lists-status-${c.code}`}>{t(`lists.status_${c.status}`)}</span>
-        {c.critical && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`lists-critical-${c.code}`}>{t("lists.critical")}</span>}
-        {c.allow_other && <span className="chip ms-1 bg-card2">{t("lists.allow_other")}</span>}
-        {(c.value_type ?? "text") !== "text" && <span className="chip ms-1 bg-card2" data-testid={`lists-type-${c.code}`}>{t(`lists.type_${c.value_type}`)}</span>}
-        {c.multi_select && <span className="chip ms-1 bg-card2">{t("lists.multi_select")}</span>}
-        {c.parent_catalogue && <span className="chip ms-1 bg-card2" data-testid={`lists-parent-${c.code}`}>{t("lists.depends_on", { code: c.parent_catalogue })}</span>}
-        {!c.is_active && <span className="chip ms-1 bg-lockBg text-lockInk">{t("lists.inactive")}</span>}
-      </>) },
-    { id: 'values', label: t("lists.values"), w: 90, num: (c) => c.values.filter((v) => v.is_active).length, text: (c) => String(c.values.filter((v) => v.is_active).length), cell: (c) => <span className="mono">{c.values.filter((v) => v.is_active).length}</span> },
-    { id: 'used', label: t("lists.used_by"), w: 260, multi: true, card: 'line', text: usedBy, cell: (c) => <span className="text-mute">{usedBy(c)}</span> },
-  ];
   /** Moves a value to the place of another (drag and drop) or one step (the arrows). Only the values whose position changes are written, each with its own version and reason, so the audit shows every change. */
   const placeValue = async (id: string, targetIndex: number) => {
     if (!cur) return;
@@ -123,9 +105,110 @@ export function Lists() {
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t("lists.title")}</h2>
         <p className="text-sm text-mute">{t("lists.note")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            className="input max-w-64"
+            data-testid="lists-filter"
+            aria-label={t("lists.filter")}
+            placeholder={t("lists.filter")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn-accent ms-auto"
+            data-testid="lists-new"
+            onClick={() => setDlg({ kind: "new-list" })}
+          >
+            <Plus size={14} />
+            {t("lists.new")}
+          </button>
+        </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
-        <StandardTable<ListCatalogue> screen="lists" testid="lists-table" cols={cols} rows={items} rowId={(c) => c.code} rowTestId={(c) => `lists-row-${c.code}`} onOpen={(c) => setSel(c.code)} activeId={sel} query={filter} onQuery={setFilter} searchTestId="lists-filter" noun="items" exportName="lists"
-          primary={<button type="button" className="btn btn-accent" data-testid="lists-new" onClick={() => setDlg({ kind: "new-list" })}><Plus size={14} />{t("lists.new")}</button>} />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" data-testid="lists-table">
+            <thead className="text-mute">
+              <tr>
+                <th className="p-2 text-start">{t("lists.code")}</th>
+                <th className="p-2 text-start">{t("lists.name")}</th>
+                <th className="p-2 text-start">{t("lists.status")}</th>
+                <th className="p-2 text-end">{t("lists.values")}</th>
+                <th className="p-2 text-start">{t("lists.used_by")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((c) => (
+                <tr
+                  key={c.code}
+                  className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
+                  data-testid={`lists-row-${c.code}`}
+                  onClick={() => setSel(c.code)}
+                >
+                  <td className="p-2 mono">{c.code}</td>
+                  <td className="p-2">{nameOf(c, lang)}</td>
+                  <td className="p-2">
+                    <span
+                      className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
+                      data-testid={`lists-status-${c.code}`}
+                    >
+                      {t(`lists.status_${c.status}`)}
+                    </span>
+                    {c.critical && (
+                      <span
+                        className="chip ms-1 bg-lateBg text-lateInk"
+                        data-testid={`lists-critical-${c.code}`}
+                      >
+                        {t("lists.critical")}
+                      </span>
+                    )}
+                    {c.allow_other && (
+                      <span className="chip ms-1 bg-card2">
+                        {t("lists.allow_other")}
+                      </span>
+                    )}
+                    {(c.value_type ?? "text") !== "text" && (
+                      <span
+                        className="chip ms-1 bg-card2"
+                        data-testid={`lists-type-${c.code}`}
+                      >
+                        {t(`lists.type_${c.value_type}`)}
+                      </span>
+                    )}
+                    {c.multi_select && (
+                      <span className="chip ms-1 bg-card2">
+                        {t("lists.multi_select")}
+                      </span>
+                    )}
+                    {c.parent_catalogue && (
+                      <span
+                        className="chip ms-1 bg-card2"
+                        data-testid={`lists-parent-${c.code}`}
+                      >
+                        {t("lists.depends_on", { code: c.parent_catalogue })}
+                      </span>
+                    )}
+                    {!c.is_active && (
+                      <span className="chip ms-1 bg-lockBg text-lockInk">
+                        {t("lists.inactive")}
+                      </span>
+                    )}
+                  </td>
+                  <td className="p-2 text-end mono">
+                    {c.values.filter((v) => v.is_active).length}
+                  </td>
+                  <td className="p-2 text-mute">
+                    {c.used_by
+                      .map(
+                        (u) =>
+                          `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`,
+                      )
+                      .join(", ") || "-"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {cur && (
