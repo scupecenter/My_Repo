@@ -485,8 +485,6 @@ const DASH_CATALOGUE = {
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
     { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
-    { code: 'sites_treemap', label_en: 'Treemap: sites by region and status', label_ar: 'خريطة شجرية: المواقع حسب المنطقة والحالة' },
-    { code: 'pipeline_funnel', label_en: 'Pipeline funnel', label_ar: 'قمع المسار' },
     { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
     { code: 'ops_invoices', label_en: 'Invoices: ages, due dates and overdue', label_ar: 'الفواتير: الأعمار وتواريخ الاستحقاق والمتأخر' },
     { code: 'ops_warehouse', label_en: 'Warehouse: movements waiting for entry, review or approval', label_ar: 'المخازن: الحركات بانتظار الإدخال أو المراجعة أو الاعتماد' },

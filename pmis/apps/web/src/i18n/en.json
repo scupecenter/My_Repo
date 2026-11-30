@@ -3911,6 +3911,9 @@
       "variant": "Pipeline style",
       "variant_A": "A: rings",
       "variant_B": "B: flat track",
+      "variant_list": "List",
+      "variant_flow": "Flow",
+      "variant_funnel": "Funnel",
       "preview": "Preview the style",
       "preview_note": "Preview only. The style in force is {{v}}; it is a setting the System Admin changes once the owner picks."
     },
@@ -4372,6 +4375,9 @@
       "empty": "No pinned views yet. Pin a view from its screen with the pin button."
     },
     "region_health": {
+      "style": "Style",
+      "style_list": "List",
+      "style_treemap": "Treemap",
       "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
