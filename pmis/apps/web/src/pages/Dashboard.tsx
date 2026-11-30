@@ -57,6 +57,7 @@ import {
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
+import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1550,6 +1551,13 @@ export function Dashboard() {
               ),
               sites_treemap: <SitesTreemapCard d={d} />,
               pipeline_funnel: <PipelineFunnelCard d={d} />,
+
+              warehouse_stock: (
+                <>
+                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
+                  <WarehouseStockCard />
+                </>
+              ),
 
               ops_phase: (
                 <>
