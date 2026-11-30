@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
@@ -19,6 +19,8 @@ import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { WeekCycle } from '@/components/WeekCycle';
+import { TripDots } from '@/components/TripDots';
+import { FieldTripSection } from '@/components/FieldTripSection';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import {
   cellValue, copyToClipboard, emailContent, EMPTY_FILTERS, filterRows, localToday, optionsOf, OVERRIDE_KEYS, OWNER_COLUMNS, type DailyPlanTab, type DpColumn, type DpFilters,
@@ -76,6 +78,7 @@ export function DailyPlan() {
   const opt = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 
   const [edit, setEdit] = useState<DailyPlanRow | null>(null);
+  const [requestsFor, setRequestsFor] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [unlocking, setUnlocking] = useState<DailyPlanRegion | null>(null);
   const [locking, setLocking] = useState<DailyPlanRegion | null>(null);
@@ -198,7 +201,8 @@ export function DailyPlan() {
               {rows.map((r, i) => {
                 const p = planOf(r.region_id);
                 return (
-                  <tr key={`${r.region_id}-${r.site_id}`} className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
+                  <Fragment key={`${r.region_id}-${r.site_id}`}>
+                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
                     {table.cols.map((c) => {
                       const id = c.id as DpColumn;
                       const manual = (r.overridden as string[]).includes(id);
@@ -206,12 +210,16 @@ export function DailyPlan() {
                       return (
                         <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
+                          {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
                           {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
                         </td>
                       );
                     })}
                     <td className="whitespace-nowrap p-1 text-end">
+                      <button type="button" className="btn px-1.5 py-1 text-xs" aria-expanded={requestsFor === r.site_id}
+                        aria-label={t('trip.requests_row', { site: r.site_code })} data-testid={`daily-plan-requests-btn-${r.site_code}`}
+                        onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</button>
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
@@ -220,6 +228,14 @@ export function DailyPlan() {
                       </>}
                     </td>
                   </tr>
+                  {requestsFor === r.site_id && (
+                    <tr data-testid={`daily-plan-requests-${r.site_code}`}>
+                      <td colSpan={table.cols.length + 1} className="bg-openBg/30 p-2">
+                        <FieldTripSection siteId={r.site_id} fromDate={shownDate} toDate={shownDate} defaultOpen />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
