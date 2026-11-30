@@ -83,6 +83,18 @@ export const adminHandlers = [
     const u = userBy(params.id as string);
     return u ? HttpResponse.json(detail(u), tag(u.version)) : problem(404, 'not_found', 'User not found');
   }),
+  http.get(`${B}/access-requests/texts`, () => HttpResponse.json({ title: '', body: '', granted: '', declined: '', version: 0 })),
+  http.put(`${B}/access-requests/texts`, () => HttpResponse.json({ title: 'T', body: '', granted: '', declined: '', version: 1 })),
+  http.post(`${B}/access-requests`, () => HttpResponse.json({ id: uid('9301') }, { status: 201 })),
+  http.get(`${B}/access-requests`, () => HttpResponse.json({ items: [{ id: uid('9301'), user_id: uid('9201'), user_name: 'Sara', area: '/reports/finance', module_key: 'reports', note: null, status: 'open', created_at: '2026-03-01T08:00:00Z', decided_at: null, decision_reason: null, profile_id: null }] })),
+  http.post(`${B}/access-requests/:id/decision`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${B}/users/:id/effective-access`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = userBy(params.id as string);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    return HttpResponse.json({ user_id: params.id as string, effective: { grants: [{ module_key: 'sites', action: 'view', region_ids: 'all' }, { module_key: 'sites', action: 'edit', region_ids: [1] }], nav: ['sites'] }, assignments: detail(u).assignments ?? [] });
+  }),
+  http.get(`${B}/permissions/unopenable-modules`, () => HttpResponse.json({ items: [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: null }] })),
   http.patch(`${B}/users/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();

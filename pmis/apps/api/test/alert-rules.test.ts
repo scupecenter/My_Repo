@@ -220,6 +220,83 @@ describe('alert rules (0342)', () => {
   });
 });
 
+describe('link_empty alert rule (1083)', () => {
+  it('checks its params and fires once per link and week for records whose link field is empty', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await db.query(`INSERT INTO register_links (register_key, field_code, target_register, same_site, label_fields, enforce, sort_order)
+                    VALUES ('issues', 'empty_test_id', 'risks', false, ARRAY['title'], false, 902)`);
+    await fails(() => save(rule(`${PREFIX}-be1`, { kind: 'link_empty', params: { register_key: 'nope' } }), 'bad'), /register_key/);
+    await fails(() => save(rule(`${PREFIX}-be2`, { kind: 'link_empty', params: { min_rows: 0 } }), 'bad'), /min_rows/);
+    await fails(() => save(rule(`${PREFIX}-be3`, { kind: 'link_empty', params: { days: 3 } }), 'bad'), /params/);
+    const r = await save(rule(`${PREFIX}-empty`, { kind: 'link_empty', params: { register_key: 'issues', field_code: 'empty_test_id', min_rows: 1 }, title_en: 'Unlinked {{register}}.{{field}}', body_en: '{{count}} rows' }), 'add the empty link rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, '{}'::jsonb)`,
+      [site.id, REGION, adminId]);
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('dlp_ending and result_failed alert rules (1086)', () => {
+  it('check their params, and result_failed fires once per record with a failing value and no snag linked', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-bd1`, { kind: 'dlp_ending', params: { days_before: 400 } }), 'bad'), /days_before/);
+    await fails(() => save(rule(`${PREFIX}-bd2`, { kind: 'dlp_ending', params: { days: 3 } }), 'bad'), /params/);
+    await fails(() => save(rule(`${PREFIX}-bf1`, { kind: 'result_failed', params: { register_key: 'nope', field_code: 'x', fail_values: ['Fail'] } }), 'bad'), /register_key/);
+    await fails(() => save(rule(`${PREFIX}-bf2`, { kind: 'result_failed', params: { register_key: 'issues', field_code: 'nope_field', fail_values: ['Fail'] } }), 'bad'), /field_code/);
+    await fails(() => save(rule(`${PREFIX}-bf3`, { kind: 'result_failed', params: { register_key: 'issues', field_code: 'issue_status', fail_values: [] } }), 'bad'), /fail_values/);
+    await save(rule(`${PREFIX}-dlp`, { kind: 'dlp_ending', params: { days_before: 30 } }), 'add the dlp rule');
+    const r = await save(rule(`${PREFIX}-res`, { kind: 'result_failed', params: { register_key: 'issues', field_code: 'issue_status', fail_values: ['FAILED-TEST'], snag_field: 'remark' }, title_en: 'Raise a snag for {{record}} ({{result}})', body_en: '{{register}}' }), 'add the result rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = async (data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, $4::jsonb) RETURNING id`, [site.id, REGION, adminId, JSON.stringify(data)])).rows[0].id as string;
+    const bad = await ins({ issue_status: 'FAILED-TEST' });
+    const linked = await ins({ issue_status: 'FAILED-TEST', remark: 'snag raised' });
+    const fine = await ins({ issue_status: 'ok' });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'once', bad)).toBe(1);
+    expect(await targetFires(r.rows[0].j.id, 'once', linked)).toBe(0);
+    expect(await targetFires(r.rows[0].j.id, 'once', fine)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-28'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'once', bad)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('sla_breach alert rules (0672)', () => {
+  it('checks its params and fires once per party and week for late snags, with no amount in the text', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-sb1`, { kind: 'sla_breach', params: { party_type: 'nope_type' } }), 'bad'), /party_type/);
+    await fails(() => save(rule(`${PREFIX}-sb2`, { kind: 'sla_breach', params: { min_late_days: 0 } }), 'bad'), /min_late_days/);
+    await fails(() => save(rule(`${PREFIX}-sb3`, { kind: 'sla_breach', params: { min_snags: 'x' } }), 'bad'), /min_snags/);
+    await fails(() => save(rule(`${PREFIX}-sb4`, { kind: 'sla_breach', params: { days: 3 } }), 'bad'), /params/);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`${PREFIX} late party`])).rows[0].id as string;
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const type = (await db.query('SELECT id FROM snag_types WHERE is_active ORDER BY code LIMIT 1')).rows[0].id as string;
+    await db.query(
+      `INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, raised_by, responsible_party_id, target_date)
+       VALUES ($1, $2, $3, 'TE', 'late one', $4, $5, CURRENT_DATE - 5)`, [site.id, REGION, type, adminId, party]);
+    const r = await save(rule(`${PREFIX}-sla`, { kind: 'sla_breach', params: { party_type: 'cw_contractor', min_late_days: 3, min_snags: 1 }, title_en: 'Late: {{party}}', body_en: '{{snags}} snags, {{days}} days' }), 'add the rule');
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', party)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', party)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('stock_below_reorder alert rule (0475)', () => {
   it('fires once per item and week for an active item at or under its reorder level, and not for an item without a limit', async () => {
     await db.query('BEGIN');
@@ -366,6 +443,24 @@ describe('date_approaching alert rules (0700)', () => {
     }
     await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
     expect(await targetFires(r.rows[0].j.id, 'due:2031-03-28', soon.rows[0].id)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('stock_below_reorder draft_pr param (0631)', () => {
+  it('accepts draft_pr only as a boolean and links the notification to the prefilled Procurement form', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT s1');
+    await expect(save(rule(`${PREFIX}-dpr-bad`, { kind: 'stock_below_reorder', params: { draft_pr: 'yes' } }), 'bad param')).rejects.toThrow(/params/);
+    await db.query('ROLLBACK TO s1');
+    const r = await save(rule(`${PREFIX}-dpr`, { kind: 'stock_below_reorder', params: { draft_pr: true }, title_en: 'Low {{item}}', body_en: '{{available}} of {{level}}' }), 'add the draft rule');
+    const item = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1) RETURNING id`, [`${PREFIX.toUpperCase()}-DPR`])).rows[0].id as string;
+    await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level, reorder_qty) VALUES ($1, 5, 20)`, [item]);
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    const link = (await db.query(`SELECT n.link FROM notifications n WHERE n.link LIKE '/registers/procurement?record=new&from=reorder&remark=%' AND n.link LIKE $1 ORDER BY n.created_at DESC LIMIT 1`, [`%${PREFIX.toUpperCase()}-DPR%`])).rows[0]?.link as string | undefined;
+    expect(link).toContain('suggested%20quantity%2020');
+    expect(r.rows[0].j.id).toBeTruthy();
     await db.query('ROLLBACK');
   });
 });
