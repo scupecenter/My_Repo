@@ -116,10 +116,11 @@ export class P4cService {
     const text = oneParam(q, 'q');
     if (text && text.length > 100) throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is up to 100 characters.' }]);
     await this.access.requireRegions(key, 'view');
-    const links = await this.registers.call<{ field: string; target_register: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
+    const links = await this.registers.call<{ field: string; target_register: string; target_source?: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
     const link = links.find((l) => l.field === field);
     if (!link) throw problems.notFound('link');
-    await this.access.requireRegions(link.target_register, 'view');
+    // migration 1088: a table link (target_source) names the view register of its source, or '' when the region rule alone decides
+    if (link.target_register) await this.access.requireRegions(link.target_register, 'view');
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT register_link_options(${key}::text, ${field}::text, ${site ?? null}::uuid, ${text ?? null}::text) AS r`);
     return { items };
   }
