@@ -144,10 +144,28 @@ const widgetHandlers = [
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { data: Record<string, unknown> };
     let imported = 0; let skipped = 0;
+    // Per-entry merge like my_memory_import (1402): the server's entries win, entries only the browser copy has are appended.
+    const mergeArr = (srv: unknown, leg: unknown, key: string | null, cap: number): unknown[] => {
+      const out: unknown[] = []; const sigs = new Set<string>();
+      const sig = (e: unknown) => (key === null || typeof e !== 'object' || e === null ? JSON.stringify(e) : String((e as Record<string, unknown>)[key] ?? JSON.stringify(e)));
+      for (const e of Array.isArray(srv) ? srv : []) { const g2 = sig(e); if (!sigs.has(g2)) { sigs.add(g2); out.push(e); } }
+      for (const e of Array.isArray(leg) ? leg : []) { const g2 = sig(e); if (!sigs.has(g2) && out.length < cap) { sigs.add(g2); out.push(e); } }
+      return out;
+    };
     for (const [kind, v] of Object.entries(b.data ?? {})) {
       const empty = Array.isArray(v) ? !v.length : !v || !Object.keys(v as object).length;
-      if (empty || memOf()[kind] || !/^(records|recent_filters\..{1,60})$/.test(kind)) { skipped++; continue; }
-      memOf()[kind] = v; imported++;
+      if (empty || !/^(records|recent_filters\..{1,60})$/.test(kind)) { skipped++; continue; }
+      const cur = memOf()[kind];
+      if (cur === undefined) { memOf()[kind] = v; imported++; continue; }
+      let merged = cur;
+      if (kind === 'records' && cur && v && !Array.isArray(cur) && !Array.isArray(v)) {
+        const c = cur as { pins?: unknown[]; recent?: unknown[]; seen?: Record<string, unknown> };
+        const l = v as { pins?: unknown[]; recent?: unknown[]; seen?: Record<string, unknown> };
+        merged = { pins: mergeArr(c.pins, l.pins, 'id', 8), recent: mergeArr(c.recent, l.recent, 'id', 50), seen: { ...(l.seen ?? {}), ...(c.seen ?? {}) } };
+      } else if (kind.startsWith('recent_filters.') && Array.isArray(cur) && Array.isArray(v)) {
+        merged = mergeArr(cur, v, null, 100);
+      }
+      if (JSON.stringify(merged) !== JSON.stringify(cur)) { memOf()[kind] = merged; imported++; } else skipped++;
     }
     return HttpResponse.json({ imported, skipped, data: memOf() });
   }),

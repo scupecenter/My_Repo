@@ -3,12 +3,11 @@ import { useMemoryOps, useMyMemory } from '@/api/userMemory';
 import { hydrateRecordMemory, setRecordMemoryPersist } from '@/lib/recordMemory';
 
 /**
- * UX-13 phase 3: keeps the signed-in user's record memory on the server once the server holds it. When the server has a `records` kind it is the truth:
- * the web takes it and saves every later change (400 ms after the last one, and when the page is hidden). When the server has nothing yet the app behaves
- * exactly as before this feature: the old browser keys are read and written locally only.
- * The old keys are NOT user-scoped, so they are never sent to the server automatically: on a shared browser there is no way to know whose they are.
- * They stay untouched until the person makes an explicit migration choice (phase 6, MigrationChoice; see docs/specs/browser-to-server-storage.md).
- * Renders nothing.
+ * UX-13 phase 3: the signed-in user's record memory is server-backed, always. The server is the truth: the web takes it (an empty memory when the
+ * server has nothing yet) and saves every later change (400 ms after the last one, and when the page is hidden). Phase 6 hardening (shared-browser
+ * isolation): the old browser keys are never read for state and never written here - they carry no user id, so using them for an unconfirmed account
+ * would expose one account's records to another on a shared browser. They wait, untouched, for the explicit migration choice (phase 6, MigrationChoice;
+ * see docs/specs/browser-to-server-storage.md). Renders nothing.
  */
 export function MemorySync({ userId }: { userId: string }) {
   const q = useMyMemory(true);
@@ -20,9 +19,7 @@ export function MemorySync({ userId }: { userId: string }) {
   useEffect(() => {
     if (!q.isSuccess) return;
     const srv = q.data ?? {};
-    if (srv.records) hydrateRecordMemory(srv.records);
-    // Only a server-backed memory is kept on the server. Without `records` the browser keys stay a purely local store (no movement either way).
-    if (!srv.records) { setRecordMemoryPersist(null); return; }
+    hydrateRecordMemory(srv.records ?? { pins: [], recent: [], seen: {} });
     const flush = () => { window.clearTimeout(timer.current); const m = pending.current; pending.current = null; if (m) void opsRef.current.save('records', m); };
     setRecordMemoryPersist((m) => { pending.current = m; window.clearTimeout(timer.current); timer.current = window.setTimeout(flush, 400); });
     const hide = () => { if (document.visibilityState === 'hidden') flush(); };

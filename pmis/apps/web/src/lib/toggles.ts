@@ -1,10 +1,12 @@
 import { applyAppearance, savedAppearance, type ToggleKey } from './appearance';
-import { loadPref, savePref } from './localPref';
+import { loadPref } from './localPref';
 
 /**
  * UX-13 phase 4: the small on/off display toggles live in the appearance frame (ui_prefs, organization defaults, admin lock; contract 0.15.1403).
- * The effective value comes from the server through the cached appearance; the old browser key is the fallback until /me has answered once. The key is
- * never moved or deleted automatically: it stays a read fallback and dual-write target until the person makes an explicit migration choice (phase 6).
+ * The effective value comes from the server through the cached appearance (default on until /me has answered). Phase 6 hardening (shared-browser
+ * isolation): the old browser keys are read ONLY by the explicit migration choice (legacyOffToggles) and written by nothing - they carry no user id,
+ * so a fallback read or a dual-write would expose one account's switches to another account on the same browser. They wait, untouched, for the
+ * explicit migration choice (phase 6); deletion stays a separate deferred decision.
  */
 export const TOGGLE_LEGACY: Record<ToggleKey, string> = {
   celebrate: 'pmis.celebrate',
@@ -34,18 +36,16 @@ export function setAppearancePref(k: PushKey, value: string): void {
   push?.(k, value);
 }
 
-/** The switch now: the server value (cached appearance), else this browser's old value, else on. */
+/** The switch now: the server value (cached appearance), else on. The old browser key is never a fallback (see the header). */
 export function toggleOn(k: ToggleKey): boolean {
   const v = (savedAppearance() as Record<string, string | undefined>)[k];
-  if (v === 'on') return true;
-  if (v === 'off') return false;
-  return loadPref<boolean>(TOGGLE_LEGACY[k], true) !== false;
+  return v !== 'off';
 }
 
-/** Changes the switch: at once on this device (cached appearance and the old key, a dual-write during the migration window), then on the server. */
-export function setToggle(k: ToggleKey, on: boolean): void { savePref(TOGGLE_LEGACY[k], on); setAppearancePref(k, on ? 'on' : 'off'); }
+/** Changes the switch: at once on this device (cached appearance), then on the server. The old browser key is not written (see the header). */
+export function setToggle(k: ToggleKey, on: boolean): void { setAppearancePref(k, on ? 'on' : 'off'); }
 
-/** The switches this browser still holds as off. Never sent automatically (the keys carry no user id); for the future explicit migration choice. */
+/** The switches this browser still holds as off. Read ONLY by the explicit migration choice (phase 6); never sent automatically and never read for state. */
 export function legacyOffToggles(): ToggleKey[] {
   return (Object.keys(TOGGLE_LEGACY) as ToggleKey[]).filter((k) => loadPref<boolean>(TOGGLE_LEGACY[k], true) === false);
 }

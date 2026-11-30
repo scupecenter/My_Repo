@@ -72,18 +72,26 @@ describe('UX-13 phase 2: table preferences', () => {
 });
 
 describe('UX-13 phase 3: record memory and recent filters', () => {
-  it('saves per kind; import adds only the kinds the server lacks, never overwrites, repeats as a no-op', async () => {
+  it('saves per kind; import inserts a kind the server lacks and merges per entry otherwise (server entries win), repeats as a no-op', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
-    const rec = { pins: [{ kind: 'site', id: 's1', code: 'S-1', name: 'One', path: '/sites/s1' }], recent: [], seen: {} };
-    expect((await api.call('put', '/me/memory/records', { data: rec })).status).toBe(200);
-    let r = await api.call('post', '/me/memory/import', { data: { records: { pins: [], recent: [], seen: { x: 'y' } }, 'recent_filters.sites': [{ q: 'a' }] } });
+    const pin1 = { kind: 'site', id: 's1', code: 'S-1', name: 'One', path: '/sites/s1' };
+    const pin2 = { kind: 'site', id: 's2', code: 'S-2', name: 'Two', path: '/sites/s2' };
+    expect((await api.call('put', '/me/memory/records', { data: { pins: [pin1], recent: [], seen: { s1: 'sig-live' } } })).status).toBe(200);
+    // import confirmed legacy data after the server already holds the kind: entries merge, the server's own entries win
+    let r = await api.call('post', '/me/memory/import', { data: { records: { pins: [pin2, { ...pin1, name: 'stale name' }], recent: [pin2], seen: { s1: 'sig-old', s2: 'sig-2' } }, 'recent_filters.sites': [{ q: 'a' }] } });
     expect(r.status).toBe(201);
     r = await api.call('get', '/me/memory');
-    expect(r.body.data.records.pins).toHaveLength(1); // server copy wins
+    expect(r.body.data.records.pins).toEqual([pin1, pin2]); // server entry first and untouched, the missing legacy pin appended
+    expect(r.body.data.records.recent).toEqual([pin2]);
+    expect(r.body.data.records.seen).toEqual({ s1: 'sig-live', s2: 'sig-2' }); // per key the server copy wins
     expect(r.body.data['recent_filters.sites']).toEqual([{ q: 'a' }]); // a kind the server lacked is taken
-    r = await api.call('post', '/me/memory/import', { data: { 'recent_filters.sites': [{ q: 'b' }] } });
+    r = await api.call('post', '/me/memory/import', { data: { 'recent_filters.sites': [{ q: 'a' }, { q: 'b' }] } });
     r = await api.call('get', '/me/memory');
-    expect(r.body.data['recent_filters.sites']).toEqual([{ q: 'a' }]);
+    expect(r.body.data['recent_filters.sites']).toEqual([{ q: 'a' }, { q: 'b' }]); // only the missing entry is added
+    r = await api.call('post', '/me/memory/import', { data: { 'recent_filters.sites': [{ q: 'b' }, { q: 'a' }], records: { pins: [pin2, pin1], recent: [pin2], seen: { s1: 'sig-live', s2: 'sig-2' } } } });
+    r = await api.call('get', '/me/memory');
+    expect(r.body.data['recent_filters.sites']).toEqual([{ q: 'a' }, { q: 'b' }]); // repeated import changes nothing
+    expect(r.body.data.records.pins).toEqual([pin1, pin2]);
     expect((await api.call('put', '/me/memory/records', { data: {} })).status).toBe(200); // empty removes
     r = await api.call('get', '/me/memory');
     expect(r.body.data.records).toBeUndefined();

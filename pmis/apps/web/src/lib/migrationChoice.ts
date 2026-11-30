@@ -1,4 +1,3 @@
-import { loadPref, savePref } from './localPref';
 import { exportRecordMemory } from './recordMemory';
 import { legacyRecentFilters } from './recentFilters';
 import { legacyOffToggles } from './toggles';
@@ -6,42 +5,13 @@ import type { ToggleKey } from './appearance';
 import type { ServerMemory } from '@/api/userMemory';
 
 /**
- * UX-13 phase 6 (owner-approved 2026-11-30, relayed by the reviewer): the explicit, ownership-confirmed migration choice for
- * the legacy browser keys that carry no user id (`pmis.records.*`, `pmis.recentfilters.*`, the toggle keys). They are offered
- * to the signed-in person once, imported only after they confirm the data is theirs, and otherwise left exactly as they are.
- *
- * Decision markers are per account AND per browser: the key carries the user id and lives only in this browser's storage.
- * Nothing is written to the server profile about the decision itself, so a "no" or "not now" here never suppresses the
- * unresolved choice of the same account on another device, and no device tracking is introduced. Deletion of the legacy keys
- * stays deferred (a separate decision); nothing here removes a key.
+ * UX-13 phase 6 (owner-approved 2026-11-30, relayed by the reviewer): the payload and import helpers of the explicit,
+ * ownership-confirmed migration choice. The decision state and the ownership gate live in lib/migrationState.
+ * The unscoped legacy keys are read ONLY here, for the dialog the person explicitly answers, and they are never written
+ * by anything (deletion stays deferred: they wait, untouched, until the separate cleanup decision).
  */
-export type MigrationMarker =
-  | { state: 'deferred'; until: number }
-  | { state: 'declined'; at: number }
-  | { state: 'imported'; at: number };
-
-/** Documented product convenience of phase 6 (a proposed default, not a standing user rule): "Not now" asks again after this many days. */
-export const MIGRATION_DEFER_DAYS = 7;
-
-const key = (userId: string) => `pmis.ux13.migration.${userId}`;
-
-/** The stored decision of this account on this browser; null when it was never asked. */
-export function migrationMarker(userId: string): MigrationMarker | null {
-  const m = loadPref<MigrationMarker | null>(key(userId), null);
-  if (!m || typeof m !== 'object' || typeof (m as MigrationMarker).state !== 'string') return null;
-  return m;
-}
-
-export function markMigration(userId: string, m: MigrationMarker): void {
-  savePref(key(userId), m);
-}
-
-/** True when this account on this browser should see the choice now: never asked, or the defer window has ended. */
-export function migrationDue(userId: string, now = Date.now()): boolean {
-  const m = migrationMarker(userId);
-  if (!m) return true;
-  return m.state === 'deferred' && typeof m.until === 'number' && m.until <= now;
-}
+export { MIGRATION_DEFER_DAYS, markMigration, migrationDue, migrationMarker, setMigrationUser } from './migrationState';
+export type { MigrationMarker } from './migrationState';
 
 export type LegacyMigrationPayload = { memory: ServerMemory; offToggles: ToggleKey[] };
 

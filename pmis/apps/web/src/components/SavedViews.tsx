@@ -7,7 +7,7 @@ import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { useMemoryOps, useMyMemory } from '@/api/userMemory';
-import { loadPref, savePref } from '@/lib/localPref';
+import { loadPref } from '@/lib/localPref';
 import { recentKind } from '@/lib/recentFilters';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
@@ -66,8 +66,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
   const recentKey = `pmis.recentfilters.${screen}`;
-  const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
-  // UX-13 phase 3: the recent filters are kept on the server; the browser list is the fallback until it answers
+  // UX-13 phase 3: the recent filters are kept on the server. Phase 6 hardening: the legacy browser list is never read for
+  // state and never written (it carries no user id - shared-browser isolation); it waits for the explicit migration choice.
+  const [recent, setRecent] = useState<F[]>([]);
   const mem = useMyMemory(true);
   const memOps = useMemoryOps();
   const serverRecent = mem.data?.[recentKind(screen)];
@@ -127,7 +128,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   useEffect(() => {
     if (valueKey === emptyKey) return;
     const id = window.setTimeout(() => {
-      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) { savePref(recentKey, next); void memOps.save(recentKind(screen), next); } return next; });
+      setRecent((r) => { const next = addRecent(r, JSON.parse(valueKey) as F); if (next !== r) { void memOps.save(recentKind(screen), next); } return next; });
     }, 1500);
     return () => window.clearTimeout(id);
   }, [valueKey, emptyKey, recentKey]);

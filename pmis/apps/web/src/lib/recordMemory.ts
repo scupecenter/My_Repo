@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
-import { loadPref, savePref } from './localPref';
+import { loadPref } from './localPref';
 
 /**
- * Item 5: pinned and recently opened records (sites), and "changed since your last visit". UX-13 phase 3: kept on the server per user (`records` of GET /me/memory), so it follows the user to another device; the browser copy is the fallback
- * until the migration window ends (phase 5). A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record and shows a dot
- * when status, milestone, late or waiting counts, data gaps or locks differ. Nothing here widens access: the sidebar reads the same site endpoint the Site page uses.
+ * Item 5: pinned and recently opened records (sites), and "changed since your last visit". UX-13 phase 3: kept on the server per user (`records` of GET /me/memory), so it follows the user to another device.
+ * Phase 6 hardening (shared-browser isolation): the live state is server-backed only. The unscoped legacy keys `pmis.records.*` are never read for state and never
+ * written here: they carry no user id, so before the person confirms on this browser that the data is theirs (phase 6) reading or writing them would expose one
+ * account's records to another account on the same browser. They wait, untouched, for the explicit migration choice (exportRecordMemory is its only reader);
+ * deletion stays a separate deferred decision. A record keeps a signature of what the person saw when it was last open; the sidebar compares it with the live record
+ * and shows a dot when status, milestone, late or waiting counts, data gaps or locks differ. Nothing here widens access: the sidebar reads the same site endpoint the Site page uses.
  */
 export type RecRef = { kind: 'site'; id: string; code: string; name: string; path: string };
 type Memory = { pins: RecRef[]; recent: RecRef[]; seen: Record<string, string> };
@@ -22,15 +25,17 @@ export function setRecentRecordsMax(n: number): void {
 }
 const SEEN_MAX = 60;
 
+/** Reads the legacy browser keys directly. Used ONLY by exportRecordMemory for the explicit migration choice - never for live state. */
 const read = (): Memory => ({ pins: loadPref<RecRef[]>(K.pins, []), recent: loadPref<RecRef[]>(K.recent, []), seen: loadPref<Record<string, string>>(K.seen, {}) });
-let mem: Memory = read();
+/** Live state starts empty; the signed-in shell hydrates the server memory (the only source) over it. */
+let mem: Memory = { pins: [], recent: [], seen: {} };
 const subs = new Set<() => void>();
-/** UX-13 phase 3: set by the signed-in shell; called with the memory after every change so it is kept on the server (per user). */
+/** UX-13 phase 3: set by the signed-in shell; called with the memory after every change so it is kept on the server (per user). Until it is set (signed out, or the memory has not loaded yet) a change stays in memory only. */
 let persist: ((m: Memory) => void) | null = null;
 export function setRecordMemoryPersist(fn: ((m: Memory) => void) | null): void { persist = fn; }
 const commit = (next: Memory, remote = true) => {
   mem = next;
-  savePref(K.pins, next.pins); savePref(K.recent, next.recent); savePref(K.seen, next.seen);
+  // No write to the legacy keys: they are frozen until the explicit migration choice (and a later cleanup decision).
   subs.forEach((f) => f());
   if (remote) persist?.(next);
 };

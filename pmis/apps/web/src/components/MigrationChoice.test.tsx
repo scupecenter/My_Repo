@@ -108,6 +108,22 @@ describe('MigrationChoice (UX-13 phase 6)', () => {
     await screen.findByTestId('migration-choice');
   });
 
+  it('two accounts, one browser: after a confirms and signs out, b is asked fresh and the legacy keys stay untouched', async () => {
+    seedLegacy();
+    const before = localStorage.getItem('pmis.records.pins');
+    mockApi();
+    const first = renderChoice('a');
+    await screen.findByTestId('migration-choice');
+    fireEvent.click(screen.getByTestId('migration-import'));
+    await waitFor(() => expect(screen.queryByTestId('migration-choice')).toBeNull());
+    expect(migrationMarker('a')?.state).toBe('imported');
+    first.unmount(); // a signs out
+    renderChoice('b');
+    await screen.findByTestId('migration-choice'); // b is asked on its own: a's answer never transfers
+    expect(migrationMarker('b')).toBeNull();
+    expect(localStorage.getItem('pmis.records.pins')).toBe(before); // deletion stays deferred, whatever was answered
+  });
+
   it('stays quiet when this browser holds no legacy data', async () => {
     mockApi();
     renderChoice();

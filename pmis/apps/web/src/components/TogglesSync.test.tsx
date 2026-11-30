@@ -5,7 +5,7 @@ import { TogglesSync } from './TogglesSync';
 import { setToggle, setTogglePush, toggleOn } from '@/lib/toggles';
 
 let calls: string[];
-const profile = (ui: Record<string, unknown>, status = 200) => ({ version: 3, ui_prefs: ui });
+const profile = (ui: Record<string, unknown>) => ({ version: 3, ui_prefs: ui });
 const mockProfileApi = (ui: Record<string, unknown>, patchStatus = 200) => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -50,12 +50,14 @@ describe('TogglesSync (UX-13 phase 4)', () => {
     expect(calls.filter((c) => c.startsWith('PATCH ') && c.includes('celebrate'))).toEqual([]);
   });
 
-  it('precedence: the saved server value wins over the browser key, the browser key wins over the default', () => {
+  it('precedence: the saved server value decides; the browser key is never a fallback (phase 6 hardening)', () => {
     // The server value arrives through the cached effective appearance (pmis.appearance), written when /me answers.
     localStorage.setItem('pmis.swipe', 'false');
-    expect(toggleOn('swipe')).toBe(false); // browser key beats the default
+    expect(toggleOn('swipe')).toBe(true); // the key carries no user id: reading it would expose one account's switch to another
     localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'on' }));
-    expect(toggleOn('swipe')).toBe(true); // server value beats the browser key
+    expect(toggleOn('swipe')).toBe(true);
+    localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'off' }));
+    expect(toggleOn('swipe')).toBe(false);
     expect(toggleOn('celebrate')).toBe(true); // neither set: default on
   });
 
@@ -67,15 +69,15 @@ describe('TogglesSync (UX-13 phase 4)', () => {
     setToggle('swipe', false);
     await waitFor(() => expect(calls.some((c) => c.startsWith('PATCH '))).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
-    expect(localStorage.getItem('pmis.swipe')).toBe('false'); // the old key is kept; the profile keeps the effective value
+    expect(localStorage.getItem('pmis.swipe')).toBeNull(); // the flip never touches the shared key; the profile keeps the effective value
   });
 
-  it('a failed profile request keeps the legacy keys and permits a retry on the next load', async () => {
+  it('a failed profile request keeps the legacy keys untouched and never falls back to them', async () => {
     localStorage.setItem('pmis.celebrate', 'false');
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
     renderSync();
     await new Promise((r) => setTimeout(r, 100));
-    expect(localStorage.getItem('pmis.celebrate')).toBe('false');
-    expect(toggleOn('celebrate')).toBe(false); // read fallback still works offline
+    expect(localStorage.getItem('pmis.celebrate')).toBe('false'); // frozen, waiting for the explicit migration choice
+    expect(toggleOn('celebrate')).toBe(true); // no server answer yet: default on, not the unscoped key
   });
 });

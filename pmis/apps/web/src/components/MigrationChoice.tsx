@@ -12,6 +12,7 @@ import {
   toggleImportPatch,
   type LegacyMigrationPayload,
 } from '@/lib/migrationChoice';
+import { setMigrationUser } from '@/lib/migrationState';
 import { errText } from './FormDialog';
 
 /**
@@ -38,6 +39,13 @@ export function MigrationChoice({ userId }: { userId: string }) {
   const [manual, setManual] = useState<LegacyMigrationPayload | null>(null); // reopened from Profile > Appearance
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Binds the signed-in account as the owner of the per-browser decision state (see lib/migrationState): the
+  // legacy keys may be read or written (motion/nav dual-write) only after THIS account confirms ownership on THIS browser.
+  useEffect(() => {
+    setMigrationUser(userId);
+    return () => setMigrationUser(null);
+  }, [userId]);
 
   // Manual reopen from Profile > Appearance, whatever the marker says, while this browser still holds legacy data.
   useEffect(() => {
