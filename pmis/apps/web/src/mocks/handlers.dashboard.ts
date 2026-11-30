@@ -406,6 +406,14 @@ export const dashboardHandlers = [
       },
     });
   }),
+  http.get(`${B}/dashboard/alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
+      failed_jobs: { count: 0, names: [] },
+      link_health: { links: 0, orphan_rows: 0 },
+    });
+  }),
   http.get(`${B}/dashboard/sparklines`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
