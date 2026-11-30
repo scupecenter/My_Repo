@@ -232,6 +232,7 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
+**Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
 
@@ -272,3 +273,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
 
 **Dashboard empty state (Settings > Screens > Dashboard, migration 1072).** No table or column. `ui.features.dash_empty_state` {`na_label`, `empty_actions`} is display only. `na()` replaces the dash in `dashboardBits`, `dashboardPsTable`, `dashboardScurve` and `Dashboard.tsx`; the zero-sites state of the dashboard offers Clear filters when filters are active.
+**Dashboard card width and no-access line (1290, DB-R, DB-N).** `dash_user_layouts.half` sits beside `card_order` and `hidden` (0717), with the same row level security, version check and Reset; `dash_my_layout_save` gets a form with `half` and `dash_my_layouts()` returns it. Card codes come from the same catalogue as the F20 layout and the personal widgets. No-access is display only: it reads the `available` flags the dashboard already returns and adds nothing to who can read what.
