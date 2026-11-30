@@ -54,6 +54,8 @@ import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
+import { FieldHistory } from "@/components/logs/FieldHistory";
+import { useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -409,6 +411,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     cid.startsWith("f:")
       ? fieldCols.find((x) => `f:${x.code}` === cid)
       : undefined;
+  const histOn = useExtra("cell_history"); // R3-37: per-person switch, off by default
   const label = (id: string) => {
     const fc = fieldCols.find((c) => `f:${c.code}` === id);
     return fc
@@ -1409,7 +1412,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
+                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
+                              <span className="flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
+                                <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                            ) : cell(c.id, r)}
                           </div>
                         );
                       })}
