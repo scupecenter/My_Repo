@@ -105,6 +105,7 @@ export class AlertRulesService {
           { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] },
           { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'dlp_ending', params: ['days_before'] },
+          { kind: 'task_overdue', params: ['days_late', 'task_code'] },
           { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
           { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
           { kind: 'wiki_verification_due', params: ['days_before'] },
