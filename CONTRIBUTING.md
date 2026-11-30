@@ -11,7 +11,7 @@ The system lives in `pmis/`. The binding rules are in [`pmis/CLAUDE.md`](pmis/CL
 
 ## What every pull request carries
 
-1. **CHANGELOG entry.** A new entry at the top of `pmis/CHANGELOG.md`. It says what changed, why, and every choice made.
+1. **CHANGELOG entry in the pull request body.** The Arabic entry (what changed, why, every choice made), the contract version and the migration number go in the body. The maintainer collects them into `pmis/CHANGELOG.md` in merge order, so the pull request itself does not edit that file. The whole delivery process is in [`pmis/docs/adr/0018-delivery-process.md`](pmis/docs/adr/0018-delivery-process.md).
 2. **Tests.** New behaviour has tests. Run the commands in [`pmis/infra/README.md`](pmis/infra/README.md) for the API and the web app.
 3. **Migrations.** Migrations are additive and numbered in order (`pmis/apps/api/prisma/migrations/NNNN_name`). The number is unique across `main` and every open pull request. A file in `pmis/db/sql` that mirrors a migration is numbered one less and is identical to it, byte for byte.
 4. **New table.** A new table also gets its data-reset steps: a decision in `data_reset_plan`, the grants of `pmis_reset_owner`, and a row in `pmis/docs/ops/data-reset.md`. A migration never rebuilds an accumulating SQL function (`dashboard_settings_catalogue`, `data_reset_parts`, `data_reset_register_part`) from an old body: it patches the stored text, or it carries every part added by earlier migrations.

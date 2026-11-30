@@ -15,6 +15,8 @@ What is stored on the device: the app shell (never API data in the service worke
 
 Limits to know: the server remembers an Idempotency-Key for 24 hours in memory; a restart forgets it, then a replayed photo can be stored twice, and the reviewer can withdraw the extra one. The session still ends after 8 hours idle or 12 hours in total; queued actions are kept and sent after you sign in again.
 
+Nearest site first: when you work on more than one site, press "Nearest first" next to the site list. The page reads the position of the device once, shows how far each site is (kilometres or miles, as set in Settings > Screens > Field mode) and picks the nearest site. The position is used on the screen only and is never saved or sent. Sites without coordinates stay at the end of the list. A System Admin can switch the distance off or change the unit in the same Settings page.
+
 ## الشرح بالعربية
 
 وضع الميدان شاشة ضيقة (العمل > وضع الميدان) لفرق المواقع حين ينقطع الإشارة. وهو متوقف افتراضيًا.
@@ -29,3 +31,5 @@ Limits to know: the server remembers an Idempotency-Key for 24 hours in memory; 
 ما يُخزَّن على الجهاز: هيكل التطبيق (دون بيانات الـ API في الـ service worker) وقوائم المهام والملاحظات والطابور في قاعدة باسم المستخدم. وإيقاف الإعداد يزيل الـ worker وذاكرته.
 
 حدود يجب معرفتها: يحفظ الخادم مفتاح Idempotency-Key 24 ساعة في الذاكرة؛ وإعادة تشغيله تنسى المفاتيح فقد تُخزَّن صورة مُعادة مرتين ويستطيع المراجع سحب الزائدة. وتنتهي الجلسة بعد 8 ساعات خمول أو 12 ساعة إجمالًا؛ وتبقى الإجراءات المنتظرة وتُرسل بعد تسجيل الدخول من جديد.
+
+الأقرب أولًا: عند العمل على أكثر من موقع اضغط «الأقرب أولًا» بجانب قائمة المواقع. تقرأ الصفحة موقع الجهاز مرة واحدة وتُظهر بُعد كل موقع (بالكيلومتر أو الميل حسب الإعداد في الإعدادات > الشاشات > وضع الميدان) وتختار أقرب موقع. يُستخدم الموقع في الشاشة فقط ولا يُحفظ ولا يُرسل. المواقع بلا إحداثيات تبقى في آخر القائمة. يستطيع مدير النظام إيقاف المسافة أو تغيير الوحدة من الصفحة نفسها.

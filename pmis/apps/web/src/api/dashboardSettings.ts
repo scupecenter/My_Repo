@@ -102,6 +102,15 @@ export function useSetProgressRag() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["progressRag"] }),
   });
 }
+/** 0.15.433 (settings review gap 6): the read-only change log of the Dashboard settings or the Goals settings. */
+export type SettingsChangeLog = S["SettingsChangeLog"];
+
+export const useSettingsChangeLog = (scope: "dashboard" | "goals") =>
+  useQuery({
+    queryKey: ["settingsChangeLog", scope],
+    queryFn: () =>
+      api.get<SettingsChangeLog>("/settings/change-log", { query: { scope, limit: 50 } }),
+  });
 
 /** 0.15.474 (phase 5): how the dashboard forecast takes the weekly pace, mean or linear. Kept in the setting dashboard.forecast_method. */
 export type ForecastMethod = S["ForecastMethod"];
@@ -150,3 +159,37 @@ export function useSetForecastWindow() {
       void qc.invalidateQueries({ queryKey: ["forecastWindow"] }),
   });
 }
+
+/** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
+export type CurveSource = S["CurveSource"];
+export type ProgressCurve = S["ProgressCurve"];
+
+export const useCurveSource = () =>
+  useQuery({
+    queryKey: ["curveSource"],
+    queryFn: () => api.get<CurveSource>("/settings/dashboard/curve-source"),
+  });
+
+export function useSetCurveSource() {
+  const qc = useQueryClient();
+  return useMutation<
+    CurveSource,
+    ApiError,
+    { version: number; body: { source: "snapshots" | "tasks" | "tasks_reports"; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/curve-source", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["curveSource"] });
+      void qc.invalidateQueries({ queryKey: ["progressCurve"] });
+    },
+  });
+}
+
+/** 0.15.1190: the curve points computed from task data (empty while the source is snapshots). */
+export const useProgressCurve = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["progressCurve"],
+    enabled,
+    queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
+  });
