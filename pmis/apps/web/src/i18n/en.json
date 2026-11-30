@@ -3223,6 +3223,14 @@
     "deactivate_title": "Deactivate this item?",
     "back": "Back to the register"
   },
+  "pagehelp": {
+    "label": "What is this page",
+    "title": "{{title}}",
+    "what": "This page is {{title}}.",
+    "find": "Use the search and the filters above the content to find what you need. A click on a row or card opens it.",
+    "settings": "The gear next to the title opens the settings of this page, when you are allowed to change them.",
+    "hover": "Hold the pointer over any icon to see its name."
+  },
   "states": {
     "request_access": "Request access",
     "request_sent": "Request sent to the administrators.",
