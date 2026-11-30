@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { fmtNumber } from '@/lib/format';
+import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
 
 /**
  * The shared card primitives of the dashboard (extracted from Dashboard.tsx unchanged, 0.15.98), so the follow-up
@@ -9,10 +9,10 @@ import { fmtNumber } from '@/lib/format';
  */
 
 export const pct = (n: number | null | undefined, digits = 1): string =>
-  n === null || n === undefined ? "–" : `${Number(n.toFixed(digits))}%`;
+  n === null || n === undefined ? na() : fmtPct(n, digits);
 /** One number format on the whole dashboard: Western digits with a thousands separator (the digits of the charts and the tables match). */
 export function num(n: number | null | undefined): string {
-  return n === null || n === undefined || !Number.isFinite(n) ? "–" : fmtNumber(n, "en", { maximumFractionDigits: 1 });
+  return n === null || n === undefined || !Number.isFinite(n) ? na() : fmtNum(n);
 }
 export const signed = (n: number): string => (n > 0 ? `+${num(n)}` : num(n));
 /** The bar charts show the first CHART_ROWS rows. */
@@ -126,10 +126,13 @@ export function Kpi({
   testid: string;
   tone?: string;
 }) {
+  const { t } = useTranslation();
+  // DB-P13: a figure that is not available says so on hover and is muted, so it is never read as 0
+  const missing = typeof value === "string" && value === na() && na() !== "–";
   const body = (
     <>
       <div className="text-sm text-mute">{title}</div>
-      <div className={`text-3xl font-bold tnum ${tone ?? ""}`}>{value}</div>
+      <div className={`text-3xl font-bold tnum ${missing ? "text-mute" : (tone ?? "")}`} title={missing ? t("dash.na_hint") : undefined} data-na={missing ? "true" : undefined}>{value}</div>
       {sub && <div className="mt-1 text-sm text-mute">{sub}</div>}
     </>
   );

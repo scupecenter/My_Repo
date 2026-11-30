@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { na } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
@@ -7,7 +8,6 @@ import { useForecastMethod, useForecastWindow, useProgressRag } from "@/api/dash
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { forecastFull, scurveSeries, VELOCITY_WINDOW, weeklyVelocity, type ForecastMethod } from "@/lib/scurve";
 import { Card, pct, signed } from "./dashboardBits";
-import { fmtDate } from '@/lib/time';
 
 const FONT = "Cairo, system-ui, sans-serif";
 
@@ -43,14 +43,14 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   const showForecast = forecast !== null && last !== undefined && last.actual < 100 && forecast > last.date;
   const dates = useMemo(() => (showForecast ? [...series.map((x) => x.date), forecast] : series.map((x) => x.date)), [series, showForecast, forecast]);
   const lastSnap = (snaps?.items ?? []).filter((s) => s.scope !== "region").sort((a, b) => (a.taken_on < b.taken_on ? 1 : -1))[0];
-  const fmtD = (iso: string | null) =>
-    iso === null ? "–" : fmtDate(iso, i18n.language);
+  const fmtDate = (iso: string | null) =>
+    iso === null ? na() : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
 
   const build = useMemo(
     () => (p: Palette, rtl: boolean) => ({
       textStyle: { fontFamily: FONT },
       aria: { enabled: true },
-      tooltip: { trigger: "axis", valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : "–") },
+      tooltip: { trigger: "axis", valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : na()) },
       legend: { top: 0, textStyle: { color: p.mute } },
       grid: { left: 16, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: {
@@ -134,16 +134,16 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
               {t("dash.scurve.planned")} <b className="tnum">{pct(last?.planned ?? null)}</b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-spi">
-              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? "–" : lastSnap.spi.toFixed(3)}</b>
+              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? na() : lastSnap.spi.toFixed(3)}</b>
             </span>
             <span className={`card px-3 py-1.5 text-sm ${velTone ? RAG_CLASS[velTone] : ""}`} data-testid="dash-scurve-velocity" data-rag={velTone ?? undefined}>
               {t("dash.scurve.velocity")}{" "}
               <b className="tnum">
-                {velocity === null ? "–" : `${signed(Number(velocity.toFixed(1)))}${t("dash.scurve.per_week")}`}
+                {velocity === null ? na() : `${signed(Number(velocity.toFixed(1)))}${t("dash.scurve.per_week")}`}
               </b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-forecast">
-              {t("dash.scurve.forecast")} <b className="tnum">{fmtD(forecast)}</b>
+              {t("dash.scurve.forecast")} <b className="tnum">{fmtDate(forecast)}</b>
             </span>
           </div>
           <EChart
