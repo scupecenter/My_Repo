@@ -2908,6 +2908,8 @@
     "selection": "Selected rows",
     "selected": "{{count}} row(s) selected",
     "clear": "Clear",
+    "partial_note": "{{valid}} rows are valid and {{invalid}} have errors. Approve the valid rows now and fix the others in the file.",
+    "accept_valid": "Approve the valid rows ({{count}})",
     "approve_selected": "Approve selected ({{count}})",
     "return_selected": "Return selected",
     "return_selected_title": "Return {{count}} selected row(s) to the sender",
