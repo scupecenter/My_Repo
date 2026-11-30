@@ -36,7 +36,7 @@ export function ScopeFlags() {
           <tbody>
             {list.map((x) => (
               <tr key={x.code} data-testid={`sf-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td className="mono">{x.code}{x.is_system && <span className="ml-1 text-xs text-mute">{t('scopeFlags.engine')}</span>}</td>
+                <td className="mono">{x.code}{x.is_system && <span className="ms-1 text-xs text-mute">{t('scopeFlags.engine')}</span>}</td>
                 <td><input className="input" disabled={!can} data-testid={`sf-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
                 <td><input className="input" dir="rtl" disabled={!can} data-testid={`sf-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
                 <td className="text-xs">{x.is_system ? t(`scopeFlags.sysdef.${x.code}`, { defaultValue: x.expr_cols.join(', ') || '-' }) : x.expr_cols.map((c) => t(`scopeFlags.cols.${c}`, { defaultValue: c })).join(', ')}</td>

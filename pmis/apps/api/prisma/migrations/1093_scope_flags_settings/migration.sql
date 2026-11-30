@@ -183,13 +183,13 @@ BEGIN
          WHERE code = o.code AND (label_en, label_ar) IS DISTINCT FROM (btrim(e ->> 'label_en'), CASE WHEN e ? 'label_ar' THEN nullif(btrim(e ->> 'label_ar'), '') ELSE o.label_ar END);
       ELSE
         UPDATE public.scope_flags SET label_en = btrim(e ->> 'label_en'), label_ar = CASE WHEN e ? 'label_ar' THEN nullif(btrim(e ->> 'label_ar'), '') ELSE o.label_ar END,
-          expr_cols = coalesce((SELECT ARRAY(SELECT DISTINCT jsonb_array_elements_text(e -> 'expr_cols'))), o.expr_cols), is_active = coalesce((e ->> 'is_active')::boolean, o.is_active), rev = o.rev + 1
+          expr_cols = coalesce((SELECT ARRAY(SELECT x FROM (SELECT DISTINCT jsonb_array_elements_text(e -> 'expr_cols') AS x) d ORDER BY x)), o.expr_cols), is_active = coalesce((e ->> 'is_active')::boolean, o.is_active), rev = o.rev + 1
          WHERE code = o.code;
       END IF;
     ELSE
       INSERT INTO public.scope_flags (code, label_en, label_ar, is_system, expr_cols, is_active, sort_order)
       VALUES (e ->> 'code', btrim(e ->> 'label_en'), nullif(btrim(e ->> 'label_ar'), ''), false,
-              ARRAY(SELECT DISTINCT jsonb_array_elements_text(e -> 'expr_cols')), coalesce((e ->> 'is_active')::boolean, true),
+              ARRAY(SELECT x FROM (SELECT DISTINCT jsonb_array_elements_text(e -> 'expr_cols') AS x) d ORDER BY x), coalesce((e ->> 'is_active')::boolean, true),
               (SELECT coalesce(max(sort_order), 0) + 10 FROM public.scope_flags));
     END IF;
   END LOOP;

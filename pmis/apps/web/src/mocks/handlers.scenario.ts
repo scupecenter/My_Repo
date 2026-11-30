@@ -15,7 +15,7 @@ const B = API_BASE;
 const SCOPE_COLS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
 const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_site_adaption'], tower: ['scope_tower_erection'], adaption_only: ['scope_site_adaption'], gecol: ['scope_gecol_power'], hlc: ['scope_hlc_fiber'], rfi: ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber'], te: ['scope_te_full', 'scope_te_ip_router_only'], hub_terminal: [] };
 type ScopeFlagRow = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
-let scopeFlags: ScopeFlagRow[] = [
+const scopeFlags: ScopeFlagRow[] = [
   ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['gecol', 'GECOL power', 'كهرباء الشركة العامة'],
   ['hlc', 'HLC fiber', 'ألياف HLC'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
 ].map(([code, label_en, label_ar]) => ({ code, label_en, label_ar, is_system: true, expr_cols: SYS_DEF[code], is_active: true }));
