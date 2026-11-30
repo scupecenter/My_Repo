@@ -22000,10 +22000,12 @@ export interface components {
         };
         /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
         RegisterColumnExpr: {
+            field?: string;
+            const?: number;
             /** @enum {string} */
-            op?: "sum" | "diff" | "product" | "ratio" | "days_between";
-            a?: string;
-            b?: string;
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            args?: components["schemas"]["RegisterColumnExpr"][];
+            digits?: number;
         };
         /** @description 0.15.1003. Display-only show-if rule of a register column; every part present must hold. */
         ShowIfRule: {
@@ -22015,12 +22017,6 @@ export interface components {
             }[];
             states?: ("new" | "entry" | "in_review" | "in_approval" | "approved" | "voided")[];
             roles?: string[];
-            field?: string;
-            const?: number;
-            /** @enum {string} */
-            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
-            args?: components["schemas"]["RegisterColumnExpr"][];
-            digits?: number;
         };
         RegisterColumnUsage: {
             records_with_value?: number;

@@ -30202,9 +30202,11 @@ components:
       type: object
       description: 'One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6).'
       properties:
-        op: { type: string, enum: [sum, diff, product, ratio, days_between] }
-        a: { type: string }
-        b: { type: string }
+        field: { type: string }
+        const: { type: number }
+        op: { type: string, enum: [add, sub, mul, div, min, max, round] }
+        args: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/RegisterColumnExpr' } }
+        digits: { type: integer, minimum: 0, maximum: 6 }
     ShowIfRule:
       type: object
       additionalProperties: false
@@ -30223,11 +30225,6 @@ components:
               value: {}
         states: { type: array, minItems: 1, items: { type: string, enum: [new, entry, in_review, in_approval, approved, voided] } }
         roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
-        field: { type: string }
-        const: { type: number }
-        op: { type: string, enum: [add, sub, mul, div, min, max, round] }
-        args: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/RegisterColumnExpr' } }
-        digits: { type: integer, minimum: 0, maximum: 6 }
     RegisterColumnUsage:
       type: object
       properties:
