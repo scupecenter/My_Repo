@@ -182,4 +182,15 @@ describe('Settings, alert rules', () => {
     await u.type(screen.getByTestId('ar-factor'), '2');
     expect(screen.getByTestId('ar-save')).toBeEnabled();
   });
+
+  it('offers the SLA breach kind with a party type, the minimum days late and the minimum late snags', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'sla_breach');
+    expect(screen.getByTestId('ar-min-late-days')).toHaveValue(1);
+    expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
+    expect(screen.getByTestId('ar-party-type')).toHaveValue('');
+  });
 });
