@@ -33,7 +33,11 @@ info:
     ## Versions
     - 0.15.1061 (2026-11-29): data intake DI-11 for task and new-sites uploads (migration 1061, mirror `db/sql/1061_fix_batch_row_raw.sql`). Additive: one table `import_batch_row_raw` (the file row as it was read, written by the staging), `imp_fix_batch_row_raw` (definer, the uploader only, same rules as 1060). The same `PATCH /import-batches/{batch_id}/rows/{row_id}` now also answers for stream, Master and new-sites uploads; no schema change.
     - 0.15.1060 (2026-11-29): data intake DI-11, correct a refused row in the preview (migration 1060, mirror `db/sql/1060_fix_batch_row.sql`). Additive, no table, no permission key. `PATCH /import-batches/{batch_id}/rows/{row_id}` (`ImportRowFixInput`, `ImportRowFixResult`): the uploader, while the register upload is not sent, gives the corrected cells of one refused row; the database checks the row again with the same function as the file and replaces it. Nothing is sent, decided or created; audited as `import_batch.row_fix` (cell codes, reason).
+
+    - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
+
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
+
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
@@ -223,8 +227,10 @@ info:
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9, owner approval 2026-11-28; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
+    - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.958 (2026-11-30): a dashboard card per discipline (DB-K, DB-X; migration 0958, mirror `db/sql/957_dash_kpi_disciplines.sql`). Additive. The card code `kpi_disciplines` joins the dashboard settings catalogue (Settings > Dashboard shows, hides and orders it like the other cards). No endpoint, field or permission changes: the card reads GET /dashboard (streams) and GET /dashboard/ops (procurement, power and fiber). A tile counts the sites that reached the last stage of the stream, out of the sites the stream applies to, never summed weights.
     - 0.15.956 (2026-11-29): a currency code per currency column (decision 5 item 2; migration 0956, mirror `db/sql/955_register_currency_code.sql`; builds on 0.15.955). Additive. Register column create and patch take `currency` (three capitals or null), `RegisterColumn.currency` returns it. A label the API returns for screens and exports; values stay plain numbers. No new table, no permission change.
     - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
@@ -13052,6 +13058,167 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/guest-access:
+    get:
+      tags: [settings]
+      operationId: getGuestAccess
+      summary: The guest access setting (System Admin only) (0.15.730)
+      description: System Admin only (403 `action_forbidden` otherwise). `enabled` is `false` until a System Admin turns it on. `modules` lists the modules a guest may ever view.
+      x-db-path: guest_access_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GuestAccessSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setGuestAccess
+      summary: Turn guest access on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.730)
+      description: |
+        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. `max_days` is 1 to 365, `default_days` is 1 to `max_days`.
+        Saving the values already in force is 409 `invalid_transition`. Audited `guest_access_update` with before and after. Turning it off does not end guests already made.
+      x-step-up: true
+      x-db-path: admin_set_guest_access
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestAccessSettingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GuestAccessSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /guests:
+    get:
+      tags: [users]
+      operationId: listGuests
+      summary: The guest accounts, newest first, with their state (System Admin only) (0.15.730)
+      description: '`state` is active, expired (by itself at `expires_at`) or ended (an admin ended it). At most 200.'
+      x-db-path: guest_access_list
+      responses:
+        '200':
+          description: Guests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Guest' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createGuest
+      summary: Create a view-only guest account with an end date (System Admin, step-up, reason, rate limited) (0.15.730)
+      description: |
+        Creates a local account (like `POST /users`) and makes it a guest in the same transaction; a refused request creates no account. The temporary password is returned once and the guest must change it at the first sign-in.
+        Needs the switch on (409 `invalid_transition` while it is off), at least one region and one module from the setting's list (422), an end date that is at least one hour away and at most `max_days` from now (`expires_at`, or `days`; omitted = `default_days`), and a new email. At most 10 a minute (429 `rate_limited`).
+        The guest holds the role GUEST at level view with the profile guest_view, for the chosen regions and modules, ending at `expires_at`. Audited `guest_created`.
+      x-step-up: true
+      x-db-path: admin_create_guest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guest, temporary_password]
+                properties:
+                  guest: { $ref: '#/components/schemas/Guest' }
+                  temporary_password: { type: string, description: Shown once. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /guests/{user_id}/expiry:
+    post:
+      tags: [users]
+      operationId: extendGuest
+      summary: Change the end date of a guest (System Admin, step-up, reason) (0.15.730)
+      description: The new date is at least one hour away and at most `max_days` from now (422). An ended guest is not reopened (409 `invalid_transition`). Audited `guest_extended`.
+      x-step-up: true
+      x-db-path: admin_extend_guest
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WithReason'
+                - type: object
+                  required: [expires_at]
+                  properties:
+                    expires_at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /guests/{user_id}/end:
+    post:
+      tags: [users]
+      operationId: endGuest
+      summary: End a guest account now (System Admin, step-up, reason) (0.15.730)
+      description: The guest is signed out at once and cannot sign in again. The account and its history stay. 409 `invalid_transition` when it is already ended. Audited `guest_ended`.
+      x-step-up: true
+      x-db-path: admin_end_guest
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /support-access:
     get:
       tags: [delegations]
@@ -24966,6 +25133,7 @@ components:
         - not_eligible_holder
         - self_beneficiary
         - delegate_forbidden
+        - guest_read_only
         - last_admin
         - not_found
         - already_claimed
@@ -29633,6 +29801,13 @@ components:
       properties:
         na_label: { type: boolean }
         empty_actions: { type: boolean }
+    UiDashDefaultFilter:
+      type: object
+      description: '0.15.1073: DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard).'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        banner: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -29685,6 +29860,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+        dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -29704,6 +29880,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+        dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -32061,6 +32238,59 @@ components:
             enabled: { type: boolean }
             max_hours: { type: integer, minimum: 1, maximum: 168 }
             default_hours: { type: integer, minimum: 1, maximum: 168 }
+    GuestAccessSetting:
+      type: object
+      description: '0.15.730. The guest access setting (`security.guest_access`, migration 0872).'
+      required: [enabled, max_days, default_days, modules, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        max_days: { type: integer, minimum: 1, maximum: 365 }
+        default_days: { type: integer, minimum: 1, maximum: 365 }
+        modules: { type: array, items: { type: string }, description: The modules a guest may view. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    GuestAccessSettingInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, max_days, default_days]
+          properties:
+            enabled: { type: boolean }
+            max_days: { type: integer, minimum: 1, maximum: 365 }
+            default_days: { type: integer, minimum: 1, maximum: 365 }
+    GuestInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [email, display_name, regions, modules]
+          properties:
+            email: { type: string, format: email }
+            display_name: { type: string, minLength: 1, maxLength: 200 }
+            note: { type: string, maxLength: 500 }
+            regions: { type: array, minItems: 1, items: { type: integer } }
+            modules: { type: array, minItems: 1, items: { type: string } }
+            expires_at: { type: string, format: date-time, description: 'Or days. Omitted both = default_days from now.' }
+            days: { type: integer, minimum: 1, maximum: 365 }
+            temporary_password: { type: string }
+    Guest:
+      type: object
+      description: '0.15.730. A guest account.'
+      required: [user_id, display_name, email, expires_at, created_at, state, regions, modules]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        email: { type: string }
+        note: { type: [string, 'null'] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        created_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        ended_at: { type: [string, 'null'], format: date-time }
+        end_reason: { type: [string, 'null'] }
+        state: { type: string, enum: [active, expired, ended] }
+        regions: { type: array, items: { type: integer } }
+        modules: { type: array, items: { type: string } }
     SupportAccessGrantInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
