@@ -223,7 +223,12 @@ export const contractBoq: RegisterDefinition = {
     F('contract_qty', 'Contract Quantity', 'الكمية التعاقدية', 'number', 'Quantity', { required: true, in_list: true }),
     F('unit_price', 'Unit Price', 'سعر الوحدة', 'number', 'Quantity'),
     F('warehouse_item_id', 'Warehouse Item', 'صنف المخزن', 'text', 'Links'),
-    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', // GR-4 (migration 1137): Warranty / DLP Tracker.
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
+// GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
