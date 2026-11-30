@@ -106,6 +106,34 @@ BEGIN
      AND coalesce(public.app_user_is_system_admin(p_user), false);
 END $$;
 
+-- Lockout guard for the policy above. With the policy on, a System Admin who has no two-factor cannot sign in with the password alone,
+-- and nobody can give them an enrolment code from inside (the first admin is alone). This installer-only door puts an account that has
+-- two-factor off into "required, not enrolled" with a one-time enrolment code (the same state an admin's issue produces), so the account
+-- enrols at its next sign-in. It changes nothing for an account that already has two-factor (use the reset for that). Same installer-only
+-- guard as idm_installer_reset_two_factor (a member of pmis_migrator); the code hash is made by the API's own key outside the database.
+CREATE OR REPLACE FUNCTION idm_installer_require_two_factor(p_email text, p_code_hash text) RETURNS timestamptz
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE uid uuid; exp timestamptz;
+BEGIN
+  IF NOT pg_has_role(session_user, 'pmis_migrator', 'member') THEN
+    RAISE EXCEPTION 'this is for the installer only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT id INTO uid FROM public.users WHERE email = lower(btrim(p_email)) AND NOT is_break_glass AND deleted_at IS NULL;
+  IF uid IS NULL THEN RAISE EXCEPTION 'user not found'; END IF;
+  IF public.idm_two_factor_label(uid) <> 'off' THEN RETURN NULL; END IF;
+  PERFORM public.idm_need_enrol_code_hash(p_code_hash);
+  exp := now() + make_interval(hours => public.idm_enrol_code_hours());
+  INSERT INTO public.user_totp (user_id, required, set_at, enrol_code_hash, enrol_code_expires_at)
+  VALUES (uid, true, now(), p_code_hash, exp)
+  ON CONFLICT (user_id) DO UPDATE SET required = true, set_at = now(), enrol_code_hash = EXCLUDED.enrol_code_hash, enrol_code_expires_at = EXCLUDED.enrol_code_expires_at;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason)
+  VALUES ('two_factor_installer_required', 'user', uid::text, jsonb_build_object('two_factor', 'off'),
+          jsonb_build_object('two_factor', public.idm_two_factor_label(uid), 'enrol_code', 'issued', 'enrol_code_expires_at', exp), 'installer');
+  RETURN exp;
+END $$;
+ALTER FUNCTION idm_installer_require_two_factor(text, text) OWNER TO pmis_identity_owner;
+REVOKE ALL ON FUNCTION idm_installer_require_two_factor(text, text) FROM PUBLIC;
+
 DO $$
 DECLARE f text;
 BEGIN
@@ -117,6 +145,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION mfa_admins_state(), admin_set_mfa_admins(boolean, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION mfa_admins_value() FROM pmis_app;
+  END IF;
+  -- auth_mfa_required (owner pmis_identity_owner since 0143) reads the switch; the app role still cannot.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    GRANT EXECUTE ON FUNCTION mfa_admins_value() TO pmis_identity_owner;
   END IF;
 END $$;
 
