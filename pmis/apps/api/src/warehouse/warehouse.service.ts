@@ -43,6 +43,17 @@ const appliesWhen = z
     region_ids: z.array(z.number().int().min(1).max(9999)).max(20).optional(),
   })
   .strict();
+/** N-101 (0851): one gate pass of a posted warehouse document. */
+const gateLogInput = z
+  .object({
+    movement_id: z.guid(),
+    direction: z.enum(["in", "out"]),
+    vehicle: z.string().trim().max(80).optional(),
+    driver: z.string().trim().max(120).optional(),
+    note: z.string().trim().max(500).optional(),
+    passed_at: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict();
 const needRule = z
   .object({
     id: z.guid().optional(),
@@ -601,6 +612,81 @@ export class WarehouseService {
     return regs === null
       ? Prisma.sql`true`
       : Prisma.sql`(m.is_global OR m.region_id = ANY(${regs}::int[]))`;
+  }
+
+  /**
+   * N-101 (migration 0851, contract 0.15.851): GET /warehouse/gate-log - the gate passes of the sites in the caller's warehouse
+   * regions, newest first, keyset paged. Optional filters: site_id, direction, from/to on passed_at.
+   */
+  async listGateLog(auth: AuthContext, q: Query): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
+    const limit = parseLimit(oneParam(q, "limit"));
+    const cursor = decodeCursor(oneParam(q, "cursor"), 2);
+    const conds: Prisma.Sql[] = [
+      regs === null ? Prisma.sql`true` : Prisma.sql`g.region_id = ANY(${regs}::int[])`,
+    ];
+    const site = oneParam(q, "site_id");
+    if (site !== undefined) {
+      if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: "/site_id", code: "invalid", message: "site_id is a uuid." }]);
+      conds.push(Prisma.sql`g.site_id = ${site}::uuid`);
+    }
+    const dir = oneParam(q, "direction");
+    if (dir !== undefined) {
+      if (dir !== "in" && dir !== "out") throw problems.validation([{ path: "/direction", code: "invalid", message: "direction is in or out." }]);
+      conds.push(Prisma.sql`g.direction = ${dir}`);
+    }
+    if (cursor) conds.push(Prisma.sql`(g.passed_at, g.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    const rows = await this.db.tx.$queryRaw<({ id: string } & Record<string, unknown>)[]>(Prisma.sql`
+      SELECT g.id::text, g.movement_id::text, g.direction, g.site_id::text, g.region_id, g.vehicle, g.driver, g.note,
+        ${Prisma.raw(TS_TEXT("g.passed_at"))} AS passed_at, m.record_type, m.doc_no AS doc_no, s.site_code,
+        ${Prisma.raw(TS_TEXT("g.passed_at"))} AS ts
+      FROM wh_gate_log g JOIN wh_movements m ON m.id = g.movement_id JOIN sites s ON s.id = g.site_id
+      WHERE ${Prisma.join(conds, " AND ")} ORDER BY g.passed_at DESC, g.id LIMIT ${limit + 1}`);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const items = rows.slice(0, limit).map(({ ts: _ts, ...r }) => r);
+    const next = rows.length > limit && items.length ? encodeCursor([String((rows[limit - 1] as { ts?: string }).ts), String((rows[limit - 1] as { id: string }).id)]) : null;
+    return { items, page: { limit, next_cursor: next } };
+  }
+
+  /** N-101 (0851): POST /warehouse/gate-log - log one gate pass of a posted delivery or return note (wh_gate_log_add: grant + audit in the database). */
+  async addGateLog(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(gateLogInput, raw);
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT wh_gate_log_add(${b.movement_id}::uuid, ${b.direction}::text, ${b.vehicle ?? null}::text, ${b.driver ?? null}::text, ${b.note ?? null}::text, ${b.passed_at ?? null}::timestamptz) AS r`);
+  }
+
+  /**
+   * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
+   * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
+   */
+  async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
+    const days = Number(oneParam(q, "days") ?? "90");
+    if (!Number.isInteger(days) || days < 1 || days > 365) throw problems.validation([{ path: "/days", code: "invalid", message: "days is 1 to 365." }]);
+    const sites = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT DISTINCT s.id::text AS id FROM sites s JOIN task_instances t ON t.site_id = s.id
+      WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
+        AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}::int
+        ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`}
+      ORDER BY 1 LIMIT 500`);
+    interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
+    const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
+    for (const site of sites) {
+      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
+      for (const l of lines) {
+        const key = `${l.need_unit}|${l.need_group}`;
+        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+        g.sites += 1;
+        if (l.need !== null) g.needed += Number(l.need);
+        if (l.short !== null) g.short += Number(l.short);
+        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+        byGroup.set(key, g);
+      }
+    }
+    const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
+    return { days, planned_sites: sites.length, items };
   }
 
   async listMovements(
