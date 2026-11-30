@@ -49,7 +49,7 @@ describe('personal alert rules', () => {
     const c = await a.api.call('post', '/me/alert-rules', { states: ['entry'], days: 1, register_key: def });
     expect(c.status).toBe(201);
     const mk = async (by: string) => (await db.query(
-      `INSERT INTO register_records (entity_id, register_key, state, data, created_by, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'entry', '{"code":"X"}'::jsonb, $2, now() - interval '5 days', now() - interval '5 days') RETURNING id`, [def, by])).rows[0].id as string;
+      `INSERT INTO register_records (entity_id, register_key, is_global, state, data, created_by, created_at, updated_at) VALUES (gen_random_uuid(), $1, true, 'entry', '{"code":"X"}'::jsonb, $2, now() - interval '5 days', now() - interval '5 days') RETURNING id`, [def, by])).rows[0].id as string;
     await mk(a.user.id);
     await mk(b.user.id);
     const n1 = (await db.query('SELECT my_alert_rules_run() AS n')).rows[0].n as number;

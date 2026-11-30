@@ -194,3 +194,16 @@ BEGIN
   EXECUTE def;
 END $$;
 GRANT SELECT, UPDATE ON public.user_alert_rules, public.user_alert_rule_fires TO pmis_reset_owner;
+
+-- Q441: the mail kind 'alert_rule' written by my_alert_rules_run() joins mail_kind_catalogue(), patched in place and idempotently (the anchor is checked: it raises when
+-- the end of the kind list is not found). This runs after 824, which redefines the whole catalogue.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''alert_rule''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''alert_rule''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
