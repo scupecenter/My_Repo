@@ -14,7 +14,7 @@ const full = {
 };
 const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
 
-describe('Finance hub landing', () => {
+describe('Finance Hub landing', () => {
   it('shows both cards, the links, the templates and the settings gear', async () => {
     await signIn('pm');
     useSummary(full);

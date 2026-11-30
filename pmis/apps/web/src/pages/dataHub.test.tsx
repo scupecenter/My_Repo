@@ -15,7 +15,7 @@ const summary = {
   my_downloads: [{ template_id: 'TPL-GECOL', version: 1, prefill: false, at: '2026-11-26T10:00:00Z' }],
 };
 
-describe('Data hub landing', () => {
+describe('Data Hub landing', () => {
   it('shows the widgets, the count badge and the last downloads', async () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/data-hub/summary`, () => HttpResponse.json(summary)));
