@@ -8,7 +8,7 @@ import { Route, Routes } from 'react-router-dom';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 import { changedSections, tabHasChanged } from './settingsDefaults';
-import { SettingsSaveBar } from './SettingsSaveBar';
+import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
 
 const onSave = vi.fn(async (_reason: string) => true);
 function Page() {
@@ -17,6 +17,7 @@ function Page() {
     <div>
       <button onClick={() => setDirty(true)}>edit</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label="Sample page" onSave={async (r) => { await onSave(r); setDirty(false); return true; }} />
+      <SettingsUnsavedBanner />
       <SettingsSaveBar onDiscard={() => setDirty(false)} />
     </div>
   );
