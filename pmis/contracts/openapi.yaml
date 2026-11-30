@@ -190,6 +190,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
+    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
@@ -214,6 +215,7 @@ info:
     - 0.15.71 (2026-11-24): the project data reset becomes selectable (owner decision 2026-11-24; migration 0152, mirror `db/sql/151_data_reset_scope.sql`; CHANGELOG 207). Additive and backward compatible: a request without `parts` is everything as before. New path `GET /settings/data-reset/plan?parts=...` (`data_reset_dry_run`): the counts of a chosen scope per part and per table, the closure and its hash. `POST /settings/data-reset/requests` takes optional `parts` (codes of the catalogue `DataResetPart`); the database adds every dependent part (`depends_on`) and stores the normalised closure and its SHA-256 on the request (`DataResetRequest.scope`, `scope_hash`). `POST .../approve` takes optional `scope_hash` (the scope the approver saw): a different hash, or a request whose closure would be different today, is 409 `scope_changed`; the approval stores `approved_scope_hash`, and start and execute check it again. `DataResetState.plan` is a `DataResetPlan` (now with `parts`, the catalogue with labels EN/AR, `depends_on`, `dependents` and rows, `scope`, `accounts_to_deactivate`) and `everything` (the parts of "everything"). Three optional identity parts, never in everything: `users` (deactivate every account but the System Admins, the break-glass account, the requester, the approver and the runner), `roles` (assignments, groups but the System Admins group, delegations), `staff` (staff registry, absences). `DataResetPlanTable` gains `part` and the action `optional`. New `ErrorCode` `scope_changed`.
     - 0.15.70 (2026-11-24): W5 of plan `docs/plans/2026-11-23-next-ui-cleanup.md`, the Library menu with Forms and Archive (migration 0151, mirror `db/sql/150_library.sql`; CHANGELOG 205; 0.15.69 is reserved for W2). Additive. (1) Library > Forms: `GET /library/forms` (the approved forms and the uploaded blank forms), `POST /library/forms/{template_id}/preview` (auto-filled, no number) and `POST /library/forms/{template_id}/generate` (numbered by the existing numbering service, kept, audited; the copy is "generated" in the Archive), `GET /library/generated/{doc_id}/download` (`purpose` download, print or view; audited) and `POST /library/generated/{doc_id}/void` (step-up). Who generates: the L1 holder of the task the document belongs to, or a holder of "Documents: generate" (grant `library.forms` `create`) for the region, while that task is open; the L2 holder approves the signed upload with the task, as before. (2) Library > Archive: `GET /library/archive` (one card per Document Library type with a file or a generated document, grouped by stream, counts approved, waiting review and missing), `GET /library/archive/rows` (the list: lifecycle `LibraryDocStatus`, the W8 search, the filter tree of the screen `library-archive`, server counts) and `POST /library/archive/zip` (bulk zip of the filtered files through the existing zip export, limit from the setting). Previews and version history reuse `GET /files/{file_id}/download` and `GET /documents?file_group_id=`. (3) Settings > Documents > Form templates: `GET`/`POST /library/form-templates`, `GET .../{template_id}/html`, `POST .../{template_id}/approve` and `.../retire` (System Admin or an all-regions delegate of `document_types` edit, reason, step-up for approve and retire, audited). (4) Settings > Documents > Archive: `GET`/`PUT /settings/library-archive` (guarded key `library.archive`). (5) Saved views and the filter builder accept the screen `library-archive` (module `sites.documents`). The CW warehouse forms of `/generated-forms` and `/form-templates` (DN, RN, PAC, FAC, snag list with warehouse lines) are served through the Library forms since 0.15.583 (migration 0712).
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
+    - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
     - 0.15.828 (2026-11-29): the sign-in screen (migration 0828). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields: `layout` (single or split) and `panel_side` (start or end); an info panel (`panel_title_*`, `panel_text_*`, up to 4 `panel_bullets_*`, English and Arabic); `bg_mode` (graphic or images), `bg_transition` (fade, slide, zoom), `bg_interval_s` (3 to 60), `overlay_color` (a colour of the accent palette) and `overlay_opacity` (0 to 80); and the system-frozen notice `frozen`, `frozen_until`, `frozen_contact_url` (the message is the announcement of kind maintenance). Up to 6 background images are written with the new `PUT/PATCH /settings/login-page/background/{slot}` (same audited door and limits as the workspace logo: PNG, JPEG, SVG or WebP, 256 KiB, hide never delete) and read with the public `GET /settings/login-page/background/{slot}`. A PUT body without the new fields keeps the stored values; resetting is a normal PUT with the default values and a reason. No authentication, limit, session or permission change: frozen is a message and a screen only.
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
@@ -221,6 +223,7 @@ info:
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.956 (2026-11-29): a currency code per currency column (decision 5 item 2; migration 0956, mirror `db/sql/955_register_currency_code.sql`; builds on 0.15.955). Additive. Register column create and patch take `currency` (three capitals or null), `RegisterColumn.currency` returns it. A label the API returns for screens and exports; values stay plain numbers. No new table, no permission change.
     - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -379,7 +382,11 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
+    - 0.15.1080 (2026-11-29): GECOL gets a declared link to the procurement order (LS-1 item 1, migration 1080, mirror `db/sql/1080_gecol_procurement_link.sql`). No new route and no schema change: one optional field `gecol.procurement_record_id` and one row in `register_links` (enforce off), so the generic picker, the Related records panel, the orphan report and the filters cover it. Additive.
+    - 0.15.1085 (2026-11-29): more audit entity types get a module in the setting `logs.audit.entity_modules` (migration 1085, mirror `db/sql/1085_audit_entity_modules.sql`). No route and no schema change; the scoped History and Audit Log readers now see the rows of those types. Additive.
+    - 0.15.1290 (2026-11-30): DB-R card width and DB-N no-access line on the dashboard (migration 1290, mirror `db/sql/1290_dash_card_widths.sql`). Additive. `UserDashboardTab`, `UserDashboardLayoutSave` and `UserDashboardLayoutSaved` gain optional `half` (cards shown at half width; default none = all full width) and `sections` (card code to heading, at most 20). The database function `dash_my_layout_save` gets a form with `half` and `sections`; the 4 argument form stays. No-access is display only (no schema change).
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1092 (2026-11-30): Settings fix B4 (LS-5, migration 1092, mirror `db/sql/1092_party_type_map.sql`). Additive. The conversion of a Company Type (the editable Settings list of the Contractors register) to the type of the external party was a fixed table only a migration could change (Q110). New `GET/PUT /settings/party-type-map` (`admin.settings` view / edit for all regions, reason, If-Match, audited `party_type_map_update`): every active Company Type value is shown with its party type, and a new list value gets its mapping here. The seven engine types stay code; a mapping is never deleted, a mapping that should not apply is pointed at `other` (the same fallback an unmapped type gets, with the review alert of 0061). No grant, role or permission change; no RLS or matching change.
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
@@ -10257,6 +10264,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/party-type-map:
+    get:
+      tags: [settings]
+      operationId: getPartyTypeMap
+      summary: The Company Type to party type conversion (Settings-managed, LS-5)
+      description: 0.15.1092 (migration 1092). Needs the Settings screen (`admin.settings` view). Every row of the conversion with the seven engine party types and the active values of the Company Type list. The ETag is the version of the whole map.
+      responses:
+        '200':
+          description: The map.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPartyTypeMap
+      summary: Save the Company Type to party type conversion (reason, If-Match, audited)
+      description: |
+        0.15.1092. System Admin, or a delegation of `admin.settings` edit for all regions. Rows are added or changed and never deleted: a mapping that should not apply is pointed at `other`.
+        Field errors: `invalid`, `duplicate`, `unknown_type`. Audited as `party_type_map_update`.
+      x-db-path: admin_save_party_type_map
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PartyTypeMapInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/company-document-types:
     get:
       tags: [settings]
@@ -15532,6 +15583,20 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/start-checklist:
+    get:
+      tags: [settings]
+      operationId: getStartChecklist
+      summary: The project start checklist (0.15.660)
+      description: 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
+      responses:
+        '200':
+          description: The checklist.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StartChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/mail-notification-kinds:
     get:
       tags: [settings]
@@ -23698,6 +23763,7 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+<<<<<<< HEAD
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -23727,6 +23793,24 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
+=======
+    StartChecklist:
+      type: object
+      required: [items, done, total]
+      properties:
+        done: { type: integer }
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, done, count, link]
+            properties:
+              key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
+              done: { type: boolean }
+              count: { type: integer }
+              link: { type: string }
+>>>>>>> origin/main
     Label:
       type: object
       required: [id, name, colour, is_active, link_count]
@@ -28914,6 +28998,35 @@ components:
         party_types: {type: array, items: {type: string}}
         version: {type: integer}
         can_edit: {type: boolean}
+    PartyTypeMap:
+      type: object
+      properties:
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string, description: The normalized Company Type value}
+              party_type: {type: string, description: One of the seven engine party types}
+            required: [source, party_type]
+        party_types: {type: array, items: {type: string}}
+        company_types: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+      required: [map, party_types, company_types, version, can_edit]
+    PartyTypeMapInput:
+      type: object
+      properties:
+        reason: {type: string}
+        map:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              party_type: {type: string}
+            required: [source, party_type]
+      required: [reason, map]
     CompanyDocumentTypesInput:
       type: object
       required: [types, reason]
@@ -30398,6 +30511,7 @@ components:
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -30456,6 +30570,7 @@ components:
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -30478,6 +30593,7 @@ components:
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         is_active: { type: boolean }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -35154,6 +35270,8 @@ components:
       properties:
         order: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
         hidden: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: The hidden cards.}
+        half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
+        sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 1}
     UserDashboardLayouts:
       type: object
@@ -35176,6 +35294,8 @@ components:
       properties:
         order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
         hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        half: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
+        sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 0, description: The version read with the layout; 0 for a tab not customised yet.}
     UserDashboardLayoutSaved:
       type: object
@@ -35185,6 +35305,8 @@ components:
         tab: {type: string, enum: [pmo, cw, te]}
         order: {type: array, items: {type: string}}
         hidden: {type: array, items: {type: string}}
+        half: {type: array, items: {type: string}}
+        sections: {type: object, additionalProperties: {type: string}}
         version: {type: integer, minimum: 1}
     UserDashboardTemplateTab:
       type: object
@@ -36750,7 +36872,7 @@ components:
     AlertsStrip:
       type: object
       description: '0.15.1070: the alerts strip of the dashboard (FINAL-D3).'
-      required: [expiries, failed_jobs, link_health]
+      required: [expiries, failed_jobs, link_health, team_certs]
       properties:
         expiries:
           type: array
@@ -36773,6 +36895,11 @@ components:
           type: [object, 'null']
           required: [links, orphan_rows]
           properties: {links: {type: integer}, orphan_rows: {type: integer}}
+        team_certs:
+          type: [object, 'null']
+          description: "0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due."
+          required: [expired, soon, lead_days]
+          properties: {expired: {type: integer}, soon: {type: integer}, lead_days: {type: integer}}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'
