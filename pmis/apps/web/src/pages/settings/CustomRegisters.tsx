@@ -1,4 +1,5 @@
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,37 @@ export function CustomRegisters() {
   const atLimit = !!lim && lim.active >= lim.max;
   const label = (r: CustomRegister) => (i18n.language.startsWith('ar') && r.name_ar ? r.name_ar : r.name_en);
 
+  const crCols: StdCol<(typeof items)[number]>[] = [
+    { id: 'name', label: t('custreg.col_name'), w: 220, pinned: true, card: 'title', text: (r) => label(r), cell: (r) => (
+<>
+{label(r)}
+</>) },
+    { id: 'key', label: t('custreg.col_key'), w: 180, card: 'line', text: (r) => r.register_key, cell: (r) => (
+<>
+{r.register_key}
+</>) },
+    { id: 'status', label: t('custreg.col_status'), w: 120, card: 'status', text: (r) => !r.is_active ? t('custreg.s_hidden') : r.enabled ? t('custreg.s_enabled') : t('custreg.s_draft'), cell: (r) => (
+<>
+<span className="chip" data-testid={`custreg-status-${r.register_key}`}>{!r.is_active ? t('custreg.s_hidden') : r.enabled ? t('custreg.s_enabled') : t('custreg.s_draft')}</span>
+</>) },
+    { id: 'columns', label: t('custreg.col_columns'), w: 90, card: 'line', text: (r) => String(r.field_count), cell: (r) => (
+<>
+{r.field_count}
+</>) },
+    { id: 'records', label: t('custreg.col_records'), w: 90, card: 'line', text: (r) => String(r.record_count), cell: (r) => (
+<>
+{r.record_count}
+</>) },
+    { id: 'actions', label: t('custreg.col_actions'), w: 360, card: 'line', action: true, text: () => '', cell: (r) => (
+<>
+<Link className="btn px-2 py-1 text-xs" data-testid={`custreg-columns-${r.register_key}`} to={`/admin/settings/registers/columns?register=${r.register_key}`}>{t('custreg.columns')}</Link>
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-rename-${r.register_key}`} onClick={() => open({ k: 'rename', r })}><Pencil size={12} aria-hidden /> {t('custreg.rename')}</button>
+                  {!r.enabled && r.is_active && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-enable-${r.register_key}`} disabled={r.field_count === 0 || r.required_count === 0} title={r.field_count === 0 || r.required_count === 0 ? t('custreg.enable_needs') : undefined} onClick={() => open({ k: 'enable', r })}><Power size={12} aria-hidden /> {t('custreg.enable')}</button>}
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-hide-${r.register_key}`} onClick={() => open({ k: 'hide', r })}>
+                    {r.is_active ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />} {r.is_active ? t('custreg.hide') : t('custreg.show')}
+                  </button>
+</>) },
+  ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-custom-registers">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -54,33 +86,7 @@ export function CustomRegisters() {
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
-        <table className="w-full text-sm" data-testid="custreg-table">
-          <thead>
-            <tr className="text-start text-mute">
-              <th className="p-1 text-start">{t('custreg.col_name')}</th><th className="p-1 text-start">{t('custreg.col_key')}</th><th className="p-1 text-start">{t('custreg.col_status')}</th>
-              <th className="p-1 text-start">{t('custreg.col_columns')}</th><th className="p-1 text-start">{t('custreg.col_records')}</th><th className="p-1 text-start">{t('custreg.col_actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((r) => (
-              <tr key={r.register_key} className="border-t border-line" data-testid={`custreg-row-${r.register_key}`}>
-                <td className="p-1 font-semibold">{label(r)}</td>
-                <td className="p-1 font-mono text-xs">{r.register_key}</td>
-                <td className="p-1"><span className="chip" data-testid={`custreg-status-${r.register_key}`}>{!r.is_active ? t('custreg.s_hidden') : r.enabled ? t('custreg.s_enabled') : t('custreg.s_draft')}</span></td>
-                <td className="p-1">{r.field_count}</td>
-                <td className="p-1">{r.record_count}</td>
-                <td className="flex flex-wrap gap-1 p-1">
-                  <Link className="btn px-2 py-1 text-xs" data-testid={`custreg-columns-${r.register_key}`} to={`/admin/settings/registers/columns?register=${r.register_key}`}>{t('custreg.columns')}</Link>
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-rename-${r.register_key}`} onClick={() => open({ k: 'rename', r })}><Pencil size={12} aria-hidden /> {t('custreg.rename')}</button>
-                  {!r.enabled && r.is_active && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-enable-${r.register_key}`} disabled={r.field_count === 0 || r.required_count === 0} title={r.field_count === 0 || r.required_count === 0 ? t('custreg.enable_needs') : undefined} onClick={() => open({ k: 'enable', r })}><Power size={12} aria-hidden /> {t('custreg.enable')}</button>}
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`custreg-hide-${r.register_key}`} onClick={() => open({ k: 'hide', r })}>
-                    {r.is_active ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />} {r.is_active ? t('custreg.hide') : t('custreg.show')}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<(typeof items)[number]> screen="custom-registers" testid="custreg-table" cols={crCols} rows={items} rowId={(r) => r.register_key} rowTestId={(r) => `custreg-row-${r.register_key}`} noun="items" exportName="custom-registers" />
       )}
 
       <FormDialog open={dlg?.k === 'create'} onClose={close} title={t('custreg.new')} testid="custreg-dialog-create" busy={create.isPending} error={err} disabled={nameEn.trim().length < 2}
