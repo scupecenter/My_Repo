@@ -6,7 +6,7 @@ import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { useDashPrefs } from "@/lib/dashPrefs";
+import { nextRotationTab, useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
@@ -654,6 +654,19 @@ export function Dashboard() {
       },
       { replace: true },
     );
+  // DB-P3: TV mode with rotation on (off by default): the wall screen moves through the tabs the reader can open, every few seconds. A tab without a view is skipped.
+  const tvOn = sp.get("tv") === "1";
+  const rotation = tvOn && dashPrefs.tv_rotate ? DASH_TABS.filter((k) => tabsAllowed.includes(k) && (k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k)))) : [];
+  const rotationKey = rotation.join(",");
+  useEffect(() => {
+    if (rotation.length < 2) return;
+    const id = window.setInterval(() => {
+      const n = nextRotationTab(rotation, tab);
+      if (n) setParam({ tab: n });
+    }, dashPrefs.tv_rotate_seconds * 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rotationKey, tab, dashPrefs.tv_rotate_seconds]);
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
     setParam({ tab: next });
