@@ -416,7 +416,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
 | company_score_custom | KEEP | Custom company score factors (settings). |
-| company_score_history | KEEP | Frozen monthly company scores, kept with the companies. |
 | external_party_type_map | KEEP | Company Type to party type map. |
 | team_specializations | KEEP | Team specializations. |
 | team_scope_match | KEEP | Team scope rules. |
@@ -561,6 +560,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
+| company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
