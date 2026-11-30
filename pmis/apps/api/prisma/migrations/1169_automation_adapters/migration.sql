@@ -19,6 +19,7 @@ BEGIN
   IF char_length(t) NOT BETWEEN 1 AND 120 OR char_length(b) NOT BETWEEN 1 AND 500 THEN RAISE EXCEPTION 'the title is 1 to 120 characters and the text 1 to 500' USING ERRCODE = 'check_violation'; END IF;
   SELECT * INTO rec FROM public.register_records WHERE id = p_record;
   IF NOT FOUND OR NOT public.app_region_check(rec.region_id) THEN RAISE EXCEPTION 'the record does not exist or is not visible to you' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.reg_require_grant(rec.register_key, rec.region_id, 'view');
   uid := CASE p_recipient WHEN 'creator' THEN rec.created_by ELSE rec.ball_in_court_user_id END;
   IF uid IS NULL OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = uid AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN RETURN 0; END IF;
   IF EXISTS (SELECT 1 FROM public.notifications n WHERE n.user_id = uid AND n.kind = 'alert_rule' AND n.title = t AND n.link = '/registers/' || rec.register_key AND n.read_at IS NULL AND n.body = b) THEN RETURN 0; END IF;
@@ -40,9 +41,10 @@ BEGIN
   IF NOT FOUND OR NOT public.app_region_check(rec.region_id) THEN RAISE EXCEPTION 'the record does not exist or is not visible to you' USING ERRCODE = 'no_data_found'; END IF;
   SELECT f.field_type INTO ftype FROM public.register_fields f WHERE f.register_key = rec.register_key AND f.code = p_field AND NOT f.derived LIMIT 1;
   IF ftype IS NULL THEN RAISE EXCEPTION 'the register has no such field, or it is a derived field' USING ERRCODE = 'check_violation'; END IF;
-  IF NOT rec.is_current OR rec.state <> 'entry' THEN RETURN false; END IF;                 -- only a record still in entry; an approved record is never written
+  IF rec.state <> 'entry' THEN RETURN false; END IF;                 -- only a record still in entry; an approved record is never written
   IF coalesce(rec.data ->> p_field, '') <> '' THEN RETURN false; END IF;                   -- empty fields only, never an overwrite
-  UPDATE public.register_records SET data = rec.data || jsonb_build_object(p_field, p_value) WHERE id = rec.id;
+  -- Use the ordinary edit door: grants, holder, locks, type/list validation, version and all downstream recalculations apply.
+  PERFORM public.reg_save_record(rec.register_key, rec.id, rec.version, NULL::uuid, NULL::text, jsonb_build_object(p_field, p_value), NULL::jsonb, NULL::uuid, false);
   PERFORM public.log_audit_write('automation_set_field', 'register_record', rec.id::text, jsonb_build_object(p_field, rec.data -> p_field), jsonb_build_object(p_field, p_value),
             'filled by an automation rule (empty field only)', rec.site_id, rec.region_id);
   RETURN true;
@@ -58,6 +60,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'the link trigger does not exist or is off' USING ERRCODE = 'no_data_found'; END IF;
   SELECT s.region_id INTO src_region FROM public.register_records s WHERE s.id = p_source AND s.register_key = t.register_key;
   IF NOT FOUND OR NOT public.app_region_check(src_region) THEN RAISE EXCEPTION 'the record does not exist or is not visible to you' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.reg_require_grant(t.register_key, src_region, 'view');
   FOR r IN SELECT * FROM public.link_trigger_pending(t.id) q WHERE q.source_record = p_source LIMIT 1 LOOP
     INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value)
     VALUES (t.id, r.source_record, r.target_entity, r.target_record, r.target_register, t.target_field, r.before_value, r.after_value) ON CONFLICT (trigger_id, source_record) DO NOTHING;

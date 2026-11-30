@@ -64,22 +64,35 @@ export class AutomationService {
    * (the common case: one indexed read, nothing more). Call it BEFORE the write, so `before` still holds the old values.
    */
   async prepare(registerKey: string, kind: AutomationEvent['kind'], recordId: string | null): Promise<PreparedAutomation | null> {
-    const rules = await this.rulesFor(registerKey, kind);
-    if (!rules.length) return null;
-    const before = recordId && kind !== 'created' ? ((await this.snapshot(recordId)) ?? {}) : {};
-    return { rules, before };
+    await this.db.tx.$executeRaw`SAVEPOINT automation_prepare`;
+    try {
+      const rules = await this.rulesFor(registerKey, kind);
+      const before = rules.length && recordId && kind !== 'created' ? ((await this.snapshot(recordId)) ?? {}) : {};
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_prepare`;
+      return rules.length ? { rules, before } : null;
+    } catch {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT automation_prepare`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_prepare`;
+      return null;
+    }
   }
 
-  /** After the write: the event from the prepared `before` and the record as it is now, then the run. Never throws: a rule never fails the save. */
+  /** Isolate the complete run so even a failed log insert cannot poison the saving request. */
   async run(registerKey: string, kind: AutomationEvent['kind'], recordId: string, prepared: PreparedAutomation | null): Promise<void> {
     if (!prepared) return;
+    await this.db.tx.$executeRaw`SAVEPOINT automation_run`;
     try {
       const after = await this.snapshot(recordId);
-      if (!after) return;
-      const ev: AutomationEvent = { register_key: registerKey, record_id: recordId, kind, before: prepared.before, after };
-      await runRules(prepared.rules, ev, buildAdapters(new PrismaAutomationDb(this.db)), this.sink(), { dryRun: false });
-    } catch (e) {
-      process.stderr.write(`automation: the run for ${registerKey}/${recordId} failed and was logged where possible: ${e instanceof Error ? e.message : String(e)}\n`);
+      const changed = kind === 'created' || (kind === 'state_changed' ? after?.state !== prepared.before.state : JSON.stringify(after) !== JSON.stringify(prepared.before));
+      if (after && changed) {
+        const ev: AutomationEvent = { register_key: registerKey, record_id: recordId, kind, before: prepared.before, after };
+        await runRules(prepared.rules, ev, buildAdapters(new PrismaAutomationDb(this.db)), this.sink(), { dryRun: false });
+      }
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_run`;
+    } catch {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT automation_run`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_run`;
+      process.stderr.write('automation: run rolled back; the register save is preserved\n');
     }
   }
 
@@ -94,7 +107,7 @@ export class AutomationService {
     const events: AutomationEvent[] = [];
     let matched = 0;
     for (const r of records) {
-      const ev: AutomationEvent = { register_key: rule.register_key, record_id: r.id, kind: rule.on, before: {}, after: { ...(r.data ?? {}), state: r.state } };
+      const ev: AutomationEvent = { register_key: rule.register_key, record_id: r.id, kind: rule.on, before: rule.on === 'created' ? {} : { ...(r.data ?? {}), state: r.state }, after: { ...(r.data ?? {}), state: r.state } };
       if (ruleMatches(draft, ev)) {
         matched += 1;
         if (events.length < PREVIEW_SAMPLE) events.push(ev);

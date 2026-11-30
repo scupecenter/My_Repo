@@ -72,6 +72,7 @@ describe('prepare and run', () => {
     const { db, calls } = fakeDb({ rules: [ruleJson()], snapshot: { state: 'approved', data: { code: 'PO-7' } } });
     const svc = new AutomationService(db);
     const prep = await svc.prepare('orders', 'state_changed', REC);
+    prep!.before.state = 'entry';
     await svc.run('orders', 'state_changed', REC, prep);
     const notify = calls.find((c) => c.text.includes('automation_notify'));
     expect(notify?.values).toEqual([REC, 'creator', 'PO-7 approved', 'Order PO-7 is approved.']);
@@ -91,6 +92,22 @@ describe('prepare and run', () => {
     await svc.run('orders', 'state_changed', REC, prep);
     expect(calls.some((c) => c.text.includes('automation_notify'))).toBe(false);
     expect(calls.some((c) => c.text.includes('automation_log_write'))).toBe(false);
+  });
+
+  it('rolls back a preparation failure and leaves the save usable', async () => {
+    const { db, calls } = fakeDb({ failQueriesContaining: 'automation_rules_for' });
+    expect(await new AutomationService(db).prepare('orders', 'created', null)).toBeNull();
+    expect(calls.some((c) => c.text.includes('ROLLBACK TO SAVEPOINT automation_prepare'))).toBe(true);
+    expect(calls.at(-1)?.text).toContain('RELEASE SAVEPOINT automation_prepare');
+  });
+
+  it('rolls back a failed log insert to the run savepoint', async () => {
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const { db, calls } = fakeDb({ snapshot: { state: 'approved', data: {} }, failQueriesContaining: 'automation_log_write' });
+    await new AutomationService(db).run('orders', 'state_changed', REC, { rules: [ruleJson() as unknown as AutomationRule], before: { state: 'entry' } });
+    expect(calls.some((c) => c.text.includes('ROLLBACK TO SAVEPOINT automation_run'))).toBe(true);
+    expect(calls.at(-1)?.text).toContain('RELEASE SAVEPOINT automation_run');
+    vi.restoreAllMocks();
   });
 
   it('a failing run never fails the save', async () => {

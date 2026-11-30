@@ -23360,7 +23360,7 @@ paths:
       tags: [settings]
       operationId: deleteAutomationRule
       summary: Delete an automation rule (0.15.1291)
-      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Its log goes with it; the delete itself is audited.
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
       parameters:
         - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -35549,6 +35549,7 @@ components:
         after: {type: string}
         created_at: {type: string, format: date-time}
         closed_at: {type: [string, 'null'], format: date-time}
+        new_record: {type: [string, 'null'], format: uuid}
     AutomationClause:
       type: object
       required: [field, op]
@@ -35563,7 +35564,7 @@ components:
       additionalProperties: false
       properties:
         kind: {type: string, enum: [notify, set_field, propose_version]}
-        params: {type: object, description: 'notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger.'}
+        params: {type: object, additionalProperties: true, description: 'notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger.'}
     AutomationRuleInput:
       type: object
       required: [code, name, register_key, on, when, actions]
@@ -35654,10 +35655,18 @@ components:
               record_id: {type: string, format: uuid}
               dry_run: {type: boolean}
               matched: {type: boolean}
-              effects: {type: array, items: {type: object}}
+              effects:
+                type: array
+                items:
+                  type: object
+                  required: [kind, summary, ok]
+                  properties:
+                    kind: {type: string}
+                    summary: {type: string}
+                    ok: {type: boolean}
+                    error: {type: string}
               actor: {type: [object, 'null']}
               at: {type: string, format: date-time}
-        new_record: {type: [string, 'null'], format: uuid}
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'

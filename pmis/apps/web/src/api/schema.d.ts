@@ -15343,7 +15343,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an automation rule (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Its log goes with it; the delete itself is audited.
+         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
          */
         delete: operations["deleteAutomationRule"];
         options?: never;
@@ -27409,6 +27409,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             closed_at?: string | null;
+            /** Format: uuid */
+            new_record?: string | null;
         };
         AutomationClause: {
             /** @description A field code of the register */
@@ -27422,7 +27424,9 @@ export interface components {
             /** @enum {string} */
             kind: "notify" | "set_field" | "propose_version";
             /** @description notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger. */
-            params: Record<string, never>;
+            params: {
+                [key: string]: unknown;
+            };
         };
         AutomationRuleInput: {
             code: string;
@@ -27505,13 +27509,16 @@ export interface components {
                 record_id: string;
                 dry_run: boolean;
                 matched: boolean;
-                effects: Record<string, never>[];
+                effects: {
+                    kind: string;
+                    summary: string;
+                    ok: boolean;
+                    error?: string;
+                }[];
                 actor: Record<string, never> | null;
                 /** Format: date-time */
                 at: string;
             }[];
-            /** Format: uuid */
-            new_record?: string | null;
         };
         /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
         UserDashboardTab: {

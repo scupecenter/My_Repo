@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS automation_rules_reg_idx ON automation_rules (registe
 
 CREATE TABLE IF NOT EXISTS automation_rule_log (
   id         bigserial PRIMARY KEY,
-  rule_id    uuid NOT NULL REFERENCES automation_rules (id) ON DELETE CASCADE,
+  rule_id    uuid NOT NULL REFERENCES automation_rules (id) ON DELETE RESTRICT,
   record_id  uuid NOT NULL,
   dry_run    boolean NOT NULL,
   matched    boolean NOT NULL,
@@ -110,7 +110,7 @@ BEGIN
   ELSE
     SELECT * INTO cur FROM public.automation_rules WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such rule.')); END IF;
-    IF p_version IS NOT NULL AND p_version <> cur.rev THEN PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The rule changed meanwhile.')); END IF;
+    IF p_version IS NULL OR p_version <> cur.rev THEN PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The rule changed meanwhile.')); END IF;
     before := public.automation_rule_json(cur);
     BEGIN
       UPDATE public.automation_rules SET code = v_code, name = v_name, enabled = v_en, register_key = v_reg, on_kind = v_on, when_clauses = v_when, actions = v_act, rev = rev + 1, updated_at = now() WHERE id = p_id;
@@ -132,7 +132,12 @@ BEGIN
   IF length(btrim(coalesce(p_reason, ''))) < 3 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'required', 'message', 'A reason of at least 3 characters.')))); END IF;
   SELECT * INTO cur FROM public.automation_rules WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such rule.')); END IF;
-  DELETE FROM public.automation_rules WHERE id = p_id;
+  -- Rules with history are retained, disabled; their journal is never cascaded away.
+  IF EXISTS (SELECT 1 FROM public.automation_rule_log WHERE rule_id = p_id) THEN
+    UPDATE public.automation_rules SET enabled = false, rev = rev + 1, updated_at = now() WHERE id = p_id;
+  ELSE
+    DELETE FROM public.automation_rules WHERE id = p_id;
+  END IF;
   PERFORM public.log_audit_write('automation_rule_delete', 'automation_rule', p_id::text, public.automation_rule_json(cur), NULL, btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'deleted', true);
 END $$;
@@ -152,6 +157,7 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO rec FROM public.register_records WHERE id = p_id;
   IF NOT FOUND OR NOT public.app_region_check(rec.region_id) THEN RETURN NULL; END IF;
+  PERFORM public.reg_require_grant(rec.register_key, rec.region_id, 'view');
   RETURN jsonb_build_object('register_key', rec.register_key, 'state', rec.state, 'data', rec.data);
 END $$;
 
@@ -160,14 +166,14 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
   RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'state', q.state, 'data', q.data)), '[]'::jsonb)
-            FROM (SELECT r.id, r.state, r.data FROM public.register_records r WHERE r.register_key = p_register AND r.is_current ORDER BY r.updated_at DESC LIMIT 200) q);
+            FROM (SELECT r.id, r.state, r.data FROM public.register_records r WHERE r.register_key = p_register AND r.state <> 'voided' AND NOT EXISTS (SELECT 1 FROM public.register_records newer WHERE newer.entity_id = r.entity_id AND newer.version_no > r.version_no) ORDER BY r.updated_at DESC LIMIT 200) q);
 END $$;
 
 CREATE OR REPLACE FUNCTION automation_log_write(p_rule uuid, p_record uuid, p_dry boolean, p_matched boolean, p_effects jsonb) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_dry AND NOT public.app_actor_is_admin('admin.settings', 'view') THEN RAISE EXCEPTION 'a dry run is logged by a System Admin' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_dry THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
   INSERT INTO public.automation_rule_log (rule_id, record_id, dry_run, matched, effects, actor_id) VALUES (p_rule, p_record, p_dry, p_matched, coalesce(p_effects, '[]'::jsonb), public.app_actor());
 END $$;
 

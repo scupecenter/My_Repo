@@ -19,7 +19,8 @@ export class PrismaAutomationDb implements AutomationDb {
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_effect`;
       return rows[0]?.r;
     } catch (e) {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT automation_effect`;   // a failing effect leaves the rest of the request intact; the runner logs it
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT automation_effect`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_effect`;   // a failing effect leaves the rest of the request intact; the runner logs it
       throw e;
     }
   }

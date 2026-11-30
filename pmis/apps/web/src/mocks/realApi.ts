@@ -266,6 +266,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
+  ['get', '/settings/automation-rules'],
+  ['post', '/settings/automation-rules'],
+  ['post', '/settings/automation-rules/preview'],
+  ['put', '/settings/automation-rules/:id'],
+  ['delete', '/settings/automation-rules/:id'],
+  ['get', '/settings/automation-rules/:id/log'],
   ['get', '/settings/link-triggers'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],

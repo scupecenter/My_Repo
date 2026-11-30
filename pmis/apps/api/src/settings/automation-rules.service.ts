@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { buildAdapters } from '../automation/automation-adapters';
 import { AutomationService, type AutomationPreview, type PreviewRule } from '../automation/automation.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
@@ -55,10 +56,21 @@ export class AutomationRulesService {
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_rules_json() AS j`))[0]!.j;
   }
 
+  private validateActions(actions: PreviewRule['actions']): void {
+    const adapters = buildAdapters({ async call() { throw new Error('validation_only'); } });
+    const errors = actions.flatMap((a, i) => {
+      const adapter = adapters.get(a.kind);
+      return (adapter ? adapter.validate(a.params) : [{ path: '/kind', code: 'invalid' }]).map((e) => ({ ...e, path: `/actions/${i}/params${e.path}`, message: 'Invalid action parameter.' }));
+    });
+    if (errors.length) throw problems.validation(errors);
+  }
+
   async save(id: string | null, raw: unknown): Promise<unknown> {
     await this.requireAdmin();
     if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(saveSchema, raw);
+    this.validateActions(b.rule.actions);
+    if (id && b.version === undefined) throw problems.validation([{ path: "/version", code: "required", message: "The version read is required." }]);
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT automation_rule_save(${id}::uuid, ${JSON.stringify(b.rule)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`))[0]!.j;
   }
@@ -80,6 +92,7 @@ export class AutomationRulesService {
   async preview(raw: unknown): Promise<AutomationPreview> {
     await this.requireAdmin();
     const b = parse(previewSchema, raw);
+    this.validateActions(b.actions);
     const rule: PreviewRule = { id: b.id ?? null, register_key: b.register_key, on: b.on, when: b.when, actions: b.actions };
     return this.automation.preview(rule);
   }
