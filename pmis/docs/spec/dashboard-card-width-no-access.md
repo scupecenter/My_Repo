@@ -2,7 +2,7 @@
 
 Display only. No grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
 
-## Width (DB-R, migration 1165, contract 0.15.1165)
+## Width (DB-R, migration 1290, contract 0.15.1290)
 - Builds on the per-user layout of 0717 (order, hidden, version, Reset, templates). Show/hide, up/down arrows, Reset and the default for everyone (Settings > Dashboard) already existed and are reused, not rebuilt.
 - New: `dash_user_layouts.half` (cards shown at half width, default none = all full width), returned by `GET /me/dashboard-layout`, saved by `PUT /me/dashboard-layout/{tab}` (`half` optional). Card codes are checked against the same catalogue; a card listed twice answers 422.
 - Dashboard: a tab with no half-width card renders exactly as before. With at least one, the cards sit in a two-column grid from the medium breakpoint; a full-width card spans both columns; on a phone every card is one column.

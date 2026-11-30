@@ -25,7 +25,7 @@ afterAll(async () => {
 const viewer = () => actor(app, db, { level: "entry", grants: G("dashboard", "view"), regions: [7], modules: null });
 
 describe("per-user dashboard widgets (contract 0.15.585)", () => {
-  it("stores the cards shown at half width (DB-R, 1165), checks the codes, keeps them personal, and Reset clears them", async () => {
+  it("stores the cards shown at half width (DB-R, 1290), checks the codes, keeps them personal, and Reset clears them", async () => {
     const a = await viewer();
     const b = await viewer();
     const put = (v: number, body: Record<string, unknown>) => a.api.call("put", "/me/dashboard-layout/cw", { order: ["sla"], hidden: [], version: v, ...body });

@@ -26964,9 +26964,9 @@ export interface components {
             order: string[];
             /** @description The hidden cards. */
             hidden: string[];
-            /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
             half?: string[];
-            /** @description DB-R (0.15.1165): a heading shown above a card, by card code. */
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
             sections?: {
                 [key: string]: string;
             };
@@ -26984,9 +26984,9 @@ export interface components {
         UserDashboardLayoutSave: {
             order: string[];
             hidden: string[];
-            /** @description DB-R (0.15.1165): the cards shown at half width; every other card is full width. */
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
             half?: string[];
-            /** @description DB-R (0.15.1165): a heading shown above a card, by card code. */
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
             sections?: {
                 [key: string]: string;
             };

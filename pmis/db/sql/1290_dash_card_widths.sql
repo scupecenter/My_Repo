@@ -1,4 +1,4 @@
--- 1165 DB-R: card width (half or full) and section headings on the personal dashboard layout. Additive.
+-- 1290 DB-R: card width (half or full) and section headings on the personal dashboard layout. Additive.
 -- A caller's own layout of a tab gains `half`: the cards shown at half width (all others are full width, the default). The same row, the same row level
 -- security, the same version check. No grant, role, permission, visibility or audit change; it only changes how the caller's own dashboard is laid out.
 --   1. dash_user_layouts.half text[] (default empty = every card full width).
