@@ -17,7 +17,7 @@ describe('HubCardsCard (FINAL-D1)', () => {
     expect(screen.queryByTestId('dash-hub-cards')).toBeNull();
   });
   it('shows only the tiles the caller may see', () => {
-    show(ops({ approvals: { available: true, waiting: 7 }, quality: { available: true, ncrs: { open: 2 }, snags: { open: 5 }, first_pass_pct: 91.5 } }));
+    show(ops({ approvals: { available: true, total: 7 }, quality: { available: true, ncrs: { open: 2 }, snags: { open: 5 }, first_pass_pct: 91.5 } }));
     expect(screen.getByTestId('dash-hub-work')).toHaveTextContent('7');
     expect(screen.getByTestId('dash-hub-ncr')).toHaveTextContent('2');
     expect(screen.getByTestId('dash-hub-pass')).toHaveTextContent('91.5%');
