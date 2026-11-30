@@ -98,7 +98,7 @@ export class SessionService {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,
         expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, dbNow: r.db_now,
-        viewAs: r.view_as_user_id ? { userId: r.view_as_user_id, displayName: r.view_as_name ?? '', employeeId: r.view_as_employee_id?.trim() || null, startedAt: r.view_as_started_at } : null,
+        viewAs: r.view_as_user_id ? { userId: r.view_as_user_id, displayName: r.view_as_name ?? '', employeeId: r.view_as_employee_id?.trim() || null, startedAt: r.view_as_started_at ?? r.db_now } : null,
       },
       user: {
         id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone,
