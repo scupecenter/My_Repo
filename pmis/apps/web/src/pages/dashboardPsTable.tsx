@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
 import { DataTable } from '@/components/DataTable';
@@ -55,9 +56,9 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
             <tr key={i.code} className="text-mute" data-testid={`dash-pst-item-${i.code}`}
               title={i.reason ? t(`dash.pst.reason_${i.reason}`) : undefined}>
               <td className="py-0.5 ps-5 pe-2"><span className="tnum">{i.code}</span> {name(i)}</td>
-              <td className="px-2 text-end tnum">{i.measured ? pct(i.progress_pct) : "–"}</td>
+              <td className="px-2 text-end tnum">{i.measured ? pct(i.progress_pct) : na()}</td>
               <td className="px-2 text-end tnum">{i.weight}%</td>
-              <td className="ps-2 text-end tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : "–"}</td>
+              <td className="ps-2 text-end tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : na()}</td>
             </tr>
           )) : null)}
           cols={[
@@ -82,7 +83,7 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
             { id: "sites", head: t("dash.pst.col_sites"), th: "ps-2 text-end font-medium", td: "ps-2 text-end tnum", thAttrs: { title: t("dash.pst.sites_hint") }, cell: (a) => {
               const items = a.items ?? [];
               const sum = (k: "done" | "applicable") => items.reduce((n, i) => n + (i[k] ?? 0), 0);
-              return items.length > 0 ? <bdi dir="ltr">{`${sum("done")} / ${sum("applicable")}`}</bdi> : "–";
+              return items.length > 0 ? <bdi dir="ltr">{`${sum("done")} / ${sum("applicable")}`}</bdi> : na();
             } },
           ]}
         />
