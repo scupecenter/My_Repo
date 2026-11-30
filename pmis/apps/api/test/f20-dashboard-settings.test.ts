@@ -529,4 +529,43 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
     }
   });
+
+  it("curve source (contract 0.15.1190): reads the default snapshots, admin-only write, value rule, audit, progress curve from task data", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/curve-source");
+    expect(cur.status).toBe(200);
+    expect(cur.body.source).toBe("snapshots");
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/curve-source", b, h);
+    const ok = { source: "tasks", reason: "Curve reads task data" };
+
+    expect((await g.entry.api.call("put", "/settings/dashboard/curve-source", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/curve-source", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ source: "typed", reason: "Value test" })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "Extra key", other: 3 })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "" })).status).toBe(422);
+
+    const before = await admin.api.call("get", "/dashboard/progress-curve");
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({ source: "snapshots", reports_applied: false, points: [] });
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.source).toBe("tasks");
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'curve_source_update' AND entity_id = 'dashboard.curve_source'`);
+      expect(au.length).toBeGreaterThan(0);
+      const pc = await admin.api.call("get", "/dashboard/progress-curve?weeks=4");
+      expect(pc.status).toBe(200);
+      expect(pc.body.source).toBe("tasks");
+      expect(Array.isArray(pc.body.points)).toBe(true);
+      expect((await admin.api.call("get", "/dashboard/progress-curve?weeks=1")).status).toBe(422);
+      expect((await g.entry.api.call("get", "/dashboard/progress-curve")).status).toBeLessThan(500);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/curve-source");
+      await admin.api.call("put", "/settings/dashboard/curve-source", { source: "snapshots", reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
 });

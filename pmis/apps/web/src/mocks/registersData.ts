@@ -224,6 +224,23 @@ export const contractBoq: RegisterDefinition = {
     F('unit_price', 'Unit Price', 'سعر الوحدة', 'number', 'Quantity'),
     F('warehouse_item_id', 'Warehouse Item', 'صنف المخزن', 'text', 'Links'),
     F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+// GR-4 (migration 1137): Warranty / DLP Tracker.
+export const warrantyDlp: RegisterDefinition = {
+  register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('warranty_kind', 'Kind', 'النوع', 'list', 'Period', { required: true, in_list: true, options: ['SiteDlp', 'Equipment'] }),
+    F('serial_no', 'As-Built Serial', 'الرقم التسلسلي', 'text', 'Period', { in_list: true }),
+    F('start_basis', 'Start Basis', 'أساس البداية', 'list', 'Period', { required: true, in_list: true, options: ['PAC', 'Install', 'OnAir'] }),
+    F('start_date', 'Start (PAC)', 'تاريخ البداية', 'date', 'Period', { required: true, in_list: true }),
+    F('months', 'Months', 'الأشهر', 'number', 'Period', { required: true, in_list: true }),
+    F('end_date', 'End Date', 'تاريخ الانتهاء', 'date', 'Period', { in_list: true }),
+    F('fac_date', 'FAC Date', 'تاريخ FAC', 'date', 'Period'),
+    F('claim_status', 'Claim Status', 'حالة المطالبة', 'list', 'Claim', { in_list: true, options: ['None', 'Raised', 'Accepted', 'Rejected', 'Resolved'] }),
+    F('claim_ref', 'Claim Reference', 'مرجع المطالبة', 'text', 'Claim'),
+    F('claim_date', 'Claim Date', 'تاريخ المطالبة', 'date', 'Claim'),
+    F('contractor_record_id', 'Contractor / Supplier', 'المقاول / المورد', 'text', 'Links', { in_list: true }),
+    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
+    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب', 'text', 'Links'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -285,7 +302,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -302,6 +319,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
+  warranty_dlp: 'TPL-WARRANTY-DLP',
 };
 
 export type MockRecord = {

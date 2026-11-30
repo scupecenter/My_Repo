@@ -19,6 +19,7 @@ import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
+import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
@@ -163,6 +164,7 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <ProgressRag />
+      <CurveSource />
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
