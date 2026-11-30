@@ -43,6 +43,7 @@ CREATE POLICY rls_select ON public.scope_flags FOR SELECT USING (app_actor() IS 
 CREATE POLICY rls_seed_write ON public.scope_flags FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 GRANT SELECT ON public.scope_flags TO pmis_definer;
 GRANT INSERT, UPDATE ON public.scope_flags, public.scope_flag_state TO pmis_definer;
+GRANT SELECT, UPDATE ON public.scope_flags, public.scope_flag_state TO pmis_reset_owner;
 
 -- the rule table takes every flag of the list, not a fixed set
 ALTER TABLE public.scenario_task_rules DROP CONSTRAINT scenario_task_rules_flag_expr_check;
