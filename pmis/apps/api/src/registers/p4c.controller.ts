@@ -80,6 +80,18 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L-A6: the sites that share a company or a PO/WO number with this site. */
+  @Get('site-graph/:site_id')
+  siteGraph(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteGraph(auth, siteId);
+  }
+
+  /** L-A6: what is affected if this task is late. */
+  @Get('task-delay/:task_id')
+  taskDelay(@Auth() auth: AuthContext, @Param('task_id') taskId: string) {
+    return this.p4c.taskDelay(auth, taskId);
+  }
+
   /** L8: the relations map of a site (read only). */
   @Get('site-relations/:site_id')
   siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
@@ -129,6 +141,12 @@ export class P4cController {
   @Get(':register_key/:entity_id/related')
   related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string) {
     return this.p4c.relatedRecords(auth, key, entityId);
+  }
+
+  /** L-A6: the records a change to this one can reach through the register links (up to three steps), and the sites they sit on. */
+  @Get(':register_key/:entity_id/impact')
+  impact(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.linkImpact(auth, key, entityId, q);
   }
 
   @Post('hlc/legacy-migration')
