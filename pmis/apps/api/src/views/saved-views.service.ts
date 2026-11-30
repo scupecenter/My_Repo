@@ -33,6 +33,7 @@ const columnsSchema = z.object({
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
+    rangeedit: z.boolean().optional(),
   }).strict().optional(),
   // 0.15.992: group by, up to 3 levels, outer first (display only)
   group: z.array(colId.min(1)).max(3).optional(),

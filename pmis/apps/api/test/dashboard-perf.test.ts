@@ -42,6 +42,8 @@ async function slowest(a: Actor, path: string, runs = 5): Promise<{ ms: number; 
     body = res.body;
   }
   times.sort((x, y) => x - y);
+  // Medians go to the CI log first, so a failed budget shows the measured time of every call, not only the first one over.
+  console.info(`[dashboard-perf] ${path} median ${times[Math.floor(times.length / 2)]!.toFixed(0)} ms of ${runs} (${times.map((t) => t.toFixed(0)).join(', ')})`);
   return { ms: times[Math.floor(times.length / 2)]!, body };
 }
 
