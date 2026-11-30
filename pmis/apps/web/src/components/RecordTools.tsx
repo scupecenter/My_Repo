@@ -38,7 +38,7 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
     ...(extra ?? []).map((x) => (
       <button key={x.testid} type="button" className={cls} data-testid={x.testid} disabled={x.disabled || x.pending} onClick={x.onSelect}><Download size={16} />{x.label}</button>
     )),
-  ];
+  ].filter(Boolean);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
