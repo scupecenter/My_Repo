@@ -27,6 +27,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { DataTable } from '@/components/DataTable';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -425,15 +426,19 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   return (
     <section className="card p-3 md:col-span-2" data-testid="wh-gaps-vendor">
       <h2 className="mb-2 font-semibold">{t('wh.gaps_vendor')} <span className="text-mute">({missing})</span></h2>
-      <table className="w-full text-sm"><tbody>
-        {rows.map((r) => (
-          <tr key={r.region_id} className="border-b border-line last:border-0" data-testid={`wh-vendor-row-${r.region_id}`}>
-            <td className="px-2 py-1">{rn(r.region_id)}</td>
-            <td className="px-2 py-1">{r.wl_vendor ?? <span className="text-mute">{t('wh.vendor_unset')}</span>}</td>
-            <td className="px-2 py-1 text-end"><button className="btn" data-testid={`wh-vendor-edit-${r.region_id}`} onClick={() => { setEdit(r); setV(r.wl_vendor ?? ''); }}>{t('common.edit')}</button></td>
-          </tr>
-        ))}
-      </tbody></table>
+      <DataTable
+        noHead
+        rows={rows}
+        rowKey={(r) => String(r.region_id)}
+        rowClass="border-b border-line last:border-0"
+        rowTestId={(r) => `wh-vendor-row-${r.region_id}`}
+        tdClass="px-2 py-1"
+        cols={[
+          { id: 'region', head: '', cell: (r) => rn(r.region_id) },
+          { id: 'vendor', head: '', cell: (r) => r.wl_vendor ?? <span className="text-mute">{t('wh.vendor_unset')}</span> },
+          { id: 'edit', head: '', td: 'text-end', cell: (r) => <button className="btn" data-testid={`wh-vendor-edit-${r.region_id}`} onClick={() => { setEdit(r); setV(r.wl_vendor ?? ''); }}>{t('common.edit')}</button> },
+        ]}
+      />
       {edit && (
         <div className="mt-3">
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}

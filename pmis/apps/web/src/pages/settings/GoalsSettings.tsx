@@ -9,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { DataTable } from '@/components/DataTable';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -83,69 +84,61 @@ export function GoalsSettings() {
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
-          <thead>
-            <tr className="text-mute">
-              <th className="py-1 text-start">{t("goals.name_en")}</th>
-              <th className="px-2 text-start">{t("goals.name_ar")}</th>
-              <th className="px-2 text-start">{t("goals.metric")}</th>
-              <th className="px-2 text-start">{t("goals.region")}</th>
-              <th className="px-2 text-start">{t("goals.period")}</th>
-              <th className="px-2 text-end">{t("goals.target")}</th>
-              <th className="px-2 text-center">{t("goals.active")}</th>
-              <th className="px-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((g, i) => (
-              <tr key={g.id} className="border-t border-line" data-testid={`goal-row-${g.id}`}>
-                <td className="py-1">
-                  <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(i, { name_en: e.target.value })} />
-                </td>
-                <td className="px-2">
-                  <input className="input w-full" dir="rtl" aria-label={t("goals.name_ar")} data-testid={`goal-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(i, { name_ar: e.target.value || null })} />
-                  <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
-                </td>
-                <td className="px-2">
-                  <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
-                    {s.catalogue.metrics.map((m) => (
-                      <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-2">
-                  <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
-                    <option value="">{t("goals.all_regions")}</option>
-                    {s.catalogue.regions.map((r) => (
-                      <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-2">
-                  <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
-                    {PERIODS.map((p) => (
-                      <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-2 text-end">
-                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
-                </td>
-                <td className="px-2 text-center">
-                  <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
-                </td>
-                <td className="px-2 text-end">
-                  <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr><td colSpan={8} className="py-3 text-mute" data-testid="goals-empty">{t("goals.none")}</td></tr>
-            )}
-          </tbody>
-        </table>
+        <DataTable
+          className="w-full min-w-[860px] text-sm"
+          headRowClass="text-mute"
+          thClass="px-2 text-start"
+          tdClass="px-2"
+          rowClass="border-t border-line"
+          rows={rows}
+          rowKey={(g) => String(g.id)}
+          rowTestId={(g) => `goal-row-${g.id}`}
+          emptyRow={<tr><td colSpan={8} className="py-3 text-mute" data-testid="goals-empty">{t("goals.none")}</td></tr>}
+          cols={[
+            { id: 'name_en', head: t("goals.name_en"), th: 'py-1', td: 'py-1', cell: (g) => (
+              <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(rows.indexOf(g), { name_en: e.target.value })} />
+            ) },
+            { id: 'name_ar', head: t("goals.name_ar"), cell: (g) => (
+              <>
+                <input className="input w-full" dir="rtl" aria-label={t("goals.name_ar")} data-testid={`goal-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(rows.indexOf(g), { name_ar: e.target.value || null })} />
+                <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
+              </>
+            ) },
+            { id: 'metric', head: t("goals.metric"), cell: (g) => (
+              <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(rows.indexOf(g), { metric: e.target.value })}>
+                {s.catalogue.metrics.map((m) => (
+                  <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
+                ))}
+              </select>
+            ) },
+            { id: 'region', head: t("goals.region"), cell: (g) => (
+              <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(rows.indexOf(g), { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
+                <option value="">{t("goals.all_regions")}</option>
+                {s.catalogue.regions.map((r) => (
+                  <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
+                ))}
+              </select>
+            ) },
+            { id: 'period', head: t("goals.period"), cell: (g) => (
+              <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(rows.indexOf(g), { period: e.target.value as Goal["period"] })}>
+                {PERIODS.map((p) => (
+                  <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
+                ))}
+              </select>
+            ) },
+            { id: 'target', head: t("goals.target"), th: 'text-end', td: 'text-end', cell: (g) => (
+              <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(rows.indexOf(g), { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
+            ) },
+            { id: 'active', head: t("goals.active"), th: 'text-center', td: 'text-center', cell: (g) => (
+              <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(rows.indexOf(g), { active: e.target.checked })} />
+            ) },
+            { id: 'act', head: '', td: 'text-end', cell: (g) => (
+              <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((x) => x !== g))}>
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            ) },
+          ]}
+        />
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="goal-add" disabled={rows.length >= 50} onClick={add}>
