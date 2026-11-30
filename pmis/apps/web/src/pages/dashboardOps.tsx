@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
+import { DataTable } from '@/components/DataTable';
 
 type Ops = DashboardOps | undefined;
 type Aging = NonNullable<
@@ -174,63 +175,26 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table
-                className="w-full text-sm"
-                data-testid="dash-ops-shortages"
-              >
-                <caption className="sr-only">
-                  {t("dash.ops.top_shortages")}
-                </caption>
-                <thead>
-                  <tr className="text-start text-mute">
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_site")}
-                    </th>
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_item")}
-                    </th>
-                    <th scope="col" className="text-end font-normal">
-                      {t("dash.ops.col_missing")}
-                    </th>
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_contractor")}
-                    </th>
-                    <th scope="col" className="text-end font-normal">
-                      {t("dash.ops.col_draft")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(m.top_shortages ?? []).map((r) => (
-                    <tr
-                      key={`${r.site_id}-${r.item_code}`}
-                      className="border-t border-line"
-                      data-testid={`dash-ops-short-${r.site_code}-${r.item_code}`}
-                    >
-                      <td className="py-1 pe-2">
-                        <Link
-                          className="mono font-bold hover:underline"
-                          to={`/sites/${r.site_id}`}
-                        >
-                          {r.site_code}
-                        </Link>
-                      </td>
-                      <td className="py-1 pe-2">
-                        {r.item_code} · {r.item_name}
-                      </td>
-                      <td className="py-1 pe-2 text-end tnum text-lateInk">
-                        {r.missing}
-                      </td>
-                      <td className="py-1">
-                        {r.contractor ?? t("dash.ops.unattributed")}
-                      </td>
-                      <td className="py-1 text-end">
-                        <ShortageDraftLink r={r} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                testid="dash-ops-shortages"
+                caption={t("dash.ops.top_shortages")}
+                headRowClass="text-start text-mute"
+                thClass="font-normal"
+                tdClass="py-1"
+                rows={m.top_shortages ?? []}
+                rowKey={(r) => `${r.site_id}-${r.item_code}`}
+                rowClass="border-t border-line"
+                rowTestId={(r) => `dash-ops-short-${r.site_code}-${r.item_code}`}
+                cols={[
+                  { id: "site", head: t("dash.ops.col_site"), th: "text-start", td: "pe-2", cell: (r) => (
+                    <Link className="mono font-bold hover:underline" to={`/sites/${r.site_id}`}>{r.site_code}</Link>
+                  ) },
+                  { id: "item", head: t("dash.ops.col_item"), th: "text-start", td: "pe-2", cell: (r) => <>{r.item_code} · {r.item_name}</> },
+                  { id: "missing", head: t("dash.ops.col_missing"), th: "text-end", td: "pe-2 text-end tnum text-lateInk", cell: (r) => r.missing },
+                  { id: "contractor", head: t("dash.ops.col_contractor"), th: "text-start", cell: (r) => r.contractor ?? t("dash.ops.unattributed") },
+                  { id: "draft", head: t("dash.ops.col_draft"), th: "text-end", td: "text-end", cell: (r) => <ShortageDraftLink r={r} /> },
+                ]}
+              />
             </div>
           )}
           {(m.by_contractor ?? []).length > 0 && (
