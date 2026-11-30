@@ -138,6 +138,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  // Contract 0.15.673 (migration 0673): budget and cost tracking
+  ['get', '/finance-hub/budget'],
+  ['get', '/settings/finance-budgets'],
+  ['put', '/settings/finance-budgets'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -267,6 +271,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
+  // Contract 0.15.488 (0629): link triggers propose, never write.
+  ['get', '/settings/link-triggers'],
+  ['post', '/settings/link-triggers'],
+  ['put', '/settings/link-triggers/:id'],
+  ['post', '/settings/link-triggers/:id/preview'],
+  ['get', '/me/link-proposals'],
+  ['post', '/link-proposals/:id/apply'],
+  ['post', '/link-proposals/:id/dismiss'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
   ['get', '/me/profile'],
   ['get', '/me/sessions'],
