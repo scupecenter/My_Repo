@@ -46683,7 +46683,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-<<<<<<< HEAD
     setSso: {
         parameters: {
             query?: never;
@@ -46739,8 +46738,6 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-=======
->>>>>>> origin/main
     getMailNotificationKinds: {
         parameters: {
             query?: never;
