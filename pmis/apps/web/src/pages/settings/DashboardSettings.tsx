@@ -24,6 +24,7 @@ import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { DataTable } from '@/components/DataTable';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -173,37 +174,23 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-start text-mute">
-              <th className="text-start font-semibold">
-                {t("dashSettings.kpi")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.direction")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.green")}
-              </th>
-              <th className="text-start font-semibold">
-                {t("dashSettings.amber")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.catalogue.kpis.map((k) => (
-              <tr key={k.code} data-testid={`dsettings-kpi-${k.code}`}>
-                <td className="py-1 pe-2">
-                  {label(k)}{" "}
+        <DataTable
+  headRowClass="text-start text-mute"
+  rows={s.catalogue.kpis}
+  rowKey={(k) => k.code}
+  rowTestId={(k) => `dsettings-kpi-${k.code}`}
+  thClass="text-start font-semibold"
+  tdClass="py-1"
+  cols={[
+    { id: 'c0', head: t("dashSettings.kpi"), td: 'pe-2', cell: (k) => (
+<>{label(k)}{" "}
                   <span className="text-xs text-mute">
                     ({t(`dashSettings.unit_${k.unit}`)})
-                  </span>
-                </td>
-                <td className="py-1 pe-2 text-mute">
-                  {t(`dashSettings.dir_${k.direction}`)}
-                </td>
-                <td className="py-1 pe-2">
-                  <input
+                  </span></>
+) },
+    { id: 'c1', head: t("dashSettings.direction"), td: 'pe-2 text-mute', cell: (k) => t(`dashSettings.dir_${k.direction}`) },
+    { id: 'c2', head: t("dashSettings.green"), td: 'pe-2', cell: (k) => (
+<input
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.green")}`}
                     className="input w-24"
@@ -217,9 +204,9 @@ export function DashboardSettings() {
                       setThreshold(k.code, "green", e.target.value)
                     }
                   />
-                </td>
-                <td className="py-1">
-                  <input
+) },
+    { id: 'c3', head: t("dashSettings.amber"), cell: (k) => (
+<input
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.amber")}`}
                     className="input w-24"
@@ -233,11 +220,9 @@ export function DashboardSettings() {
                       setThreshold(k.code, "amber", e.target.value)
                     }
                   />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+) },
+  ]}
+/>
       </fieldset>
 
       {TABS.map((tab) => {
