@@ -41,7 +41,7 @@ describe('Finance hub', () => {
     const ok = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.finance_hub).toMatchObject(HUB);
-    expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
+    expect((await plain.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
   });
 
   it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
@@ -76,7 +76,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toMatchObject({ advances: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);

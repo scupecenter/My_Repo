@@ -16,6 +16,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/freeze': { en: 'Blocks changes to the stages and tasks of sites that are already running.', ar: 'يمنع تغيير مراحل ومهام المواقع الجارية.' },
   'workflow/idle': { en: 'The idle-task alert sent to owners and shown on My Work.', ar: 'تنبيه المهمة الخاملة المرسل للمسؤولين والظاهر في عملي.' },
   'workflow/board': { en: 'The work-in-progress limits of the task board columns.', ar: 'حدود العمل الجاري لأعمدة لوحة المهام.' },
+  'workflow/time': { en: 'Time tracking: the hourly rate per role, the work-day hours and the rules for timesheets on tasks and budget lines.', ar: 'تتبع الوقت: أجر الساعة لكل دور وساعات يوم العمل وقواعد سجلات الوقت على المهام وبنود الميزانية.' },
   'workflow/coverage': { en: 'A check that every step has an approver in the responsibility matrix. Read only.', ar: 'فحص أن لكل خطوة معتمِدًا في مصفوفة المسؤوليات. للقراءة فقط.' },
   'workflow/simulate': { en: 'A what-if view of who approves a step. Read only, it changes nothing.', ar: 'عرض افتراضي لمن يعتمد خطوة ما. للقراءة فقط ولا يغير شيئًا.' },
   'registers/columns': { en: 'The columns and forms of every register, the import templates and the exports.', ar: 'أعمدة ونماذج كل سجل وقوالب الاستيراد والتصدير.' },
