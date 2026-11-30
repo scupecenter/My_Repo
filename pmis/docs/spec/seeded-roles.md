@@ -11,7 +11,7 @@ Migration 1221 (mirror `db/sql/1220_seed_role_presets.sql`). Seed rows only, in 
 RFD_TL RF & Design Team Lead (team_lead); FIN_ADVISOR Financial Advisor, SITE_ENG Site Engineer, CW_ENG CW Engineer, WL_ENG WL Engineer, IP_ENG IP Engineer, TE_ENG TE Engineer, DESIGN_ENG Design Engineer, ACQ_ENG Site Acquisition Engineer, DATA_ENTRY Data Entry (all data_entry); REVIEWER Reviewer (reviewer; review itself comes from the Responsibility Matrix); ADMIN Admin (system_admin).
 
 ## Already seeded earlier, so not added again
-Project Manager (PM), CW Team Lead (CW_TL), TE Team Lead (TE_TL), Dispatcher (FLEET_DISPATCHER), Warehouse/Inventory (INV_SUP), CW Site Engineer (SITE_ENG_CW), TE Site Engineer (SITE_ENG_TE), Power Engineer (POWER_ENG), MW Engineer (MW_ENG), RF Engineer (RF_ENG). They keep their profile, name and defaults.
+Project Manager (PM), CW Team Lead (CW_TL), TE Team Lead (TE_TL), Dispatcher (FLEET_DISPATCHER), Inventory Supervisor (INV_SUP, the warehouse role; its name is already "Inventory Supervisor"), CW Site Engineer (SITE_ENG_CW), TE Site Engineer (SITE_ENG_TE), Power Engineer (POWER_ENG), MW Engineer (MW_ENG), RF Engineer (RF_ENG). They keep their profile, name and defaults.
 
 ## Teams
 User groups with no members and no admin flag (an empty group grants nothing): TE Team, CW Team, RF & Design Team, Acquisition Team, Procurement Team.
