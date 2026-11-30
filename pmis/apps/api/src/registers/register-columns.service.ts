@@ -15,13 +15,25 @@ type Json = Record<string, unknown>;
 
 export const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
-  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'child_list',
+  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'child_list',
 ] as const;
 
+// An auto-number column (0955): prefix, zero padding, yearly restart and the first number; the database checks them again.
+const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]*$/).optional(), pad: z.number().int().min(1).max(10).optional(), yearly: z.boolean().optional(), start: z.number().int().min(1).max(999999999).optional() }).strict();
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
-const formula = z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code }).strict();
+type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round'; args: ExprNode[]; digits?: number };
+const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
+  z.object({ field: code }).strict(),
+  z.object({ const: z.number().finite() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+]));
+// The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
+const formula = z.union([
+  z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code }).strict(),
+  z.object({ expr: exprNode }).strict(),
+]);
 const newList = z.object({
   code: z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/).optional(), name_en: z.string().trim().min(2).max(200), name_ar: label.nullable().optional(),
   values: z.array(z.object({ label_en: label, label_ar: label.nullable().optional() }).strict()).min(1).max(200),
@@ -29,7 +41,7 @@ const newList = z.object({
 const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
-  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), ...visibility,
+  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
   columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
   import_aliases: z.array(label).max(20).optional(),
 };

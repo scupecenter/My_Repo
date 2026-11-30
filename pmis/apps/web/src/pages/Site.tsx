@@ -17,12 +17,11 @@ import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
-import { SiteDocuments } from '@/components/SiteDocuments';
 import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteDismantle } from '@/components/SiteDismantle';
-import { SiteLinkedRecords } from '@/components/SiteLinkedRecords';
+import { SiteRelationsMap } from '@/components/SiteRelationsMap';
 import { SiteSnags } from '@/components/SiteSnags';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
@@ -34,7 +33,7 @@ import { SitePhaseTabs } from '@/components/SitePhaseTabs';
 import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
 import { Pipeline } from '@/components/Pipeline';
 import { TaskDrawer } from '@/components/TaskDrawer';
-import { ExportViewButton, SitePackButton } from '@/components/ExportDialog';
+import { DocumentsPanel, ExportMenu, LinkedRecordsPanel } from '@/components/RecordTools';
 import { TaskGrid, taskMatches } from '@/components/TaskGrid';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -114,7 +113,7 @@ export function Site() {
     ],
     onChange: (id: string) => { const l = id === 'timeline' ? 'row' : 'list'; setLayout(l); savePref(LAYOUT_KEY, id); },
   };
-  const exporter = <><ExportViewButton testid="grid-export-view" source="tasks" filters={{ site_id: siteId, ...(stage ? { stage_code: stage } : {}), ...(pq.stream ? { stream: pq.stream } : {}), ...(pq.view ? { view: pq.view } : {}), ...(sp.get('tadv') ? { filter: sp.get('tadv') } : {}) }} columns={TASK_COLUMNS} /><SitePackButton testid="site-pack" siteId={siteId} /></>;
+  const exporter = <ExportMenu testid="site-export-menu" view={{ testid: 'grid-export-view', source: 'tasks', filters: { site_id: siteId, ...(stage ? { stage_code: stage } : {}), ...(pq.stream ? { stream: pq.stream } : {}), ...(pq.view ? { view: pq.view } : {}), ...(sp.get('tadv') ? { filter: sp.get('tadv') } : {}) }, columns: TASK_COLUMNS }} sitePack={{ testid: 'site-pack', siteId }} />;
 
   return (
     <div data-testid="page-site">
@@ -153,12 +152,12 @@ export function Site() {
             ))}
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
-          {section === 'documents' && <div className="mt-3"><SiteDocuments siteId={siteId} stages={s.pipeline ?? []} /></div>}
+          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
-          {section === 'linked' && <div className="mt-3"><SiteLinkedRecords siteId={siteId} /></div>}
+          {section === 'linked' && <div className="mt-3"><div className="space-y-3"><SiteRelationsMap siteId={siteId} /><LinkedRecordsPanel target={{ kind: 'site', siteId }} /></div></div>}
           {section === 'warehouse' && <div className="mt-3"><SiteDispatchPanel siteId={siteId} /></div>}
           {!docsTab && <>
           <SitePhaseTabs phases={phases} value={phase?.code ?? ''} empty={empty} onChange={setPhase} />
