@@ -144,3 +144,10 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
+
+/** L-A7: POST /registers/{key}/link-counts: per record of the page, the links it fills (out) and the records that name it (in). */
+export const useLinkCounts = (key: string, entityIds: string[], enabled: boolean) =>
+  useQuery({
+    queryKey: ['link-counts', key, entityIds.join(',')], enabled: enabled && entityIds.length > 0, staleTime: 60_000,
+    queryFn: () => api.post<{ counts: Record<string, { out: number; in: number }> }>(`/registers/${key}/link-counts`, { body: { entity_ids: entityIds.slice(0, 200) } }).then((r) => r.counts),
+  });

@@ -166,6 +166,26 @@ export class P4cService {
     return { groups };
   }
 
+  /**
+   * POST /registers/{key}/link-counts {entity_ids} (L-A7): for the records of one page, how many declared links each fills (`out`) and how many current records of other
+   * registers name it (`in`): the roll-up column of the register table. Only records the caller may read in that register are counted for, and the records that name
+   * them are counted with row-level security, so a hidden record is not in the number. Read only.
+   */
+  async linkCounts(auth: AuthContext, key: string, raw: unknown): Promise<{ counts: Record<string, { out: number; in: number }> }> {
+    void auth;
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
+    const body = parse(z.object({ entity_ids: z.array(z.guid()).min(1).max(200) }).strict(), raw);
+    const regs = await this.access.requireRegions(key, 'view');
+    const reach = regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+    const rows = await this.db.tx.$queryRaw<{ entity_id: string; out: number; inn: number }[]>(Prisma.sql`
+      SELECT r.entity_id::text AS entity_id,
+        (SELECT count(*) FROM register_links l WHERE l.is_active AND l.register_key = r.register_key AND coalesce(r.data ->> l.field_code, '') <> '')::int AS out,
+        (SELECT count(DISTINCT x.entity_id) FROM register_links l JOIN register_records x ON x.register_key = l.register_key AND x.is_current AND x.voided_at IS NULL
+           AND (x.data ->> l.field_code) IN (r.entity_id::text, r.id::text) WHERE l.is_active AND l.target_register = r.register_key)::int AS inn
+      FROM register_records r WHERE r.register_key = ${key} AND r.is_current AND r.entity_id = ANY(${body.entity_ids}::uuid[]) ${reach}`);
+    return { counts: Object.fromEntries(rows.map((r) => [r.entity_id, { out: r.out, in: r.inn }])) };
+  }
+
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */
   async legacyMigration(auth: AuthContext, raw: unknown): Promise<unknown> {
     const body = parse(legacySchema, raw);

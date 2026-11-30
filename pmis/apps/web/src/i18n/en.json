@@ -2537,6 +2537,8 @@
     "bulk_set_title": "Set a field on {{count}} records",
     "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
     "bulk_set_field": "Field",
+    "link_counts_col": "Links (out / in)",
+    "link_counts_hint": "Links this record fills / records that name it",
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
     "bulk_exported": "Exported {{count}} rows",
