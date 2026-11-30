@@ -33,7 +33,7 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
-/** Planned against actual cost per site and per contractor (0.15.593): the actual is the Invoices register, the planned is the setting finance.budgets. */
+/** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
 function BudgetCard() {
   const { t, i18n } = useTranslation();
   const q = useFinanceBudget();

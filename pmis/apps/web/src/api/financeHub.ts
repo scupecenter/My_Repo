@@ -28,7 +28,7 @@ export function useFinanceHubSettings(): UiFinanceHub {
 export const useFinanceHubSummary = (enabled = true) =>
   useQuery({ queryKey: ['finance-hub', 'summary'], enabled, staleTime: 15_000, refetchInterval: 60_000, refetchIntervalInBackground: false, queryFn: () => api.get<FinanceHubSummary>('/finance-hub/summary') });
 
-/** GET /finance-hub/budget (0.15.593): planned against actual cost per site and per contractor. */
+/** GET /finance-hub/budget (0.15.673): planned against actual cost per site and per contractor. */
 export const useFinanceBudget = (enabled = true) =>
   useQuery({ queryKey: ['finance-hub', 'budget'], enabled, staleTime: 15_000, retry: false, queryFn: () => api.get<FinanceBudgetReport>('/finance-hub/budget') });
 export const useFinanceBudgets = () => useQuery({ queryKey: ['financeBudgets'], queryFn: () => api.get<FinanceBudgetsSetting>('/settings/finance-budgets') });

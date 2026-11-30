@@ -353,7 +353,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
-      FinanceBudgetController, // 0.15.593 (0673): budget and cost tracking
+      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
@@ -405,7 +405,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
-      FinanceBudgetService, // 0.15.593 (0673)
+      FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

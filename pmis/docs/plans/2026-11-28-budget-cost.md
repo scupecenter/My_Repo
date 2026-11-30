@@ -1,4 +1,4 @@
-# Budget and cost tracking (0673, contract 0.15.593)
+# Budget and cost tracking (0673, contract 0.15.673)
 
 Status: built as a draft PR. Item approved by the owner (relayed 2026-11-28).
 
