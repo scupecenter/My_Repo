@@ -18,6 +18,7 @@ const EXACT: Record<string, string> = {
   "No holder for a snag level": "t_no_holder_for_a_snag_level",
   "No holder for a permit draft": "t_no_holder_for_a_permit_draft",
   "You were mentioned": "t_you_were_mentioned",
+  "Reply to your comment": "t_reply_to_your_comment",
   "A task is ready to start": "t_a_task_is_ready_to_start",
   "A followed site changed": "t_a_followed_site_changed",
   "A followed record changed": "t_a_followed_record_changed",
