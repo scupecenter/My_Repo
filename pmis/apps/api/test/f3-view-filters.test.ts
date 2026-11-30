@@ -148,9 +148,9 @@ describe('the whitelist and the limits', () => {
     const a = await actor(app, db, { grants: [['procurement', 'view']] });
     const f = await a.api.call('get', '/saved-views/filter-fields?screen_key=register-procurement');
     expect(f.body.items.find((x: { key: string }) => x.key === 'lnk_in_all')).toMatchObject({ type: 'number' });
-    const none = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'eq', value: 0 }] };
+    const none: Tree = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'eq', value: 0 }] };
     expect((await a.api.call('get', `/registers/procurement/records?${q(none)}`)).status).toBe(200);
-    const has = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'gt', value: 0 }] };
+    const has: Tree = { op: 'and', items: [{ field: 'lnk_in_all', operator: 'gt', value: 0 }] };
     expect((await a.api.call('get', `/registers/procurement/records?${q(has)}`)).status).toBe(200);
   });
 
