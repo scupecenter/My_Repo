@@ -5,7 +5,8 @@ import { useMailOutbox, useMailStatus, useRetryMail, useSendTestMail, type MailO
 import { errText, FormDialog } from '@/components/FormDialog';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QuickFilter } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
 
@@ -33,6 +34,16 @@ export function MailDelivery() {
   const [target, setTarget] = useState<MailOutboxItem | null>(null);
   if (st.isError) return <ErrorState onRetry={() => void st.refetch()} />;
   const s = st.data;
+  const cols: StdCol<MailOutboxItem>[] = [
+    { id: 'at', label: t('mail.h_at'), w: 160, pinned: true, text: (m) => stamp(m.created_at), cell: (m) => <span className="mono text-xs" dir="ltr">{stamp(m.created_at)}</span> },
+    { id: 'kind', label: t('mail.h_kind'), w: 120, text: (m) => m.kind, cell: (m) => <span className="mono text-xs" dir="ltr">{m.kind}</span> },
+    { id: 'to', label: t('mail.h_to'), w: 200, text: (m) => m.to, cell: (m) => <span className="mono text-xs" dir="ltr">{m.to}</span> },
+    { id: 'subject', label: t('mail.h_subject'), w: 240, text: (m) => (m.sensitive ? '' : m.subject ?? ''), cell: (m) => <span dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</span> },
+    { id: 'status', label: t('mail.h_status'), w: 110, text: (m) => t(`mail.s_${m.status}`), cell: (m) => <span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span> },
+    { id: 'attempts', label: t('mail.h_attempts'), w: 80, text: (m) => String(m.attempts), cell: (m) => <span className="mono text-xs">{m.attempts}</span> },
+    { id: 'error', label: t('mail.h_error'), w: 200, text: (m) => m.last_error ?? '', cell: (m) => <span className="text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</span> },
+    { id: 'act', label: '', w: 110, action: true, text: () => '', cell: (m) => (m.status === 'dead' ? <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button> : null) },
+  ];
   return (
     <div data-testid="page-mail" className="space-y-3">
       <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} />
@@ -63,28 +74,10 @@ export function MailDelivery() {
           {s.last_error && <p className="text-xs text-lateInk" dir="ltr" data-testid="mail-last-error">{s.last_error}</p>}
         </section>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('mail.filter')}>
-        {FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}
-      </div>
-      {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
-        <div className="card overflow-x-auto"><table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>{['at', 'kind', 'to', 'subject', 'status', 'attempts', 'error', ''].map((k) => <th key={k} className="p-2 text-start">{k ? t(`mail.h_${k}`) : ''}</th>)}</tr></thead>
-          <tbody data-testid="mail-outbox">
-            {box.items.map((m) => (
-              <tr key={m.id} className="border-b border-line" data-testid={`mail-row-${m.id}`}>
-                <td className="mono p-2 text-xs" dir="ltr">{stamp(m.created_at)}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{m.kind}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{m.to}</td>
-                <td className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</td>
-                <td className="p-2"><span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
-                <td className="mono p-2 text-xs">{m.attempts}</td>
-                <td className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>
-                <td className="p-2 text-end">{m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>
-              </tr>))}
-          </tbody>
-        </table>{!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}</div>
-      )}
-      {box.hasNextPage && <div className="text-center"><button className="btn" data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail" cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`}
+        loading={box.isLoading} error={box.isError} onRetry={() => void box.refetch()} empty={t('logs.empty')} exportName="mail-outbox" noun="items"
+        hasMore={!!box.hasNextPage} loadingMore={box.isFetchingNextPage} onMore={() => void box.fetchNextPage()}
+        extra={<div className="flex flex-wrap gap-2" role="group" aria-label={t('mail.filter')}>{FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}</div>} />
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="mail-retry-dialog" title={t('mail.retry')} busy={retry.isPending} error={retry.isError ? errText(retry.error, t) : null}
           submitLabel={t('mail.retry')} onSubmit={(reason) => retry.mutate({ id: target.id, reason }, { onSuccess: () => { toast(t('mail.retried')); setTarget(null); } })}>
