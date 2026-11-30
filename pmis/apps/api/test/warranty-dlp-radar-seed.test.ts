@@ -15,8 +15,8 @@ describe("expiry radar seed: warranty and DLP (1236)", () => {
   it("has the entry with its field and lead times, and keeps the older registers", async () => {
     const r = await db.query<{ v: { registers: Record<string, { field: string; lead_days: number[] }> } }>("SELECT value AS v FROM settings WHERE key = 'expiry.radar'");
     const regs = r.rows[0]!.v.registers;
-    expect(regs.warranty_dlp.field).toBe("end_date"); // the register migration (1136) already seeds 60, 30, 7; 1236 only adds 90, 30, 7 when the entry is missing
-    expect(regs.warranty_dlp.lead_days).toEqual(expect.arrayContaining([30, 7]));
+    expect(regs.warranty_dlp?.field).toBe("end_date"); // the register migration (1136) already seeds 60, 30, 7; 1236 only adds 90, 30, 7 when the entry is missing
+    expect(regs.warranty_dlp?.lead_days).toEqual(expect.arrayContaining([30, 7]));
     expect(regs.permits_hse).toBeTruthy();
   });
 });
