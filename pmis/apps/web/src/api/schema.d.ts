@@ -2202,6 +2202,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/access-requests/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notice texts of access requests
+         * @description 0.15.873 (migration 0873, `access_request_texts_json`): System Admin only. An empty text means the built-in default.
+         */
+        get: operations["getAccessRequestTexts"];
+        /**
+         * Save the notice texts of access requests
+         * @description 0.15.873 (migration 0873, `admin_save_access_request_texts`): System Admin only, a reason and If-Match (the setting version). Audited. Plain text, no markup.
+         */
+        put: operations["putAccessRequestTexts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access requests (for someone who may edit permission profiles)
+         * @description Migration 0873. Needs `permission_profiles` edit for all regions (403 otherwise). Newest first, at most 200. `status` filters (open, granted, declined).
+         */
+        get: operations["listAccessRequests"];
+        put?: never;
+        /**
+         * Ask for access to the page you are on (N-045 option B)
+         * @description Migration 0873. Any signed-in active person. `area` is the page path (starts with /), `module_key` and `note` (plain text, 300 characters) are optional. One open request per person and area: a second call returns the open one. Every active System Admin gets an in-app notice. It grants nothing.
+         */
+        post: operations["createAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the decision on an access request (no grant is made here)
+         * @description Migration 0873. Needs `permission_profiles` edit for all regions and the acting admin's step-up. `granted` or `declined` with a reason (3 to 1000 characters); `profile_id` names the profile that was given View through the profile editor (PUT /permission-profiles/{id}). Nobody decides their own request (403). An already decided request is 409 `invalid_transition`. The requester gets an in-app notice. Audited (`access_request_decided`).
+         */
+        post: operations["decideAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions/catalogue": {
         parameters: {
             query?: never;
@@ -5811,6 +5879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alert-rules/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last runs of the alert rules, run by the system (0.15.473)
+         * @description 0.15.473 (migration 0614): System Admin. The last 50 runs, newest first: the rule (`rule_id`, `rule_code`, `kind`), `run_at` and `fired` (the targets the rule fired for in that run, 0 when nothing was found). A run that fired is also an audit row `alert_rule_run` with no actor (the system), via job, job_name `alert_rules`.
+         */
+        get: operations["getAlertRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/link-orphans": {
         parameters: {
             query?: never;
@@ -5911,6 +5999,26 @@ export interface paths {
          * @description 0.15.67 (migration 0149). For each region of the session (the regions the person's assignments cover; a System Admin or an all-regions assignment sees all) where the caller holds `view` on `daily_plan` or `sites` for that region (an assignment covering the region and the module, or a delegation covering the region); the other regions are left out, and with none left the answer is 403 `action_forbidden`. `region_id` (repeatable) narrows the regions. The rows of a locked day are the frozen copy taken at the lock. `version` of each plan is the If-Match of its changes (0 before the first change).
          */
         get: operations["getDailyPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/needs-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Create-plan candidates of a region (every site that needs action)
+         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+         */
+        get: operations["dailyPlanNeedsAction"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9191,6 +9299,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
+         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
+         *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
+         *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
+         *     origin needs the region's Daily Plan entry. `letter` also opens the booking when no vehicle is asked for (the booking is the trip's carrier
+         *     record), opens an `assignment_letter` document slot on it for the signed PMO scan and notifies every picked engineer (`trip_assigned`).
+         *     Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one
+         *     registered access permit or permit request (422 `permit_missing`). Step-up like every financial action. `x-db-path`:
+         *     `field_trip_request(uuid,uuid,uuid[],date,date,boolean,boolean,boolean,text,text)`.
+         */
+        post: operations["requestFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan-row request dots of one site (0.15.803)
+         * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
+         *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
+         *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
+         */
+        get: operations["getFieldTripStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a waiting field trip request one level up (0.15.803)
+         * @description The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
+         *     who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
+         *     level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
+         *     `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
+         */
+        post: operations["escalateFieldTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
+         * @description 0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+         *     Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
+         */
+        get: operations["listFieldTripOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/records/{record_id}/readiness": {
         parameters: {
             query?: never;
@@ -9604,6 +9806,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/custom-widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The custom metric widgets of the dashboard (0.15.594)
+         * @description 0.15.594. The setting `dashboard.custom_widgets`. `version` is 0 until the first save. Needs `dashboard.view`.
+         */
+        get: operations["getCustomWidgets"];
+        /**
+         * Save the custom metric widgets (reason, If-Match, audited)
+         * @description 0.15.594. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Replaces the list (at most 30; codes `custom_<n>`).
+         *     422 when a filter or a date field is not one of the register's fields. One audit row `custom_widgets_update` with before and after values and the reason.
+         */
+        put: operations["setCustomWidgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/snapshot-schedule": {
         parameters: {
             query?: never;
@@ -9918,6 +10145,26 @@ export interface paths {
          * @description 0.15.261. Field errors (422 `validation_failed`): `/enabled`, `/mode`, `/internal_domains[/i]`, `/kinds[/kind]` (`unknown_kind`, `invalid`), `unknown_key`. Audited as `mail_policy_update`.
          */
         put: operations["setMailPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/start-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The project start checklist (0.15.660)
+         * @description 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
+         */
+        get: operations["getStartChecklist"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12549,6 +12796,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/gate-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material gate log
+         * @description 0.15.851 (N-101). The gate passes of the sites in the caller's warehouse regions, newest first, keyset paged. Filters: site_id, direction.
+         */
+        get: operations["listGateLog"];
+        put?: never;
+        /**
+         * Log one gate pass
+         * @description 0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).
+         */
+        post: operations["addGateLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The material demand of the plan
+         * @description 0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.
+         */
+        get: operations["warehouseDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/movements": {
         parameters: {
             query?: never;
@@ -13513,6 +13804,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/warehouse-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Warehouse stock per item group, received, issued, returned, on hand (0.15.593)
+         * @description 0.15.593. Per item group: `received` (posted receipts, packing lists and opening balances), `issued` (posted delivery notes) and `returned` (posted return notes) with a posting date
+         *     (Africa/Tripoli) in the period, and `on_hand`, `reserved`, `available` today, the same figures as `GET /warehouse/stock` (the period never changes them). Issues and returns of sites are
+         *     limited to the caller's `warehouse` regions; receipts and the central stock are shown to every reader of the module. There is one central stock, so `by_region` splits only issued and returned.
+         *     `mixed_units` is true when a group holds items of more than one unit: its quantities are then sums of numbers in different units. Needs `dashboard.view` and `warehouse.view` (403 `module_forbidden`).
+         *     422 `invalid_range` when `from` is after `to`.
+         */
+        get: operations["getDashboardWarehouseStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/custom-widgets/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The value of one custom metric widget (0.15.594)
+         * @description 0.15.594. Needs `dashboard.view`. The value is read from the register with the filter of the register list, limited to the caller's regions on the register's module and to the latest version of each record.
+         *     `share` is the matching records over all records the caller sees, in percent; `avg_days` is the average of date_to minus date_from over matching records with both dates. `available` is false (with a `reason`)
+         *     when the register is switched off, the caller has no access to it or a date field is hidden; the value is then null. 404 for an unknown code.
+         */
+        get: operations["getCustomWidget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/issues-trend": {
         parameters: {
             query?: never;
@@ -13828,6 +14165,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/alerts-strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)
+         * @description FINAL-D3. Derived and read only. `expiries` follows the setting `expiry.radar`; `failed_jobs` and `link_health` are for a System Admin (null otherwise).
+         *     Needs a signed-in user; the register rows are limited to the caller's regions. Not audited (a read).
+         */
+        get: operations["getDashboardAlertsStrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -13998,6 +14356,59 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The checklist of a task (0.15.887, N-067)
+         * @description Needs `sites.view` in the task's region (otherwise 404). `can_edit` says whether the caller holds `sites.edit` in that region and may add, tick or remove items.
+         */
+        get: operations["listTaskChecklist"];
+        put?: never;
+        /**
+         * Add an item to the checklist of a task (0.15.887, N-067)
+         * @description Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
+         */
+        post: operations["addTaskChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/checklist/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an item from the checklist (0.15.887, N-067)
+         * @description Needs `sites.edit` in the task's region. The later items move up one place.
+         */
+        delete: operations["removeTaskChecklistItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick or untick an item (0.15.887, N-067)
+         * @description Needs `sites.edit` in the task's region. Records who ticked and when; unticking clears both. Idempotent.
+         */
+        patch: operations["setTaskChecklistItem"];
         trace?: never;
     };
     "/tasks/{task_id}/delay-periods": {
@@ -14871,6 +15282,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StartChecklist: {
+            done: number;
+            total: number;
+            items: {
+                /** @enum {string} */
+                key: "calendar" | "holidays" | "sla_rules" | "weights" | "mail_kinds" | "alert_rules" | "register_links" | "budgets" | "staff";
+                done: boolean;
+                count: number;
+                link: string;
+            }[];
+        };
         Label: {
             /** Format: uuid */
             id: string;
@@ -16040,7 +16462,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -16065,6 +16487,65 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+        };
+        /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
+        GateLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            /** Format: uuid */
+            site_id: string;
+            region_id: number;
+            vehicle?: string | null;
+            driver?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            passed_at: string;
+            /** @description The document type of the movement (list answers). */
+            record_type?: string;
+            doc_no?: string | null;
+            site_code?: string;
+        };
+        GateLogInput: {
+            /** Format: uuid */
+            movement_id: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            vehicle?: string;
+            driver?: string;
+            note?: string;
+            /** Format: date-time */
+            passed_at?: string;
+        };
+        GateLogList: {
+            items: components["schemas"]["GateLogEntry"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        WarehouseDemandGroup: {
+            need_unit: string;
+            need_group: string;
+            item?: {
+                /** Format: uuid */
+                item_id?: string;
+                item_code?: string;
+                item_name?: string;
+            } | null;
+            /** @description The confirmed need over the planned sites. */
+            needed: number;
+            /** @description The part not yet delivered to those sites. */
+            short: number;
+            /** @description How many planned sites draw on the group. */
+            sites: number;
+            /** @description A rule of the group is not confirmed or the need cannot be judged yet. */
+            pending: boolean;
+        };
+        WarehouseDemand: {
+            days: number;
+            planned_sites: number;
+            items: components["schemas"]["WarehouseDemandGroup"][];
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
@@ -17628,6 +18109,28 @@ export interface components {
             cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        TaskChecklistItem: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            label: string;
+            done: boolean;
+            done_by: null | {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            };
+            /** Format: date-time */
+            done_at: string | null;
+        };
+        TaskChecklist: {
+            /** Format: uuid */
+            task_id: string;
+            can_edit: boolean;
+            done: number;
+            total: number;
+            items: components["schemas"]["TaskChecklistItem"][];
         };
         PlanFreeze: {
             /** Format: uuid */
@@ -20712,6 +21215,16 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
+        UiDashNumberFormat: {
+            grouping?: boolean;
+            arabic_digits?: boolean;
+        };
+        /** @description 0.15.1072: DB-P13: a clear empty state on the dashboard and not available shown apart from zero (Settings > Screens > Dashboard). */
+        UiDashEmptyState: {
+            na_label?: boolean;
+            empty_actions?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -20756,6 +21269,8 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            dash_number_format: components["schemas"]["UiDashNumberFormat"];
+            dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20771,6 +21286,8 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            dash_number_format?: components["schemas"]["UiDashNumberFormat"];
+            dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -20793,8 +21310,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -20820,7 +21337,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -20858,6 +21375,22 @@ export interface components {
                     direction: "higher" | "lower";
                 }[];
                 audiences: ("system_admin" | "module")[];
+                /** @description 0.15.473: the ready-made rules of the Automation centre. They only fill the form; the save is the create call. */
+                templates: {
+                    id: string;
+                    kind: string;
+                    params: {
+                        [key: string]: unknown;
+                    };
+                    audience: {
+                        [key: string]: unknown;
+                    };
+                    title_en: string;
+                    title_ar: string;
+                    body_en: string;
+                    body_ar: string;
+                    link: string | null;
+                }[];
                 registers: {
                     register_key: string;
                     name_en: string;
@@ -20887,7 +21420,25 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"];
         };
         /** @enum {string} */
-        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark";
+        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark" | "plan_type" | "assignee" | "company" | "overall_status" | "delivery_scenario";
+        DailyPlanNeedsAction: {
+            discipline: {
+                enabled: boolean;
+                /** @enum {string} */
+                default: "cw" | "te" | "all";
+            };
+            sites: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                site_name: string | null;
+                overall_status: string;
+                why: ("open_work" | "open_problem")[];
+                open_problems: number;
+                cw: boolean;
+                te: boolean;
+            }[];
+        };
         DailyPlanItem: {
             /** @enum {string} */
             kind: "task" | "field_work";
@@ -20930,6 +21481,15 @@ export interface components {
                 planned_work?: string | null;
                 /** @description One item per line. */
                 actual_work?: string | null;
+                /** @description The list label of the plan type (0826). */
+                plan_type?: string | null;
+                plan_type_other?: string | null;
+                /** @description The display name of the row engineer (0826). */
+                assignee?: string | null;
+                /** @description The name of the executing company (0826). */
+                company?: string | null;
+                overall_status?: string | null;
+                delivery_scenario?: string | null;
             };
             /** @description The auto-filled value of each column that may be changed by hand. */
             auto: {
@@ -20939,6 +21499,19 @@ export interface components {
             overridden: string[];
             reason?: string | null;
             remark?: string | null;
+            /** @description The PlanItemType code of the row (0826). */
+            plan_type?: string | null;
+            plan_type_other?: string | null;
+            /**
+             * Format: uuid
+             * @description The engineer of the row (0826).
+             */
+            assignee_user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The executing company of the row (0826).
+             */
+            company_party_id?: string | null;
             planned_items?: components["schemas"]["DailyPlanItem"][];
             actual_items?: components["schemas"]["DailyPlanItem"][];
             planned_count: number;
@@ -21005,6 +21578,20 @@ export interface components {
             };
             reason?: string | null;
             remark?: string | null;
+            /** @description A code of the PlanItemType list (0826). */
+            plan_type?: string | null;
+            /** @description The free text of plan_type "other" (0826). */
+            plan_type_other?: string | null;
+            /**
+             * Format: uuid
+             * @description The engineer of the row (0826).
+             */
+            assignee_user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The executing company (external party) of the row (0826).
+             */
+            company_party_id?: string | null;
         };
         DailyPlanSettingsInput: {
             columns: {
@@ -21015,6 +21602,10 @@ export interface components {
             default_region_scope: "mine" | "all";
             auto_lock_time: string | null;
             reminder_hour: number | null;
+            /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
+            discipline_view: {
+                enabled: boolean;
+            };
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
             version: number;
@@ -21523,6 +22114,8 @@ export interface components {
             is_system: boolean;
             system_reason?: string | null;
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -21568,6 +22161,8 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
             in_list?: boolean;
@@ -21590,6 +22185,8 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
+            currency?: string | null;
             is_active?: boolean;
             in_list?: boolean;
             in_filter?: boolean;
@@ -22113,6 +22710,85 @@ export interface components {
             /** Format: uuid */
             driver_user_id?: string | null;
             driver_name?: string | null;
+        };
+        FieldTripKindStatus: {
+            /** Format: uuid */
+            record_id?: string;
+            /** @enum {string} */
+            state?: "green" | "yellow" | "red";
+            holder?: string | null;
+            /** Format: uuid */
+            engineer?: string | null;
+        };
+        FieldTripStatus: {
+            vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
+            advance?: components["schemas"]["FieldTripKindStatus"] | null;
+            letter?: components["schemas"]["FieldTripKindStatus"] | null;
+        };
+        FieldTripEscalateRequest: {
+            /** Format: uuid */
+            record_id: string;
+            note?: string;
+            /** Format: uuid */
+            recipient_user_id?: string;
+        };
+        FieldTripRequest: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * Format: uuid
+             * @description The origin plan step; null for an ad-hoc request from a plan row or the site page.
+             */
+            task_id?: string | null;
+            /** @description The first is the lead and carries the booking; every engineer carries an individual advance. */
+            engineer_user_ids: string[];
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+            vehicle: boolean;
+            advance: boolean;
+            /** @description Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified. */
+            letter?: boolean;
+            /**
+             * @description List catalogue TripReason (0824; the admin edits the labels).
+             * @enum {string}
+             */
+            reason: "installation" | "handover" | "inspection" | "warranty" | "surprise" | "theft" | "other";
+            note?: string | null;
+        };
+        FieldTripResult: {
+            /** @description One shared id per action; the booking and the advances of one trip carry it. */
+            field_trip_ref: string;
+            bookings: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            advances: {
+                /** Format: uuid */
+                record_id?: string;
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+            /** @description Already open and left alone: extend or top up from the registers instead. */
+            existing: {
+                /** @enum {string} */
+                kind?: "booking" | "advance";
+                /** Format: uuid */
+                engineer?: string;
+            }[];
+        };
+        FieldTripOpenItem: {
+            /** @enum {string} */
+            kind: "advance" | "booking";
+            /** Format: uuid */
+            entity_id: string;
+            label: string;
+            state: string;
+            /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
+            amount: number | null;
         };
         AssignmentReadiness: {
             /** Format: uuid */
@@ -23938,6 +24614,33 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        DashboardWarehouseStockTotals: {
+            received: number;
+            issued: number;
+            returned: number;
+            on_hand: number;
+            reserved: number;
+            available: number;
+        };
+        DashboardWarehouseStock: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["DashboardWarehouseStockTotals"];
+            groups: (components["schemas"]["DashboardWarehouseStockTotals"] & {
+                /** @description The item group of the item master. */
+                group: string;
+                /** @description Items of the group. */
+                items: number;
+                mixed_units: boolean;
+                by_region: {
+                    region_id: number;
+                    issued: number;
+                    returned: number;
+                }[];
+            })[];
+        };
         IssuesTrend: {
             available: boolean;
             weeks: number;
@@ -23979,6 +24682,58 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             sort_order?: number;
+        };
+        CustomWidget: {
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            register_key: string;
+            /** @description The saved-views filter tree (AND/OR groups of conditions) of the register screen. */
+            filter?: unknown;
+            /** @enum {string} */
+            measure: "count" | "share" | "avg_days";
+            /** @description A date field of the register (measure avg_days). */
+            date_from?: string | null;
+            /** @description A date field of the register (measure avg_days). */
+            date_to?: string | null;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            chart: "none" | "bar" | "donut";
+        };
+        CustomWidgetsInput: {
+            items: components["schemas"]["CustomWidget"][];
+        };
+        /** @description 0.15.594. The setting dashboard.custom_widgets. */
+        CustomWidgets: {
+            version: number;
+            items: components["schemas"]["CustomWidget"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        CustomWidgetValue: {
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            register_key: string;
+            /** @enum {string} */
+            measure: "count" | "share" | "avg_days";
+            /** @enum {string} */
+            chart: "none" | "bar" | "donut";
+            available: boolean;
+            /** @enum {string|null} */
+            reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
+            value: number | null;
+            /** @enum {string|null} */
+            unit: "count" | "pct" | "days" | null;
+            matching: number;
+            total: number;
+            by_state: {
+                state: string;
+                count: number;
+            }[];
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -26306,6 +27061,12 @@ export interface components {
             order: string[];
             /** @description The hidden cards. */
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -26320,6 +27081,12 @@ export interface components {
         UserDashboardLayoutSave: {
             order: string[];
             hidden: string[];
+            /** @description DB-R (0.15.1290): the cards shown at half width; every other card is full width. */
+            half?: string[];
+            /** @description DB-R (0.15.1290): a heading shown above a card, by card code. */
+            sections?: {
+                [key: string]: string;
+            };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -26328,6 +27095,10 @@ export interface components {
             tab: "pmo" | "cw" | "te";
             order: string[];
             hidden: string[];
+            half?: string[];
+            sections?: {
+                [key: string]: string;
+            };
             version: number;
         };
         UserDashboardTemplateTab: {
@@ -26946,6 +27717,17 @@ export interface components {
          * @enum {string}
          */
         PipelineVariant: "A" | "B";
+        AccessRequestTexts: {
+            title: string;
+            body: string;
+            granted: string;
+            declined: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
         PartialCreditSettings: {
             /** @description Off by default. */
             enabled: boolean;
@@ -27845,6 +28627,27 @@ export interface components {
                     actual_pct: number;
                 }[];
             }[];
+        };
+        /** @description 0.15.1070: the alerts strip of the dashboard (FINAL-D3). */
+        AlertsStrip: {
+            expiries: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                field: string;
+                expired: number;
+                soon: number;
+                /** @description The longest lead time of the setting. */
+                lead_days: number;
+            }[];
+            failed_jobs: {
+                count: number;
+                names: string[];
+            } | null;
+            link_health: {
+                links: number;
+                orphan_rows: number;
+            } | null;
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -31508,6 +32311,178 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getAccessRequestTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The texts. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequestTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putAccessRequestTexts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body: string;
+                    granted: string;
+                    declined: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequestTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAccessRequests: {
+        parameters: {
+            query?: {
+                status?: "open" | "granted" | "declined";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            user_id: string;
+                            user_name: string;
+                            area: string;
+                            module_key?: string | null;
+                            note?: string | null;
+                            /** @enum {string} */
+                            status: "open" | "granted" | "declined";
+                            /** Format: date-time */
+                            created_at: string;
+                            /** Format: date-time */
+                            decided_at?: string | null;
+                            decision_reason?: string | null;
+                            /** Format: uuid */
+                            profile_id?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    area: string;
+                    module_key?: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "granted" | "declined";
+                    /** Format: uuid */
+                    profile_id?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decision recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPermissionCatalogue: {
@@ -38196,6 +39171,39 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAlertRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs: {
+                            id: number;
+                            /** Format: uuid */
+                            rule_id: string;
+                            rule_code: string;
+                            kind: string;
+                            /** Format: date-time */
+                            run_at: string;
+                            fired: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getLinkOrphans: {
         parameters: {
             query?: never;
@@ -38398,6 +39406,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyPlanDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    dailyPlanNeedsAction: {
+        parameters: {
+            query: {
+                region_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates and the caller's discipline default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanNeedsAction"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -43651,6 +44684,8 @@ export interface operations {
                         items: {
                             field: string;
                             target_register: string;
+                            /** @description Migration 1088: set when the target is a list that is not a register (cluster, company_contact, document_slot); target_register is then the view register or empty. */
+                            target_source?: string | null;
                             target_record_type?: string | null;
                             same_site: boolean;
                             enforce: boolean;
@@ -44115,6 +45150,118 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["FleetVehicleAvailable"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripRequest"];
+            };
+        };
+        responses: {
+            /** @description The trip ref and what was opened or found already open. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldTripStatus: {
+        parameters: {
+            query: {
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The per-kind status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTripStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    escalateFieldTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldTripEscalateRequest"];
+            };
+        };
+        responses: {
+            /** @description How many people were notified and the message that went out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified?: number;
+                        message?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listFieldTripOpen: {
+        parameters: {
+            query: {
+                site_id: string;
+                engineer_user_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open advances and bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldTripOpenItem"][];
                     };
                 };
             };
@@ -44835,6 +45982,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getCustomWidgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCustomWidgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CustomWidgetsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSnapshotSchedule: {
         parameters: {
             query?: never;
@@ -45391,6 +46594,28 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStartChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMailNotificationKinds: {
@@ -50501,6 +51726,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listGateLog: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                direction?: "in" | "out";
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate passes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    addGateLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateLogInput"];
+            };
+        };
+        responses: {
+            /** @description The logged pass. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateLogEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    warehouseDemand: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listStockMovements: {
         parameters: {
             query?: {
@@ -52261,6 +53565,59 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getDashboardWarehouseStock: {
+        parameters: {
+            query?: {
+                /** @description First day of the period (Africa/Tripoli date). Default 29 days before `to`. */
+                from?: string;
+                /** @description Last day of the period. Default today. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWarehouseStock"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCustomWidget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomWidgetValue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getIssuesTrend: {
         parameters: {
             query?: {
@@ -52694,6 +54051,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getDashboardAlertsStrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsStrip"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getDashboardExtras: {
         parameters: {
             query?: {
@@ -52956,6 +54335,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManualPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listTaskChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items in order, with the count done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addTaskChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeTaskChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setTaskChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    done: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItem"];
                 };
             };
             401: components["responses"]["Unauthorized"];

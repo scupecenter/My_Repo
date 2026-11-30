@@ -448,7 +448,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
-| dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. |
+| dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
 ### Logs (KEEP, append-only)
 
@@ -507,6 +507,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |

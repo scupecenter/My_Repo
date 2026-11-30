@@ -66,6 +66,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/roles/:id'],
   ['patch', '/roles/:id'],
   ['get', '/permissions/catalogue'],
+  ['post', '/access-requests'],
+  ['get', '/access-requests/texts'],
+  ['put', '/access-requests/texts'],
+  ['get', '/access-requests'],
+  ['post', '/access-requests/:id/decision'],
   ['get', '/permissions/unopenable-modules'],
   ['get', '/permission-profiles'],
   ['post', '/permission-profiles'],
@@ -257,6 +262,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
+  ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
@@ -467,6 +473,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Contract 0.15.660: project start checklist
+  ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
@@ -480,6 +488,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
+  ['get', '/dashboard/alerts-strip'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -588,6 +598,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+  ['get', '/tasks/:task_id/checklist'],
+  ['post', '/tasks/:task_id/checklist'],
+  ['patch', '/tasks/:task_id/checklist/:item_id'],
+  ['delete', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/matrix/cells/:id'],
   ['put', '/registers/hlc/records/:id/purchase-requests'],
   ['get', '/registers/dismantle/order-options'],
@@ -687,6 +701,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/workflow/versions'],
   ['post', '/workflow/versions'],
   ['get', '/workflow/versions/:version'],
+  ['get', '/dashboard/warehouse-stock'],
   ['put', '/workflow/versions/:version'],
   ['put', '/workflow/versions/:version/lock-mode'],
   ['post', '/workflow/versions/:version/remove'],
@@ -753,6 +768,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
+  ['get', '/settings/dashboard/custom-widgets'],
+  ['put', '/settings/dashboard/custom-widgets'],
+  ['get', '/dashboard/custom-widgets/:code'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
@@ -773,6 +792,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
+  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
+  ['post', '/field-trips'],
+  ['get', '/field-trips/open'],
+  ['get', '/field-trips/status'],
+  ['post', '/field-trips/escalate'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
@@ -789,6 +813,9 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/warehouse/items/:id'],
   ['delete', '/warehouse/items/:id'],
   ['get', '/warehouse/stock'],
+  ['get', '/warehouse/gate-log'],
+  ['post', '/warehouse/gate-log'],
+  ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
   ['get', '/warehouse/movements/:id'],
@@ -833,6 +860,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
   ['get', '/daily-plans'],
+  // Contract 0.15.805 (migration 0826; apps/api: daily-plan.controller): the Create-plan source list of the sites that need action.
+  ['get', '/daily-plans/needs-action'],
   ['get', '/daily-plans/export'],
   ['post', '/daily-plans/import'],
   // Contract 0.15.410 (migration 0567): history, claim and triage of a plan day; history of a warehouse item.
