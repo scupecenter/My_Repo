@@ -262,6 +262,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
+  ['get', '/settings/alert-rules/runs'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
@@ -802,6 +803,9 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/warehouse/items/:id'],
   ['delete', '/warehouse/items/:id'],
   ['get', '/warehouse/stock'],
+  ['get', '/warehouse/gate-log'],
+  ['post', '/warehouse/gate-log'],
+  ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
   ['get', '/warehouse/movements/:id'],
