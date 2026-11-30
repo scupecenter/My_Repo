@@ -17,6 +17,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { AsBuiltItemsService } from "./as-built-items.service";
+import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -26,7 +27,14 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
+    private readonly flow: MaterialsFlowService,
   ) {}
+
+  /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  @Get("materials-flow")
+  materialsFlow() {
+    return this.flow.flow();
+  }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
