@@ -112,6 +112,14 @@ describe('Finance hub', () => {
     expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
   });
 
+  it('FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register', async () => {
+    const c = await admin.api.call('get', '/warehouse/materials-flow');
+    expect(c.status).toBe(200);
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.items);
+    for (const r of c.body.rows) expect(r.on_hand_site).toBeCloseTo(r.issued - r.returned, 3);
+    expect((await admin.api.call('post', '/warehouse/materials-flow', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
   it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);

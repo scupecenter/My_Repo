@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1067 (2026-11-30): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1066 (2026-11-30): FINAL-H1, the finance of each order. Additive, no migration. `GET /finance-hub/orders` (budget, committed, invoiced and net advances per Procurement order, remaining and flags; derived, read only, null without the Procurement register). Shown inside the Finance controls card of the Finance hub.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
@@ -18760,6 +18761,23 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/materials-flow:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialsFlow
+      summary: Materials flow per item, with the differences (0.15.1067)
+      description: FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/MaterialsFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -29515,6 +29533,36 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+    MaterialsFlow:
+      type: object
+      description: 0.15.1067 (FINAL-H4). The materials flow per item, derived.
+      required: [orders_included, installed_included, items, flagged, rows, truncated]
+      properties:
+        orders_included: { type: boolean, description: The BOQ column is filled (the caller can view Contract Quantities). }
+        installed_included: { type: boolean, description: The installed column is filled (the reconciliation register is installed and viewable). }
+        items: { type: integer }
+        flagged: { type: integer }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [item_id, item_code, name, name_ar, unit, boq, received, issued, returned, installed, on_hand_site, flags]
+            properties:
+              item_id: { type: string }
+              item_code: { type: string }
+              name: { type: string }
+              name_ar: { type: [string, 'null'] }
+              unit: { type: [string, 'null'] }
+              boq: { type: [number, 'null'] }
+              received: { type: number }
+              issued: { type: number }
+              returned: { type: number }
+              installed: { type: [number, 'null'] }
+              on_hand_site: { type: number, description: Issued minus returned. }
+              flags:
+                type: array
+                items: { type: string, enum: [received_over_boq, issued_over_received, installed_over_issued, not_installed] }
     FinanceOrders:
       type: object
       description: 0.15.1066 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null.
