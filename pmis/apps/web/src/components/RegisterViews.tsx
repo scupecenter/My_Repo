@@ -25,6 +25,7 @@ import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivo
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -633,61 +634,63 @@ export function RegisterPivot({ def, records, rowAxis, colAxis, measure, regionN
         <span data-testid="register-pivot-note">{t('regviews.pivot_note', { measure: measureLabel, rows: rA.label, cols: cA ? cA.label : t('regviews.pivot_no_cols') })}</span>
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-pivot-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
       </div>
-      <table className="w-full min-w-max border-collapse text-sm" data-testid="register-pivot" data-total={p.total}>
-        <caption className="sr-only">{t('regviews.pivot_label', { measure: measureLabel, rows: rA.label, cols: cA ? cA.label : t('regviews.pivot_no_cols') })}</caption>
-        <thead>
-          <tr className="border-b border-line text-start text-xs text-mute">
-            <th scope="col" className="px-2 py-1.5 text-start font-semibold">{rA.label}{cA ? ` / ${cA.label}` : ''}</th>
-            {cA && p.cols.map((c) => <th key={c.key} scope="col" className="px-2 py-1.5 text-end font-semibold" data-testid={`register-pivot-col-${c.key}`}>{c.label}</th>)}
-            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('regviews.pivot_total')}</th>
-            {cA && <th scope="col" className="px-2 py-1.5 text-start font-semibold"><span className="sr-only">{t('regviews.pivot_split')}</span></th>}
-          </tr>
-        </thead>
-        <tbody>
-          {p.rows.map((r) => {
-            const segs: SummarySegment[] = cA ? p.cols.map((c, i) => ({ key: c.key, label: c.label, count: Math.abs(p.cells.get(cellKey(r.key, c.key)) ?? 0), tone: SEG_TONES[i % SEG_TONES.length]! })) : [];
+      <DataTable
+        className="w-full min-w-max border-collapse text-sm"
+        testid="register-pivot"
+        tableAttrs={{ 'data-total': String(p.total) }}
+        caption={t('regviews.pivot_label', { measure: measureLabel, rows: rA.label, cols: cA ? cA.label : t('regviews.pivot_no_cols') })}
+        headRowClass="border-b border-line text-start text-xs text-mute"
+        thClass="px-2 py-1.5 font-semibold"
+        tdClass=""
+        rows={p.rows}
+        rowKey={(r) => r.key}
+        rowClass="border-b border-line"
+        rowTestId={(r) => `register-pivot-row-${r.key}`}
+        cols={[
+          { id: '__row', head: <>{rA.label}{cA ? ` / ${cA.label}` : ''}</>, th: 'text-start', rowHeader: true, td: 'px-2 py-1.5 text-start font-medium', cell: (r) => r.label },
+          ...(cA ? p.cols.map((c) => ({
+            id: `c-${c.key}`, head: c.label, th: 'text-end', thAttrs: { 'data-testid': `register-pivot-col-${c.key}` },
+            td: (r: (typeof p.rows)[number]) => (p.cells.get(cellKey(r.key, c.key)) ? 'p-0 text-end' : 'px-2 py-1.5 text-end text-faint'),
+            tdStyle: (r: (typeof p.rows)[number]) => { const v = p.cells.get(cellKey(r.key, c.key)); return v ? { background: `color-mix(in srgb, var(--accent) ${Math.round((Math.abs(v) / max) * 40)}%, transparent)` } : undefined; },
+            tdAttrs: (r: (typeof p.rows)[number]) => (p.cells.get(cellKey(r.key, c.key)) ? {} : { 'data-testid': `register-pivot-cell-${r.key}-${c.key}` }),
+            cell: (r: (typeof p.rows)[number]) => {
+              const v = p.cells.get(cellKey(r.key, c.key));
+              if (!v) return '·';
+              const off = folded(r.key) || folded(c.key);
+              return (
+                <button type="button" disabled={off} data-testid={`register-pivot-cell-${r.key}-${c.key}`} data-value={v}
+                  title={off ? t('regviews.pivot_other_hint') : t('regviews.pivot_cell_hint', { rows: r.label, cols: c.label, value: fmt(v) })}
+                  aria-label={t('regviews.pivot_cell', { rows: r.label, cols: c.label, value: fmt(v) })}
+                  className="block w-full px-2 py-1.5 text-end tabular-nums hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:no-underline"
+                  onClick={() => drill(r.key, c.key)}>{fmt(v)}</button>
+              );
+            },
+          })) : []),
+          { id: '__total', head: t('regviews.pivot_total'), th: 'text-end', td: 'p-0 text-end font-semibold', cell: (r) => (
+            <button type="button" disabled={folded(r.key)} data-testid={`register-pivot-rowtotal-${r.key}`} data-value={p.rowTotals.get(r.key) ?? 0}
+              title={folded(r.key) ? t('regviews.pivot_other_hint') : t('regviews.pivot_row_hint', { rows: r.label })}
+              className="block w-full px-2 py-1.5 text-end tabular-nums hover:underline disabled:cursor-default disabled:no-underline" onClick={() => drill(r.key, null)}>{fmt(p.rowTotals.get(r.key) ?? 0)}</button>
+          ) },
+          ...(cA ? [{ id: '__split', head: <span className="sr-only">{t('regviews.pivot_split')}</span>, th: 'text-start', td: 'px-2 py-1.5', cell: (r: (typeof p.rows)[number]) => {
+            const segs: SummarySegment[] = p.cols.map((c, i) => ({ key: c.key, label: c.label, count: Math.abs(p.cells.get(cellKey(r.key, c.key)) ?? 0), tone: SEG_TONES[i % SEG_TONES.length]! }));
             return (
-              <tr key={r.key} className="border-b border-line" data-testid={`register-pivot-row-${r.key}`}>
-                <th scope="row" className="px-2 py-1.5 text-start font-medium">{r.label}</th>
-                {cA && p.cols.map((c) => {
-                  const v = p.cells.get(cellKey(r.key, c.key));
-                  if (!v) return <td key={c.key} className="px-2 py-1.5 text-end text-faint" data-testid={`register-pivot-cell-${r.key}-${c.key}`}>·</td>;
-                  const off = folded(r.key) || folded(c.key);
-                  return (
-                    <td key={c.key} className="p-0 text-end" style={{ background: `color-mix(in srgb, var(--accent) ${Math.round((Math.abs(v) / max) * 40)}%, transparent)` }}>
-                      <button type="button" disabled={off} data-testid={`register-pivot-cell-${r.key}-${c.key}`} data-value={v}
-                        title={off ? t('regviews.pivot_other_hint') : t('regviews.pivot_cell_hint', { rows: r.label, cols: c.label, value: fmt(v) })}
-                        aria-label={t('regviews.pivot_cell', { rows: r.label, cols: c.label, value: fmt(v) })}
-                        className="block w-full px-2 py-1.5 text-end tabular-nums hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:no-underline"
-                        onClick={() => drill(r.key, c.key)}>{fmt(v)}</button>
-                    </td>
-                  );
-                })}
-                <td className="p-0 text-end font-semibold">
-                  <button type="button" disabled={folded(r.key)} data-testid={`register-pivot-rowtotal-${r.key}`} data-value={p.rowTotals.get(r.key) ?? 0}
-                    title={folded(r.key) ? t('regviews.pivot_other_hint') : t('regviews.pivot_row_hint', { rows: r.label })}
-                    className="block w-full px-2 py-1.5 text-end tabular-nums hover:underline disabled:cursor-default disabled:no-underline" onClick={() => drill(r.key, null)}>{fmt(p.rowTotals.get(r.key) ?? 0)}</button>
-                </td>
-                {cA && (
-                  <td className="px-2 py-1.5">
-                    <GroupSummary testid={`register-pivot-split-${r.key}`} group={r.label} segments={segs} active={null} show
-                      label={t('regviews.pivot_split_label', { rows: r.label, total: fmt(p.rowTotals.get(r.key) ?? 0) })}
-                      onPick={(k) => { if (k && !folded(r.key) && !folded(k)) drill(r.key, k); }} />
-                  </td>
-                )}
-              </tr>
+              <GroupSummary testid={`register-pivot-split-${r.key}`} group={r.label} segments={segs} active={null} show
+                label={t('regviews.pivot_split_label', { rows: r.label, total: fmt(p.rowTotals.get(r.key) ?? 0) })}
+                onPick={(k) => { if (k && !folded(r.key) && !folded(k)) drill(r.key, k); }} />
             );
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="font-semibold">
-            <th scope="row" className="px-2 py-1.5 text-start">{t('regviews.pivot_total')}</th>
-            {cA && p.cols.map((c) => <td key={c.key} className="px-2 py-1.5 text-end tabular-nums" data-testid={`register-pivot-coltotal-${c.key}`}>{fmt(p.colTotals.get(c.key) ?? 0)}</td>)}
-            <td className="px-2 py-1.5 text-end tabular-nums" data-testid="register-pivot-grand">{fmt(p.total)}</td>
-            {cA && <td />}
-          </tr>
-        </tfoot>
-      </table>
+          } }] : []),
+        ]}
+        foot={(
+          <tfoot>
+            <tr className="font-semibold">
+              <th scope="row" className="px-2 py-1.5 text-start">{t('regviews.pivot_total')}</th>
+              {cA && p.cols.map((c) => <td key={c.key} className="px-2 py-1.5 text-end tabular-nums" data-testid={`register-pivot-coltotal-${c.key}`}>{fmt(p.colTotals.get(c.key) ?? 0)}</td>)}
+              <td className="px-2 py-1.5 text-end tabular-nums" data-testid="register-pivot-grand">{fmt(p.total)}</td>
+              {cA && <td />}
+            </tr>
+          </tfoot>
+        )}
+      />
     </section>
   );
 }

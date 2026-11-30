@@ -13,7 +13,9 @@ export type DataCol<T> = {
   /** inline style of this column's header cell (a column's minimum width) */
   thStyle?: CSSProperties;
   /** attributes of this column's cells */
-  tdAttrs?: (r: T) => Record<string, string | undefined>;
+  tdAttrs?: (r: T) => Record<string, string | undefined> | HTMLAttributes<HTMLTableCellElement>;
+  /** inline style of this column's cells */
+  tdStyle?: (r: T) => CSSProperties | undefined;
   /** the cells of this column are row headers (th scope=row) */
   rowHeader?: boolean;
 };
@@ -23,7 +25,7 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick, noHead, before, rowActivate, caption, tableAttrs, rowProps }: {
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick, noHead, before, rowActivate, caption, tableAttrs, rowProps, foot }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
@@ -53,6 +55,8 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   rowActivate?: boolean;
   /** a screen-reader-only caption, when the screen had one */
   caption?: string;
+  /** a footer (a totals row) under the body, when the screen has one */
+  foot?: ReactNode;
   /** event handlers of an item's row (a drag target), when the screen has them */
   rowProps?: (r: T) => HTMLAttributes<HTMLTableRowElement>;
   /** extra attributes on the table element (a data attribute the screen's tests or styles read) */
@@ -70,13 +74,14 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
           <Fragment key={rowKey(r)}>
             {before?.(r, i)}
             <tr className={typeof rowClass === 'function' ? rowClass(r) : rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} {...rowProps?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={rowActivate ? 0 : undefined} onKeyDown={rowActivate && onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}>
-              {cols.map((c) => (c.rowHeader ? <th key={c.id} scope="row" className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</th> : <td key={c.id} className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>))}
+              {cols.map((c) => (c.rowHeader ? <th key={c.id} scope="row" className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} style={c.tdStyle?.(r)} {...c.tdAttrs?.(r)}>{c.cell(r)}</th> : <td key={c.id} className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} style={c.tdStyle?.(r)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>))}
             </tr>
             {detail?.(r)}
           </Fragment>
         ))}
         {rows.length === 0 && emptyRow}
       </tbody>
+      {foot}
     </table>
   );
 }
