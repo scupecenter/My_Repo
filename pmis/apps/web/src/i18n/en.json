@@ -9324,6 +9324,12 @@
     "edit_link_hint": "Open the structure changes of this register (Settings, Registers, Columns)"
   },
   "exportSchedules": {
+    "pack": "Executive weekly pack",
+    "pack_hint": "One file for the owner: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Figures follow your own rights. Needs the dashboard export right.",
+    "pack_format": "File form",
+    "pack_format_hint": "Excel keeps every table as a sheet. PDF needs the PDF engine on the server.",
+    "pack_xlsx": "Weekly pack (Excel)",
+    "pack_pdf": "Weekly pack (PDF)",
     "title": "Scheduled Master export",
     "note": "A schedule does not run by itself in the background. When a schedule is due, the file is produced when you next open Exports (or the Exports list) in the app, with your own permissions at that moment. It then appears in your exports list. Only you see your schedules.",
     "none": "No scheduled export yet.",
