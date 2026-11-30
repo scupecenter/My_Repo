@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -54,6 +54,8 @@ import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
+import { LinkedSubRows, LinkedToggle } from "@/components/LinkedSubRows";
+import { useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -409,6 +411,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     cid.startsWith("f:")
       ? fieldCols.find((x) => `f:${x.code}` === cid)
       : undefined;
+  const subOn = useExtra("linked_subrows"); // R3-36: per-person switch, off by default
+  const [subOpen, setSubOpen] = useState<Set<string>>(new Set());
   const label = (id: string) => {
     const fc = fieldCols.find((c) => `f:${c.code}` === id);
     return fc
@@ -1355,8 +1359,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     cur = recordId === r.id;
                   const g = gxRow(i, { picked: on, current: cur, muted: tmp });
                   return (
+                    <Fragment key={r.id}>
                     <div
-                      key={r.id}
                       role="listitem"
                       tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
@@ -1397,6 +1401,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             testid={`reg-select-${r.id}`}
                           />
                         )}
+                        {subOn && !tmp && <LinkedToggle registerKey={key} entityId={r.entity_id} open={subOpen.has(r.entity_id)} onToggle={() => setSubOpen((o) => { const n = new Set(o); if (n.has(r.entity_id)) n.delete(r.entity_id); else n.add(r.entity_id); return n; })} />}
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
@@ -1414,6 +1419,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         );
                       })}
                     </div>
+                    {subOn && !tmp && subOpen.has(r.entity_id) && <LinkedSubRows registerKey={key} entityId={r.entity_id} />}
+                    </Fragment>
                   );
                 })}
                 {list.isLoading && <LoadingSkeleton />}
