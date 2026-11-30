@@ -11,6 +11,7 @@ import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPre
 import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
+import { SidebarViews } from './SidebarViews';
 import type { NavItem } from './navItems';
 
 export const SIDEBAR_MIN = 200;
@@ -287,6 +288,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
               </div>
             )}
             {!compact && <SidebarRecords activePath={loc.pathname} onNavigate={onNavigate} />}
+            {!compact && <SidebarViews onNavigate={onNavigate} />}
             {layout.headings.map((h) => renderHeading(h, false))}
           </>
         )}

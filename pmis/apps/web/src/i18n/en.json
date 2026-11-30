@@ -250,6 +250,7 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+    "saved_views": "Saved views",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -373,6 +374,7 @@
     "open_inbox": "Open the inbox",
     "my_profile": "My profile",
     "quick_create": "Quick create",
+    "qc_register": "New {{name}}",
     "qc_site": "New site",
     "qc_status": "Status update",
     "qc_message": "New message",
@@ -380,6 +382,12 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "saved_views": "Saved views",
+    "recent": "Recent",
+    "actions": "Actions",
+    "action_dark": "Switch to the dark theme",
+    "action_light": "Switch to the light theme",
+    "create": "Create",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",
@@ -10038,6 +10046,9 @@
       "title": "Registers: board, preview and a faster New",
       "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
     }
+  },
+  "breadcrumb": {
+    "record": "Record"
   },
   "guide": {
     "title": "Short guide",

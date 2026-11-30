@@ -67,7 +67,7 @@ function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Opti
   };
 }
 
-export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[] }) {
+export function CommandPalette({ open, onOpenChange, items, create = [], actions = [], recents = [], views = [] }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[]; create?: { key: string; to: string; label: string }[]; actions?: { key: string; label: string; run: () => void }[]; recents?: { key: string; to: string; label: string }[]; views?: { key: string; to: string; label: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const listId = useId();
@@ -103,10 +103,29 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       sections.push({ key: 'site-list', heading: t('palette.site_list'), options });
     }
   } else {
+    // Recents (when nothing is typed): the sites and registers this person opened last. They only link to pages the person already opened.
+    if (term === '' && recents.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recents.slice(0, 6).map((r): Option => ({ testid: `palette-recent-${r.key}`, run: () => go(r.to), content: r.label })) });
     const navOptions = items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    // Create actions: the registers the person can open, recents first (the same list as the "+" of the top bar)
+    const createOptions = create
+      .filter((c) => term === '' || c.label.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 8)
+      .map((c): Option => ({ testid: `palette-create-${c.key}`, run: () => go(c.to), content: c.label }));
+    if (createOptions.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: createOptions });
+    // Saved views: the caller's pinned views, opened with the view applied (the same list as the sidebar)
+    const viewOptions = views
+      .filter((v) => term === '' || v.label.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 8)
+      .map((v): Option => ({ testid: `palette-view-${v.key}`, run: () => go(v.to), content: v.label }));
+    if (viewOptions.length > 0) sections.push({ key: 'views', heading: t('palette.saved_views'), options: viewOptions });
+    // Actions: switch the theme or the language (the same switches as the top bar)
+    const actionOptions = actions
+      .filter((x) => term === '' || x.label.toLowerCase().includes(term.toLowerCase()))
+      .map((x): Option => ({ testid: `palette-action-${x.key}`, run: () => { onOpenChange(false); setQ(''); setActive(0); x.run(); }, content: x.label }));
+    if (actionOptions.length > 0) sections.push({ key: 'actions', heading: t('palette.actions'), options: actionOptions });
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
