@@ -7,6 +7,7 @@ import { stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { tripoliToday } from '@/lib/today';
+import { DataTable } from '@/components/DataTable';
 
 export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s; };
 /** CSV built in the browser from what is on screen. A leading = + - @ is neutralised so a spreadsheet never runs it as a formula. */
@@ -30,7 +31,6 @@ export function ActivityReport() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
-  const th = (k: string) => <th key={k} className="p-2 text-start">{t(`logs.r_${k}`)}</th>;
   return (
     <div data-testid="page-activity-report" className="space-y-3">
       <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} />
@@ -42,14 +42,22 @@ export function ActivityReport() {
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>
           <section aria-label={t('logs.r_per_user')} className="card overflow-x-auto">
-            <table className="w-full text-sm"><thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'actions', 'field_changes', 'approvals', 'sign_ins', 'failed'].map(th)}</tr></thead>
-              <tbody data-testid="report-users">
-                {r.data.users.map((u) => (
-                  <tr key={u.user.id} className="border-b border-line" data-testid={`report-user-${u.user.employee_id}`}>
-                    <td className="p-2"><Who a={u.user} /></td><td className="p-2">{u.actions}</td><td className="p-2">{u.field_changes}</td><td className="p-2">{u.approvals}</td><td className="p-2">{u.sign_ins}</td>
-                    <td className={`p-2 ${u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}`}>{u.failed_sign_ins}</td>
-                  </tr>))}
-              </tbody></table>
+            <DataTable
+              headClass="border-b border-line bg-card2 text-mute"
+              bodyTestId="report-users"
+              rowClass="border-b border-line"
+              rows={r.data.users}
+              rowKey={(u) => u.user.id}
+              rowTestId={(u) => `report-user-${u.user.employee_id}`}
+              cols={[
+                { id: 'user', head: t('logs.r_user'), cell: (u) => <Who a={u.user} /> },
+                { id: 'actions', head: t('logs.r_actions'), cell: (u) => u.actions },
+                { id: 'field_changes', head: t('logs.r_field_changes'), cell: (u) => u.field_changes },
+                { id: 'approvals', head: t('logs.r_approvals'), cell: (u) => u.approvals },
+                { id: 'sign_ins', head: t('logs.r_sign_ins'), cell: (u) => u.sign_ins },
+                { id: 'failed', head: t('logs.r_failed'), tdAttrs: (u) => ({ className: `p-2 ${u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}` }), cell: (u) => u.failed_sign_ins },
+              ]}
+            />
             {!r.data.users.length && <EmptyState title={t('logs.empty')} testid="report-empty" />}
           </section>
           <section aria-labelledby="rs-sens" className="card p-3">

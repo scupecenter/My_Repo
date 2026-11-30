@@ -17,7 +17,7 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow }: {
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
@@ -33,10 +33,12 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   rowAttrs?: (r: T) => Record<string, string | undefined>;
   /** the row the screen shows when there are no items (kept exactly as the screen had it) */
   emptyRow?: ReactNode;
+  /** the accessible name of the table, when the screen gave it one */
+  ariaLabel?: string;
 }) {
   const j = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ') || undefined;
   return (
-    <table className={className} data-testid={testid}>
+    <table className={className} data-testid={testid} aria-label={ariaLabel}>
       <thead className={headClass}>
         <tr className={headRowClass}>{cols.map((c) => <th key={c.id} scope="col" className={j(thClass, c.th)}>{c.head}</th>)}</tr>
       </thead>
