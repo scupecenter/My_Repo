@@ -144,7 +144,7 @@ describe('a currency code', () => {
     expect(await field('cc_amt')).toMatchObject({ currency: 'EUR' });
     const clr = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: null });
     expect(clr.status).toBe(200);
-    expect((await field('cc_amt')).currency).toBeUndefined();
+    expect((await field('cc_amt'))?.currency).toBeUndefined();
   });
 });
 
