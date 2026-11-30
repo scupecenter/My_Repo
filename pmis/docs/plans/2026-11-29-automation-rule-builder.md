@@ -51,9 +51,22 @@ sentence each effect would produce; nothing is written. The Log tab shows the ru
 
 ## Rollout (decRC-1)
 
-Applies to every register (the rule names the register). The existing alert rules and task source rules keep working unchanged. Not covered until their PRs merge:
-the notify, set_field and propose_version adapters. Follow-ups, built after the merges: the adapters, the table and tick, the Settings screen.
+Applies to every register (the rule names the register). The existing alert rules and task source rules keep working unchanged. The notify, set_field and propose_version adapters are built on the branch that carries #652, #654 and #766 (migration 1169, `automation-adapters.ts`). Follow-ups: the rule table and the tick that reads events, the Settings screen.
 
 ## The create_task action
 
 Workflow tasks exist only as per-site workflow instances, so the create_task action opens a record in the Issues register instead. This is one adapter behind the action seam: if the owner later wants a different target, only that adapter changes, and the rules that use it do not.
+
+## The adapters (migration 1169)
+
+Each adapter calls one function that does for ONE record what the existing mechanism does for many, so the builder adds no new way to write.
+
+| Action | Function | Existing mechanism | What it will never do |
+|---|---|---|---|
+| notify | `automation_notify(record, recipient, title, text)` | personal alert rules (0838) | Notify anyone but the creator or the person holding the ball of the record. Text is 1 to 120 and 1 to 500 characters. The insert goes through the personal notification preferences. |
+| set_field | `automation_set_field(record, field, value)` | close-fills rules (0772) | Overwrite a value, write a derived field, or write a record that is not in entry. Audited. |
+| propose_version | `automation_propose_version(trigger, record)` | link triggers (0629) | Write the target record. It writes the proposal and tells the entry holders; a holder makes the new version. |
+
+All three need a signed-in caller who sees the region of the record. `create_task` opens an Issues-register record and is registered where that adapter lives. The dry run calls none of them. A failing effect is logged and the next one still runs.
+
+Order of merge: #652, #654 and #766 first. The branch of this change contains them (merged, two conflicts in HANDOVER and jobs.service resolved by keeping both sides, and the contract schemas of #766 repaired), so its own diff shows them until they merge.
