@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * Time in stage (contract 0.15.482, migration 0623). Read only. A stage runs from its first start to the approval of its last counted task that applies;
@@ -63,25 +62,23 @@ export function StageTimesRanking({ region }: { region: string }) {
     <section aria-label={t('stageTimes.rank_title')} data-testid="stage-times-ranking">
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
-      <DataTable
-  headRowClass="text-mute"
-  rows={d.stages}
-  rowKey={(s) => s.code}
-  rowClass="border-t border-line"
-  rowTestId={(s) => `str-row-${s.code}`}
-  thClass="p-1 text-start"
-  tdClass="p-1"
-  emptyRow={d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
-  cols={[
-    { id: 'c0', head: <>#</>, cell: (s) => s.rank ?? '—' },
-    { id: 'c1', head: t('stageTimes.col_stage'), cell: (s) => <>{s.code} · {nm(s)}</> },
-    { id: 'c2', head: t('stageTimes.col_done'), cell: (s) => s.finished },
-    { id: 'c3', head: t('stageTimes.col_avg'), cell: (s) => s.avg_days ?? '—' },
-    { id: 'c4', head: t('stageTimes.col_p85'), cell: (s) => s.p85_days ?? '—' },
-    { id: 'c5', head: t('stageTimes.col_worst'), cell: (s) => s.worst_days ?? '—' },
-    { id: 'c6', head: t('stageTimes.col_open'), cell: (s) => <>{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</> },
-  ]}
-/>
+      <table className="w-full text-sm">
+        <thead><tr className="text-mute">
+          <th className="p-1 text-start">#</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
+          <th className="p-1 text-start">{t('stageTimes.col_avg')}</th><th className="p-1 text-start">{t('stageTimes.col_p85')}</th><th className="p-1 text-start">{t('stageTimes.col_worst')}</th>
+          <th className="p-1 text-start">{t('stageTimes.col_open')}</th>
+        </tr></thead>
+        <tbody>
+          {d.stages.map((s) => (
+            <tr key={s.code} className="border-t border-line" data-testid={`str-row-${s.code}`}>
+              <td className="p-1">{s.rank ?? '—'}</td><td className="p-1">{s.code} · {nm(s)}</td><td className="p-1">{s.finished}</td>
+              <td className="p-1">{s.avg_days ?? '—'}</td><td className="p-1">{s.p85_days ?? '—'}</td><td className="p-1">{s.worst_days ?? '—'}</td>
+              <td className="p-1">{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</td>
+            </tr>
+          ))}
+          {d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
+        </tbody>
+      </table>
       {d.slowest_sites.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold">{t('stageTimes.slow_sites')}</h3>
