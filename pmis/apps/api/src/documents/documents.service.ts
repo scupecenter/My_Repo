@@ -19,7 +19,7 @@ import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../media/thumbs';
 import { suggestSlots } from './suggest';
-import { photoMinCount, photosMissing } from './photo-missing.rules';
+import { photoMinCount, photosMissing, shotsMissing, shotTypes } from './photo-missing.rules';
 
 export const SITE_DOCS = 'sites.documents';
 /** The largest file any document may allow (the library caps max_size_mb at 200); the multipart parser stops there. */
@@ -44,6 +44,8 @@ export interface DocumentFileDto {
   /** 0555: this version is the signed and the stamped copy (markers set by the person who uploaded it); absent when never marked. */
   signed?: boolean;
   stamped?: boolean;
+  /** N-100 (1222): the named shot of this version (one of the slot's photo_shots); null = untagged. */
+  shot_type: string | null;
 }
 
 export interface DocumentSlotDto {
@@ -82,6 +84,9 @@ export interface DocumentSlotDto {
   /** D6 (0.15.564): the minimum photos the type asks for (photo_rules.min_count) and how many are still missing; null when it asks for none. Informs only. */
   photo_min_count: number | null;
   photos_missing: number | null;
+  /** N-100 (1222): the named shots of the type (photo_rules.shot_types) and, when it asks for them (shots_required, off by default), the ones no current photo is tagged with yet; null when it names or asks for none. Informs only. */
+  photo_shots: string[] | null;
+  shots_missing: string[] | null;
 }
 
 interface TaskCtx {
@@ -144,6 +149,8 @@ interface FileRow {
   unknown_capture_date: boolean;
   superseded_by: string | null;
   withdrawn_at: Date | null;
+  /** 1222: the named shot of this version; null = untagged. */
+  shot_type: string | null;
   ord?: number;
 }
 
@@ -354,6 +361,7 @@ export class DocumentsService {
       const spec = s.spec ?? {};
       const photo = (spec.photo_rules ?? s.dt_photo_rules) as { camera_only?: unknown } | null;
       const slotFiles = files.filter((f) => f.slot_id === s.id);
+      const shots = shotTypes(photo);
       return {
         id: s.id,
         doc_type_id: s.doc_type_id,
@@ -374,6 +382,8 @@ export class DocumentsService {
         camera_only: typeof photo === 'object' && photo !== null && photo.camera_only === true,
         photo_min_count: photoMinCount(photo),
         photos_missing: photosMissing(photo, slotFiles),
+        photo_shots: shots.length > 0 ? shots : null,
+        shots_missing: shotsMissing(photo, slotFiles),
         expiry_tracked: typeof spec.expiry_tracked === 'boolean' ? spec.expiry_tracked : s.dt_has_expiry,
         can_upload: can && (['missing', 'uploaded', 'rejected'].includes(s.status) || (s.status === 'approved' && s.inherited)),
         blank_form_file_id: s.blank_form_file_id,
@@ -391,7 +401,7 @@ export class DocumentsService {
       SELECT * FROM (
         SELECT f.id::text AS id, f.slot_id::text AS slot_id, f.file_group_id::text AS file_group_id, f.version, f.is_current, f.original_name, f.stored_name, f.ext, f.mime_type,
           f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date,
-          f.superseded_by::text AS superseded_by, f.withdrawn_at,
+          f.superseded_by::text AS superseded_by, f.withdrawn_at, f.shot_type,
           ${ORD} AS ord
         FROM document_files f WHERE f.slot_id = ANY(${slotIds}::uuid[])) x ORDER BY x.uploaded_at, x.id`);
   }
@@ -413,6 +423,7 @@ export class DocumentsService {
       capture_date: f.capture_date,
       unknown_capture_date: f.unknown_capture_date,
       superseded_by: f.superseded_by,
+      shot_type: f.shot_type ?? null,
     };
     if (u) dto.uploaded_by = u;
     return dto;
@@ -704,6 +715,11 @@ export class DocumentsService {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const replaces = typeof body?.replaces_file_group_id === 'string' && body.replaces_file_group_id !== '' ? body.replaces_file_group_id : null;
     if (replaces !== null && !uuidSchema.safeParse(replaces).success) throw problems.validation([{ path: '/replaces_file_group_id', code: 'invalid', message: 'Not a uuid.' }]);
+    // N-100 (1222): an optional shot tag on a photo upload; it must be one the document type names (photo_rules.shot_types).
+    const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
+    if (shot !== null && (slot.kind !== 'photo' || !(slot.photo_shots ?? []).includes(shot))) {
+      throw problems.validation([{ path: '/shot_type', code: 'unknown_shot', message: 'Not a shot this document names.' }]);
+    }
     // who and when, before any byte is stored
     if (!slot.can_upload) {
       if (owner.closed_detail) throw new ProblemException(409, 'invalid_transition', { detail: owner.closed_detail });
@@ -761,6 +777,10 @@ export class DocumentsService {
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_mark_file(${fileId}::uuid, ${flag(body.signed)}::boolean, ${flag(body.stamped)}::boolean)`));
+    }
+    // 1222: the shot tag goes on after the upload (same pattern as the markers above; doc_attach_file is unchanged)
+    if (shot !== null) {
+      await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_set_file_shot(${fileId}::uuid, ${shot})`));
     }
     const after = (await reload()).find((s) => s.id === slotId);
     const dto = after?.files.find((f) => f.id === fileId);

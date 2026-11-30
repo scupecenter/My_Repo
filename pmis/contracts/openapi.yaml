@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1222 (2026-11-30): named shots of a photo document (N-100 part 2; migration 1222, mirror `db/sql/1221_doc_photo_shots.sql`; spec `docs/specs/n100-photo-shots.md`). Additive. `PhotoRules` gains `shots_required` (off by default): with `blocks_send`, a task cannot be sent while a named shot of `shot_types` has no current photo tagged with it (422 `mandatory_slots_missing`; without `blocks_send` the list informs only, like `photos_missing`). The tag is optional on each photo upload: the multipart field `shot_type` of `POST /tasks/{id}/slots/{slot_id}/files` (and the register-record and photo-field upload paths) names the shot of that version (422 `unknown_shot` when it is not one the type names); it is stored on `document_files.shot_type` by the new `doc_set_file_shot` (the uploader only, audited `document_file_shot`; `doc_attach_file` is unchanged). `DocumentFile` gains `shot_type`; `DocumentSlot` gains `photo_shots` (the named shots) and `shots_missing` (the ones no current photo carries yet, null when the type does not ask). A slot built from an earlier version of the type keeps the rules of its own version, and historical-load tasks stay exempt. No table, no grant, no permission or visibility change.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
@@ -26218,6 +26219,7 @@ components:
         approved_date: { type: [string, 'null'], format: date }
         signed: { type: boolean, description: '0.15.377: this version is the signed copy (set by the person who uploaded it with the form field `signed`); absent when never marked.' }
         stamped: { type: boolean, description: '0.15.377: this version is the stamped copy (form field `stamped`); absent when never marked.' }
+        shot_type: { type: [string, 'null'], description: '0.15.1222: the named shot of this version (form field `shot_type` on the upload, one of the slot `photo_shots`; 422 `unknown_shot` otherwise); null = untagged.' }
     DocumentMarksSetting:
       type: object
       required: [types, version]
@@ -26260,6 +26262,8 @@ components:
         awaiting_signed_copy: { type: boolean, description: '0.15.377: the type needs a copy and no current version carries the markers yet. Informs only; nothing is blocked.' }
         photo_min_count: { type: [integer, 'null'], description: '0.15.564: the minimum photos the document type asks for (photo_rules.min_count); null when it asks for none.' }
         photos_missing: { type: [integer, 'null'], description: '0.15.564: how many photos are still missing (current, not superseded image files); 0 when the minimum is met, null without a minimum. Informs only; nothing is blocked.' }
+        photo_shots: { type: [array, 'null'], items: { type: string }, description: '0.15.1222: the named shots of the type (photo_rules.shot_types); null when it names none.' }
+        shots_missing: { type: [array, 'null'], items: { type: string }, description: '0.15.1222: when the type asks for its shots (photo_rules.shots_required, off by default), the named shots no current photo is tagged with yet; null when it does not ask. Informs only.' }
         kind: { type: string, enum: [scanned_document, photo, email, report, excel_template, generated_form] }
         mandatory: { type: boolean }
         status: { type: string, enum: [missing, uploaded, in_review, approved, rejected, not_required] }
@@ -33148,6 +33152,7 @@ components:
         max_size_mb: { type: integer }
         camera_only: { type: boolean }
         blocks_send: { type: boolean, description: '0.15.875: with min_count, a task cannot be sent (submit) while a photo slot of the type has fewer current photos than the minimum (422 `mandatory_slots_missing`). Absent or false = off (default). Slots built before it was turned on and historical-load tasks are exempt.' }
+        shots_required: { type: boolean, description: '0.15.1222: with blocks_send, every named shot of shot_types must have a current photo tagged with it before the task is sent (422 `mandatory_slots_missing`, the gaps named in `TaskDetail.missing_for_submit`). Absent or false = off (default); the count minimum alone gates then. The tag is optional on each upload.' }
     DocumentPlacement:
       type: object
       required: [target, ref]
