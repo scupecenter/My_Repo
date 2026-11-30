@@ -12,7 +12,7 @@ import { cellClass, effectiveLayout, setSection, tabRows, templateLayouts, toggl
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
 
-type Tabs = { tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; version: number }> };
+type Tabs = { tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number }> };
 const renderDash = () => renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
 
 describe('per-user dashboard widgets (0.15.585): layout rules', () => {
