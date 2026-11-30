@@ -12,6 +12,7 @@ import {
 } from "@/api/settings";
 import type { WeightSet, WeightSetCode, WeightSetInput } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { tripoliToday } from "@/lib/today";
@@ -606,9 +607,20 @@ export function WeightSets() {
   const openDraft = (d?: WeightSet) => {
     if (d) setSel(d.id);
   };
+  const vcols: StdCol<WeightSet>[] = [
+    { id: 'version', label: t("slaSet.vcol_version"), w: 200, pinned: true, card: 'title', text: (w) => `v${w.version} ${w.status}`, cell: (w) => (
+      <>v{w.version}{" "}
+        <span className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}>{t(`rules.status_${w.status}`)}</span>
+        {w.is_active && <span className="chip ms-1 bg-doneBg text-doneInk">{t("rules.current")}</span>}</>) },
+    { id: 'effective', label: t("slaSet.vcol_effective"), w: 200, card: 'line', text: (w) => `${w.effective_from}${w.effective_to ? ` → ${w.effective_to}` : ""}`, cell: (w) => <span className="mono text-xs">{w.effective_from}{w.effective_to ? ` → ${w.effective_to}` : ""}</span> },
+    { id: 'who', label: t("slaSet.vcol_who"), w: 160, card: 'line', text: (w) => w.changed_by?.display_name ?? "", cell: (w) => <>{w.changed_by?.display_name}</> },
+    { id: 'when', label: t("slaSet.vcol_when"), w: 120, card: 'line', text: (w) => (w.published_at ?? w.created_at ?? "").slice(0, 10), cell: (w) => <span className="mono text-xs">{(w.published_at ?? w.created_at ?? "").slice(0, 10)}</span> },
+    { id: 'why', label: t("slaSet.vcol_why"), w: 240, card: 'line', text: (w) => w.reason ?? "", cell: (w) => <span className="text-mute">{w.reason}</span> },
+    { id: 'view', label: "", w: 90, action: true, card: 'line', text: () => "", cell: (w) => <button className="btn" data-testid={`weights-view-${w.code}-${w.version}`} onClick={() => setSel(w.id)}>{t("slaSet.view")}</button> },
+  ];
   // a failed read must not look like "no weight sets yet" (W4 of the 2026-11-23 plan)
   if (all.isError)
-    return (
+  return (
       <div className="space-y-4" data-testid="page-weights">
         <QueryError
           error={all.error}
@@ -664,59 +676,7 @@ export function WeightSets() {
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why"].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`slaSet.vcol_${k}`)}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="weights-versions">
-            {sets.map((w) => (
-              <tr
-                key={w.id}
-                className="border-t border-line"
-                data-testid={`weights-version-${w.code}-${w.version}`}
-              >
-                <td className="p-2">
-                  v{w.version}{" "}
-                  <span
-                    className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${w.status}`)}
-                  </span>
-                  {w.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">
-                  {w.effective_from}
-                  {w.effective_to ? ` → ${w.effective_to}` : ""}
-                </td>
-                <td className="p-2">{w.changed_by?.display_name}</td>
-                <td className="mono p-2 text-xs">
-                  {(w.published_at ?? w.created_at ?? "").slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{w.reason}</td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`weights-view-${w.code}-${w.version}`}
-                    onClick={() => setSel(w.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<WeightSet> screen="weight-set-versions" testid="weights-table" cols={vcols} rows={sets} rowId={(w) => String(w.id)} rowTestId={(w) => `weights-version-${w.code}-${w.version}`} noun="items" exportName="weight-set-versions" />
       </section>
       {open && (
         <FormDialog inline
