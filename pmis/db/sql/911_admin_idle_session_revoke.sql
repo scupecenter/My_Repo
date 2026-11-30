@@ -67,7 +67,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION session_idle_interval(uuid) TO pmis_identity_owner;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON FUNCTION session_idle_interval(uuid) FROM pmis_app;
+    GRANT EXECUTE ON FUNCTION session_idle_interval(uuid) TO pmis_app; -- the session load query (as pmis_app) reads it before any actor exists, like ops_limit(); it reveals one number
   END IF;
 END $$;
 
