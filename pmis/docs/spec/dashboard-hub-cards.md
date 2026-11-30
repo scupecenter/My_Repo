@@ -23,4 +23,4 @@ The card is in the catalogue of Settings, Screens, Dashboard (migration 1235). I
 Finance per order has its own tile in the stacked PR on FINAL-H1.
 
 ## Warranty and DLP seed (migration 1236)
-The setting `expiry.radar` gets the entry `warranty_dlp` / `end_date` with lead times 90, 30 and 7 days, only when the register exists and the entry is missing. It is editable and removable in Settings. It feeds the bell notices, the alerts strip and this tile.
+The setting `expiry.radar` gets the entry `warranty_dlp` / `end_date` (the register migration of #973 seeds 60, 30 and 7 days; migration 1236 adds 90, 30 and 7 only when the register exists and the entry is still missing). It is editable and removable in Settings. It feeds the bell notices, the alerts strip and this tile.
