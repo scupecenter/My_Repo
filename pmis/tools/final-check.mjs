@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs';
 const strict = process.argv.includes('--strict');
 const asJson = process.argv.includes('--json');
 
-const SQL = {
+export const SQL = {
   orphans: `SELECT register_key, field_code, target_register, rows_with_value, orphan_rows FROM register_link_orphans()`,
   links: `SELECT register_key, field_code, target_register, enforce, is_active FROM register_links ORDER BY sort_order, register_key, field_code`,
   suspects: `SELECT f.register_key, f.code, f.label_en FROM register_fields f
@@ -26,8 +26,9 @@ const SQL = {
 };
 
 /** run one query read only (the session is read only) and return its rows as objects */
+export const wrap = (sql) => `SELECT coalesce(json_agg(q), '[]'::json) FROM (${sql}) q`;
 export function query(sql, run = defaultRun) {
-  const out = run(`SELECT coalesce(json_agg(q), '[]'::json) FROM (${sql}) q`);
+  const out = run(wrap(sql));
   return JSON.parse(out.trim() || '[]');
 }
 function defaultRun(sql) {

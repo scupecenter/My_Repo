@@ -13,4 +13,4 @@ At the end of the build, one read only report that says whether the links betwee
 No data change, no switching a check on, no visibility change. The guard baseline is read from #1151 when that is merged; until then the check is SKIPPED.
 
 ## Tests
-`finalCheckScript.test.ts` (report logic), `FinalCheckPanel.test.tsx`, i18n key tests.
+`finalCheckScript.test.ts` (report logic), `apps/api/test/final-check-sql.test.ts` (the SQL on the CI database), `FinalCheckPanel.test.tsx`, i18n key tests.
