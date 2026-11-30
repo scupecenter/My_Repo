@@ -31,7 +31,7 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -39,6 +39,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** a full-width header row before the rows whose group key changed (a grouped matrix); nothing is rendered when omitted */
+  group?: (r: T) => { key: string; label: ReactNode } | null;
   noun?: TableNoun;
   loading?: boolean;
   error?: boolean;
@@ -105,10 +107,18 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
-          {shown.map((r) => {
+          {shown.map((r, ri) => {
             const id = rowId(r), on = id === activeId;
+            const g = group?.(r);
+            const prev = ri > 0 ? group?.(shown[ri - 1]!) : undefined;
+            const head = g && g.key !== prev?.key ? (
+              <div role="presentation" data-testid={`${testid}-group-${g.key}`}
+                style={{ gridColumn: '1 / -1' }}
+                className="border-b border-line bg-card2 px-2 py-1 text-xs font-bold text-mute">{g.label}</div>
+            ) : null;
             return (
               <Fragment key={id}>
+              {head}
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}

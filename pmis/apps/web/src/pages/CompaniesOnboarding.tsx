@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { useAllCompanyCompliance, useAllCompanyOnboarding, useBulkCompanyOnboarding, useCompanyOnboardingItems, type OnboardingState } from '@/api/companies';
 import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/CompanyOnboarding';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -24,6 +25,7 @@ export function CompaniesOnboarding() {
   const progress = useMemo(() => new Map((onb.data ?? []).map((x) => [x.party_id, x])), [onb.data]);
   const docs = useMemo(() => new Map((comp.data ?? []).map((x) => [x.party_id, x])), [comp.data]);
   if (!companies.data) return <section className="p-4"><QueryFallback queries={[companies]} testid="companies-loading" /></section>;
+  type Co = NonNullable<typeof companies.data>[number];
   const rows = companies.data.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
   const label = (x: { label_en: string; label_ar?: string | null }) => (i18n.language === 'ar' && x.label_ar) || x.label_en;
   const active = (items.data?.items ?? []).filter((x) => x.is_active);
@@ -32,6 +34,21 @@ export function CompaniesOnboarding() {
     onSuccess: (r) => { toast(t('companyOnb.bulk_done', { changed: r.changed, unchanged: r.unchanged })); setPicked([]); },
     onError: (e) => toast(registerErrorMessage(t, e), 'err'),
   });
+  const docText = (c: Co) => {
+    const d = docs.get(c.id);
+    return d && d.status !== 'ok' ? t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring }) : '';
+  };
+  const onbText = (c: Co) => {
+    const p = progress.get(c.id);
+    return p && p.status !== 'none' ? t(`companyOnb.progress`, { approved: p.approved, total: p.total }) : '';
+  };
+  const cols: StdCol<Co>[] = [
+    { id: 'pick', label: '', w: 44, action: true, text: () => '', cell: (c) => <input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /> },
+    { id: 'company', label: t('companyDocs.company'), w: 240, pinned: true, text: (c) => c.name, cell: (c) => <Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link> },
+    { id: 'type', label: t('companyOnb.type'), w: 130, text: (c) => c.type, cell: (c) => <span className="text-mute">{c.type}</span> },
+    { id: 'docs', label: t('companyOnb.docs'), w: 170, text: docText, cell: (c) => { const d = docs.get(c.id); return d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{docText(c)}</span> : <span className="text-mute">—</span>; } },
+    { id: 'onboarding', label: t('companyOnb.title'), w: 180, text: onbText, cell: (c) => { const p = progress.get(c.id); return p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{onbText(c)}</span> : <span className="text-mute">—</span>; } },
+  ];
   return (
     <section className="space-y-4" data-testid="page-company-onboarding">
       <h2 className="text-lg font-bold">{t('companyOnb.page_title')}</h2>
@@ -50,27 +67,8 @@ export function CompaniesOnboarding() {
         </label>
         <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>
-      <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="companies-table">
-          <thead><tr><th className="w-8" /><th className="text-start">{t('companyDocs.company')}</th><th className="text-start">{t('companyOnb.type')}</th><th className="text-start">{t('companyOnb.docs')}</th><th className="text-start">{t('companyOnb.title')}</th></tr></thead>
-          <tbody>
-            {rows.map((c) => {
-              const p = progress.get(c.id), d = docs.get(c.id);
-              return (
-                <tr key={c.id} data-testid={`company-row-${c.id}`} className="border-t">
-                  <td><input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /></td>
-                  <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
-                  <td className="text-mute">{c.type}</td>
-                  <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>
-                  <td>{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {rows.length === 0 && <p className="p-3 text-mute" data-testid="companies-none">{t('companyOnb.no_companies')}</p>}
-      </div>
+      <StandardTable<Co> screen="companies-onboarding" testid="companies" cols={cols} rows={rows} rowId={(c) => c.id} rowTestId={(c) => `company-row-${c.id}`}
+        query={q} onQuery={setQ} searchTestId="companies-search" empty={t('companyOnb.no_companies')} exportName="companies-onboarding" noun="items" />
       <div className="card p-3"><CompanyTemplatesBar parties={picked} canEdit /></div>
     </section>
   );

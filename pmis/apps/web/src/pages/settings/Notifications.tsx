@@ -1,10 +1,11 @@
 import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, usePolicy, useSetPolicy } from '@/api/settings';
 import type { NotificationPolicy, NotificationPolicyRow, NotificationThresholds } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
@@ -29,7 +30,6 @@ export function Notifications() {
   const local: Record<string, string> = { ...thresholdErrors(d.thresholds), ...(d.digest_hour === '' || d.digest_hour < 0 || d.digest_hour > 23 ? { '/digest_hour': 'out_of_range' } : {}) };
   const server = fieldErrors(save.error);
   const errs = { ...server, ...local };
-  const groups = [...new Set(cat.data.map((c) => c.category))];
   const rowOf = (code: string) => d.matrix.find((r) => r.type_code === code);
   const patchRow = (code: string, fn: (r: NotificationPolicyRow) => NotificationPolicyRow) => set({ matrix: d.matrix.map((r) => (r.type_code === code ? fn(r) : r)) });
   const setCell = (code: string, c: { kind: 'role' | 'group'; id: string }, on: boolean) =>
@@ -40,6 +40,29 @@ export function Notifications() {
     matrix: d.matrix.map(({ type_code, channels, cells }) => ({ type_code, channels, cells })),
   });
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
+  type CatalogueRow = (typeof cat.data)[number];
+  const mrows = cat.data.filter((c) => rowOf(c.code));
+  const mcols: StdCol<CatalogueRow>[] = [
+    { id: 'type', label: t('np.type'), w: 260, pinned: true, multi: true, text: (c) => (ar ? c.label_ar : c.label_en), cell: (c) => {
+      const lock = isLocked(c);
+      return <span dir="auto">{lock && <Lock size={12} className="me-1 inline" aria-label={t('np.locked')} data-testid={`np-lock-${c.code}`} />}{ar ? c.label_ar : c.label_en}{c.system_admins_only && <span className="ms-2 text-xs text-mute">{t('np.admins_only')}</span>}</span>;
+    } },
+    ...(['in_app', 'email'] as const).map((ch): StdCol<CatalogueRow> => ({
+      id: `ch_${ch}`, label: t(`np.ch_${ch}`), w: 80, text: (c) => t(rowOf(c.code)!.channels[ch] ? 'common.yes' : 'common.no'),
+      cell: (c) => {
+        const r = rowOf(c.code)!, lock = isLocked(c);
+        return <input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && c.default_channels[ch]} checked={r.channels[ch]} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} />;
+      },
+    })),
+    ...p.columns.map((col): StdCol<CatalogueRow> => ({
+      id: `aud_${col.id}`, label: col.name, w: 120, text: (c) => t((rowOf(c.code)!.cells.find((x) => x.id === col.id)?.on ?? false) ? 'common.yes' : 'common.no'),
+      cell: (c) => {
+        const r = rowOf(c.code)!, lock = isLocked(c);
+        return c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>
+          : <input type="checkbox" aria-label={`${c.label_en} ${col.name}`} data-testid={`np-cell-${c.code}-${col.id}`} disabled={lock} checked={r.cells.find((x) => x.id === col.id)?.on ?? false} onChange={(e) => setCell(c.code, col, e.target.checked)} />;
+      },
+    })),
+  ];
   return (
     <div className="space-y-4" data-testid="page-notifications">
       <section className="card space-y-3 p-4">
@@ -66,33 +89,13 @@ export function Notifications() {
             </label>))}
         </div>
       </section>
-      <section className="card overflow-x-auto p-4">
+      <section className="card p-4">
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
-        <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th>{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
-          <tbody>
-            {groups.map((g) => (
-              <Fragment key={g}>
-                <tr className="bg-card2"><td colSpan={3 + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
-                {cat.data.filter((c) => c.category === g).map((c) => {
-                  const r = rowOf(c.code); if (!r) return null;
-                  const lock = isLocked(c);
-                  return (
-                    <tr key={c.code} className="border-t border-line" data-testid={`np-row-${c.code}`} data-locked={lock}>
-                      <td className="p-2">{lock && <Lock size={12} className="me-1 inline" aria-label={t('np.locked')} data-testid={`np-lock-${c.code}`} />}{ar ? c.label_ar : c.label_en}{c.system_admins_only && <span className="ms-2 text-xs text-mute">{t('np.admins_only')}</span>}</td>
-                      {(['in_app', 'email'] as const).map((ch) => (
-                        <td key={ch} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && c.default_channels[ch]} checked={r.channels[ch]} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} /></td>))}
-                      {p.columns.map((col) => (
-                        <td key={col.id} className="p-2">
-                          {c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>
-                            : <input type="checkbox" aria-label={`${c.label_en} ${col.name}`} data-testid={`np-cell-${c.code}-${col.id}`} disabled={lock} checked={r.cells.find((x) => x.id === col.id)?.on ?? false} onChange={(e) => setCell(c.code, col, e.target.checked)} />}
-                        </td>))}
-                    </tr>);
-                })}
-              </Fragment>))}
-          </tbody>
-        </table>
+        <StandardTable<CatalogueRow> screen="notification-policy-matrix" testid="npm" cols={mcols} rows={mrows} rowId={(c) => c.code}
+          rowTestId={(c) => `np-row-${c.code}`} rowAttrs={(c) => ({ 'data-locked': String(isLocked(c)) })}
+          group={(c) => ({ key: c.category, label: t(`np.cat_${c.category}`) })}
+          empty={t('tstd.empty')} exportName="notification-policy-matrix" noun="items" />
         <p className="mt-2 text-xs text-mute">{t('np.sensitive_note')}</p>
       </section>
       <NotificationPersonalCard />
