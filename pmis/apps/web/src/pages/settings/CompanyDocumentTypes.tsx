@@ -6,7 +6,6 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
-import { DataTable } from '@/components/DataTable';
 
 /**
  * Settings > Registers > Contractors > Documents (Companies K3): the one list of document types of a company (commercial registration, tax, insurance, safety, trade licence,
@@ -31,28 +30,27 @@ export function CompanyDocumentTypes() {
       <h2 className="font-bold">{t('companyDocs.types_title')}</h2>
       <p className="text-sm text-mute">{t('companyDocs.types_note')}</p>
       <div className="overflow-x-auto">
-        <DataTable
-          thClass="text-start"
-          tdClass=""
-          rows={list}
-          rowKey={(x) => x.code}
-          rowTestId={(x) => `cdt-row-${x.code}`}
-          rowAttrs={(x) => ({ className: x.is_active ? '' : 'opacity-60' })}
-          cols={[
-            { id: 'en', head: t('companyDocs.label_en'), cell: (x) => <input className="input" disabled={!can} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
-            { id: 'ar', head: t('companyDocs.label_ar'), cell: (x) => <input className="input" dir="rtl" disabled={!can} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
-            { id: 'req', head: t('companyDocs.required_for'), cell: (x) => (
-              <div className="flex flex-wrap gap-2">
-                {q.data.party_types.map((pt) => (
-                  <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`cdt-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
-                    onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
-                ))}
-              </div>
-            ) },
-            { id: 'lead', head: t('companyDocs.lead_days'), cell: (x) => <input type="number" min={0} max={365} className="input w-20" disabled={!can} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /> },
-            { id: 'active', head: t('companyDocs.shown'), cell: (x) => <input type="checkbox" disabled={!can} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /> },
-          ]}
-        />
+        <table className="w-full text-sm">
+          <thead><tr className="text-start"><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyDocs.required_for')}</th><th className="text-start">{t('companyDocs.lead_days')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
+          <tbody>
+            {list.map((x) => (
+              <tr key={x.code} data-testid={`cdt-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
+                <td><input className="input" disabled={!can} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
+                <td><input className="input" dir="rtl" disabled={!can} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td>
+                  <div className="flex flex-wrap gap-2">
+                    {q.data.party_types.map((pt) => (
+                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`cdt-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                    ))}
+                  </div>
+                </td>
+                <td><input type="number" min={0} max={365} className="input w-20" disabled={!can} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /></td>
+                <td><input type="checkbox" disabled={!can} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2">
