@@ -11,7 +11,7 @@ flowchart LR
   P --> A[api<br/>NestJS]
   A --> DB[(PostgreSQL 16<br/>row-level security, audit, sessions)]
   A --> M[(MinIO or local disk<br/>documents and photos)]
-  A -->|timers inside the API process| J[jobs<br/>mail, push, exports, schedules]
+  A -->|timers inside the API process| J[jobs<br/>mail, push, webhooks, daily and hourly runs]
   J --> DB
   J --> M
   J --> SMTP[mail relay<br/>SMTP]
@@ -31,7 +31,7 @@ Dotted lines are backup and replication. The standby server and the replication 
 | Web | `pmis/apps/web` | React, TypeScript, Vite, Tailwind. Types are generated from the contract (`npm run gen:api`). English and Arabic with right-to-left layout. | It never decides who may do what; it shows what the API allows. |
 | API | `pmis/apps/api` | NestJS and Prisma. One module per area (section 4). Validation, orchestration, files, jobs, mail. | It does not hold permission rules; it asks the database. |
 | Database | `pmis/db/sql`, `pmis/apps/api/prisma` | PostgreSQL 16. Row-level security by region and role, definer functions for writes, audit rows, the workflow and date calculations. | Nothing is deleted. Records are withdrawn, deactivated or superseded. |
-| Jobs | `pmis/apps/api/src/jobs` and per-module processors | Timers inside the API process (Redis and BullMQ are the target, not installed yet): mail, push, outbound, exports, schedules. | A job never runs with more rights than the user that caused it. |
+| Jobs | `pmis/apps/api/src/jobs` and per-module processors | Timers inside the API process (Redis and BullMQ are the target, not installed yet): mail, push, outbound webhooks, the daily job at 02:00 and the hourly policy tick. | A job never runs with more rights than the user that caused it. |
 | Operations | `pmis/infra`, `pmis/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
 
 Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/CLAUDE.md`](pmis/CLAUDE.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
