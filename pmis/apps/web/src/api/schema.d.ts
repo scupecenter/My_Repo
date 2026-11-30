@@ -24006,6 +24006,7 @@ export interface components {
             /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
             kinds: string[];
         };
+        /** @description 0.15.908. The setting `security.mfa_admins` (migration 0908). */
         MfaAdmins: components["schemas"]["MfaAdminsInput"] & {
             version: number;
             can_edit: boolean;
