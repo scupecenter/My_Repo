@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHealth } from '@/api/health';
@@ -15,7 +15,7 @@ export interface SetupItem { id: string; tab: string; section: string; state: Se
 const Ctx = createContext<SetupItem[]>([]);
 export const useSetupItems = (): SetupItem[] => useContext(Ctx);
 
-function Loader({ children }: { children: ReactNode }) {
+function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
   const health = useHealth(), mail = useMailStatus();
   const hol = useHolidays(new Date().getFullYear());
   const items: SetupItem[] = [];
@@ -26,12 +26,15 @@ function Loader({ children }: { children: ReactNode }) {
   }
   if (mail.data) items.push({ id: 'mail_verified', tab: 'alerts', section: 'mail', state: mail.data.state === 'verified' ? 'done' : mail.data.state === 'failing' ? 'attention' : 'todo' });
   if (health.data) items.push({ id: 'system_health', tab: 'data', section: 'health', state: health.data.status === 'ok' ? 'done' : 'attention' });
-  return <Ctx.Provider value={items}>{children}</Ctx.Provider>;
+  const key = JSON.stringify(items);
+  useEffect(() => { onItems(JSON.parse(key) as SetupItem[]); }, [key, onItems]);
+  return null;
 }
 
-/** Only a System Admin reads these screens; for everyone else the context stays empty and nothing is fetched. */
+/** Only a System Admin reads these screens; for everyone else the context stays empty and nothing is fetched. The page below never remounts when the admin answer arrives. */
 export function SettingsAttentionProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  return enabled ? <Loader>{children}</Loader> : <>{children}</>;
+  const [items, setItems] = useState<SetupItem[]>([]);
+  return <Ctx.Provider value={enabled ? items : []}>{enabled && <Loader onItems={setItems} />}{children}</Ctx.Provider>;
 }
 
 const open = (i: SetupItem) => i.state !== 'done';
