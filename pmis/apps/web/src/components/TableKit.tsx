@@ -325,7 +325,13 @@ export function HeaderRow({
   colMenu,
   hint,
   colTestId,
+  labelNode,
+  tall,
 }: {
+  /** Custom content of a column header (totals, a button); the plain label still names the column in menus and for assistive tech. */
+  labelNode?: (id: string) => ReactNode;
+  /** The header grows to its content (a header with more than one line). */
+  tall?: boolean;
   api: TableApi;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
@@ -363,7 +369,7 @@ export function HeaderRow({
       style={{
         gridTemplateColumns: tracks(api.cols, sel),
         minWidth: totalWidth(api.cols, sel),
-        height: HEADER_H,
+        ...(tall ? { minHeight: HEADER_H } : { height: HEADER_H }),
       }}
     >
       {select && (
@@ -408,7 +414,7 @@ export function HeaderRow({
             className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
-            <Trunc text={label(c.id)} />
+            {labelNode?.(c.id) ?? <Trunc text={label(c.id)} />}
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}

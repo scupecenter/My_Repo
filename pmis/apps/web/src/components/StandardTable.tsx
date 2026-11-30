@@ -29,6 +29,8 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** custom header content (a total, a button); `label` still names the column in the menu and the CSV */
+  head?: ReactNode;
 };
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowClass, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
@@ -109,7 +111,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       <div className="card overflow-x-auto" role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} labelNode={cols.some((c) => c.head) ? (id) => byId.get(id)?.head : undefined} tall={cols.some((c) => c.head)} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r, ri) => {
             const id = rowId(r), on = id === activeId;
