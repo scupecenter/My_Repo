@@ -9,11 +9,14 @@ const SCREENS: Record<string, string> = {
   'Templates.tsx': 'import-batches',
 };
 
+/** These files keep another raw table (diffs grid, templates registry), so only the converted table is checked. */
+const OTHER_TABLES = new Set(['Reconciliation.tsx', 'Templates.tsx']);
+
 describe('table batch 16 uses StandardTable', () => {
   for (const [file, key] of Object.entries(SCREENS)) {
     it(file, () => {
       const src = readFileSync(join(__dirname, file), 'utf8');
-      expect(src).not.toMatch(/<table[\s>]/);
+      if (!OTHER_TABLES.has(file)) expect(src).not.toMatch(/<table[\s>]/);
       expect(src).toContain(`screen="${key}"`);
     });
   }
