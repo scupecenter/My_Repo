@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
@@ -30141,6 +30142,7 @@ components:
               overall_status: {type: string}
               why: {type: array, items: {type: string, enum: [open_work, open_problem]}}
               open_problems: {type: integer}
+              blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
               cw: {type: boolean}
               te: {type: boolean}
     DailyPlanItem:
@@ -30276,6 +30278,12 @@ components:
           description: 'The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission.'
           properties:
             enabled: {type: boolean}
+        request_gate:
+          type: object
+          description: '1077 (decX10). Optional (absent keeps the stored value): which prerequisites block a field-trip request. Both true by default; false lets the request through for that prerequisite. The site stays visible in the Plan page and the Create-plan list either way.'
+          properties:
+            procurement: {type: boolean, description: 'Block while the site has procurement records and none is approved (422 procurement_pending).'}
+            access: {type: boolean, description: 'Block while the site has no registered access permit or permit request (422 permit_missing).'}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}
@@ -31313,6 +31321,12 @@ components:
         home_region: {type: [string, 'null']}
         driver_user_id: {type: [string, 'null'], format: uuid}
         driver_name: {type: [string, 'null']}
+    FieldTripBlockers:
+      type: object
+      description: '1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked.'
+      properties:
+        procurement: {type: boolean}
+        access: {type: boolean}
     FieldTripKindStatus:
       type: object
       properties:
@@ -31323,6 +31337,7 @@ components:
     FieldTripStatus:
       type: object
       properties:
+        blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
         vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
