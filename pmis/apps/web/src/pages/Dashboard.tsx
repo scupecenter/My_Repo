@@ -7,7 +7,7 @@ import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { nextRotationTab, useDashPrefs } from "@/lib/dashPrefs";
+import { nextRotationTab, sanitizeDashPrefs, setDashPrefs, useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
@@ -583,7 +583,8 @@ function F13Panel({
 }
 
 /** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
-const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
+// DB-P4: a saved view also keeps the tab and the reader's own look (density, size of the big numbers). A key a view does not carry (an older view) leaves the current one as it is.
+const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "", tab: "", density: "", number_size: "" };
 
 export function Dashboard() {
   const gate = useDownloadGate();
@@ -1224,17 +1225,23 @@ export function Dashboard() {
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
           screen="dashboard"
-          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", ...(advTree ? { advanced: advTree } : {}) }}
+          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", tab, density: dashPrefs.density, number_size: dashPrefs.number_size, ...(advTree ? { advanced: advTree } : {}) }}
           empty={DASH_VIEW_EMPTY}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
+            const savedTab = DASH_TABS.find((k) => k === r.tab && tabsAllowed.includes(k));
+            const nextTab: DashTab = savedTab ?? tab;
+            if (savedTab) writeRemembered(userId, savedTab);
+            const look = sanitizeDashPrefs({ density: r.density, number_size: r.number_size });
+            setDashPrefs({ ...(r.density ? { density: look.density } : {}), ...(r.number_size ? { number_size: look.number_size } : {}) });
             setParam({
+              ...(savedTab ? { tab: savedTab } : {}),
               region_id: String(r.region_id ?? ""),
               cluster_code: String(r.cluster_code ?? ""),
               scenario: String(r.scenario ?? ""),
               project_phase: String(r.project_phase ?? ""),
               stream: String(r.stream ?? ""),
-              ...(tab === "pmo" ? { view: String(r.view ?? "") } : {}),
+              ...(nextTab === "pmo" ? { view: String(r.view ?? "") } : {}),
               adv: encodeFilter(r.advanced as FilterTree | undefined),
             });
           }}
