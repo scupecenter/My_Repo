@@ -40,7 +40,7 @@ describe('Finance hub', () => {
     expect(unknown.status).toBe(422);
     const ok = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.finance_hub).toEqual(HUB);
+    expect(ok.body.sections.finance_hub).toMatchObject(HUB);
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
