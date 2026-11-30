@@ -486,6 +486,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
+  ['get', '/dashboard/alerts-strip'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -594,10 +596,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+<<<<<<< HEAD
   ['get', '/checklists/:kind/:entity_id'],
   ['post', '/checklists/:kind/:entity_id'],
   ['patch', '/checklists/:kind/:entity_id/:item_id'],
   ['delete', '/checklists/:kind/:entity_id/:item_id'],
+=======
+>>>>>>> refs/remotes/o/main
   ['get', '/tasks/:task_id/checklist'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
@@ -766,6 +771,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
+  ['get', '/settings/dashboard/custom-widgets'],
+  ['put', '/settings/dashboard/custom-widgets'],
+  ['get', '/dashboard/custom-widgets/:code'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
