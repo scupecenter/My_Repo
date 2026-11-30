@@ -6,6 +6,7 @@ import { canAct, canEditTask, db, save, slotsOf, STAFF, stepUpValid, toDetail, v
 import { find, guard, ifMatch, page, problem, recordStep, stepUp } from './handlers';
 import { uid } from './ids';
 import { resolveMentions } from './handlers.x';
+import { threadFields } from './commentThreads';
 import { rejectReason } from './handlers.documents';
 import { qcSiteDetail } from './handlers.qc';
 import { pipelineVariant } from './handlers.dashboard';
@@ -185,9 +186,11 @@ export const siteHandlers = [
     const g = guard(); if (g) return g;
     const t = find(params.id as string), v = viewer()!;
     if (!t) return problem(404, 'not_found', 'Task not found');
-    const { body, mention_user_ids } = (await request.json()) as { body?: string; mention_user_ids?: string[] };
+    const { body, mention_user_ids, parent_id, cell_key } = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
     if (!body?.trim()) return invalid('/body', 'required');
-    const c = { id: crypto.randomUUID(), author: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? undefined }, body: body.trim(), mentions: resolveMentions(body, mention_user_ids), created_at: new Date().toISOString() };
+    const tf = threadFields({ parent_id, cell_key }, t.comments ?? []);
+    if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Comment not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
+    const c = { id: crypto.randomUUID(), author: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? undefined }, body: body.trim(), mentions: resolveMentions(body, mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     t.comments = [...(t.comments ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
