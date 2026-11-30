@@ -3746,6 +3746,21 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "kpis": {
+      "title": "KPI per discipline",
+      "hint": "Sites that reached the last stage of each stream",
+      "design": "Design",
+      "procurement": "Procurement",
+      "civil": "Civil",
+      "te": "TE",
+      "handover": "Handover",
+      "power": "Power readiness",
+      "fiber": "Fiber readiness",
+      "sites_of": "{{done}} of {{total}} sites",
+      "open_orders": "open orders",
+      "received": "{{pct}}% of materials received",
+      "unavailable": "Not available to you"
+    },
     "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "spark": {
