@@ -189,3 +189,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 table batch 21: Company onboarding items grid (edit columns) converted. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-21.md
 - 2026-11-30 table batch 22: Rules page DLP version history converted. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-22.md
 - 2026-11-30 table batch 23: Weight set version history converted. on StandardTable. Spec: docs/plans/2026-11-30-table-batch-23.md
+- 2026-11-30 table batch 24: Stream column lists converted (row actions unchanged). on StandardTable. Spec: docs/plans/2026-11-30-table-batch-24.md
