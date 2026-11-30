@@ -94,7 +94,8 @@ export function DailyPlan() {
   const flat = useFlat(gb.group(rows), rows, gb.folded);
   // uniformity: the board's card fields and lanes (any shown column), kept per screen on this device
   const boardCols = cols.filter((id) => id !== 'no' && id !== 'site_code');
-  const bfOpts = useMemo(() => boardCols.map((id) => ({ id, label: t(`dailyPlan.col.${id}`) })), [boardCols.join(','), t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boardColsKey = boardCols.join(',');
+  const bfOpts = useMemo(() => boardColsKey.split(',').filter(Boolean).map((id) => ({ id, label: t(`dailyPlan.col.${id}`) })), [boardColsKey, t]);
   const bf = useBoardFields('daily-plan-board', bfOpts, ['planned_work', 'actual_work']);
   const bl = useBoardLane('daily-plan-board', bfOpts);
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
