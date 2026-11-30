@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
@@ -365,6 +366,7 @@ info:
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
+    - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -14055,6 +14057,107 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips:
+    post:
+      tags: [registers]
+      operationId: requestFieldTrip
+      summary: Request a vehicle, an advance and/or an assignment letter from any plan step or visit
+      description: |
+        0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+        data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
+        Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
+        two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
+        origin needs the region's Daily Plan entry. `letter` also opens the booking when no vehicle is asked for (the booking is the trip's carrier
+        record), opens an `assignment_letter` document slot on it for the signed PMO scan and notifies every picked engineer (`trip_assigned`).
+        Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one
+        registered access permit or permit request (422 `permit_missing`). Step-up like every financial action. `x-db-path`:
+        `field_trip_request(uuid,uuid,uuid[],date,date,boolean,boolean,boolean,text,text)`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldTripRequest'}
+      responses:
+        '201':
+          description: The trip ref and what was opened or found already open.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldTripResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/status:
+    get:
+      tags: [Fleet]
+      operationId: getFieldTripStatus
+      summary: The plan-row request dots of one site (0.15.803)
+      description: |
+        One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
+        slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
+        kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The per-kind status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldTripStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-trips/escalate:
+    post:
+      tags: [Fleet]
+      operationId: escalateFieldTrip
+      summary: Escalate a waiting field trip request one level up (0.15.803)
+      description: |
+        The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
+        who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
+        level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
+        `mail.notification_kinds`. Changes no state. `x-db-path`: `field_trip_escalate(uuid,text,uuid)`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldTripEscalateRequest'}
+      responses:
+        '200':
+          description: How many people were notified and the message that went out.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {notified: {type: integer}, message: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/open:
+    get:
+      tags: [registers]
+      operationId: listFieldTripOpen
+      summary: The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
+      description: |
+        0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+        Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: engineer_user_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The open advances and bookings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FieldTripOpenItem' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/procurement/records/{record_id}/readiness:
     get:
       tags: [registers]
@@ -24276,6 +24379,8 @@ components:
         - email_not_verified
         - batch_processing
         - vehicle_already_reserved
+        - procurement_pending
+        - permit_missing
         - upload_processing
         - workflow_invalid
         - master_impact_unconfirmed
@@ -30084,6 +30189,57 @@ components:
         home_region: {type: [string, 'null']}
         driver_user_id: {type: [string, 'null'], format: uuid}
         driver_name: {type: [string, 'null']}
+    FieldTripKindStatus:
+      type: object
+      properties:
+        record_id: {type: string, format: uuid}
+        state: {type: string, enum: [green, yellow, red]}
+        holder: {type: [string, 'null']}
+        engineer: {type: [string, 'null'], format: uuid}
+    FieldTripStatus:
+      type: object
+      properties:
+        vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+        advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+        letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
+    FieldTripEscalateRequest:
+      type: object
+      required: [record_id]
+      properties:
+        record_id: {type: string, format: uuid}
+        note: {type: string, maxLength: 2000}
+        recipient_user_id: {type: string, format: uuid}
+    FieldTripRequest:
+      type: object
+      required: [site_id, engineer_user_ids, from_date, to_date, vehicle, advance, reason]
+      properties:
+        site_id: {type: string, format: uuid}
+        task_id: {type: [string, 'null'], format: uuid, description: 'The origin plan step; null for an ad-hoc request from a plan row or the site page.'}
+        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
+        from_date: {type: string, format: date}
+        to_date: {type: string, format: date}
+        vehicle: {type: boolean}
+        advance: {type: boolean}
+        letter: {type: boolean, description: 'Ask for the PMO assignment letter: the booking opens even without a vehicle, the assignment_letter slot opens on it, the engineers are notified.'}
+        reason: {type: string, enum: [installation, handover, inspection, warranty, surprise, theft, other], description: 'List catalogue TripReason (0824; the admin edits the labels).'}
+        note: {type: [string, 'null'], maxLength: 500}
+    FieldTripResult:
+      type: object
+      required: [field_trip_ref, bookings, advances, existing]
+      properties:
+        field_trip_ref: {type: string, description: 'One shared id per action; the booking and the advances of one trip carry it.'}
+        bookings: {type: array, items: {type: object, properties: {record_id: {type: string, format: uuid}, engineer: {type: string, format: uuid}}}}
+        advances: {type: array, items: {type: object, properties: {record_id: {type: string, format: uuid}, engineer: {type: string, format: uuid}}}}
+        existing: {type: array, items: {type: object, properties: {kind: {type: string, enum: [booking, advance]}, engineer: {type: string, format: uuid}}}, description: 'Already open and left alone: extend or top up from the registers instead.'}
+    FieldTripOpenItem:
+      type: object
+      required: [kind, entity_id, label, state, amount]
+      properties:
+        kind: {type: string, enum: [advance, booking]}
+        entity_id: {type: string, format: uuid}
+        label: {type: string}
+        state: {type: string}
+        amount: {type: [number, 'null'], description: 'The advance balance; null for bookings and for a caller who may not see amounts.'}
     AssignmentReadiness:
       type: object
       required: [entity_id, readiness, approved, vehicle, advance, open_advances_after_close, bookings, advances]
