@@ -463,7 +463,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {/* a global record (no region) has no thread yet: the server answers 422, so the box is not offered */}
             {record.region_id ? (
               <CommentsPanel items={comments.data?.items} loaded={comments.isSuccess} pending={addComment.isPending} error={addComment.isError ? registerErrorMessage(t, addComment.error) : null}
-                onSend={(body, ids) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}) })}
+                cells={def.fields.filter((f) => f.type !== 'file').map((f) => ({ key: f.code, label: labelOf(f.code) }))}
+                onSend={(body, ids, o) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
                 onReact={(commentId, emoji, on) => reactComment.mutate({ commentId, emoji, on })}
                 onToggleResolved={(commentId, resolved) => resolveComment.mutate({ commentId, resolved })} />
             ) : <p className="text-mute" data-testid="reg-comments-global">{t('registers.comments_global')}</p>}
