@@ -7,6 +7,8 @@ import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashPrintSettings } from "@/api/dashPrint";
+import { filterSummary } from "@/lib/dashPrint";
 import { useDashKeyboardSettings } from "@/api/dashKeyboard";
 import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
 import { useDashCompareAllSettings } from "@/api/dashCompareAll";
@@ -623,6 +625,8 @@ export function Dashboard() {
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P15: the filter written on printed pages and cards, and the one-card CSV
+  const dashPrint = useDashPrintSettings();
   // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
   const dashKb = useDashKeyboardSettings();
   useDashCardKeys(dashKb.card_keys);
@@ -1099,9 +1103,27 @@ export function Dashboard() {
     );
   };
 
+  const regionRow = d?.regions.items.find((r) => String(r.region_id) === q.region_id);
+  const regionLabel = regionRow ? (ar && regionRow.region_name_ar ? regionRow.region_name_ar : regionRow.region_name) : "";
+  const printFilter = filterSummary([
+    { label: t("dash.title"), value: t(`dash.tabs.${tab}`) },
+    { label: t("dash.print_as_of"), value: refDate },
+    { label: t("dash.print_region"), value: regionLabel },
+    { label: t("dash.print_cluster"), value: q.cluster_code ?? "" },
+    { label: t("dash.print_scenario"), value: q.scenario ?? "" },
+    { label: t("dash.print_phase"), value: q.project_phase ?? "" },
+    { label: t("dash.print_stream"), value: q.stream ?? "" },
+    { label: t("dash.print_view"), value: q.view ?? "" },
+    { label: t("dash.print_advanced"), value: advTree ? t("dash.print_yes") : "" },
+    { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
+  ]);
+
   return (
     <div className="space-y-4" data-testid="page-dashboard">
-      {userId && <CardToolsHost userId={userId} />}
+      {dashPrint.filter_header && (
+        <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
+      )}
+      {userId && <CardToolsHost userId={userId} filterText={dashPrint.filter_header ? printFilter : undefined} csv={dashPrint.card_csv} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>

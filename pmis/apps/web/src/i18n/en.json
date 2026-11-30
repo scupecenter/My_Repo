@@ -2899,6 +2899,12 @@
     "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
     "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
   },
+  "dpr": {
+    "title": "Dashboard print and export",
+    "note": "Printing and exporting follow the filter of the dashboard. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
+    "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
@@ -3782,10 +3788,20 @@
     "stale": "Your layout changed elsewhere. Reload and try again."
   },
   "dash": {
+    "print_as_of": "As of",
+    "print_region": "Region",
+    "print_cluster": "Cluster",
+    "print_scenario": "Scenario",
+    "print_phase": "Phase",
+    "print_stream": "Stream",
+    "print_view": "View",
+    "print_advanced": "Advanced filter",
+    "print_yes": "applied",
+    "print_compare": "Compared with",
     "na_short": "n/a",
     "na_hint": "Not available: there is no data for this figure. This is not 0.",
     "empty_filtered": "No sites match the filters of this view.",
-    "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
+    "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
