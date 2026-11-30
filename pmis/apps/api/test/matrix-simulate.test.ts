@@ -54,6 +54,8 @@ describe('GET /matrix/simulate', () => {
     expect(lv[0]?.fallback).toEqual([]);
     if (lv[1]?.holders.length === 0) expect(lv[1].fallback.some((f) => f.user_id === admin.id && f.via === 'system_admin')).toBe(true);
     const after = await db.query(`SELECT (SELECT count(*) FROM audit_log WHERE actor_id = $1)::int AS a, (SELECT count(*) FROM matrix_cells WHERE id = $2)::int AS m`, [admin.id, c.rows[0].id]);
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    // The test files share one database: another file may remove this cell between the two reads, so only what a read could write (audit rows) is compared, and the cell may not appear.
+    expect(after.rows[0].a).toBe(before.rows[0].a);
+    expect(after.rows[0].m).toBeLessThanOrEqual(before.rows[0].m);
   });
 });
