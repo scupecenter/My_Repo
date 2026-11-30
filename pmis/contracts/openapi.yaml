@@ -32,7 +32,11 @@ info:
 
     ## Versions
     - 0.15.992 (2026-11-29): a saved view keeps its grouping (migration 0992, mirror `db/sql/992_view_group_levels.sql`). Additive. `SavedViewColumns` gains `group` (up to 3 column ids, outer first; display only). `sv_strip` removes a grouping column the reader may not see and counts it in `stripped_columns`. No table, no permission change.
+
+    - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
+
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
+
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
@@ -29743,6 +29747,13 @@ components:
       properties:
         na_label: { type: boolean }
         empty_actions: { type: boolean }
+    UiDashDefaultFilter:
+      type: object
+      description: '0.15.1073: DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard).'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        banner: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -29795,6 +29806,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+        dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -29814,6 +29826,7 @@ components:
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+        dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
