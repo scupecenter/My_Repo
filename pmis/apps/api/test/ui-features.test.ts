@@ -175,6 +175,20 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('the board section (0844): saved on its own, closed, every key a boolean, and the other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await putUiFeatures(admin, { sections: { board: { collapse_columns: 'yes', quick_add: true, extra: 1 } }, reason: 'Bad board' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/board/collapse_columns:invalid', '/sections/board/column_totals:invalid', '/sections/board/cover_image:invalid', '/sections/board/extra:unknown_key']));
+    const NEXT = { collapse_columns: false, column_totals: true, quick_add: true, cover_image: true };
+    const ok = await putUiFeatures(admin, { sections: { board: NEXT }, reason: 'Board extras on' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.board).toEqual(NEXT);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { board: BOARD_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+  });
+
   it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
     for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
       const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
