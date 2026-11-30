@@ -23,7 +23,7 @@ import { CodeField, codeComplete, codeErrorText, digitsOnly, QrCode, RecoveryCod
 import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
-import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
+import { TOGGLE_KEYS, APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
 import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
 import { visibleNavItems } from '@/lib/visibleNav';
@@ -236,7 +236,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
     // a look does not move the notification panel: the personal inbox_* choices stay
-    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}), ...Object.fromEntries(TOGGLE_KEYS.filter((k) => draft[k]).map((k) => [k, draft[k]])) });
     setTheme(pr.theme);
   };
   const dimLabel = (k: AppearanceKey) => t(`appearance.dim.${k}`);
@@ -255,7 +255,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
+          {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).filter((k) => !(TOGGLE_KEYS as readonly string[]).includes(k)).map((k) => (
             <label key={k} className="block text-sm font-semibold">{dimLabel(k)}
               <select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
                 value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? undefined : e.target.value })}>

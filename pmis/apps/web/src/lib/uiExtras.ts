@@ -1,20 +1,18 @@
 import { useSyncExternalStore } from 'react';
-import { loadPref, savePref } from './localPref';
+import { setToggle, subscribeToggles, toggleOn } from './toggles';
 
 /**
- * Small display features a person can switch off for themselves (Settings > Screens > Interface > "On this device"). Stored on the device like the other view prefs,
- * so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
+ * Small display features a person can switch off for themselves (Settings > Screens > Interface > "On this device"). UX-13 phase 4: kept in the profile (ui_prefs, with an organization default
+ * and the admin lock), so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
  */
 export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options'] as const;
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
-const subs = new Set<() => void>();
-const key = (k: UiExtra) => `pmis.extra.${k}`;
-export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), true);
-export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
+export const getExtra = (k: UiExtra): boolean => toggleOn(k);
+export function setExtra(k: UiExtra, on: boolean): void { setToggle(k, on); }
 export function useExtra(k: UiExtra): boolean {
   return useSyncExternalStore(
-    (cb) => { subs.add(cb); window.addEventListener('storage', cb); return () => { subs.delete(cb); window.removeEventListener('storage', cb); }; },
+    (cb) => { const off = subscribeToggles(cb); window.addEventListener('storage', cb); return () => { off(); window.removeEventListener('storage', cb); }; },
     () => getExtra(k), () => true);
 }
 

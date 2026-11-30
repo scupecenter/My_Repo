@@ -4844,7 +4844,17 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "celebrate": "On-Air celebration",
+      "swipe": "Swipe gestures on cards",
+      "availability": "Availability on people chips",
+      "role_meaning": "Role meanings on the role list",
+      "profile_preview": "Preview before changing a profile in use",
+      "copy_link": "Copy-link button in drawers",
+      "skip_link": "Skip to content link",
+      "peek_keys": "Peek keys on rows",
+      "filter_folders": "Folders in saved filters",
+      "table_options": "Table options and row keys"
     },
     "opt": {
       "density": {
@@ -4908,6 +4918,46 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "celebrate": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "swipe": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "availability": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "role_meaning": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "profile_preview": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "copy_link": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "skip_link": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "peek_keys": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "filter_folders": {
+        "on": "On (default)",
+        "off": "Off"
+      },
+      "table_options": {
+        "on": "On (default)",
+        "off": "Off"
       }
     }
   },

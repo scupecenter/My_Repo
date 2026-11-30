@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1403 (2026-11-30): UX-13 phase 4, small display toggles in the appearance frame (migration 1403, mirror `db/sql/1403_ui_prefs_toggles.sql`). Additive. `UiPrefs` gains ten on/off dimensions (`celebrate`, `swipe`, `availability`, `role_meaning`, `profile_preview`, `copy_link`, `skip_link`, `peek_keys`, `filter_folders`, `table_options`; `on` default = today's behavior) that replace browser keys. They use the existing doors (`PATCH /me/profile` ui_prefs, `PUT /settings/identity` defaults) and the existing admin personal-choice lock; no new endpoint, no permission change.
     - 0.15.1402 (2026-11-30): UX-13 phase 3, record memory and recent filters on the server (migration 1402, mirror `db/sql/1402_user_memory.sql`). Additive. `GET /me/memory`, `PUT /me/memory/{kind}` and `POST /me/memory/import`: the caller's own pinned, recent and seen records (`records`) and the recent filters of each list screen (`recent_filters.<screen>`) replace the browser keys `pmis.records.*` and `pmis.recentfilters.*`; the import is one-time and idempotent (a kind that already exists is kept). Own rows only, no permission change.
     - 0.15.1401 (2026-11-30): UX-13 phase 2, table preferences on the server (migration 1401, mirror `db/sql/1401_user_table_prefs.sql`). Additive. `GET /me/table-prefs`, `PUT /me/table-prefs/{screen}` and `POST /me/table-prefs/import`: the caller's own column order, hidden columns, widths, density and display options per screen replace the browser keys `pmis.table.<screen>.<user>`; the import is one-time and idempotent (a screen that already has server preferences is kept). Own rows only, no permission change.
     - 0.15.1400 (2026-11-30): UX-13 phase 1, card notes on the server (migration 1400, mirror `db/sql/1400_dash_card_notes.sql`). Additive. `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}` and `POST /me/dashboard-card-notes/import`: the caller's own note per Dashboard card (1 to 500 characters, an empty text removes it) replaces the browser key `pmis.dash.card_notes`; the import is one-time and idempotent (a server note is never overwritten). dashboard.view only, own rows, no permission change.
@@ -32035,6 +32036,16 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        celebrate: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        swipe: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        availability: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        role_meaning: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        profile_preview: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        copy_link: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        skip_link: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        peek_keys: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        filter_folders: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
+        table_options: { type: string, enum: ['on', 'off'], description: '0.15.1403 (1403): on/off display toggle, on by default.' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'

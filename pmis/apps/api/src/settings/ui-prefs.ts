@@ -16,6 +16,17 @@ export const UI_PREF_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a floating window or docked
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
+  // 1403 (UX-13 phase 4): small on/off display toggles that were browser keys
+  celebrate: ['on', 'off'],
+  swipe: ['on', 'off'],
+  availability: ['on', 'off'],
+  role_meaning: ['on', 'off'],
+  profile_preview: ['on', 'off'],
+  copy_link: ['on', 'off'],
+  skip_link: ['on', 'off'],
+  peek_keys: ['on', 'off'],
+  filter_folders: ['on', 'off'],
+  table_options: ['on', 'off'],
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
 } as const;
 
@@ -24,7 +35,7 @@ export type UiPrefs = Partial<{ [K in UiPrefKey]: (typeof UI_PREF_OPTIONS)[K][nu
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const UI_PREF_DEFAULTS: Required<UiPrefs> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', celebrate: 'on', swipe: 'on', availability: 'on', role_meaning: 'on', profile_preview: 'on', copy_link: 'on', skip_link: 'on', peek_keys: 'on', filter_folders: 'on', table_options: 'on',
 };
 
 /** A subset of the dimensions, each with one of its allowed values (PATCH /me/profile ui_prefs, PUT /settings/identity defaults). */
@@ -41,6 +52,16 @@ export const uiPrefsSchema = z.object({
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
+  celebrate: z.enum(UI_PREF_OPTIONS.celebrate).optional(),
+  swipe: z.enum(UI_PREF_OPTIONS.swipe).optional(),
+  availability: z.enum(UI_PREF_OPTIONS.availability).optional(),
+  role_meaning: z.enum(UI_PREF_OPTIONS.role_meaning).optional(),
+  profile_preview: z.enum(UI_PREF_OPTIONS.profile_preview).optional(),
+  copy_link: z.enum(UI_PREF_OPTIONS.copy_link).optional(),
+  skip_link: z.enum(UI_PREF_OPTIONS.skip_link).optional(),
+  peek_keys: z.enum(UI_PREF_OPTIONS.peek_keys).optional(),
+  filter_folders: z.enum(UI_PREF_OPTIONS.filter_folders).optional(),
+  table_options: z.enum(UI_PREF_OPTIONS.table_options).optional(),
 }).strict();
 
 /**

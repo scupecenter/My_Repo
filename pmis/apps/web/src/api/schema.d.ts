@@ -23689,6 +23689,56 @@ export interface components {
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            celebrate?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            swipe?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            availability?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            role_meaning?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            profile_preview?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            copy_link?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            skip_link?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            peek_keys?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            filter_folders?: "on" | "off";
+            /**
+             * @description 0.15.1403 (1403): on/off display toggle, on by default.
+             * @enum {string}
+             */
+            table_options?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {

@@ -1,0 +1,47 @@
+import { applyAppearance, savedAppearance, type ToggleKey } from './appearance';
+import { loadPref, savePref } from './localPref';
+
+/**
+ * UX-13 phase 4: the small on/off display toggles live in the appearance frame (ui_prefs, organization defaults, admin lock; contract 0.15.1403).
+ * The effective value comes from the server through the cached appearance; the old browser key is the fallback until /me has answered once, and is
+ * removed in phase 5. A switch that was off in this browser is moved to the profile once (see TogglesSync).
+ */
+export const TOGGLE_LEGACY: Record<ToggleKey, string> = {
+  celebrate: 'pmis.celebrate',
+  swipe: 'pmis.swipe',
+  availability: 'pmis.availability',
+  role_meaning: 'pmis.roleMeaning',
+  profile_preview: 'pmis.profilePreview',
+  copy_link: 'pmis.extra.copy_link',
+  skip_link: 'pmis.extra.skip_link',
+  peek_keys: 'pmis.extra.peek_keys',
+  filter_folders: 'pmis.extra.filter_folders',
+  table_options: 'pmis.extra.table_options',
+};
+
+const subs = new Set<() => void>();
+export const subscribeToggles = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+let push: ((k: ToggleKey, on: boolean) => void) | null = null;
+/** Set by the signed-in shell: sends a change to the profile. */
+export const setTogglePush = (fn: ((k: ToggleKey, on: boolean) => void) | null) => { push = fn; };
+
+/** The switch now: the server value (cached appearance), else this browser's old value, else on. */
+export function toggleOn(k: ToggleKey): boolean {
+  const v = (savedAppearance() as Record<string, string | undefined>)[k];
+  if (v === 'on') return true;
+  if (v === 'off') return false;
+  return loadPref<boolean>(TOGGLE_LEGACY[k], true) !== false;
+}
+
+/** Changes the switch: at once on this device (cache and old key), then on the server. */
+export function setToggle(k: ToggleKey, on: boolean): void {
+  savePref(TOGGLE_LEGACY[k], on);
+  applyAppearance({ ...savedAppearance(), [k]: on ? 'on' : 'off' });
+  subs.forEach((f) => f());
+  push?.(k, on);
+}
+
+/** The switches this browser still holds as off (the only value worth moving: on is the default). */
+export function legacyOffToggles(): ToggleKey[] {
+  return (Object.keys(TOGGLE_LEGACY) as ToggleKey[]).filter((k) => loadPref<boolean>(TOGGLE_LEGACY[k], true) === false);
+}

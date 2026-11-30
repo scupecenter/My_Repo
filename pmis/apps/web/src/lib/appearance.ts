@@ -18,15 +18,29 @@ export const APPEARANCE_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
+  // 1403 (UX-13 phase 4): small on/off display toggles that were browser keys (Settings screens edit them; the Profile list skips them)
+  celebrate: ['on', 'off'],
+  swipe: ['on', 'off'],
+  availability: ['on', 'off'],
+  role_meaning: ['on', 'off'],
+  profile_preview: ['on', 'off'],
+  copy_link: ['on', 'off'],
+  skip_link: ['on', 'off'],
+  peek_keys: ['on', 'off'],
+  filter_folders: ['on', 'off'],
+  table_options: ['on', 'off'],
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;
 
+/** The on/off toggles of phase 4: each has its own switch on a Settings screen, so the Profile appearance list does not repeat them. */
+export const TOGGLE_KEYS = ['celebrate', 'swipe', 'availability', 'role_meaning', 'profile_preview', 'copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options'] as const;
+export type ToggleKey = (typeof TOGGLE_KEYS)[number];
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
 export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTIONS)[K][number] }>;
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', celebrate: 'on', swipe: 'on', availability: 'on', role_meaning: 'on', profile_preview: 'on', copy_link: 'on', skip_link: 'on', peek_keys: 'on', filter_folders: 'on', table_options: 'on',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
