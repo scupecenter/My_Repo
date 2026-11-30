@@ -79,6 +79,7 @@ import { FieldPwaSettings } from './FieldPwaSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
+import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
@@ -258,7 +259,7 @@ export function SettingsRoutes() {
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<DashboardSettings />} />
+          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
           <Route path="records" element={<OpenRecordSettings />} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
