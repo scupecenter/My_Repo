@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -7,7 +8,7 @@ import {
   useImportAliases, useSaveAlias, useSaveMapping, useTemplateMapping,
   type ImportAlias, type TemplateMappingChange, type TemplateMappingResult, type TemplateTaskField,
 } from '@/api/masterImport';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
@@ -43,31 +44,48 @@ function FieldsTab() {
   const [edit, setEdit] = useState<Partial<TemplateTaskField> | null>(null);
   if (m.isLoading) return <LoadingSkeleton />;
   if (!m.data) return <ErrorState onRetry={() => void m.refetch()} />;
+  const tmCols: StdCol<(typeof m.data.fields)[number]>[] = [
+    { id: 'task', label: t('tmap.col_task'), w: 110, pinned: true, card: 'title', text: (f) => f.task_code, cell: (f) => (
+<>
+{f.task_code}
+</>) },
+    { id: 'field', label: t('tmap.col_field'), w: 160, card: 'line', text: (f) => f.field_key, cell: (f) => (
+<>
+{f.field_key}
+</>) },
+    { id: 'label', label: t('tmap.col_label'), w: 200, card: 'line', text: (f) => f.label, cell: (f) => (
+<>
+{f.label}
+</>) },
+    { id: 'master', label: t('tmap.col_master'), w: 200, card: 'line', text: (f) => f.master_col ? `${f.master_col} ${f.master_header}` : '—', cell: (f) => (
+<>
+{f.master_col ? <><span className="mono">{f.master_col}</span> <span className="text-mute">{f.master_header}</span></> : '—'}
+</>) },
+    { id: 'scenarios', label: t('tmap.col_scenarios'), w: 200, card: 'line', text: (f) => f.scenarios?.length ? f.scenarios.map((s) => t(`scenario.${s}`, { defaultValue: s })).join(', ') : t('tmap.all_scenarios'), cell: (f) => (
+<>
+{f.scenarios?.length ? f.scenarios.map((s) => t(`scenario.${s}`, { defaultValue: s })).join(', ') : t('tmap.all_scenarios')}
+</>) },
+    { id: 'projection', label: t('tmap.col_projection'), w: 140, card: 'line', text: (f) => f.projection ? t(`tmap.proj_${f.projection}`) : '—', cell: (f) => (
+<>
+{f.projection ? t(`tmap.proj_${f.projection}`) : '—'}
+</>) },
+    { id: 'typed', label: t('tmap.col_typed'), w: 110, card: 'status', text: (f) => f.read_only ? t('tmap.grey') : t('tmap.typed'), cell: (f) => (
+<>
+{f.read_only ? t('tmap.grey') : t('tmap.typed')}
+</>) },
+    { id: 'edit', label: '', w: 90, card: 'line', action: true, text: () => '', cell: (f) => (
+<>
+{m.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>}
+</>) },
+  ];
   return (
     <section>
       <div className="mb-2 flex items-center gap-2">
         <p className="text-sm text-mute">{t('tmap.fields_hint')}</p>
         {m.data.can_edit && <button className="btn btn-primary ms-auto px-2 py-1 text-xs" data-testid="tmap-add" onClick={() => setEdit({ field_type: 'text', read_only: false })}>{t('tmap.add')}</button>}
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm" data-testid="tmap-fields">
-          <thead className="bg-card2 text-mute"><tr>{['task', 'field', 'label', 'master', 'scenarios', 'projection', 'typed', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.col_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {m.data.fields.map((f) => (
-              <tr key={`${f.task_code}:${f.field_key}`} className={`border-t border-line ${f.is_active ? '' : 'text-mute line-through'}`} data-testid={`tmap-field-${f.task_code}-${f.field_key}`}>
-                <td className="mono p-2">{f.task_code}</td>
-                <td className="mono p-2">{f.field_key}</td>
-                <td className="p-2">{f.label}</td>
-                <td className="p-2">{f.master_col ? <><span className="mono">{f.master_col}</span> <span className="text-mute">{f.master_header}</span></> : '—'}</td>
-                <td className="p-2 text-mute">{f.scenarios?.length ? f.scenarios.map((s) => t(`scenario.${s}`, { defaultValue: s })).join(', ') : t('tmap.all_scenarios')}</td>
-                <td className="p-2">{f.projection ? t(`tmap.proj_${f.projection}`) : '—'}</td>
-                <td className="p-2">{f.read_only ? t('tmap.grey') : t('tmap.typed')}</td>
-                <td className="p-2">{m.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<(typeof m.data.fields)[number]> screen="template-mapping-fields" testid="tmap-fields" cols={tmCols} rows={m.data.fields} rowId={(f) => `${f.task_code}:${f.field_key}`} rowTestId={(f) => `tmap-field-${f.task_code}-${f.field_key}`} rowAttrs={(f) => ({ 'data-active': String(f.is_active) })} noun="items" exportName="template-mapping-fields" />
+
       {edit && <FieldDialog field={edit} onClose={() => setEdit(null)} />}
     </section>
   );
@@ -150,26 +168,33 @@ function AliasesTab({ kind }: { kind: 'role' | 'region' }) {
   });
   if (list.isLoading) return <LoadingSkeleton />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} />;
+  const alCols: StdCol<(typeof list.data.items)[number]>[] = [
+    { id: 'value', label: t('tmap.acol_value'), w: 200, pinned: true, card: 'title', text: (a) => a.label, cell: (a) => (
+<>
+{a.label}
+</>) },
+    { id: 'target', label: t('tmap.acol_target'), w: 200, card: 'line', text: (a) => a.target_name ?? '—', cell: (a) => (
+<>
+{a.target_name ?? '—'}
+</>) },
+    { id: 'status', label: t('tmap.acol_status'), w: 130, card: 'status', text: (a) => t(`tmap.status_${a.status}`), cell: (a) => (
+<>
+<span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span>
+</>) },
+    { id: 'note', label: t('tmap.acol_note'), w: 240, card: 'line', text: (a) => a.note ?? '', cell: (a) => (
+<>
+{a.note ?? ''}
+</>) },
+    { id: 'edit', label: '', w: 90, card: 'line', action: true, text: () => '', cell: (a) => (
+<>
+{list.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}
+</>) },
+  ];
   return (
     <section className="space-y-3">
       <p className="text-sm text-mute">{t(`tmap.${kind}_hint`)}</p>
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm" data-testid={`tmap-aliases-${kind}`}>
-          <thead className="bg-card2 text-mute"><tr>{['value', 'target', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.acol_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {list.data.items.map((a) => (
-              <tr key={a.alias} className="border-t border-line" data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
-                <td className="p-2 font-semibold">{a.label}</td>
-                <td className="p-2">{a.target_name ?? '—'}</td>
-                <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
-                <td className="p-2 text-mute">{a.note ?? ''}</td>
-                <td className="p-2">{list.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!list.data.items.length && <EmptyState title={t('tmap.no_aliases')} />}
-      </div>
+      <StandardTable<(typeof list.data.items)[number]> screen={`template-mapping-aliases`} testid={`tmap-aliases-${kind}`} cols={alCols} rows={list.data.items} rowId={(a) => a.alias} rowTestId={(a) => `tmap-alias-${a.alias}`} rowAttrs={(a) => ({ 'data-status': a.status })} noun="items" exportName={`template-mapping-${kind}-aliases`} empty={t('tmap.no_aliases')} />
+
       {list.data.can_edit && (
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="text-sm">{t('tmap.acol_value')}<input className="input mt-1 w-full" data-testid="alias-value" value={v.alias} onChange={(e) => setV({ ...v, alias: e.target.value })} /></label>
