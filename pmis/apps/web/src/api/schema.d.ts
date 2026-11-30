@@ -16187,6 +16187,11 @@ export interface components {
             grouping?: boolean;
             arabic_digits?: boolean;
         };
+        /** @description 0.15.1072: DB-P13: a clear empty state on the dashboard and not available shown apart from zero (Settings > Screens > Dashboard). */
+        UiDashEmptyState: {
+            na_label?: boolean;
+            empty_actions?: boolean;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -20884,6 +20889,7 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
+            dash_empty_state: components["schemas"]["UiDashEmptyState"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -20900,6 +20906,7 @@ export interface components {
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
+            dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];

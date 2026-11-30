@@ -41,3 +41,4 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
+| [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
