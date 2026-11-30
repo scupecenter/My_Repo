@@ -456,30 +456,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
-         * @description No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
-         *     `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
-         *     (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
-         *     (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
-         *     10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
-         */
-        get: operations["authSsoLogin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/sso/callback": {
         parameters: {
             query?: never;
@@ -500,6 +476,30 @@ export interface paths {
          *     the local sign-in. Rate limited per address (429 `rate_limited` with `Retry-After`).
          */
         get: operations["authSsoCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
+         * @description No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
+         *     `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
+         *     (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
+         *     (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
+         *     10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["authSsoLogin"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6552,6 +6552,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/party-type-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Company Type to party type conversion (Settings-managed, LS-5)
+         * @description 0.15.1092 (migration 1092). Needs the Settings screen (`admin.settings` view). Every row of the conversion with the seven engine party types and the active values of the Company Type list. The ETag is the version of the whole map.
+         */
+        get: operations["getPartyTypeMap"];
+        /**
+         * Save the Company Type to party type conversion (reason, If-Match, audited)
+         * @description 0.15.1092. System Admin, or a delegation of `admin.settings` edit for all regions. Rows are added or changed and never deleted: a mapping that should not apply is pointed at `other`.
+         *     Field errors: `invalid`, `duplicate`, `unknown_type`. Audited as `party_type_map_update`.
+         */
+        put: operations["setPartyTypeMap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/company-document-types": {
         parameters: {
             query?: never;
@@ -10164,8 +10189,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sso/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public SSO button config (no session) (0.15.906)
+         * @description No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
+         *     no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["getSsoPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/sso": {
-    "/settings/start-checklist": {
         parameters: {
             query?: never;
             header?: never;
@@ -10192,7 +10237,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/sso/public": {
+    "/settings/start-checklist": {
         parameters: {
             query?: never;
             header?: never;
@@ -10200,11 +10245,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The public SSO button config (no session) (0.15.906)
-         * @description No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
-         *     no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
-         */
-        get: operations["getSsoPublic"];
          * The project start checklist (0.15.660)
          * @description 0.15.660. Read only, computed from live state. One item per standard set-up step with `done`, `count` and the Settings `link`.
          */
@@ -16507,7 +16547,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "sign_in_paused";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -16718,7 +16758,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -20693,6 +20733,25 @@ export interface components {
             has_expiry: boolean;
             is_active: boolean;
         };
+        PartyTypeMap: {
+            map: {
+                /** @description The normalized Company Type value */
+                source: string;
+                /** @description One of the seven engine party types */
+                party_type: string;
+            }[];
+            party_types: string[];
+            company_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
+        PartyTypeMapInput: {
+            reason: string;
+            map: {
+                source: string;
+                party_type: string;
+            }[];
+        };
         CompanyDocumentTypes: {
             types: components["schemas"]["CompanyDocumentType"][];
             party_types: string[];
@@ -22271,7 +22330,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -24046,6 +24105,26 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description The little the sign-in page shows before anyone signs in (0.15.906). */
+        SsoPublic: {
+            enabled: boolean;
+            button_en: string;
+            button_ar: string;
+        };
+        SsoInput: {
+            enabled: boolean;
+            issuer_url: string;
+            client_id: string;
+            /**
+             * Format: password
+             * @description Empty keeps the stored secret. A new value is encrypted by the API before it is stored and is never returned.
+             */
+            client_secret?: string;
+            scopes?: string;
+            button_en?: string;
+            button_ar?: string;
+            reason: string;
+        };
         /** @description The SSO (OpenID Connect) settings (0.15.906, migration 0906). The client secret is never returned; `has_secret` says one is stored. */
         Sso: {
             enabled: boolean;
@@ -24065,26 +24144,6 @@ export interface components {
             /** @description ETag; send back as `If-Match`. */
             version: number;
             can_edit: boolean;
-        };
-        SsoInput: {
-            enabled: boolean;
-            issuer_url: string;
-            client_id: string;
-            /**
-             * Format: password
-             * @description Empty keeps the stored secret. A new value is encrypted by the API before it is stored and is never returned.
-             */
-            client_secret?: string;
-            scopes?: string;
-            button_en?: string;
-            button_ar?: string;
-            reason: string;
-        };
-        /** @description The little the sign-in page shows before anyone signs in (0.15.906). */
-        SsoPublic: {
-            enabled: boolean;
-            button_en: string;
-            button_ar: string;
         };
         /** @description 0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name. */
         MailNotificationKinds: {
@@ -28713,6 +28772,12 @@ export interface components {
                 links: number;
                 orphan_rows: number;
             } | null;
+            /** @description 0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due. */
+            team_certs: {
+                expired: number;
+                soon: number;
+                lead_days: number;
+            } | null;
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -29734,29 +29799,6 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    authSsoLogin: {
-        parameters: {
-            query?: {
-                identifier?: string;
-                return_to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to the issuer's authorize URL. */
-            302: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
     authSsoCallback: {
         parameters: {
             query: {
@@ -29780,6 +29822,29 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authSsoLogin: {
+        parameters: {
+            query?: {
+                identifier?: string;
+                return_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the issuer's authorize URL. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -40486,6 +40551,53 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getPartyTypeMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The map. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["PartyTypeMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPartyTypeMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyTypeMapInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["PartyTypeMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getCompanyDocumentTypes: {
         parameters: {
             query?: never;
@@ -46652,8 +46764,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getSso: {
-    getStartChecklist: {
+    getSsoPublic: {
         parameters: {
             query?: never;
             header?: never;
@@ -46662,25 +46773,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sso"];
-            /** @description The checklist. */
+            /** @description The public SSO button config. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StartChecklist"];
+                    "application/json": components["schemas"]["SsoPublic"];
                 };
             };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     setSso: {
@@ -46717,7 +46819,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getSsoPublic: {
+    getSso: {
         parameters: {
             query?: never;
             header?: never;
@@ -46726,16 +46828,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The public SSO button config. */
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getStartChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SsoPublic"];
+                    "application/json": components["schemas"]["StartChecklist"];
                 };
             };
-            429: components["responses"]["TooManyRequests"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMailNotificationKinds: {
