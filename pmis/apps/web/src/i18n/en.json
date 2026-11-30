@@ -6259,6 +6259,13 @@
     "amber": "Amber",
     "red": "Red"
   },
+  "partyTypeMap": {
+    "title": "Party type map",
+    "note": "Which Company Type of the register list becomes which type of the external party. The party types themselves are fixed engine codes; a new Company Type of the list gets its mapping here. A mapping is never removed: point it at Other instead.",
+    "company_type": "Company Type",
+    "party_type": "Party type",
+    "types": { "cw_contractor": "CW contractor", "te_vendor": "TE vendor", "gecol": "GECOL", "hlc": "HLC", "supplier": "Supplier", "landlord": "Landlord", "other": "Other" }
+  },
   "contractorRules": {
     "title": "Contractor rules",
     "note": "Alerts and checks of the Contractors and Procurement registers. The safety certificate date is information only: it never blocks an order or an assignment.",
