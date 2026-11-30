@@ -592,6 +592,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
   ['put', '/settings/register-links'],
+  ['post', '/settings/register-links/enforce-all'],
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],

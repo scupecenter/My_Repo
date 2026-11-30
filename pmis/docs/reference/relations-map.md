@@ -230,3 +230,6 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 2026-11-29 (0.15.921, migration 0921, FR-1): `entity_kinds` is the one catalogue of the kinds that links, watches, labels and the related panel point at (`entity_ref(kind, id)` resolves one record as the caller). `watches.entity_type` and `user_label_links.kind` reference it. Settings > Registers > Entity kinds edits names, active flag and order.
 2026-11-29 (0.15.922, migration 0922, FR-2): `record_links` mirrors every Register links field (register_record to register_record, type `register_field`, source `register_links`) into one store, kept in step by triggers on `register_records` and `register_links`; `GET /record-links?kind&id` reads both directions. Other link sources (foreign keys, ids in JSON, per-feature tables) join as `link_types` rows in later changes.
+
+## Link enforcement switch (FINAL-R5, migration 1096)
+One audited action (`POST /settings/register-links/enforce-all`) sets `enforce` / `same_site` on every declared link of `register_links` (0409, catalogue 0713) or clears both. OFF by default.

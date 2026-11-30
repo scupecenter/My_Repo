@@ -21,6 +21,19 @@ export const registerLinksHandlers = [
     if (g) return g;
     return HttpResponse.json({ links, version, can_edit: isAdmin() }, { headers: { ETag: `"${version}"` } });
   }),
+  http.post(`${B}/settings/register-links/enforce-all`, async ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const b = (await request.json()) as { mode?: 'off' | 'same_site' | 'enforce'; reason?: string };
+    if (!b.mode || !['off', 'same_site', 'enforce'].includes(b.mode)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/mode', code: 'invalid' }] });
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    links = links.map((l) => b.mode === 'off' ? { ...l, enforce: false, same_site: false }
+      : b.mode === 'enforce' ? { ...l, enforce: l.enabled ? true : l.enforce }
+      : { ...l, same_site: l.enabled ? true : l.same_site });
+    version += 1;
+    return HttpResponse.json({ links, version, can_edit: true }, { headers: { ETag: `"${version}"` } });
+  }),
   http.put(`${B}/settings/register-links`, async ({ request }) => {
     const g = guard();
     if (g) return g;

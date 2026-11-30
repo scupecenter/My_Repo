@@ -4952,6 +4952,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-links/enforce-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn the link checks on (or off) for every declared link
+         * @description 0.15.1096 (migration 1096, FINAL-R5). System Admin or an all-regions delegate of `settings` edit; reason, If-Match (the rev sum of 0.15.586), audited `link_enforcement_update`. OFF by default.
+         */
+        post: operations["enforceAllRegisterLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/task-source-rules": {
         parameters: {
             query?: never;
@@ -35998,6 +36018,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    enforceAllRegisterLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mode: "off" | "same_site" | "enforce";
+                    reason: components["schemas"]["Reason"];
+                    /** @description As returned by GET /settings/register-links. Used as the precondition when there is no If-Match header. */
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The catalogue after the change. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["RegisterLinkCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listRegisterLinkCatalogue: {
