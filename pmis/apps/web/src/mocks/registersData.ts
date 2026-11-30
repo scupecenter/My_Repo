@@ -64,7 +64,7 @@ const hlc: RegisterDefinition = {
 const permits: RegisterDefinition = {
   register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', module_key: 'permits_hse', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
-    F('permit_type', 'Type', 'النوع', 'list', 'Permit', { required: true, in_list: true, options: PERMIT_TYPES }),
+    F('permit_type', 'Permit type', 'نوع التصريح', 'list', 'Permit', { required: true, in_list: true, options: PERMIT_TYPES }),
     // migration 0054 (Q220, D220b): the stream of a purpose-based permit type, chosen by the person entering it
     { ...F('permit_stream', 'Stream (by purpose)', 'المسار (حسب الغرض)', 'list', 'Permit', { in_list: true }), options: [
       { value: 'CW', label_en: 'Civil Works (CW)', label_ar: 'الأعمال المدنية (CW)' }, { value: 'TE', label_en: 'Installation (TE)', label_ar: 'التركيب (TE)' },
