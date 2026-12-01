@@ -59,7 +59,7 @@ export function TemplatesPage() {
     <div data-testid="page-templates">
       <PageHeader title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" />
       <DataHubTabs />
-      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line" data-testid="tpl-tabs">
+      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
         {(['templates', 'exports'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
