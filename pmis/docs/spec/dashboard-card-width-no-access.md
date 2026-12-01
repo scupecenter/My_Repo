@@ -13,4 +13,5 @@ Display only. No grant, role, permission, visibility or audit change; the data o
 ## No access line (DB-N)
 - One shared line "No access to this." (EN and AR) replaces the per-card "unavailable" sentences on the cards the server marks `available: false` for a missing view right: procurement, materials, permits, quality, approvals, changes, meeting actions, invoices, warehouse, stale items, scorecard, readiness parts, risk, data quality, decisions, site health. The old specific sentence stays as the hover hint.
 - The restricted finance card stays hidden by default. When the caller's saved layout (own or global) lists it and the server withholds it, it shows the card frame with the same line.
+- The phase scope card (project status by phase) uses the same line when the server marks the scope `available: false`; an empty scope keeps its own data line.
 - Links and tab buttons that are already disabled or hidden when the part is unavailable are unchanged.
