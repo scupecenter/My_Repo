@@ -54,8 +54,11 @@ export class StateKindColoursService {
       const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
     }
-    const { updated_by: _u, updated_at, version, can_edit, ...colours } = j;
-    return { colours, updated_at, updated_by, version, can_edit };
+    const colours = {
+      open: j.open ?? null, progress: j.progress ?? null, waiting: j.waiting ?? null, done: j.done ?? null,
+      late: j.late ?? null, rejected: j.rejected ?? null, neutral: j.neutral ?? null,
+    };
+    return { colours, updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
   }
 
   /** GET /settings/state-kind-colours */
