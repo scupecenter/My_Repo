@@ -10,6 +10,8 @@ import { loadPref, savePref } from "@/lib/localPref";
 import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashKeyboardSettings } from "@/api/dashKeyboard";
+import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
 import { useDashCompareAllSettings } from "@/api/dashCompareAll";
 import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
@@ -635,6 +637,10 @@ export function Dashboard() {
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
+  const dashKb = useDashKeyboardSettings();
+  useDashCardKeys(dashKb.card_keys);
+  useDashStill(dashKb.still);
   // DB-P10: the one period of the filter bar also shows its change on the other cards (option all_cards), and can be remembered (option remember)
   const cmpAll = useDashCompareAllSettings();
   const cmpChip = (testid: string, cur: number | null | undefined, prev: number | null | undefined, unit = "", goodUp?: boolean) =>
