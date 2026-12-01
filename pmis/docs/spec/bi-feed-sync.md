@@ -1,4 +1,4 @@
-# BI feed: changed-since watermark and deletions (no tombstone table)
+# BI feed: changed-since watermark and deletions (tombstones)
 
 Companion to `docs/spec/bi-feed.md` (the feed stays read-only, off by default, gated, capped and audited exactly as there). This note is the contract of incremental reads.
 
@@ -8,14 +8,13 @@ Companion to `docs/spec/bi-feed.md` (the feed stays read-only, off by default, g
 - The JSON feed answers `watermark` (same value as `as_of`); the OData entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink` like `region_id`, `from` and `to`.
 - The source decides what "changed" means over its own `updated_at` (the Report Center source, step 3). The feed only carries the parameter through; with no `since` the read is the full dataset as before.
 
-## Deletions without a tombstone table
-A read-only feed cannot show a row that is gone, so deletions travel on a separate, explicit channel:
+## Deletions: the tombstone table (migration 1842)
+A read-only feed cannot show a row that is gone, so deletions live in a small generic tombstone table, `bi_tombstones`:
 
-- A source that can say what was deleted lists a companion dataset `<key>__deletes` next to `<key>`, with the columns `row_key` (the source's own stable key of the deleted row) and `deleted_at`.
-- No new table: the companion dataset reads the stream the system already keeps (the audit/outbound stream of the underlying data, e.g. `record_deleted` events), under the caller's own rights and regions. It pages, caps, filters and audits like every other dataset, and it takes `since` the same way.
-- A dataset whose source has no deletion signal simply has no companion; a full read then remains the only way to notice a deletion, which the dictionary entry of the dataset says (docs/spec/bi-metric-dictionary.md).
+- One row per deleted thing: `dataset` (the dataset key), `row_key` (the source's own stable key of the deleted row), `region_id` or `is_global`, and `deleted_at`. Unique per `(dataset, row_key)`; a re-delete only freshens `deleted_at`.
+- Region RLS, the same predicates as the rest of the system: a reader sees the tombstones of its own regions plus the global ones, never another region's — deletions leak no more than rows do.
+- A source records a deletion through `bi_tombstone_record(key, row_key, region_id?)` (safe to call inside a data change: beyond a malformed key it never raises into the caller).
+- A source that can say what was deleted lists a companion dataset `<key>__deletes` next to `<key>`, with the columns `row_key` and `deleted_at`, read through `bi_tombstones_read(key, since?)` — SECURITY INVOKER on purpose, so the caller's region RLS applies. It pages, caps, filters and audits like every other dataset, and it takes `since` the same way.
+- A dataset whose source has no deletion signal has no companion; its dictionary entry's `deletes` flag says false (docs/spec/bi-metric-dictionary.md).
 
-Known limit: the companion dataset is only as long-lived as the stream it reads. If that stream is ever pruned (audit retention is an open owner question, see the audit report), deletions older than the retention window fall out; a client that must never miss a deletion re-reads the full dataset inside the window.
-
-## Owner question
-Is the no-table story enough, or is a real tombstone table (a row per deletion, kept with its own retention) wanted? The table is a separate owner decision because it adds storage and a write path to a read-only feed; this design needs neither.
+The tombstones are kept until the source's own housekeeping removes them; a deletion older than what is kept reaches a client only through a full read, which the dictionary entry's flag makes visible.
