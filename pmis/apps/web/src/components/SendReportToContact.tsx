@@ -17,34 +17,42 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
   const preview = usePreviewReportContact(), send = useSendReportContact();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [format, setFormat] = useState<'text' | 'pdf'>('text');
+  const [format, setFormat] = useState<'text' | 'pdf' | 'upload'>('text');
+  const [upload, setUpload] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [step, setStep] = useState<'pick' | 'confirm' | 'done'>('pick');
   const [result, setResult] = useState<ReportContactSendResult | null>(null);
   const o = opts.data;
   if (!o || !o.enabled || !o.reports.includes(report) || o.contacts.length === 0) return null;
-  const fmt = o.text_enabled ? format : 'pdf';
-  const req = { party_id: partyId, report, contact_ids: picked, format: fmt };
-  const pdfOk = o.pdf_enabled && o.pdf_available;
-  const reset = () => { if (fileUrl) URL.revokeObjectURL(fileUrl); setFileUrl(null); setFileErr(null); setFormat('text'); setOpen(false); setStep('pick'); setPicked([]); setResult(null); preview.reset(); send.reset(); };
+  const pdfOk = o.attachments_enabled && o.allowed_types.includes('pdf') && o.pdf_available;
+  const upOk = o.attachments_enabled && o.allow_upload;
+  const fmt = format === 'pdf' && !pdfOk ? 'text' : format === 'upload' && !upOk ? 'text' : format === 'text' && !o.text_enabled ? (pdfOk ? 'pdf' : 'upload') : format;
+  const req = { party_id: partyId, report, contact_ids: picked, format: fmt, file: fmt === 'upload' ? upload : null };
+  const accept = o.allowed_types.map((x) => `.${x}`).join(',');
+  const reset = () => { if (fileUrl) URL.revokeObjectURL(fileUrl); setFileUrl(null); setFileErr(null); setFormat('text'); setUpload(null); setOpen(false); setStep('pick'); setPicked([]); setResult(null); preview.reset(); send.reset(); };
   const err = preview.isError ? errText(preview.error, t) : send.isError ? errText(send.error, t) : null;
   return (
     <>
       <Tip text={t('reportContacts.send')}>
-        <button className="btn" aria-label={t('reportContacts.send')} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : 'pdf'); setPicked(o.contacts.filter((c) => c.is_primary).map((c) => c.id)); setOpen(true); }}><Send size={16} /></button>
+        <button className="btn" aria-label={t('reportContacts.send')} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : pdfOk ? 'pdf' : 'upload'); setPicked(o.contacts.filter((c) => c.is_primary).map((c) => c.id)); setOpen(true); }}><Send size={16} /></button>
       </Tip>
       {open && step === 'pick' && (
-        <FormDialog open onClose={reset} testid="report-contact-dialog" title={t('reportContacts.send')} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk) || (fmt === 'pdf' && !pdfOk)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
-          onSubmit={() => preview.mutate(req, { onSuccess: () => { setStep('confirm'); if (fmt === 'pdf') previewReportFile(req).then((b) => setFileUrl(URL.createObjectURL(b))).catch((e) => setFileErr(errText(e, t))); } })}>
+        <FormDialog open onClose={reset} testid="report-contact-dialog" title={t('reportContacts.send')} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk && !upOk) || (fmt === 'upload' && !upload)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
+          onSubmit={() => preview.mutate(req, { onSuccess: () => { setStep('confirm'); if (fmt === 'pdf' || fmt === 'xlsx') previewReportFile(req).then((b) => setFileUrl(URL.createObjectURL(b))).catch((e) => setFileErr(errText(e, t))); } })}>
           <p className="text-sm text-mute">{t('reportContacts.pick_note')}</p>
-          {(o.text_enabled || pdfOk) && (
+          {(o.text_enabled || pdfOk || upOk) && (
             <fieldset className="flex flex-wrap gap-3 text-sm" data-testid="report-contact-format">
               {o.text_enabled && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-text" checked={fmt === 'text'} onChange={() => setFormat('text')} />{t('reportContacts.form_text')}</label>}
+              {upOk && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-upload" checked={fmt === 'upload'} onChange={() => setFormat('upload')} />{t('reportContacts.form_upload')}</label>}
               {pdfOk && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-pdf" checked={fmt === 'pdf'} onChange={() => setFormat('pdf')} />{t('reportContacts.form_pdf')}</label>}
             </fieldset>
           )}
-          {!o.text_enabled && !pdfOk && <p role="alert" className="text-sm text-lateInk" data-testid="report-contact-no-form">{t('reportContacts.no_form')}</p>}
+          {fmt === 'upload' && (
+            <label className="block text-sm">{t('reportContacts.choose_file', { kb: o.max_attachment_kb })}
+              <input type="file" accept={accept} className="input mt-1 w-full" data-testid="report-contact-file" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} /></label>
+          )}
+          {!o.text_enabled && !pdfOk && !upOk && <p role="alert" className="text-sm text-lateInk" data-testid="report-contact-no-form">{t('reportContacts.no_form')}</p>}
           <ul className="grid gap-1" data-testid="report-contact-list">
             {o.contacts.map((c) => (
               <li key={c.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contact-${c.id}`} checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} />
@@ -61,7 +69,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
           <p className="text-sm font-semibold" data-testid="report-contact-subject">{preview.data.subject}</p>
           {preview.data.attachment && (
             <div className="space-y-1" data-testid="report-contact-attachment">
-              <p className="text-sm">{t('reportContacts.attached', { name: preview.data.attachment.filename, kb: Math.ceil(preview.data.attachment.size_bytes / 1024) })}</p>
+              <p className="text-sm">{t(preview.data.attachment.source === 'upload' ? 'reportContacts.attached_upload' : 'reportContacts.attached', { name: preview.data.attachment.filename, kb: Math.ceil(preview.data.attachment.size_bytes / 1024) })}</p>
               {fileUrl && <iframe title={t('reportContacts.pdf_preview')} src={fileUrl} className="h-72 w-full rounded-md border border-line" data-testid="report-contact-pdf" />}
               {fileErr && <p role="alert" className="text-xs text-lateInk">{fileErr}</p>}
             </div>

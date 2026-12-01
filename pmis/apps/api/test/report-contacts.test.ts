@@ -115,18 +115,20 @@ describe('reports to company contacts', () => {
     expect(r.rows.map((x) => x.kind)).toContain('report_company_contact');
   });
 
-  // ---- migration 1114: the PDF form and its options
-  it('the PDF form is off by default and the options are validated (range, at least one form, unknown key)', async () => {
+  // ---- migration 1114: files on the mail and their options
+  it('attachments are off by default and the options are validated (range, closed type list, executables, at least one form)', async () => {
     await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
     const cur = await admin.api.call('get', '/settings/report-contacts');
-    expect(cur.body).toMatchObject({ text_enabled: true, pdf_enabled: false, max_attachment_kb: 5120 });
+    expect(cur.body).toMatchObject({ text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'], allow_upload: false, allow_executables: false, max_attachment_kb: 5120 });
     const put = (b: object) => admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score'], ...b }, { 'If-Match': cur.headers.etag });
     expect((await put({ max_attachment_kb: 50 })).status).toBe(422);
     expect((await put({ max_attachment_kb: 20000 })).status).toBe(422);
-    expect((await put({ text_enabled: false, pdf_enabled: false })).status).toBe(422);
-    const ok = await put({ pdf_enabled: true, max_attachment_kb: 2048 });
+    expect((await put({ allowed_types: ['pdf', 'made_up'] })).status).toBe(422);
+    expect((await put({ allowed_types: ['pdf', 'exe'] })).status).toBe(422);
+    expect((await put({ text_enabled: false })).status).toBe(422);
+    const ok = await put({ attachments_enabled: true, allowed_types: ['pdf', 'docx', 'xlsx'], allow_upload: true, max_attachment_kb: 2048 });
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ text_enabled: true, pdf_enabled: true, max_attachment_kb: 2048 });
+    expect(ok.body).toMatchObject({ attachments_enabled: true, allowed_types: ['pdf', 'docx', 'xlsx'], allow_upload: true, max_attachment_kb: 2048 });
     await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
     const p = await party();
     const c = await contact(p, 'Pdf Off', 'pdf.off@contractor.example');
@@ -134,12 +136,27 @@ describe('reports to company contacts', () => {
     expect(r.status).toBe(422);
   });
 
-  it('mail_attachments takes only a real PDF of the stated size and the application role has no direct access', async () => {
+  it('the file check follows the Settings: type list, size, name, executables anywhere in the name, first bytes', async () => {
+    const chk = async (name: string, bytes: Buffer, cfg: object) => (await db.query(`SELECT report_contact_file_check($1, $2::bytea, $3::jsonb) AS c`, [name, bytes, JSON.stringify(cfg)])).rows[0].c as string | null;
+    const on = { attachments_enabled: true, allowed_types: ['pdf', 'docx', 'txt'], max_attachment_kb: 100, allow_executables: false };
+    const pdf = Buffer.from('%PDF-1.4\nx\n%%EOF');
+    expect(await chk('a.pdf', pdf, on)).toBeNull();
+    expect(await chk('a.pdf', pdf, { ...on, attachments_enabled: false })).toBe('attachments_off');
+    expect(await chk('a.xlsx', pdf, on)).toBe('type_not_allowed');
+    expect(await chk('a.pdf', Buffer.from('hello'), on)).toBe('content_mismatch');
+    expect(await chk('a.docx', Buffer.from('PK\x03\x04zz'), on)).toBeNull();
+    expect(await chk('invoice.exe.pdf', pdf, on)).toBe('executable_refused');
+    expect(await chk('../a.pdf', pdf, on)).toBe('bad_file_name');
+    expect(await chk('a.pdf', Buffer.concat([pdf, Buffer.alloc(101 * 1024)]), on)).toBe('attachment_too_large');
+    expect(await chk('a.txt', Buffer.from('ok text'), on)).toBeNull();
+    expect(await chk('a.txt', Buffer.from('bad\x00text'), on)).toBe('content_mismatch');
+  });
+
+  it('mail_attachments keeps the stored file with its size, and the application role has no direct access', async () => {
     const m = await db.query(`INSERT INTO mail_outbox (kind, to_address, subject, body_text, status) VALUES ('report_company_contact', 'x@contractor.example', 's', 'b', 'suppressed') RETURNING id`);
     const id = m.rows[0].id as string;
     const pdf = Buffer.from('%PDF-1.4\nhello\n%%EOF');
     const ins = (name: string, buf: Buffer, size = buf.length) => db.query(`INSERT INTO mail_attachments (outbox_id, filename, mime_type, size_bytes, sha256, content) VALUES ($1, $2, 'application/pdf', $3, repeat('a', 64), $4)`, [id, name, size, buf]);
-    await expect(ins('x.pdf', Buffer.from('not a pdf at all'))).rejects.toThrow();
     await expect(ins('x.pdf', pdf, pdf.length + 1)).rejects.toThrow();
     await expect(ins('../x.pdf', pdf)).rejects.toThrow();
     await ins('x.pdf', pdf);

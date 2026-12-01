@@ -10,3 +10,11 @@ A user with the right can send the text of a report to a company's own contacts 
 - Mail policy: kind `report_company_contact` is listed in Settings > Mail. Its recipients always count as outside addresses, so the policy must be internal plus external for this kind, otherwise the mail is suppressed with `external_not_allowed`. The result of each recipient is shown after sending.
 - Audit: one row per recipient, `report_company_contact_send`; the setting change is `report_contacts_update`.
 - Rollout: Applies to: one setting, one mail kind, five endpoints, a Settings section and a button on the company score card. Not applicable: PDF attachment (the mail door has none), weekly pack (project-wide), per-report rights (one shared right). No permission seeded; no change to the Matrix.
+
+## Files on the mail (m166 part 2, migration 1114, contract 0.15.1114)
+- Settings (same section, off by default): `text_enabled` (the summary in the mail, on), `attachments_enabled` (off), `allowed_types` (default pdf), `allow_upload` (the sender adds a file of their own, off), `allow_executables` (off) and `max_attachment_kb` (5120; 100 to 10240).
+- Types come from a closed catalogue: pdf, doc, docx, xls, xlsx, ppt, pptx, csv, txt, png, jpg, zip, and a separate executable group (exe, msi, bat, cmd, sh, jar, js, ps1) that can be listed only while `allow_executables` is on.
+- Checks, in the database at send time and again in the preview: the switch, the file name, the size, the type list, an executable extension anywhere in the name (`invoice.exe.pdf`) unless executables are on, and the first bytes of the file against its type.
+- One file per mail, stored in `mail_attachments` (no grant for the application role; the mail worker reads it through `mail_attachment_of()`), kept only for a mail that is really queued and deleted with its mail by the purge.
+- Generated files: the company score as a PDF (needs the PDF engine on the server). Uploaded file: multipart `file` in the send dialog, with the text summary as the mail body.
+- Audit: the send row names the format, the file source (`generated` or `upload`), the file name and size.

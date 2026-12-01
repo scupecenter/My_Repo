@@ -11046,7 +11046,7 @@ export interface paths {
         /**
          * Send a report to contacts of a company
          * @description 0.15.1113. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
-         *     One audit row per recipient (`report_company_contact_send`). The mail is plain text; no file is attached.
+         *     One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.1114) one file is attached, checked against the Settings.
          */
         post: operations["sendReportToContacts"];
         delete?: never;
@@ -26245,8 +26245,15 @@ export interface components {
             enabled: boolean;
             reports: string[];
             text_enabled: boolean;
-            pdf_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            allow_executables: boolean;
             max_attachment_kb: number;
+            /** @description Closed catalogue: extension to group. */
+            file_types: {
+                [key: string]: "document" | "image" | "archive" | "executable";
+            };
             /** @description The report codes that can be allowed. */
             catalogue: string[];
             version: number;
@@ -26262,7 +26269,9 @@ export interface components {
             enabled: boolean;
             reports: string[];
             text_enabled: boolean;
-            pdf_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
             pdf_available: boolean;
             max_attachment_kb: number;
             contacts: {
@@ -26283,14 +26292,16 @@ export interface components {
              * @default text
              * @enum {string}
              */
-            format: "text" | "pdf";
+            format: "text" | "pdf" | "xlsx" | "upload";
         };
         ReportContactPreview: {
             /** @enum {string} */
-            format: "text" | "pdf";
+            format: "text" | "pdf" | "xlsx" | "upload";
             attachment: {
                 filename: string;
                 size_bytes: number;
+                /** @enum {string} */
+                source: "generated" | "upload";
             } | null;
             subject: string;
             body: string;
@@ -50768,7 +50779,10 @@ export interface operations {
                     enabled: boolean;
                     reports: string[];
                     text_enabled?: boolean;
-                    pdf_enabled?: boolean;
+                    attachments_enabled?: boolean;
+                    allowed_types?: string[];
+                    allow_upload?: boolean;
+                    allow_executables?: boolean;
                     max_attachment_kb?: number;
                 };
             };
@@ -50826,6 +50840,15 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReportContactSend"];
+                "multipart/form-data": {
+                    party_id: string;
+                    report: string;
+                    /** @description A JSON list of contact ids. */
+                    contact_ids: string;
+                    format?: string;
+                    /** Format: binary */
+                    file?: string;
+                };
             };
         };
         responses: {
@@ -50884,6 +50907,17 @@ export interface operations {
                 "application/json": components["schemas"]["ReportContactSend"] & {
                     /** @enum {boolean} */
                     confirm: true;
+                };
+                "multipart/form-data": {
+                    party_id: string;
+                    report: string;
+                    /** @description A JSON list of contact ids. */
+                    contact_ids: string;
+                    format?: string;
+                    /** @enum {string} */
+                    confirm: "true";
+                    /** Format: binary */
+                    file?: string;
                 };
             };
         };

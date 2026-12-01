@@ -6,9 +6,10 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; pdf_enabled: boolean; max_attachment_kb: number }
+interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number }
 
 const d0kb = (d: Draft | null, cur: number) => d?.max_attachment_kb ?? cur;
+const d0 = (d: Draft | null, base: Draft) => d ?? base;
 
 /**
  * Settings, Mail (migration 1113, contract 0.15.1113): reports to company contacts. A switch, off by default, and the list of reports that may be sent to a company's own contacts.
@@ -23,7 +24,8 @@ export function ReportContactsSettings() {
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="report-contacts-loading" />;
   const cur = q.data;
-  const base: Draft = { enabled: cur.enabled, reports: cur.reports, text_enabled: cur.text_enabled, pdf_enabled: cur.pdf_enabled, max_attachment_kb: cur.max_attachment_kb };
+  const base: Draft = { enabled: cur.enabled, reports: cur.reports, text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allowed_types: cur.allowed_types, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, max_attachment_kb: cur.max_attachment_kb };
+  const noForm = d0(draft, base).enabled && !d0(draft, base).text_enabled && (!d0(draft, base).attachments_enabled || d0(draft, base).allowed_types.length === 0);
   const kbOk = Number.isInteger(d0kb(draft, cur.max_attachment_kb)) && d0kb(draft, cur.max_attachment_kb) >= 100 && d0kb(draft, cur.max_attachment_kb) <= 10240;
   const d = draft ?? base;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
@@ -35,19 +37,29 @@ export function ReportContactsSettings() {
       <p className="mono text-xs text-mute" data-testid="report-contacts-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-enabled" checked={d.enabled} onChange={(e) => setDraft({ ...d, enabled: e.target.checked })} />{t('reportContacts.enabled')}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-text" checked={d.text_enabled} onChange={(e) => setDraft({ ...d, text_enabled: e.target.checked })} />{t('reportContacts.text_enabled')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-pdf" checked={d.pdf_enabled} onChange={(e) => setDraft({ ...d, pdf_enabled: e.target.checked })} />{t('reportContacts.pdf_enabled')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-attachments" checked={d.attachments_enabled} onChange={(e) => setDraft({ ...d, attachments_enabled: e.target.checked })} />{t('reportContacts.attachments_enabled')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-upload" checked={d.allow_upload} onChange={(e) => setDraft({ ...d, allow_upload: e.target.checked })} />{t('reportContacts.allow_upload')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-executables" checked={d.allow_executables} onChange={(e) => setDraft({ ...d, allow_executables: e.target.checked, allowed_types: e.target.checked ? d.allowed_types : d.allowed_types.filter((x) => cur.file_types[x] !== 'executable') })} />{t('reportContacts.allow_executables')}</label>
+      <fieldset className="space-y-1" data-testid="report-contacts-types"><legend className="text-sm font-semibold">{t('reportContacts.allowed_types')}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {Object.keys(cur.file_types).map((ext) => {
+            const exe = cur.file_types[ext] === 'executable';
+            return <label key={ext} className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`report-contacts-type-${ext}`} disabled={exe && !d.allow_executables} checked={d.allowed_types.includes(ext)} onChange={(e) => setDraft({ ...d, allowed_types: e.target.checked ? [...d.allowed_types.filter((x) => x !== ext), ext] : d.allowed_types.filter((x) => x !== ext) })} /><span className="mono" dir="ltr">.{ext}</span></label>;
+          })}
+        </div>
+      </fieldset>
       <label className="block text-sm">{t('reportContacts.max_kb')}
         <input type="number" min={100} max={10240} className="input ms-2 w-28" dir="ltr" data-testid="report-contacts-max-kb" value={d.max_attachment_kb} onChange={(e) => setDraft({ ...d, max_attachment_kb: Number(e.target.value) })} /></label>
-      {d.enabled && !d.text_enabled && !d.pdf_enabled && <p role="alert" className="text-xs text-lateInk" data-testid="report-contacts-format-error">{t('reportContacts.format_required')}</p>}
+      {noForm && <p role="alert" className="text-xs text-lateInk" data-testid="report-contacts-format-error">{t('reportContacts.format_required')}</p>}
       <ul className="grid gap-1" data-testid="report-contacts-reports">
         {cur.catalogue.map((c) => (
           <li key={c}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contacts-report-${c}`} checked={d.reports.includes(c)} onChange={(e) => toggle(c, e.target.checked)} />{t(`reportContacts.report_${c}`, { defaultValue: c })}</label></li>
         ))}
       </ul>
-      <button className="btn btn-accent" data-testid="report-contacts-save" disabled={!dirty || !kbOk || (d.enabled && !d.text_enabled && !d.pdf_enabled)} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button className="btn btn-accent" data-testid="report-contacts-save" disabled={!dirty || !kbOk || noForm} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="report-contacts-dialog" title={t('reportContacts.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, pdf_enabled: d.pdf_enabled, max_attachment_kb: d.max_attachment_kb }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('reportContacts.confirm_note')}</p>
         </FormDialog>
       )}
