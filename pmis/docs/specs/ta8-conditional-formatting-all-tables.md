@@ -3,16 +3,10 @@
 Source: user decision of 29 Nov 2026, round 3, decision 40 of 40: colouring rules for cells and rows (for example late in red, near the due date in yellow), applied to every table with the same mechanism.
 
 ## Starting point
-Migration 0670 and `lib/condFormat.ts` with `FormatRulesEditor` already give each register list a person's own rules (columns of the Layout panel, saved with the column preferences and with a saved view). The 2026-11-28 plan lists other tables as excluded and says they can adopt `FormatRulesEditor` and `lib/condFormat` later. This item is that adoption.
+Migration 0670 and `lib/condFormat.ts` with `FormatRulesEditor` give each register list a person's own rules. The branch `build/r3-40-cond-format-all` (#1188) extends layer 1 to the shared small tables (`StandardTable`, the log tables, the Task grid, My work, the Archive, the Daily Plan and the Sites tables) through `useFormatRules`. This change is stacked on that branch and adds only the missing part: layer 2, the shared default in Settings. It builds no second mechanism.
 
-## What it does
-- Every table that uses the table kit (`TableKit` / standard table / wide table) offers the same Formatting section in its Layout panel and applies the rules with the same function, so one mechanism colours every table.
-- Conditions, colours (the existing status tones), first-match-wins, the 20-rule limit and the tooltip naming the rule are unchanged.
-- Tables without a generic field list (Site Master, tasks, approvals) get a column list from their own column definitions (`kind` per column: number, date, text, list, yes/no). Rules on built-in columns become possible there.
-- Rules are kept with the existing per-table column preferences. Saved views keep carrying `columns.rules` where views exist.
-
-## Reuse
-`FormatRulesEditor`, `condFormat`, `TableKit` prefs. No new setting, endpoint, table or migration for this part.
+## What layer 1 does (in #1188)
+Conditions, colours (the existing status tones), first-match-wins, the 20-rule limit and the tooltip naming the rule, in the same Layout panel and with the same rules editor, kept with the column preferences and saved views.
 
 ## Two layers (user decision of 29 Nov 2026: the rules are set from Settings)
 1. Per-person rules: a person's own rules in the Layout panel of each table, as 0670 already does for register lists, now in every table-kit table.
