@@ -52,3 +52,15 @@ describe('conditional formatting rules', () => {
     expect(cleanRules(Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, col: 'f:x', op: 'gt', value: i, tone: 'red', scope: 'cell' })))).toHaveLength(20);
   });
 });
+
+describe('plain-text columns (every table)', () => {
+  it('reads the kind from the cell texts', async () => {
+    const { inferKind, textValue } = await import('./condFormat');
+    expect(inferKind(['2026-11-01', '2026-12-05', ''])).toBe('date');
+    expect(inferKind(['10', '-3', '4.5%'])).toBe('number');
+    expect(inferKind(['a', '1'])).toBe('text');
+    expect(inferKind(['', '-'])).toBe('text');
+    expect(textValue('number', '4.5%')).toBe(4.5);
+    expect(textValue('text', '-')).toBeUndefined();
+  });
+});
