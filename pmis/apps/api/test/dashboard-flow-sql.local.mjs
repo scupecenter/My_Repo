@@ -1,3 +1,4 @@
+/* global URL, console */
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'node:fs';
 // Optional isolated SQL fixture runner: npm install --no-save @electric-sql/pglite, then node test/dashboard-flow-sql.local.mjs.
