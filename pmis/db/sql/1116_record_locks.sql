@@ -6,6 +6,8 @@
 --   3. record_lock_set(): System Admin only (no new right is created), reason required, step-up, audited. A record must exist.
 --   4. record_lock_guard(): one trigger function on the writing table of each kind (sites, external_parties, task_instances, snags, document_slots). While the switch is on and
 --      the record is locked it refuses UPDATE and DELETE with register_locked (403). System Admins and system jobs and seeding (no signed-in actor) are exempt, like the register locks.
+--   4b. The settings key is guarded (settings_guarded_keys triggers), pmis_app has no right at all on record_locks, and the state and events functions answer only for a
+--      record the caller can read (record_lock_can_read, definer-only).
 --   5. Kinds that already have their own lock stay on it and are not in this table: register_record (register locks, 0103) and warehouse_item (item locks, 0565).
 --      The kind `user` is not lockable here: sign-in and session bookkeeping update the row of a person.
 -- No existing role, row-level rule or grant changes. No existing function changes.
@@ -15,6 +17,17 @@ INSERT INTO settings (key, value, description, updated_at)
 VALUES ('locks.records', '{"version": 0, "enabled": false, "excluded_kinds": []}'::jsonb,
         'Locks on records of the catalogue kinds: the switch (off by default) and the kinds left out (see migration 1116).', now())
 ON CONFLICT (key) DO NOTHING;
+
+-- The setting changes only through admin_save_record_locks (guarded key, 0072 pattern; the function runs as pmis_definer).
+DROP TRIGGER IF EXISTS b_settings_record_locks ON settings;
+DROP TRIGGER IF EXISTS b_settings_record_locks_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_record_locks_delete ON settings;
+CREATE TRIGGER b_settings_record_locks BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'locks.records') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_record_locks_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'locks.records' OR NEW.key = 'locks.records') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_record_locks_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'locks.records') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION record_lock_kinds() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$ SELECT '["site", "company", "task", "snag", "document"]'::jsonb $$;
@@ -94,6 +107,20 @@ BEGIN
   RETURN ok;
 END $$;
 
+-- Can the caller read this record? Definer-only helper (pmis_app cannot call it): entity_ref runs here without row-level security, so the caller's region scope is applied
+-- explicitly with the same rule as the row-level policies (app_region_check on the record's region; a record with no region needs a session). The API also checks the record
+-- as the caller before it asks for a lock state; this is the check inside the database.
+CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r record;
+BEGIN
+  IF public.app_is_seeding() THEN RETURN true; END IF;
+  IF NOT public.app_has_session() THEN RETURN false; END IF;
+  SELECT e.region_id INTO r FROM public.entity_ref(p_kind, p_id) e LIMIT 1;
+  IF NOT FOUND THEN RETURN false; END IF;
+  RETURN r.region_id IS NULL OR public.app_region_check(r.region_id);
+END $$;
+
 CREATE OR REPLACE FUNCTION record_lock_set(p_kind text, p_id uuid, p_locked boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid := public.app_actor(); was boolean;
@@ -117,21 +144,21 @@ BEGIN
   RETURN public.record_lock_state(p_kind, p_id);
 END $$;
 
--- The state of one record: the open lock (if any). Readable by anyone who can open the record (the API checks that first).
+-- The state of one record: the open lock (if any). Only for a record the caller can read (checked here; the API checks it first too); otherwise it answers unlocked.
 CREATE OR REPLACE FUNCTION record_lock_state(p_kind text, p_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
       FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by
-     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL), jsonb_build_object('locked', false))
+     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL AND public.record_lock_can_read(p_kind, p_id)), jsonb_build_object('locked', false))
 $$;
 
 -- Lock and unlock events of one record, for the activity feed (the id of an unlock is derived so that ids stay unique).
 CREATE OR REPLACE FUNCTION record_lock_events(p_kind text, p_id uuid) RETURNS TABLE (id uuid, at timestamptz, action text, reason text, by_name text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT l.id, l.locked_at, 'locked', l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id
+  SELECT l.id, l.locked_at, 'locked', l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
   UNION ALL
   SELECT md5(l.id::text || 'u')::uuid, l.unlocked_at, 'unlocked', l.unlock_reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.unlocked_by
-   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL
+   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL AND public.record_lock_can_read(p_kind, p_id)
 $$;
 
 -- The guard: one trigger function for every kind. TG_ARGV[0] is the kind, TG_ARGV[1] the id column of the table.
@@ -160,12 +187,13 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
-    'record_lock_state(text, uuid)', 'record_lock_events(text, uuid)', 'record_lock_guard()'] LOOP
+    'record_lock_state(text, uuid)', 'record_lock_events(text, uuid)', 'record_lock_guard()', 'record_lock_can_read(text, uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.record_locks FROM pmis_app;  -- no direct right: the lock table is reached only through the definer functions above
     GRANT EXECUTE ON FUNCTION record_lock_kinds(), record_locks_json(), admin_save_record_locks(jsonb, text, integer), record_lock_set(text, uuid, boolean, text),
       record_lock_state(text, uuid), record_lock_events(text, uuid) TO pmis_app;
   END IF;

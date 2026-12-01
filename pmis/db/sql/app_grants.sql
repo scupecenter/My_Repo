@@ -125,3 +125,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON record_locks, record_column_locks FROM pmis_app;  -- 1116 / 1117 (FR-6 step 3): record locks and column locks only through the record_lock_* and record_column_lock_* definer functions (System Admin, reason, step-up, audit)
