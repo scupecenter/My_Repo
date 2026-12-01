@@ -23,6 +23,8 @@ const B = API_BASE;
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
+interface ProductNameSetting { product_name: string; version: number; updated_at?: string; updated_by?: unknown }
+const PN = (): ProductNameSetting => { const c = C() as ReturnType<typeof C> & { productName?: ProductNameSetting }; return (c.productName ??= { product_name: 'PMIS', version: 0 }); };
 const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
@@ -1492,7 +1494,7 @@ export const settingsHandlers = [
     if (!passkeyState.enabled || !passkeyState.ready) return problem(409, 'invalid_transition', 'Passkeys are not turned on.');
     if (!cred(k)?.tf?.on) return problem(409, 'invalid_transition', 'Turn on two-step verification first.');
     if (!stepUpValid()) return stepUp();
-    return HttpResponse.json({ challenge: 'AAAA', rp: { id: 'localhost', name: 'GSDN' }, user: { id: 'AAAA', name: 'user', displayName: 'user' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: [] });
+    return HttpResponse.json({ challenge: 'AAAA', rp: { id: 'localhost', name: 'PMIS' }, user: { id: 'AAAA', name: 'user', displayName: 'user' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: [] });
   }),
   http.post(`${B}/me/passkeys/register/verify`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2069,6 +2071,22 @@ export const settingsHandlers = [
     return HttpResponse.json(v, { status: 201 });
   }),
   // 0.15.64 (W8 item 4, migration 0148): the defaults of the Display menu; read by every signed-in user, saved by an admin with a reason and If-Match
+  // migration 1821: the product name (default PMIS)
+  http.get(`${B}/settings/product-name`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PN(), tag(PN().version)); }),
+  http.put(`${B}/settings/product-name`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, PN().version); if (p) return p;
+    const b = await body<{ product_name?: string; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (k !== 'product_name' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
+    const n = (b.product_name ?? '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9 .&()-]{0,59}$/.test(n)) errs.push({ path: '/product_name', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    C().productName = { product_name: n, version: PN().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
+    return HttpResponse.json(PN(), tag(PN().version));
+  }),
   http.get(`${B}/settings/table-display`, () => { const g = guard(); if (g) return g; return HttpResponse.json(TD(), tag(TD().version)); }),
   http.put(`${B}/settings/table-display`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

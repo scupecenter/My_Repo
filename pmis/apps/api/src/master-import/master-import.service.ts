@@ -132,7 +132,7 @@ export class MasterImportService {
       throw e;
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
-      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by GSDN Workspace (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
     const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
     const headers = master ? masterHeaders(master) : [];
@@ -490,7 +490,7 @@ export class MasterImportService {
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'PMIS';
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
       { header: 'Site ID', key: 'site', width: 14 }, { header: 'Region', key: 'region', width: 12 }, { header: 'Source (Sheet!row)', key: 'src', width: 16 },

@@ -513,7 +513,7 @@ export class MasterExportService {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/exports`;
-      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `PMIS: export ready, ${nm}` : `PMIS: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_export_mail`;

@@ -132,7 +132,7 @@ export interface UploadWarning {
 }
 
 const OWNER_TEXT: Record<string, string> = {
-  calc: 'calculated by GSDN Workspace', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
+  calc: 'calculated by PMIS', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
   dismantle: 'owned by the Dismantle register (TPL-DISMANTLE)', issues: 'owned by the Issue Log (TPL-ISSUES)', row: 'a row number',
 };
 
@@ -211,7 +211,7 @@ export class ImportService {
 
     // 1. the hidden sheet
     const tplSheet = wb.worksheets.find((w) => w.name === TPL_SHEET);
-    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from GSDN Workspace.', ctx);
+    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from PMIS.', ctx);
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => {
       const k = this.text(row.getCell(1));
@@ -346,7 +346,7 @@ export class ImportService {
       if (!r[0]) throw new ProblemException(500, 'internal_error', {});
       return r[0].id;
     });
-    if (!id) throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.' }]);
+    if (!id) throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns PMIS does not read.' }]);
     return id;
   }
 
@@ -475,7 +475,7 @@ export class ImportService {
       }
       const known = new Set(part.columns.map((c) => c.header));
       for (const h of byName.keys()) {
-        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by GSDN Workspace: it is ignored.` });
+        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by PMIS: it is ignored.` });
       }
       const colAt = (i: number): number | undefined => byName.get((part.columns[i] as TplColumn).header);
       const ignored = new Map<string, number>();
@@ -493,7 +493,7 @@ export class ImportService {
       if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The sheet "${ws.name}" has more than ${max} rows. Split it.`, { ...ctx, max_rows: max, sheet: ws.name });
       for (const [h, count] of ignored) {
         const col = part.columns.find((c) => c.header === h);
-        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by GSDN Workspace'}: ${count} value(s) ignored.` });
+        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by PMIS'}: ${count} value(s) ignored.` });
       }
       if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
@@ -519,7 +519,7 @@ export class ImportService {
       warnings.push({ code: 'part_skipped', sheet: sk.sheet, message: `${sk.sheet}${sk.kind === 'stream' ? ` (${sk.ref})` : ''} was not staged: ${sk.detail ?? sk.reason ?? 'refused'}` });
     }
     if (result.batches.length === 0) {
-      throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.' }]);
+      throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns PMIS does not read.' }]);
     }
     const dtos: Record<string, unknown>[] = [];
     for (const b of result.batches) dtos.push(await this.getBatch(auth, b.id));
@@ -931,7 +931,7 @@ export class ImportService {
       buffer = await this.templates.build(t, t.columns, layout, { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(), extra: errorsSheet });
     } else {
       const wb = new ExcelJS.Workbook();
-      wb.creator = 'GSDN Workspace';
+      wb.creator = 'PMIS';
       errorsSheet(wb);
       buffer = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer);
     }

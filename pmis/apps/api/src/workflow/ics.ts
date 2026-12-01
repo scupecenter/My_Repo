@@ -38,9 +38,9 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function buildIcs(tasks: IcsTask[], stamp: Date): string {
+export function buildIcs(tasks: IcsTask[], stamp: Date, productName = 'PMIS'): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GSDN Workspace//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:GSDN My Work'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My Work`];
   for (const t of tasks) {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
@@ -70,9 +70,9 @@ export interface FeedEvent {
 }
 
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
-export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
+export function buildFeedIcs(events: FeedEvent[], stamp: Date, productName = 'PMIS'): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GSDN Workspace//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:GSDN My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(

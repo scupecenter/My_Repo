@@ -195,6 +195,8 @@ export class MeService {
     const hash = createHash('sha256').update(token).digest('hex');
     const r = await this.db.tx.$queryRaw<{ r: FeedEvent[] | null }[]>(Prisma.sql`SELECT calendar_feed_events(${hash}::text) AS r`);
     const events = r[0]?.r;
-    return events ? buildFeedIcs(events, new Date()) : null;
+    if (!events) return null;
+    const nm = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
+    return buildFeedIcs(events, new Date(), nm[0]?.r ?? 'PMIS');
   }
 }

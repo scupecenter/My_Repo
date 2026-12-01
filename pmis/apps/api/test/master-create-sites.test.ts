@@ -98,7 +98,7 @@ const row = (i: number, siteCode: string, region: string, over: Record<string, C
   X: 'Phase 1', Y: 'Batch 7', Z: 'New Build', AA: 'Yes', AB: 'No', AC: 'Yes', AD: 'No', AE: 'Yes', AF: 'No', AG: 'Outsourced', AO: day('2026-02-10'), ...over,
 });
 
-describe('0155: create the sites that are not in GSDN Workspace from the Master', () => {
+describe('0155: create the sites that are not in PMIS from the Master', () => {
   it('creates the missing sites first (the New sites path, audited with the run), then enters their task dates; an existing site is untouched; invalid rows are refused with their reasons', async () => {
     const admin = await plainAdmin(app, db);
     await openWaiver(admin);
@@ -184,9 +184,9 @@ describe('0155: create the sites that are not in GSDN Workspace from the Master'
     expect(run.status, JSON.stringify(run.body)).toBe(201);
     const r = await admin.api.call('post', `/master-import/runs/${run.body.id}/apply`, { mode: 'submit', reason: 'Load after the reset' }, { 'If-Match': `"${run.body.version}"` });
     expect(r.status).toBe(422);
-    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of GSDN Workspace');
-    expect(r.body.detail).toContain('2 site(s) of the file are not in GSDN Workspace');
-    expect(r.body.detail).toContain('Create the sites that are not in GSDN Workspace from the Master');
+    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of PMIS');
+    expect(r.body.detail).toContain('2 site(s) of the file are not in PMIS');
+    expect(r.body.detail).toContain('Create the sites that are not in PMIS from the Master');
   });
 
   it('rights: refused without them (403, nothing created); the holder of both L1 and L2 creates in that region only (self-approval); a System Admin who holds neither creates as an admin override', async () => {

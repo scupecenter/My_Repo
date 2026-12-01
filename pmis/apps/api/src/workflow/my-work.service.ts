@@ -42,7 +42,8 @@ export class MyWorkService {
       if (!r.page.next_cursor) break;
       cursor = r.page.next_cursor;
     }
-    return buildIcs(tasks, new Date());
+    const nm = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
+    return buildIcs(tasks, new Date(), nm[0]?.r ?? 'PMIS');
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: TaskSummaryDto[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {

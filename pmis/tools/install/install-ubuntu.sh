@@ -226,7 +226,7 @@ UPGRADE=0; [[ -n $PREV_DB_NAME ]] && UPGRADE=1
 
 cat <<EOF
 
-GSDN Workspace installer
+PMIS installer
 Repository: $PMIS_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )
@@ -254,7 +254,7 @@ fi
 echo "  1) Let's Encrypt  (needs a public domain pointing to this server and port 80 reachable)"
 echo "  2) My own certificate files (for example from your internal CA)"
 echo "  3) Self-signed    (you must then install the certificate as trusted on every client PC)"
-echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach GSDN Workspace)"
+echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach PMIS)"
 if (( HAVE_CERT )); then DEF_TLS=0; elif [[ $PREV_TLS_MODE == le-existing ]]; then DEF_TLS=4; elif (( IS_IP )); then DEF_TLS=3; else DEF_TLS=1; fi
 # Non-interactive: TLS_MODE=0..4 (or le-existing) skips this question. Option 4 also needs TLS_LE_NAME=<name>.
 # Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=pmis.example.ly bash pmis/tools/install/install-ubuntu.sh
@@ -299,7 +299,7 @@ say "3/6 Database (PostgreSQL 16, listens on localhost only)"
 # Other PostgreSQL clusters on this server are left alone; PMIS gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
 if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
-  echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"
+  echo "PostgreSQL clusters already on this server (only 16/main is used by PMIS):"
   pg_lsclusters | sed 's/^/   /'
 fi
 if [[ -n $PG16_PORT ]]; then
@@ -367,7 +367,7 @@ if (( ADMINS > 0 )); then
   echo "A System Admin already exists ($ADMINS). Create more users from Users & Roles in the app."
 else
   NEED_ADMIN=1
-  echo "This account signs in to GSDN Workspace first and creates everybody else. Use real details of the admin (not synthetic)."
+  echo "This account signs in to PMIS first and creates everybody else. Use real details of the admin (not synthetic)."
   ask ADMIN_NAME  "Full name"
   ask ADMIN_EMAIL "Email"
   [[ $ADMIN_EMAIL == *@*.* ]] || die "That does not look like an email."
@@ -565,7 +565,7 @@ EOF
   chown root:gsdn-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
   cat > /etc/systemd/system/gsdn-pmis-minio.service <<EOF
 [Unit]
-Description=GSDN Workspace MinIO object storage
+Description=PMIS MinIO object storage
 After=network.target
 
 [Service]
@@ -684,7 +684,7 @@ chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env";
 
 cat > /etc/systemd/system/gsdn-pmis-api.service <<EOF
 [Unit]
-Description=GSDN Workspace API
+Description=PMIS API
 After=network.target postgresql@16-main.service$API_AFTER
 Requires=postgresql@16-main.service
 

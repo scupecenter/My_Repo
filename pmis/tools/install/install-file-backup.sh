@@ -69,7 +69,7 @@ install -d -m 755 /usr/local/lib/gsdn-pmis
 install -m 755 "$SCRIPT" /usr/local/lib/gsdn-pmis/files-backup.sh   # a copy, so the timer does not depend on the checkout
 cat >/etc/systemd/system/gsdn-pmis-files-backup.service <<EOF
 [Unit]
-Description=GSDN Workspace nightly backup of the stored files (restic)
+Description=PMIS nightly backup of the stored files (restic)
 After=network-online.target gsdn-pmis-api.service
 Wants=network-online.target
 
@@ -86,7 +86,7 @@ IOSchedulingClass=idle
 EOF
 cat >/etc/systemd/system/gsdn-pmis-files-backup.timer <<'EOF'
 [Unit]
-Description=Nightly backup of the GSDN Workspace stored files
+Description=Nightly backup of the PMIS stored files
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

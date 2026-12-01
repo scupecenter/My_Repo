@@ -91,6 +91,19 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_table_display(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ product name (migration 1821)
+  /** GET /settings/product-name (every signed-in user) */
+  productName(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT ui_product_name_json() AS j`);
+  }
+
+  /** PUT /settings/product-name (If-Match) */
+  setProductName(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_ui_product_name(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ interface features (migration 0280)
   /** GET /settings/ui-features (every signed-in user: the avatars, the New badge and the other interface features read it) */
   uiFeatures(): Promise<{ version: number }> {

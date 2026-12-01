@@ -49,6 +49,20 @@ export class SettingsScreensController {
     return r;
   }
 
+  @Get('product-name')
+  async productName(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.productName();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('product-name')
+  async setProductName(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setProductName(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('ui-features')
   async uiFeatures(@Res({ passthrough: true }) res: Response) {
     const r = await this.screens.uiFeatures();

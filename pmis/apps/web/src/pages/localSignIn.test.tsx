@@ -411,7 +411,7 @@ describe('hybrid mode list', () => {
       'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts',
       'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
-      'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
+      'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/product-name', 'PUT /settings/product-name', 'GET /settings/ui-features', 'PUT /settings/ui-features',
       'GET /settings/idle-task-alert', 'PUT /settings/idle-task-alert', 'GET /settings/notification-policy/catalogue',
       'GET /settings/notification-policy', 'PUT /settings/notification-policy', 'POST /settings/holidays/import', 'GET /daily-plans',
       'GET /daily-plans/needs-action', 'GET /daily-plans/export', 'POST /daily-plans/import', 'GET /daily-plans/:date/regions/:regionId/history',

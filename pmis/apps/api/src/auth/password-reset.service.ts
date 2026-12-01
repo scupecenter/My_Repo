@@ -79,8 +79,8 @@ export class PasswordResetService {
           try {
             await this.mail.sendToUser(row.user_id, {
               kind: 'identity.password_reset',
-              subject: 'GSDN Workspace: reset your password',
-              text: `Someone asked to reset the password of your GSDN Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+              subject: 'PMIS: reset your password',
+              text: `Someone asked to reset the password of your PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
                 + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
               sensitive: true,
             });
@@ -135,8 +135,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'GSDN Workspace: your password was changed',
-            text: 'The password of your GSDN Workspace account was just changed with a reset link, and every open session ended.\n\n'
+            subject: 'PMIS: your password was changed',
+            text: 'The password of your PMIS account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
           await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_reset_mail`;

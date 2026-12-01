@@ -85,14 +85,14 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'GSDN Workspace: your account is exempt from the MFA requirement' : 'GSDN Workspace: your MFA exemption was revoked',
+  subject: granted ? 'PMIS: your account is exempt from the MFA requirement' : 'PMIS: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your GSDN Workspace account from the GSDN Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
+    ? `An administrator exempted your PMIS account from the PMIS MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
-    : 'An administrator revoked the exemption of your GSDN Workspace account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
+    : 'An administrator revoked the exemption of your PMIS account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل.'),
+    + (granted ? 'أعفى المسؤول حسابك في نظام PMIS من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
+      : 'ألغى المسؤول إعفاء حسابك في نظام PMIS من شرط التحقق متعدد العوامل.'),
 });
 
 export interface UserDetailDto extends UserDto {

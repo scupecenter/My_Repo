@@ -59,7 +59,7 @@ describe('the slots of a task', () => {
     expect((await slots(f.e.api, f.taskId)).map((s) => s.doc_code)).toEqual(['A2']);
   });
 
-  it('shows a conditional document only when its rule applies, and lets Data Entry declare one GSDN Workspace cannot judge', async () => {
+  it('shows a conditional document only when its rule applies, and lets Data Entry declare one PMIS cannot judge', async () => {
     // B5 (STA / ST analysis): the B4 report applies when the analysis type is STA or ST
     const f = await docFlow(app, db, 'B5');
     // nothing says the analysis is needed: the document is on the task as "not required" (Data Entry could declare it)

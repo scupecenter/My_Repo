@@ -113,7 +113,7 @@ trap cleanup EXIT
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 # Dry run (always first)
 # ------------------------------------------------------------------------------------------------------------------------------------------------
-echo "GSDN Workspace project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
+echo "PMIS project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
 echo
 psql_su -v execute=false -v parts="$PARTS" < "$SQL_FILE" > "$WORK/plan.txt" || die "The dry run failed (see the message above). Nothing was changed."
 print_plan "$WORK/plan.txt"
