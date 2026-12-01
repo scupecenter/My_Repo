@@ -51,6 +51,11 @@ let frate: { rates: { role: string; hourly: number; active: boolean }[]; version
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
+// K8 custom factors and K7 frozen months (migrations 1180, 1181)
+interface CF { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
+const MEASURES = ['snags_overdue_pct', 'snags_returned_pct', 'quality_fail_pct', 'orders_open_pct', 'tasks_late_pct', 'late_days', 'issue_delay_days', 'sites_started_in_time_pct', 'avg_days_access_to_start', 'avg_days_assigned_to_access'];
+let customF: { factors: CF[]; version: number } = { factors: [], version: 1 };
+let frozen: { period: string; total: number; rank: number; rank_of: number }[] = [{ period: '2026-10', total: 70, rank: 1, rank_of: 1 }];
 const scoreOf = () => {
   const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
   const used = Object.entries(values).filter(([, x]) => x !== null);
@@ -58,7 +63,7 @@ const scoreOf = () => {
   const base = Math.round(used.reduce((a, [k, x]) => a + (x as number) * (scoreCfg.weights[k] ?? 0), 0) / sum);
   return {
     party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', total: Math.max(0, Math.min(100, base + (scoreAdj?.points ?? 0))), base, manual: !!scoreAdj, adjustment: scoreAdj,
-    factors: Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 })),
+    factors: [...(Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 }))), ...customF.factors.filter((c) => c.enabled).map((c) => ({ factor: c.code, weight: c.weight, value: 60, source: 'custom', used_weight: c.weight, label_en: c.label_en, label_ar: c.label_ar }))],
     flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
   };
 };
@@ -319,6 +324,10 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+/** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
+const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { entity_types: [], version: 1, updated_at: null, updated_by: null };
+const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
 let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -808,6 +817,16 @@ export const settingsHandlers = [
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
   http.post(`${B}/recycle-bin/:id/restore`, ({ params }) => { const g = guard(); if (g) return g; const i = BIN.items.findIndex((x) => x.id === params.id); if (i < 0) return HttpResponse.json({ code: 'not_found' }, { status: 404 }); const [r] = BIN.items.splice(i, 1); return HttpResponse.json({ id: r!.id, register_key: r!.register_key, state: 'entry', version: r!.version + 1 }); }),
+  http.get(`${B}/matrix/levels`, () => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Forbidden');
+    return HttpResponse.json({
+      fixed_levels: 2,
+      levels: [{ level: 1, kind: 'entry', label_en: 'Data Entry', label_ar: 'إدخال البيانات' }, { level: 2, kind: 'approve', label_en: 'Data Reviewer and Approver', label_ar: 'مراجع ومعتمد البيانات' }],
+      tasks: { kind: 'task', label_en: 'Workflow tasks', label_ar: 'مهام سير العمل', rows: 12, entry: { any_one: 6, all_members: 0 }, approve: { any_one: 5, all_members: 1 } },
+      registers: [{ register_key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', enabled: true, entry: { any_one: 1, all_members: 0 }, approve: { any_one: 0, all_members: 1 } }],
+    });
+  }),
   http.get(`${B}/matrix/simulate`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url); const kind = u.searchParams.get('kind') === 'register' ? 'register' : 'task'; const code = u.searchParams.get('code') ?? '';
@@ -1433,6 +1452,49 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
+  http.get(`${B}/settings/access-explanation`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const userId = u.searchParams.get('user_id') ?? ''; const mod = u.searchParams.get('module') ?? ''; const act = u.searchParams.get('action') ?? '';
+    const me = viewer()!;
+    const self = userId === uid(me.employee_id ?? '9999');
+    if (!self && !isAdmin()) return problem(403, 'action_forbidden', 'Only a System Admin explains someone else\'s access.');
+    const allowed = mod === 'sites' && act === 'view';
+    return HttpResponse.json({ user: { id: userId, display_name: self ? me.name : 'Mona Fathi', employee_id: '1001' }, module: mod, action: act, allowed,
+      sources: allowed ? [{ source: 'assignment', role: 'project_manager', role_name: 'Project Manager', profiles: ['Site management'], grants: ['sites'], regions: '*' }] : [] });
+  }),
+  http.get(`${B}/settings/access-review`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const mod = new URL(request.url).searchParams.get('module') ?? '';
+    return HttpResponse.json({ module: mod, users: [
+      { user: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, system_admin: true, actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer'] },
+      { user: { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', display_name: 'Mona Fathi', employee_id: '1001' }, system_admin: false, actions: ['view', 'edit'] },
+    ] });
+  }),
+  http.get(`${B}/settings/view-log-settings`, () => { const g = needAdmin(); if (g) return g; const j = viewLogView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/view-log-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_types?: string[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!Array.isArray(b.entity_types)) errs.push({ path: '/entity_types', code: 'required' });
+    else if (b.entity_types.some((e) => !['staff', 'site', 'audit'].includes(e))) errs.push({ path: '/entity_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, viewLog.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const next = [...new Set(b.entity_types)].sort();
+    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort())) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
+    const v = viewer()!;
+    Object.assign(viewLog, { entity_types: next, version: viewLog.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = viewLogView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/view-log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rows: [], entity_types: viewLog.entity_types });
+  }),
   http.get(`${B}/settings/security-pages-access`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ may_view: true }); }),
   http.get(`${B}/settings/security-role-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(secPagesView(), tag(secPages.version)); }),
   http.put(`${B}/settings/security-role-access`, async ({ request }) => {
@@ -2245,6 +2307,12 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'derived_dates') {
+        for (const k of Object.keys(o)) {
+          if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
@@ -2435,6 +2503,30 @@ export const settingsHandlers = [
     if (Object.values(b.weights).reduce((a, x) => a + x, 0) !== 100) return fields({ path: '/weights', code: 'sum_not_100' });
     scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
     return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
+  }),
+  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version)); }),
+  http.put(`${B}/settings/company-score/custom-factors`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, customF.version); if (p) return p;
+    const b = await body<{ reason?: string; factors: CF[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (b.factors.filter((f) => f.enabled).reduce((a, f) => a + f.weight, 0) > 50) return fields({ path: '/factors', code: 'weights_over_50' });
+    customF = { factors: b.factors, version: customF.version + 1 };
+    return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version));
+  }),
+  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
+  http.get(`${B}/reports/company-score/history`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const period = new URL(request.url).searchParams.get('period') ?? '';
+    return HttpResponse.json({ period, items: frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
+  }),
+  http.post(`${B}/reports/company-score/freeze`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ period: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!frozen.some((f) => f.period === b.period)) { frozen = [...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]; return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
+    return HttpResponse.json({ period: b.period, written: 0, skipped: 1 });
   }),
   http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

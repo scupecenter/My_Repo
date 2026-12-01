@@ -529,6 +529,10 @@ export const registerHandlers = [
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
   })),
+  http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
+    tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+    match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
+  })),
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD',
     lines: [
