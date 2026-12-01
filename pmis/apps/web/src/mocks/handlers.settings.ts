@@ -49,6 +49,7 @@ const ALERT_RULES: AlertRuleRow[] = [
   },
 ];
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
+let frate: { rates: { role: string; hourly: number; active: boolean }[]; version: number } = { rates: [], version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
@@ -2386,6 +2387,21 @@ export const settingsHandlers = [
     }
     fbud = { budgets: b.budgets, version: fbud.version + 1 };
     return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+  }),
+  http.get(`${B}/settings/finance-rates`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: null, updated_by: null }, tag(frate.version)); }),
+  http.put(`${B}/settings/finance-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, frate.version); if (p) return p;
+    const b = await body<{ reason?: string; rates: { rates: typeof frate.rates } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, x] of b.rates.rates.entries()) {
+      if (seen.has(x.role)) return problem(422, 'validation_failed', 'One row per role.', { errors: [{ path: `/rates/${i + 1}/role`, code: 'duplicate' }] });
+      seen.add(x.role);
+    }
+    frate = { rates: b.rates.rates, version: frate.version + 1 };
+    return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(frate.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
   http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),

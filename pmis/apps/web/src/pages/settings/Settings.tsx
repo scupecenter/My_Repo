@@ -91,6 +91,7 @@ import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
+import { FinanceRates } from './FinanceRates';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';

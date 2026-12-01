@@ -144,6 +144,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
+  // Migration 1057: hourly rate per role
+  ['get', '/settings/finance-rates'],
+  ['put', '/settings/finance-rates'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],

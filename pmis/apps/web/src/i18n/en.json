@@ -241,6 +241,15 @@
     "view_table": "Table",
     "view_compact": "Compact list"
   },
+  "frate": {
+    "title": "Hourly rates per role",
+    "hint": "Prices the time entries into the labor cost per site of the budget table. Totals only, no person is shown.",
+    "note": "Rates are in {{currency}} per hour. A person is priced by the role of their primary assignment. Hours of a role without an active rate are not priced.",
+    "empty": "No rates yet. Add a role.",
+    "hourly": "Hourly rate",
+    "active": "Active",
+    "add": "Add a role"
+  },
   "fbudget": {
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
@@ -270,6 +279,9 @@
     "equip_other_cur": "other currency, not counted",
     "cat_title": "By category",
     "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
+    "labor": "Labor: {{value}} ({{hours}} h)",
+    "labor_hint": "Hours of finished time entries on the tasks of the site, priced by the hourly rate of the role of each person (Settings, Finance hub). Totals only. Not added to the actual cost.",
+    "labor_unpriced": "{{hours}} h without a rate",
     "ev_cpi": "CPI",
     "ev_eac": "EAC",
     "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",

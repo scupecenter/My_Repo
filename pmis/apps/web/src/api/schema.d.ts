@@ -6519,6 +6519,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/finance-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hourly rate per role (0.15.1062)
+         * @description 0.15.1062 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceRates"];
+        /**
+         * Save the hourly rates (reason, If-Match, audited)
+         * @description 0.15.1062 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+         */
+        put: operations["setFinanceRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/company-score": {
         parameters: {
             query?: never;
@@ -21989,6 +22013,12 @@ export interface components {
         FinanceBudgetReportLine: {
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
+            /** @description 0.15.1062. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
+            labor_hours?: number | null;
+            /** @description 0.15.1062. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
+            labor_cost?: number | null;
+            /** @description 0.15.1062. Hours of people whose role has no active rate; not priced. */
+            labor_unpriced_hours?: number | null;
             /** @description 0.15.1061. The budget category code of the line (list BudgetCategory); null when none. */
             category: string | null;
             /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
@@ -22001,7 +22031,7 @@ export interface components {
             invoiced: number;
             /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
             advances: number;
-            /** @description 0.15.594, source changed in 0.15.1057. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
+            /** @description 0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
             progress_pct: number | null;
             /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
             ev: number | null;
@@ -22041,6 +22071,8 @@ export interface components {
                 actual: number;
                 paid: number;
             }[];
+            /** @description 0.15.1062. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
+            labor_included?: boolean;
             /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
             committed_included: boolean;
             /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
@@ -22060,6 +22092,25 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        FinanceRateRow: {
+            /** @description A role code (roles.code). */
+            role: string;
+            hourly: number;
+            active: boolean;
+        };
+        FinanceRates: {
+            rates: components["schemas"]["FinanceRateRow"][];
+        };
+        FinanceRatesSetting: {
+            rates: components["schemas"]["FinanceRateRow"][];
+            /** @description The currency of finance.budgets; rates are in it. */
+            currency: string;
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: string | null;
         };
         /** @enum {string} */
         PerfLevel: "ok" | "amber" | "red" | "insufficient";
@@ -42058,6 +42109,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinanceRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rates. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setFinanceRates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rates: components["schemas"]["FinanceRates"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];
