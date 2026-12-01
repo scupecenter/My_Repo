@@ -15,6 +15,8 @@ const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+/** 1361: the valuation setting of the mock (off by default). */
+const VAL = { enabled: false, v: 1 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -158,6 +160,47 @@ export const warehouseHandlers = [
     if (ENT_LOCKS.some((l) => l.kind === 'wh_item' && l.target_id === it.id)) return problem(403, 'register_locked', 'This record is locked');
     it.is_active = false; it.version += 1;
     return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
+  }),
+  // 1361: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
+  http.get(`${B}/warehouse/valuation`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin() }, tag(VAL.v));
+  }),
+  http.put(`${B}/warehouse/valuation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'action_forbidden', 'Only a System Admin changes the warehouse valuation.');
+    const b = (await request.json()) as Body & { enabled?: boolean };
+    const e = bad(b); if (e) return e;
+    const st = stale(request, VAL.v); if (st) return st;
+    if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/enabled', code: 'required' }] });
+    VAL.enabled = b.enabled; VAL.v += 1;
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: true }, tag(VAL.v));
+  }),
+  http.get(`${B}/warehouse/serials/:serial`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const sn = String(params.serial);
+    if (sn.toUpperCase() !== 'SN-DEMO-1') return problem(404, 'not_found', 'No such serial number, or it is not visible to you.');
+    return HttpResponse.json({ serial_no: 'SN-DEMO-1', state: 'issued', status: 'Dispatched', item: { id: W().stock[0]?.item_id ?? uid('item'), code: W().stock[0]?.item_code ?? 'ANT-900', name: W().stock[0]?.item_name ?? 'Item' }, site_code: siteMeta(1).code ?? null, pl_invoice_no: null, dn_no: 'DN-1', rn_no: null, return_condition: null, dispatch_date: null,
+      history: [{ movement_id: uid('mv-a'), record_type: 'pl', kind: 'receipt', status: 'posted', doc_no: 'PL-1', site_code: null, condition: null, at: '2026-11-01T08:00:00Z' }, { movement_id: uid('mv-b'), record_type: 'te_dn', kind: 'issue', status: 'posted', doc_no: 'DN-1', site_code: null, condition: null, at: '2026-11-05T08:00:00Z' }],
+      equipment: { record_id: uid('te-1'), equipment_no: 'TE-0001', site_id: null, site_code: null, next_due_date: '2027-01-15', custodian: { id: uid('user-pm'), display_name: 'Demo User 01', employee_id: null } } });
+  }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
+    if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
+    const lines = b.lines ?? [];
+    if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
+    for (const [i, l] of lines.entries()) {
+      if (l.unit_cost !== undefined && l.unit_cost !== null && !VAL.enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'valuation_off' }] });
+      if (l.unit_cost !== undefined && l.unit_cost !== null && l.unit_cost < 0) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'out_of_range' }] });
+    }
+    const n = W().movements.length + 1;
+    const mvt = { id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1,
+      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, unit_cost: l.unit_cost ?? null })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
+    } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
+    W().movements.push(mvt);
+    return HttpResponse.json(mvt, { status: 201, ...tag(1) });
   }),
   http.get(`${B}/warehouse/stock`, ({ request }) => {
     const g = guard(); if (g) return g;

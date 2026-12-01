@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AsBuiltItem, Page, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
+import type { AsBuiltItem, Page, SerialLookup, WarehouseValuation, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
 
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
@@ -86,3 +86,25 @@ export const useAddGateLog = () => {
 };
 export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
+
+/** 1361: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
+export const useValuation = () => useQuery({ queryKey: ['wh-valuation'], queryFn: () => api.get<WarehouseValuation>('/warehouse/valuation') });
+export function useSetValuation() {
+  const qc = useQueryClient();
+  return useMutation<WarehouseValuation, ApiError, { enabled: boolean; reason: string; version: number }>({
+    mutationFn: ({ enabled, reason, version }) => api.put<WarehouseValuation>('/warehouse/valuation', { body: { enabled, reason }, version }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-valuation'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['dashboard-warehouse-stock'] }); },
+  });
+}
+/** A receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. Each line may carry a unit cost while the valuation is on. */
+export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] };
+export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; lines: ReceiptLine[] };
+export function useReceive() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, ReceiptBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
+  });
+}
+export const useSerial = (serial: string) =>
+  useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
