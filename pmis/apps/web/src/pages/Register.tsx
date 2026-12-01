@@ -132,6 +132,7 @@ import {
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
+import { totalColCodes } from "@/lib/registerTotals";
 import { useUiFeatures } from "@/api/uiFeatures";
 import type { HeaderMenuItem } from "@/components/TableKit";
 import {
@@ -434,10 +435,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.1376 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
   // table are totaled on the server over the permitted + filtered rows; the first cell carries the filtered row count.
   const totalsOn = menus?.totals !== false && tbl.display.totals;
-  const totalCols = tbl.cols
-    .filter((c) => c.id.startsWith("f:"))
-    .map((c) => c.id.slice(2))
-    .filter((code) => fieldCols.some((x) => x.code === code && ["number", "currency", "percentage"].includes(x.type)));
+  const totalCols = totalColCodes(tbl.cols, fieldCols);
   const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
