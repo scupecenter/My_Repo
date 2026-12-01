@@ -125,6 +125,11 @@ export class WarehouseController {
     return r;
   }
 
+  @Get("items/:id/serials")
+  itemSerials(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.listSerials(auth, id);
+  }
+
   @Get("item-columns")
   itemColumns(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.wh.itemColumns(auth, q);

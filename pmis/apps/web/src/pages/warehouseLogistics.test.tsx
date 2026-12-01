@@ -24,6 +24,19 @@ describe('Warehouse logistics depth', () => {
     expect(await screen.findByTestId('wh-rl-flag-ANT-900')).toBeInTheDocument();
   });
 
+  it('saves a top level and shows the suggested order quantity (top level minus available)', async () => {
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-reorder'));
+    await u.click(await screen.findByTestId('wh-rl-edit-ANT-900'));
+    const dlg = await screen.findByTestId('wh-rl-dialog');
+    await u.type(within(dlg).getByTestId('wh-rl-max'), '500');
+    await fill(u, dlg, 'Keep a buffer');
+    await waitFor(() => expect(screen.getByTestId('wh-rl-max-ANT-900')).toHaveTextContent('500'));
+    await waitFor(() => expect(screen.getByTestId('wh-rl-suggest-ANT-900').textContent).not.toBe('-'));
+  });
+
   it('records a supplier return from quarantined stock and moves it to replaced, then closed', async () => {
     await signIn('pm');
     show();
