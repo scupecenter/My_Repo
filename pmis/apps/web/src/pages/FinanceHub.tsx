@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { fmtNum } from '@/lib/format';
 
 /** One summary card of the Finance hub (the Data hub widget, kept identical in shape). */
 function Card({ id, icon, title, link, children }: { id: string; icon: Concept; title: string; link?: { to: string; label: string }; children: ReactNode }) {
@@ -31,7 +32,7 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
   );
 }
 
-const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
+const fmtAmount = (n: number, lang: string) => fmtNum(n, lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 });
 
 /**
  * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and

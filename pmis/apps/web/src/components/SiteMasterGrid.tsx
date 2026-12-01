@@ -5,6 +5,7 @@ import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { fmtNum } from '@/lib/format';
 
 export interface SiteMasterGridRow {
   id: string;
@@ -828,7 +829,7 @@ export function SiteMasterGrid({
                   {t("siteMaster.selection", {
                     count: selCells,
                     numbers: selNumbers,
-                    sum: selSum.toLocaleString(ar ? "ar" : "en", {
+                    sum: fmtNum(selSum, ar ? "ar" : "en", {
                       maximumFractionDigits: 2,
                     }),
                   })}

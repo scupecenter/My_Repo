@@ -2,11 +2,12 @@ import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { fmtNum } from "@/lib/format";
 
 type Ops = DashboardOps | undefined;
 
 const lyd = (n: number | null | undefined, lang: string): string =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-LY-u-nu-latn" : "en-US", { maximumFractionDigits: 0 }).format(n ?? 0);
+  fmtNum(n ?? 0, lang === "ar" ? "ar-LY-u-nu-latn" : "en-US", { maximumFractionDigits: 0 });
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
