@@ -105,6 +105,7 @@ export class AlertRulesService {
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
+          { kind: 'company_doc_expiry', params: [] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
