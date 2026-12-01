@@ -34,6 +34,20 @@ export class CompanyScoreController {
     return r;
   }
 
+  @Get('settings/company-score/custom-factors')
+  async custom(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getCustom(auth);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/company-score/custom-factors')
+  async setCustom(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putCustom(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Post('companies/:party_id/score/adjustment')
   @HttpCode(200)
   setAdjustment(@Param('party_id') party: string, @Body() body: unknown) {
