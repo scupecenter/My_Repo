@@ -40,9 +40,11 @@ describe('Field mode setting', () => {
     expect(codes(bad).every((c) => c.startsWith('/sections/field_pwa'))).toBe(true);
     const ok = await putUiFeatures(admin, { sections: { field_pwa: ON }, reason: 'Turn field mode on' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.field_pwa).toEqual(ON);
+    // 1448: the save fills the defaults for the keys the body left out, so the stored section carries warehouse_outbox: false.
+    const saved = { ...ON, warehouse_outbox: false };
+    expect(ok.body.sections.field_pwa).toEqual(saved);
     const rows = await db.query("SELECT after FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]?.after?.field_pwa).toEqual(ON);
+    expect(rows.rows[0]?.after?.field_pwa).toEqual(saved);
     expect((await putUiFeatures(plain, { sections: { field_pwa: ON }, reason: 'No' })).status).toBe(403);
     const back = await putUiFeatures(admin, { sections: { field_pwa: { ...ON, enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60 } }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
