@@ -8468,6 +8468,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security-pages-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * May the caller open the security settings pages? (0.15.893)
+         * @description Every signed-in user may read it; it answers `may_view` only. The web hides Settings > Security when it is false. N-050 (migration 0893).
+         */
+        get: operations["getSecurityPagesAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-role-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles allowed to open the security settings pages (0.15.893)
+         * @description System Admin or a delegate of `settings` edit (403 `action_forbidden` otherwise). Lists every active role with its `allowed` flag (setting `security.settings_roles`, empty by default). N-050 (migration 0893).
+         */
+        get: operations["getSecurityRoleAccess"];
+        /**
+         * Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Every id must be an active role (422 `unknown`). Saving the list already in force is 409 `invalid_transition`. Audited
+         *     `security_settings_roles_update` with before and after. N-050 (migration 0893).
+         */
+        put: operations["setSecurityRoleAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/support-access": {
         parameters: {
             query?: never;
@@ -10431,7 +10477,7 @@ export interface paths {
          * The two-factor policy for System Admin accounts (0.15.908)
          * @description 0.15.908 (migration 0908). System Admin only (403 `action_forbidden` otherwise). While `enabled` is on, a System Admin without two-factor cannot sign in with a
          *     password alone (401 `mfa_required`), the same door as the global `require_mfa` setting (which stays as it is). Off in the database so an upgrade changes nothing;
-         *     the installer turns it on by default on a fresh install. The MFA exemption rules of 0143 still count.
+         *     fresh installs leave it off (owner decision 2026-11-30). The MFA exemption rules of 0143 still count.
          */
         get: operations["getMfaAdmins"];
         /**
@@ -15809,10 +15855,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/api-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The API token setting (System Admin only) (0.15.731)
+         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
+         */
+        get: operations["getApiTokenSetting"];
+        /**
+         * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
+         * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
+         */
+        put: operations["setApiTokenSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/api-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My API tokens, newest first; `?all=1` lists everyone's (System Admin) (0.15.731)
+         * @description Never returns a secret, only the prefix. `state` is active, expired or revoked. At most 200. A request made with an API token is refused (403).
+         */
+        get: operations["listApiTokens"];
+        put?: never;
+        /**
+         * Make a read-only API token with an end date (step-up, reason, rate limited) (0.15.731)
+         * @description Needs the switch on (409 while it is off) and fewer than `max_per_user` active tokens (409). `days` is at most `max_days` (422). The secret is returned once and cannot be shown again. Audited `api_token_created`.
+         */
+        post: operations["createApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/api-tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
+         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
+         */
+        post: operations["revokeApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        ApiTokenSetting: {
+            enabled: boolean;
+            max_days: number;
+            max_per_user: number;
+            scopes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.731. A personal API token. The secret is never part of it. */
+        ApiToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            prefix: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            owner?: components["schemas"]["UserRef"] | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -21998,7 +22145,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -22048,7 +22194,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -24514,6 +24660,36 @@ export interface components {
             uploaded_files: boolean;
             generated_documents: boolean;
         };
+        /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
+        SecurityPagesAccess: {
+            /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
+            may_view: boolean;
+        };
+        /** @description 0.15.893. One role of the security pages allowlist. */
+        SecurityRoleAccessRole: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @description true: holders of this role may open the security settings pages although they only view. */
+            allowed: boolean;
+        };
+        /** @description 0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893). */
+        SecurityRoleAccess: {
+            roles: components["schemas"]["SecurityRoleAccessRole"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
+            /** @description Every id must be an active role. */
+            allowed_role_ids: string[];
+        };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
             /** @description true: no feature may create a public link (checked by `SecurityLocksService.assertSharingAllowed`). */
@@ -25316,6 +25492,12 @@ export interface components {
             order: string[];
             /** @description Card codes this tab does not show. */
             hidden: string[];
+            /** @description 0.15.1365 (DB-R): the cards shown at half width by default (absent or empty = every card full width). Catalogue codes, none twice. */
+            half?: string[];
+            /** @description 0.15.1365 (DB-R): a heading shown above a card by default, by card code (at most 20). */
+            sections?: {
+                [key: string]: string;
+            };
         };
         GoalInput: {
             id: string;
@@ -44930,6 +45112,84 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSecurityPagesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityPagesAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles and the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityRoleAccessInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSupportAccess: {
         parameters: {
             query?: never;
@@ -58019,6 +58279,164 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getApiTokenSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setApiTokenSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    max_days: number;
+                    max_per_user: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listApiTokens: {
+        parameters: {
+            query?: {
+                all?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        max_days: number;
+                        scopes: string[];
+                        items: components["schemas"]["ApiToken"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    name: string;
+                    scopes: string[];
+                    days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: components["schemas"]["ApiToken"];
+                        /** @description Shown once. */
+                        secret: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }
