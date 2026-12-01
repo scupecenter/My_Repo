@@ -120,6 +120,7 @@ info:
     - 0.15.921 (FR-1 entity registry, migration 1671): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 1672): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
+    - 0.15.1192 (LH-7 stored roll-ups, migration 1675): `GET /settings/rollups` lists the roll-up definitions, the registers' declared links and the counts; `PUT /settings/rollups/{code}` creates or changes one (reason, If-Match on a change, audited). A roll-up (count, sum, min, max, latest, percent approved of the records that link to a record) is stored in `rollup_values`, queued when a linked record changes and refreshed by the hourly tick and when a record is read; `RegisterRecord.derived` carries it by code as `{rollup, name_en, name_ar, value, source_count, computed_at}`, or `{rollup, withheld: true}` without the view right of the source register for all regions. Additive, no permission change.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -14957,6 +14958,49 @@ paths:
               schema: {$ref: '#/components/schemas/LinkTypeList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rollups:
+    get:
+      tags: [settings]
+      operationId: listRollups
+      summary: The stored roll-up definitions, the declared links that can feed one and the counts
+      description: 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise).
+      x-db-path: rollup_defs_json
+      responses:
+        '200':
+          description: The definitions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rollups/{code}:
+    put:
+      tags: [settings]
+      operationId: putRollup
+      summary: Create or change a stored roll-up (reason, If-Match on a change, audited)
+      description: |
+        0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` edit for all regions. The host register follows from the declared link (`source_register` + `link_field`). The stored values of the roll-up are recomputed after a save. Field errors (422 `validation_failed`): `invalid`, `unknown_field`, `unknown_link`. 412 when the version is stale.
+      x-db-path: admin_save_rollup_def
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RollupBody'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupDef'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/link-types/{code}:
     patch:
       tags: [settings]
@@ -34964,6 +35008,53 @@ components:
         name_ar: {type: [string, 'null'], maxLength: 100}
         is_active: {type: boolean}
         sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RollupDef:
+      type: object
+      required: [code, name_en, host_register, source_register, link_field, agg, include_states, is_active, sort_order, version]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        host_register: {type: string}
+        source_register: {type: string}
+        link_field: {type: string}
+        agg: {type: string, enum: [count, sum, min, max, latest, percent_done]}
+        value_field: {type: [string, 'null']}
+        include_states: {type: array, items: {type: string, enum: [entry, in_review, in_approval, approved]}}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        value_count: {type: integer}
+        queued: {type: integer}
+    RollupBody:
+      type: object
+      additionalProperties: false
+      required: [reason, name_en, source_register, link_field, agg]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        source_register: {type: string}
+        link_field: {type: string}
+        agg: {type: string, enum: [count, sum, min, max, latest, percent_done]}
+        value_field: {type: [string, 'null']}
+        include_states: {type: array, minItems: 1, items: {type: string, enum: [entry, in_review, in_approval, approved]}}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RollupList:
+      type: object
+      required: [items, links]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RollupDef'}}
+        links:
+          type: array
+          items:
+            type: object
+            required: [source_register, link_field, host_register]
+            properties:
+              source_register: {type: string}
+              link_field: {type: string}
+              host_register: {type: string}
     RecordLink:
       type: object
       required: [link_type, link_name_en, direction, source_ref, kind, id, label]

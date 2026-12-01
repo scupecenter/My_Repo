@@ -581,6 +581,9 @@ export class RegistersService {
     if (rows.length) {
       const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
+      // 1675 (LH-7): stored roll-ups of the records linked to each record, shown next to the derived values (withheld without the source register's view right)
+      const rv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT rollup_values_for(${rows.map((r) => r.id)}::uuid[]) AS j`);
+      for (const [id, o] of Object.entries(rv[0]?.j ?? {})) derivedBy.set(id, { ...(derivedBy.get(id) ?? {}), ...o });
     }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
     for (const a of assignees) {
