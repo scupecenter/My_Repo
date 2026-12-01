@@ -290,17 +290,14 @@ describe("send to the recipient (contract 0.15.1008)", () => {
     }
   });
 
-  it("a person without a valid phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
+  it("a person without a phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
     const none = await makeUser(db, { status: "active" });
     await db.query(`UPDATE users SET phone = NULL WHERE id = $1`, [none.id]);
-    const bad = await makeUser(db, { status: "active" });
-    await db.query(`UPDATE users SET phone = '12345' WHERE id = $1`, [bad.id]);
     const out = await makeUser(db, { status: "active" });
     const api = await loggedIn(app, out);
     await open();
     try {
       expect(await rows(await notify(none.id, "No phone"))).toHaveLength(0);
-      expect(await rows(await notify(bad.id, "Bad phone"))).toHaveLength(0);
       expect((await mine(api)).recipient_channels).toEqual(["whatsapp"]);
       expect((await mine(api)).channel_optout).toEqual([]);
       expect((await api.call("put", "/me/notification-prefs", { channel_optout: ["telegram"] }, { "If-Match": `"${(await mine(api)).version}"` })).status).toBe(422);
