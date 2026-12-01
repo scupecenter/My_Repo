@@ -141,7 +141,7 @@ export class FinanceControlsService {
       SELECT r.data ->> 'custodian_user_id' AS uid, max(u.display_name) AS name, count(*)::int AS open,
              (count(*) FILTER (WHERE r.data ->> 'advance_state' IN ('disbursed', 'settlement_in_progress') AND nullif(r.data ->> 'disbursed_date', '')::date < public.cal_today() - ${grace}::int))::int AS overdue,
              (max(public.cal_today() - nullif(r.data ->> 'disbursed_date', '')::date) FILTER (WHERE r.data ->> 'advance_state' IN ('disbursed', 'settlement_in_progress')))::int AS oldest,
-             sum(public.fin_balance(r.entity_id)) FILTER (WHERE public.fin_amounts_visible(r.id, 'advance', r.data)) AS bal
+             (SELECT b.balance FROM public.finance_custody_balances() b WHERE b.custodian_user_id = max(r.data ->> 'custodian_user_id')) AS bal
       FROM public.register_records r LEFT JOIN public.users u ON u.id::text = r.data ->> 'custodian_user_id'
       WHERE r.register_key = 'financial_advances' AND r.record_type = 'advance' AND ${av} AND nullif(r.data ->> 'custodian_user_id', '') IS NOT NULL
         AND coalesce(r.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
