@@ -36,7 +36,7 @@ export interface DailyJobResult {
   linkProposals?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
-  /** 1470 (ENG-1): document expiry notices (in-app only) written by this run */
+  /** 1590 (ENG-1): document expiry notices (in-app only) written by this run */
   docExpiryNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
@@ -375,7 +375,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 1470 (ENG-1): the document expiry notices (setting expiry.documents, off by default), in its own transaction; a failure leaves the other steps alone. */
+  /** 1590 (ENG-1): the document expiry notices (setting expiry.documents, off by default), in its own transaction; a failure leaves the other steps alone. */
   private async docExpiry(): Promise<number> {
     if (!(await this.jobEnabled('expiry_radar'))) return 0;
     const n = await this.runs.run('expiry_radar', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT doc_expiry_notify() AS n`)[0]?.n ?? 0));

@@ -30,7 +30,7 @@ interface DocsJson {
 }
 
 /**
- * Migration 1470 (ENG-1): the setting expiry.documents, the in-app notice before the expiry date of approved documents whose type tracks expiry (the RF licence
+ * Migration 1590 (ENG-1): the setting expiry.documents, the in-app notice before the expiry date of approved documents whose type tracks expiry (the RF licence
  * document included). Off by default. Read by every signed-in user; written by a System Admin with reason, step-up and If-Match, audited by the database
  * (admin_save_expiry_documents). The daily job runs doc_expiry_notify.
  */

@@ -4,7 +4,7 @@ import { makeUser, superDb } from './helpers';
 import { makeSite, makeTask } from './wf-helpers';
 
 /**
- * Migration 1470 (ENG-1): doc_expiry_notify(). In-app notice to the holder of the task of an approved document slot whose type tracks expiry, once per slot, date and
+ * Migration 1590 (ENG-1): doc_expiry_notify(). In-app notice to the holder of the task of an approved document slot whose type tracks expiry, once per slot, date and
  * lead step; nothing when the setting is off (the default), for a slot that is not approved, for a type that does not track expiry, or for a date beyond the largest
  * lead time; an expired date gets a notice only when repeat_days is set, and again after that many days. Each test asserts on its own rows only.
  */
