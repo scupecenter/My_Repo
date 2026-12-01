@@ -23,6 +23,8 @@ import { RegisterColumnsController, RegisterStateController, StructurePolicyCont
 import { RegisterRulesController } from './registers/register-rules.controller';
 import { LinkFillsController } from './registers/link-fills.controller';
 import { LinkFillsService } from './registers/link-fills.service';
+import { LinkDeriveController } from './registers/link-derive.controller';
+import { LinkDeriveService } from './registers/link-derive.service';
 import { TaskSourceRulesController } from './registers/task-source-rules.controller';
 import { TaskSourceRulesService } from './registers/task-source-rules.service';
 import { RegisterLinksController } from './registers/register-links.controller';
@@ -350,6 +352,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
+      LinkDeriveController, // 0.15.1627 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
@@ -411,6 +414,7 @@ TrainingModeService, LinkTriggersService, DashboardService, DashboardSharesServi
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, OpsLimitsService, StartChecklistService, GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
+      LinkDeriveService, // 0.15.1627 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292

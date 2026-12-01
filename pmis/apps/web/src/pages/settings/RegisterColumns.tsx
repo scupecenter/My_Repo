@@ -12,6 +12,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
+import { LinkDerivePanel } from './LinkDerivePanel';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
 import { LinkFills } from './LinkFills';
@@ -88,6 +89,7 @@ function ItemsPage() {
       <RegisterRulesPanel />
       <RegisterLinksPanel />
       <LinkFills />
+      <LinkDerivePanel />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t('regcols.title')}</h2>

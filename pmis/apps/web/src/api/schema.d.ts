@@ -9438,6 +9438,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-link-derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auto-fill rules of the register links (0.15.1627)
+         * @description 0.15.1627 (L1, migration 1627). Any signed-in user reads the rules; the record form needs them.
+         */
+        get: operations["getLinkDerive"];
+        /**
+         * Save the auto-fill rules of the register links (0.15.1627)
+         * @description 0.15.1627 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         */
+        put: operations["setLinkDerive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-derive/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values to copy from the picked record into empty fields (0.15.1627)
+         * @description 0.15.1627 (L1, migration 1627). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         */
+        get: operations["getRegisterLinkDerive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -26074,6 +26118,26 @@ export interface components {
             months: number | null;
             /** @enum {string|null} */
             source: "contractor_scope" | "scope" | "contractor" | null;
+        };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.1627. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
         ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
@@ -46973,6 +47037,95 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLinkDerive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLinkDerive: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rules: components["schemas"]["LinkDeriveRule"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRegisterLinkDerive: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            to_field: string;
+                            value: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

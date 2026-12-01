@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1627 (2026-12-01): auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9; migration 1627, mirror `db/sql/1627_link_derive.sql`). Additive. (1) `GET /settings/register-link-derive` (`getLinkDerive`, any signed-in user) and `PUT /settings/register-link-derive` (`setLinkDerive`, `admin.settings` edit for all regions, reason, If-Match, audited as `link_derive_update` with before and after): the new setting `registers.link_derive`, rules `{register_key, field, from_field, to_field, enabled}`; each rule names an active declared link, a field of the linked register and a field of this register of the same type that is not the link (422 `invalid_link`, `invalid`, `type_mismatch`), at most 100; a rule is switched off, never removed. (2) `GET /registers/{key}/link-derive/{field}?entity_id=` (`getRegisterLinkDerive`): the values (`fills`) of the picked record for the enabled rules of the link, under the caller's own register rights. Nothing is saved by the call; the web form fills only fields that are still empty. No new table, grant, role or permission change.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -14688,6 +14689,80 @@ paths:
                         enforce: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-link-derive:
+    get:
+      tags: [settings]
+      operationId: getLinkDerive
+      summary: The auto-fill rules of the register links (0.15.1627)
+      description: 0.15.1627 (L1, migration 1627). Any signed-in user reads the rules; the record form needs them.
+      responses:
+        '200':
+          description: The rules and the version (ETag).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setLinkDerive
+      summary: Save the auto-fill rules of the register links (0.15.1627)
+      description: |
+        0.15.1627 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules, reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+      responses:
+        '200':
+          description: The saved rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{key}/link-derive/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkDerive
+      summary: The values to copy from the picked record into empty fields (0.15.1627)
+      description: |
+        0.15.1627 (L1, migration 1627). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values to copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fills]
+                properties:
+                  fills:
+                    type: array
+                    items:
+                      type: object
+                      required: [to_field, value]
+                      properties:
+                        to_field: {type: string}
+                        value: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-options/{field}:
     get:
@@ -34825,6 +34900,25 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    LinkDeriveRule:
+      type: object
+      required: [register_key, field, from_field, to_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, description: 'The register that holds the link.'}
+        field: {type: string, description: 'The link field of that register.'}
+        from_field: {type: string, description: 'The field of the linked record that is copied.'}
+        to_field: {type: string, description: 'The field of the record that holds the link, filled when empty.'}
+        enabled: {type: boolean, description: 'Default true. A rule is switched off, never removed.'}
+    LinkDerive:
+      description: '0.15.1627. The setting registers.link_derive (default no rule).'
+      type: object
+      required: [version, rules]
+      properties:
+        version: {type: integer, minimum: 0}
+        rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
