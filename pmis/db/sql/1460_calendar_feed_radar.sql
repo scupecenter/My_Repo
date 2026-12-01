@@ -4,8 +4,9 @@
 -- Additive, OFF by default. One more switch in ui.features calendar_feed: expiry_radar (false). While it is off the feed is byte-for-byte what 1444 gives.
 --   * When it is on, every register listed in expiry.radar (and only while expiry.radar.enabled is not false) adds one dated line per record: the date field named in the setting.
 --     A register added to the radar in Settings reaches the feed with no new migration. The kind label of the line is the register's own name (register_definitions.name_en).
---   * Own rows only, the same rule as the dlp_end kind of 1444: the current, approved version of a record the person created. NO new visibility rule: a wider "mine" rule per register
---     (holder of the Matrix row, assignee, custodian) is NOT built here, it waits for the owner's decision.
+--   * Own rows only, the same rule as the dlp_end kind of 1444: the current, approved version of a record the person created, OR a record where a person field named in the optional "mine" list of that register's radar
+--     entry (for example ["custodian"]) holds the person. That list is the single "mine" rule per register, edited with the radar setting (existing writer), empty by default. It only
+--     ever narrows to the signed-in person's own id, it never shows another person's rows and adds no table, grant or policy.
 --   * Registers that already have a dedicated kind (warranty_dlp = dlp_end, tools_equipment = tool_calibration, permits_hse = permit_expiry of 0600) are skipped, so a person never gets the same date twice.
 --   * Each line carries only the site code, the register name and the field code, as before. No link, no record text.
 --   * No new table, endpoint or grant. ui_features_seed(), ui_features_validate(jsonb) and calendar_feed_events(text) are patched in place, idempotently (the 1444 pattern).
@@ -19,7 +20,8 @@ DECLARE
     SELECT jsonb_build_object('uid', 'radar-' || r.id::text, 'kind', 'expiry_radar', 'date', r.data->>(e.value->>'field'), 'site_code', coalesce(s.site_code, ''), 'title', left(coalesce(d.name_en, r.register_key), 80), 'code', left(e.value->>'field', 40))
     FROM public.settings st
     CROSS JOIN LATERAL jsonb_each(CASE WHEN jsonb_typeof(st.value->'registers') = 'object' THEN st.value->'registers' ELSE '{}'::jsonb END) e
-    JOIN public.register_records r ON r.register_key = e.key AND r.is_current AND r.state = 'approved' AND r.created_by = v_user
+    JOIN public.register_records r ON r.register_key = e.key AND r.is_current AND r.state = 'approved'
+      AND (r.created_by = v_user OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(e.value->'mine') = 'array' THEN e.value->'mine' ELSE '[]'::jsonb END) mf WHERE mf ~ '^[a-z][a-z0-9_]{0,40}$' AND r.data->>mf = v_user::text))
     LEFT JOIN public.register_definitions d ON d.register_key = r.register_key
     LEFT JOIN public.sites s ON s.id = r.site_id
     WHERE public.calendar_feed_kind_on('expiry_radar') AND st.key = 'expiry.radar' AND coalesce((st.value->>'enabled')::boolean, true)
