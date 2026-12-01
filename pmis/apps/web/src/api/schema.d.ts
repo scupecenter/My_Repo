@@ -13008,6 +13008,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site reservations (contract 0.15.1542)
+         * @description 0.15.1542 (WH-10). Needs the warehouse view right; rows of the caller regions. `status` is active, expired (active but past its expiry), released or fulfilled.
+         */
+        get: operations["listWarehouseReservations"];
+        put?: never;
+        /** Reserve stock of an item for a site (needs the warehouse create right) */
+        post: operations["createWarehouseReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/reservations/{reservation_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release an active reservation (a reason) */
+        post: operations["releaseWarehouseReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/rma": {
         parameters: {
             query?: never;
@@ -22408,6 +22446,12 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.1542: WH-10: site reservations ahead of issue (Settings > Screens > Warehouse reservations). Off by default. */
+        UiWhReservations: {
+            enabled?: boolean;
+            /** @description Days a reservation lasts when no expiry is given (counted from the needed date, or today). */
+            default_days?: number;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -22459,6 +22503,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            wh_reservations?: components["schemas"]["UiWhReservations"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -22481,6 +22526,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            wh_reservations?: components["schemas"]["UiWhReservations"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -26910,6 +26956,30 @@ export interface components {
             available: number;
             below_reorder: boolean;
             version: number;
+        };
+        /** @description 0.15.1542. A site reservation: quantity held for a site ahead of the delivery note. */
+        WarehouseReservation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_id: string;
+            item_code?: string;
+            item_name?: string;
+            /** Format: uuid */
+            site_id: string;
+            site_code?: string | null;
+            qty: number;
+            qty_fulfilled: number;
+            /** Format: date */
+            needed_on?: string | null;
+            /** Format: date */
+            expires_on?: string | null;
+            /** @enum {string} */
+            status: "active" | "expired" | "released" | "fulfilled";
+            note?: string | null;
+            release_reason?: string | null;
+            /** Format: date-time */
+            created_at?: string;
         };
         /** @description 0.15.342. A supplier return (RMA): tracking only, no stock effect. */
         WarehouseRma: {
@@ -53350,6 +53420,105 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseReservations: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                item_id?: string;
+                status?: "active" | "expired" | "released" | "fulfilled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reservations, newest first (at most 500). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseReservation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createWarehouseReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    /** Format: uuid */
+                    item_id: string;
+                    qty: number;
+                    /** Format: date */
+                    needed_on?: string | null;
+                    /** Format: date */
+                    expires_on?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Reserved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseReservation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releaseWarehouseReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Released. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseReservation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

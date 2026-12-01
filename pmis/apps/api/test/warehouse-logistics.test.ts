@@ -48,6 +48,36 @@ describe("Reorder limits", () => {
   });
 });
 
+describe("Site reservations (1542)", () => {
+  it("is off by default, then holds stock for a site, refuses more than is free, releases, and a viewer cannot reserve", async () => {
+    const probe = (await db.query("INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', 'Reservation probe') RETURNING id::text AS id", [`RS-${randomBytes(3).toString("hex").toUpperCase()}`])).rows[0].id as string;
+    const mv = (await db.query("INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, is_global, posted_at) VALUES (gen_random_uuid(), gen_random_uuid(), 'open', 'receipt', 'posted', true, now()) RETURNING id")).rows[0].id;
+    await db.query("INSERT INTO wh_movement_lines (movement_id, item_id, qty) VALUES ($1, $2, 10)", [mv, probe]);
+    const site = (await db.query("SELECT id::text AS id FROM sites ORDER BY site_code LIMIT 1")).rows[0].id as string;
+    const body = (qty: number) => ({ site_id: site, item_id: probe, qty });
+    expect((await admin.api.call("post", "/warehouse/reservations", body(1))).status).not.toBe(201);
+    await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('ui.features', '{"sections": {"wh_reservations": {"enabled": true, "default_days": 14}}, "version": 1}'::jsonb, 'Interface features', now())
+      ON CONFLICT (key) DO UPDATE SET value = jsonb_set(settings.value, '{sections,wh_reservations}', '{"enabled": true, "default_days": 14}'::jsonb, true)`);
+    try {
+      expect((await viewer.api.call("post", "/warehouse/reservations", body(1))).status).toBe(403);
+      expect((await admin.api.call("post", "/warehouse/reservations", body(11))).status).not.toBe(201);
+      const made = await admin.api.call("post", "/warehouse/reservations", body(6));
+      expect(made.status).toBe(201);
+      expect((await admin.api.call("post", "/warehouse/reservations", body(4))).status).toBe(201);
+      expect((await admin.api.call("post", "/warehouse/reservations", body(1))).status).not.toBe(201);
+      const free = await db.query("SELECT public.wh_reserved_by_others($1::uuid, NULL) AS n", [probe]);
+      expect(Number(free.rows[0].n)).toBe(10);
+      const id = made.body.id as string;
+      expect((await admin.api.call("post", `/warehouse/reservations/${id}/release`, { reason: "No longer needed" })).status).toBe(200);
+      expect((await admin.api.call("post", `/warehouse/reservations/${id}/release`, { reason: "Again" })).status).not.toBe(200);
+      const list = await viewer.api.call("get", `/warehouse/reservations?item_id=${probe}&status=released`);
+      expect(list.body.items.map((x: { id: string }) => x.id)).toEqual([id]);
+    } finally {
+      await db.query("UPDATE settings SET value = jsonb_set(value, '{sections,wh_reservations}', '{\"enabled\": false, \"default_days\": 14}'::jsonb, true) WHERE key = 'ui.features'");
+    }
+  });
+});
+
 describe("Supplier returns (RMA)", () => {
   it("is created with a number, moves sent to replaced to closed, refuses a wrong step, and is refused without the create right", async () => {
     expect((await viewer.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier: "Vendor A", reason: "Faulty" })).status).toBe(403);

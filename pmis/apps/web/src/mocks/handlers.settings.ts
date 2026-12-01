@@ -2179,6 +2179,12 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'wh_reservations') {
+        for (const k of Object.keys(o)) {
+          if (!['enabled', 'default_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (k === 'enabled' && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if (k === 'default_days' && !(Number.isInteger(o[k]) && (o[k] as number) >= 1 && (o[k] as number) <= 365)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'dash_print') {
         for (const k of Object.keys(o)) {
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

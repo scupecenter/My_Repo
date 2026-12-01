@@ -92,6 +92,22 @@ export class WarehouseController {
     return this.cfg.setRmaStatus(auth, id, ifMatch, body);
   }
 
+  @Get("reservations")
+  reservationList(@Query() q: Record<string, unknown>) {
+    return this.cfg.listReservations(q);
+  }
+
+  @Post("reservations")
+  reservationCreate(@Body() body: unknown) {
+    return this.cfg.createReservation(body);
+  }
+
+  @Post("reservations/:id/release")
+  @HttpCode(200)
+  reservationRelease(@Param("id") id: string, @Body() body: unknown) {
+    return this.cfg.releaseReservation(id, body);
+  }
+
   @Get("config-gaps")
   configGaps(@Auth() auth: AuthContext) {
     return this.cfg.configGaps(auth);

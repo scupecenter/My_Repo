@@ -87,6 +87,19 @@ const rmaStatus = z
     note: z.string().trim().max(1000).optional(),
   })
   .strict();
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const reservationCreate = z
+  .object({
+    site_id: uuidSchema,
+    item_id: uuidSchema,
+    qty: z.number().gt(0).max(999_999_999),
+    needed_on: isoDate.nullable().optional(),
+    expires_on: isoDate.nullable().optional(),
+    note: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+const reservationRelease = z.object({ reason }).strict();
+const RESERVATION_STATUSES = ["active", "expired", "released", "fulfilled"];
 const NEED_STATUSES = [
   "complete",
   "short",
@@ -251,6 +264,47 @@ export class WarehouseConfigService {
     return this.call(
       Prisma.sql`SELECT wh_rma_create(${b.item_id}::uuid, ${b.qty}::numeric, ${b.supplier}::text, ${b.reason}::text, ${b.movement_id ?? null}::uuid, ${b.sent_on ?? null}::date) AS r`,
     );
+  }
+
+  /** 1542 (WH-10): site reservations ahead of issue. `expired` is an active row past its expiry date (derived, nothing runs at night). */
+  async listReservations(q: Query): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    const status = oneParam(q, "status");
+    if (status !== undefined && !RESERVATION_STATUSES.includes(status))
+      throw problems.validation([
+        { path: "/status", code: "invalid", message: "active, expired, released or fulfilled." },
+      ]);
+    const site = oneParam(q, "site_id");
+    const item = oneParam(q, "item_id");
+    for (const [k, v] of [["site_id", site], ["item_id", item]] as const)
+      if (v !== undefined && !uuidSchema.safeParse(v).success)
+        throw problems.validation([{ path: `/${k}`, code: "invalid", message: "A UUID." }]);
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT * FROM (
+        SELECT r.id::text AS id, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.site_id::text AS site_id, s.site_code,
+          r.qty::float8 AS qty, r.qty_fulfilled::float8 AS qty_fulfilled, r.needed_on::text AS needed_on, r.expires_on::text AS expires_on,
+          CASE WHEN r.status = 'active' AND r.expires_on IS NOT NULL AND r.expires_on < current_date THEN 'expired' ELSE r.status END AS status,
+          r.note, r.release_reason, r.created_at
+        FROM wh_reservations r JOIN warehouse_items i ON i.id = r.item_id JOIN sites s ON s.id = r.site_id
+        WHERE TRUE ${site ? Prisma.sql`AND r.site_id = ${site}::uuid` : Prisma.empty} ${item ? Prisma.sql`AND r.item_id = ${item}::uuid` : Prisma.empty}
+      ) x ${status ? Prisma.sql`WHERE x.status = ${status}` : Prisma.empty}
+      ORDER BY x.created_at DESC LIMIT 500`);
+    return { items: rows };
+  }
+
+  async createReservation(raw: unknown): Promise<unknown> {
+    await this.access.requireRegions("warehouse", "view");
+    const b = parse(reservationCreate, raw);
+    return this.call(
+      Prisma.sql`SELECT wh_reservation_save(${b.site_id}::uuid, ${b.item_id}::uuid, ${b.qty}::numeric, ${b.needed_on ?? null}::date, ${b.expires_on ?? null}::date, ${b.note ?? null}::text) AS r`,
+    );
+  }
+
+  async releaseReservation(rawId: string, raw: unknown): Promise<unknown> {
+    await this.access.requireRegions("warehouse", "view");
+    const id = parse(uuidSchema, rawId);
+    const b = parse(reservationRelease, raw);
+    return this.call(Prisma.sql`SELECT wh_reservation_release(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
   async setRmaStatus(

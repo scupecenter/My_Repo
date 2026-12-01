@@ -4,7 +4,7 @@ import { API_BASE } from '@/api/client';
 import { db, viewer } from './db';
 import { guard, page, problem } from './handlers';
 import { uid } from './ids';
-import { SITE_COUNT, siteIndex, siteMeta } from './sites';
+import { SITE_COUNT, siteIdOf, siteIndex, siteMeta } from './sites';
 import { dispatchOf } from './warehouseData';
 
 const B = API_BASE;
@@ -14,6 +14,9 @@ const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
+// Contract 0.15.1542: site reservations (in memory). The mock checks the setting, the quantity against the available stock and the expiry.
+type MockRes = { id: string; item_id: string; item_code: string; item_name: string; site_id: string; site_code: string; qty: number; qty_fulfilled: number; needed_on: string | null; expires_on: string | null; status: string; note: string | null; release_reason: string | null; created_at: string };
+const RESERVATIONS: MockRes[] = [];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
@@ -218,6 +221,35 @@ export const warehouseHandlers = [
     const id = String(params.id), cur = LIMITS.get(id);
     if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, n: (cur?.n ?? 0) + 1 });
     return HttpResponse.json({ item_id: id, reorder_level: b.reorder_level, reorder_qty: b.reorder_qty ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  http.get(`${B}/warehouse/reservations`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, st = u.get('status'), today = new Date().toISOString().slice(0, 10);
+    const eff = (r: MockRes) => (r.status === 'active' && r.expires_on && r.expires_on < today ? 'expired' : r.status);
+    return HttpResponse.json({ items: RESERVATIONS.filter((r) => (!st || eff(r) === st) && (!u.get('site_id') || r.site_id === u.get('site_id')) && (!u.get('item_id') || r.item_id === u.get('item_id'))).map((r) => ({ ...r, status: eff(r) })) });
+  }),
+  http.post(`${B}/warehouse/reservations`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { site_id: string; item_id: string; qty: number; needed_on?: string | null; expires_on?: string | null; note?: string | null };
+    const it = W().items.find((x) => x.id === b.item_id);
+    const i = Array.from({ length: SITE_COUNT }, (_, k) => k).find((k) => siteIdOf(k) === b.site_id);
+    if (!it || i === undefined || !(b.qty > 0)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'invalid' }] });
+    const held = RESERVATIONS.filter((r) => r.item_id === b.item_id && r.status === 'active').reduce((a, r) => a + r.qty - r.qty_fulfilled, 0);
+    const avail = W().stock.find((x) => x.item_id === b.item_id)?.available ?? 0;
+    if (avail - held < b.qty) return problem(409, 'insufficient_stock', 'Not enough free stock', { errors: [{ path: '/qty', code: 'insufficient_stock' }] });
+    const r: MockRes = { id: `10000000-0000-4000-8000-${String(RESERVATIONS.length + 1).padStart(12, "0")}`, item_id: it.id, item_code: it.code ?? "", item_name: it.name_en ?? "", site_id: b.site_id, site_code: siteMeta(i).code, qty: b.qty, qty_fulfilled: 0, needed_on: b.needed_on ?? null, expires_on: b.expires_on ?? null, status: 'active', note: b.note ?? null, release_reason: null, created_at: new Date().toISOString() };
+    RESERVATIONS.unshift(r);
+    return HttpResponse.json(r, { status: 201 });
+  }),
+  http.post(`${B}/warehouse/reservations/:id/release`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = RESERVATIONS.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'Unknown reservation');
+    const b = (await request.json()) as { reason?: string };
+    if (r.status !== 'active') return problem(409, 'invalid_transition', 'Only an active reservation can be released');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    r.status = 'released'; r.release_reason = b.reason!.trim();
+    return HttpResponse.json(r);
   }),
   http.get(`${B}/warehouse/rma`, ({ request }) => {
     const g = guard(); if (g) return g;
