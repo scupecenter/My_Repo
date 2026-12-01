@@ -41,3 +41,18 @@ export function pos(model: GanttModel, d: number): number {
   const span = Math.max(model.max - model.min, 1);
   return ((d - model.min) / span) * 100;
 }
+
+/** Item 28, grouping stage 2: one row source. The rows keep their own pipeline dates but follow the order of the task grid's stages;
+ * a row the grid does not know keeps its relative place after the known ones. Stable, pure. */
+export function orderByStages(rows: GanttRow[], stageOrder: string[]): GanttRow[] {
+  const rank = new Map(stageOrder.map((c, i) => [c, i] as const));
+  return rows.map((r, i) => ({ r, i }))
+    .sort((a, b) => {
+      const ra = rank.get(a.r.code); const rb = rank.get(b.r.code);
+      if (ra === undefined && rb === undefined) return a.i - b.i;
+      if (ra === undefined) return 1;
+      if (rb === undefined) return -1;
+      return ra - rb;
+    })
+    .map((x) => x.r);
+}

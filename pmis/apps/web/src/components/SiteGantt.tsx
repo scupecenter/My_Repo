@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
 import { taskGraph } from '@/lib/criticalPath';
-import { buildGantt, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
+import { buildGantt, orderByStages, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { SiteTaskGantt } from './SiteTaskGantt';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-interface Rolled { edges: { from: string; to: string }[]; crit: Set<string> }
+interface Rolled { edges: { from: string; to: string }[]; crit: Set<string>; order: string[] }
 
 export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean } }) {
   // The task queries need the app query client, so they run only in the child, only when the task Gantt is on.
@@ -25,7 +25,7 @@ function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: 
   const rolled: Rolled | null = useMemo(() => {
     if (!grid.data || !edgesQ.data) return null;
     const g = taskGraph(grid.data.stages ?? [], edgesQ.data.edges);
-    return { edges: g.stageEdges, crit: g.criticalStageSet };
+    return { edges: g.stageEdges, crit: g.criticalStageSet, order: (grid.data.stages ?? []).map((st) => st.code) };
   }, [grid.data, edgesQ.data]);
   return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} />;
 }
@@ -43,7 +43,8 @@ function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today
       const fa = a ? rowDay(a) : null; const fb = b ? rowDay(b) : null;
       return fa !== null && fb !== null ? { from: e.from, to: e.to, fromDay: fa, toDay: fb, conflict: fb < fa } : null;
     }).filter((d): d is GanttDep => d !== null);
-    return { ...built, deps };
+    // grouping stage 2: the rows follow the task grid's stage order (one row source); the dates stay the pipeline's
+    return { ...built, rows: orderByStages(built.rows, rolled.order), deps };
   }, [built, rolled]);
   if (!m) return null;
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;

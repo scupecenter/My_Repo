@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGantt, pos } from './gantt';
+import { buildGantt, orderByStages, pos } from './gantt';
 
 const n = (code: string, state: string, b?: string, p?: string, a?: string) => ({ code, kind: 'milestone', name_en: code, state, baseline_date: b, planned_date: p, actual_date: a }) as never;
 
@@ -32,5 +32,13 @@ describe('buildGantt dependencies and today', () => {
     expect(m.max).toBe(m.today);
     expect(pos(m, m.today!)).toBe(100);
     expect(buildGantt([n('A', 'done', undefined, undefined, '2026-02-10')])!.today).toBeNull();
+  });
+});
+
+describe('orderByStages (item 28, one row source)', () => {
+  const m = buildGantt([n('X', 'planned', undefined, '2026-02-01'), n('A', 'planned', undefined, '2026-02-02'), n('B', 'planned', undefined, '2026-02-03'), n('Y', 'planned', undefined, '2026-02-04')])!;
+  it('orders the rows by the grid stages and keeps unknown rows at the end in their own order', () => {
+    expect(orderByStages(m.rows, ['B', 'A']).map((r) => r.code)).toEqual(['B', 'A', 'X', 'Y']);
+    expect(orderByStages(m.rows, []).map((r) => r.code)).toEqual(['X', 'A', 'B', 'Y']);
   });
 });
