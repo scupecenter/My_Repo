@@ -1614,6 +1614,7 @@
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
+    "section_registers_shared-tpl": "Shared templates",
     "section_documents_library": "Document Library",
     "section_documents_mail": "Mail kinds",
     "section_data_imports": "Imports",
@@ -2974,6 +2975,23 @@
     "note": "Printing and exporting follow the filter of the dashboard. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
     "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
+  },
+  "sharedTpl": {
+    "hint": "Shared templates are the library behind Start from a template in a record form. Rename, hide and share write a shared template and need an admin grant and a reason; Copy to mine only writes one of your own.",
+    "off": "Shared templates are off in Screens, Interface. This list stays empty until the feature is switched on.",
+    "pick_register": "Pick a register",
+    "shared": "Shared templates",
+    "shared_empty": "No shared templates for this register yet.",
+    "mine": "My templates",
+    "mine_empty": "You have no templates for this register yet.",
+    "copy_tip": "Copy to my templates",
+    "rename_tip": "Rename",
+    "hide_tip": "Hide",
+    "share_tip": "Share this template",
+    "rename_title": "Rename the shared template",
+    "rename_name": "Name",
+    "hide_title": "Hide the shared template",
+    "share_title": "Share this template"
   },
   "tplChanges": {
     "button": "What changed",

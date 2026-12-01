@@ -142,7 +142,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Role list meaning (N-041).** No new table and no new link. The column reads `roles.description_en` and `roles.description_ar` from the existing `GET /roles` list; the people count is the existing `active_assignment_count`.
 
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
-**Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
+**Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs. ENG-9b (1447/1457) adds `shared_record_templates`, the same plain values for everyone, written only by the `shared_tpl_*` doors (admin.settings, a reason, audited); WH-26 adds its management screen (Settings > Registers > Shared templates), which creates no link either.
 
 ## 4. Gaps and proposals
 
