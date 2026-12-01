@@ -90,7 +90,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Change Control | Procurement order, task | register link, typed by pick-list | `procurement_order_id`, `affected_task_code` (0325); the order shows the change-pending mark through `record_related` | chosen |
 | Issues | Task | text field filled by a task picker | `blocked_gate_or_task` (the task code) | chosen |
 | Register decisions, task approvals, snags | Notifications | `x_notify_watchers`, policy in setting `notifications.policy` | `notifications` | derived |
+| Report schedule (Report Center) | System users (owner and each recipient) | owner by id, recipients as an id list checked on save (`report_schedules`, migration 0896) |
 | Photo or document image file | Its location record (`media_geo`, 0477) | derived, one per file, removed with the file | `file_id`, `lat`, `lon`, `media_kind` | derived; distance to the site is computed when listed |
+| Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 0895) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
 
 **Declared links (0409, D60 phase 1).** Every register link field is declared once in `register_links` (register, field, target register, target record type, same site, label fields, `enforce`). `record_related()` reads the declaration, `GET /registers/{key}/links` and `GET /registers/{key}/link-options/{field}` serve the web (generic `RecordLinkSelect`, used for any declared field without a hand-coded picker), and a link with `enforce = true` is checked in entry (the id is a current approved record of the target that the caller can see, of the same site when `same_site`). The links above are declared with the check off (declared only, so no old row is refused); `register_link_orphans()` reports the ids that point nowhere, to decide when to switch a link on. A new link is one row. Phase 2 (0410) adds the filters `data_in` and `data_not_like` and the label tokens (`a|b`, `field>key`, `@party`), so the generic picker replaces the hand-coded order and advance pickers in the drawer (the Dismantle order and RN pickers, the risk picker and the supplier picker stay: they filter by part, by status or read another table).
 
@@ -204,6 +206,7 @@ FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
+| SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.

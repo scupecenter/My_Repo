@@ -22,6 +22,12 @@ Management asks for a report on contractors, sites, procurement, warehouse, issu
 5. **Settings (short).** Settings > Reports: logo and header text, formats allowed per role, row limit, hide a ready report, retention of the delivery log. Changes need a reason and are audited, like other settings.
 6. **Contractor ranking report.** The first library report. The scoring (factors, weights summing to 100, thresholds) is configured in Settings; see the open question below.
 
+### Step 3 as built
+`PdfService` starts the host's Chromium headless (`--print-to-pdf`) on a temporary HTML file in a throw-away profile folder: no network (content policy and unresolvable hosts), no script, 30 second limit, at most two at once. No npm dependency is added. The page footer (title and page number) uses CSS page margin boxes. `POST /reports/:key/pdf` is an `@ExportAction`, so `disable_export` applies. The HTML is bilingual (English and Arabic labels, Arabic title right to left). Installed by `tools/install/install-chromium.sh`; without it the route answers 503 and the browser print stays available. The same `renderHtml` is the entry point other features (the executive weekly pack) call.
+
+### Step 4a as built (send and delivery log)
+`POST /reports/:key/send` runs the report as the sender, saves the run as a snapshot (`report_deliveries`, with the as-of time and options) and one row per recipient (`report_delivery_recipients`, status queued, skipped or failed), then queues one plain text mail per recipient (kind `report_ready`) through `MailService.sendToUser`. The mail holds a link and no data, so a recipient opens the report under their own grants and regions and nothing is widened (the same rule as the scheduled export mail). Recipients are active system users, 1 to 20, no free address. The snapshot is readable by its sender and by a System Admin with Settings view. The tables are door tables with RLS, KEEP in the data reset, and the reset grant. Schedule (4b), Settings (logo, formats per role, row limit, hide, retention) and the company-contact schedule follow.
+
 ## Two more items (2026-11-28 15:34)
 - **As of stamp and snapshot (extra 5).** Every run carries "as of" (date and time, Africa/Tripoli) and a data freshness note; each run is saved as a snapshot (parameters, row counts, the figures shown, the author) so a figure can be reproduced later. It reuses the delivery log table of step 4 (a run is a log row with a stored result), kept for the retention period. Lands with steps 1 and 4.
 - **Scheduled reports to saved company contacts (automation item 7).** The recipients are the contacts saved on a company (Companies work, #620), an audience outside the system users. It is built as its own PR after step 4, and its send path stays OFF and unreachable until the external mail path is confirmed. Until then schedules go to system users only.
@@ -32,3 +38,25 @@ Additive migrations only; no permission widened; a report never shows more than 
 ## Decisions
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
+
+## Step 4b: schedule to system users (contract 0.15.602, migration 0896)
+
+- Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
+- Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
+- The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
+- Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
+
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 0897)
+
+- One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
+- Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
+- `GET/PUT /settings/reports` (ETag, If-Match, a reason, audited `reports_config_update`; System Admin or an all-regions settings delegate). Everyone signed in reads it.
+- Not in this step: the menu entry for the Report Center (needs the nav catalogue migration and its tests; it comes with the ranking report).
+
+## Step 6: contractor and company ranking (contract 0.15.604, no migration)
+
+- The first ready report (`contractor_ranking`, group Projects). It is not a register read: it asks the scoring engine of K5 (`CompanyScoreService.ranking`) for the same numbers as the Companies ranking and the dashboard scorecard, so the three never disagree. No factor is typed in the Report Center and no scoring rule lives here: the weights, bound and ceilings are the K5 settings.
+- Columns: rank, company, score, band, each factor with its weight in the header, and the manual adjustment. A company with no data has no rank and no score and sits last. Grouping is by band: Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data.
+- It needs the contractors view (the library hides it otherwise). The as-of stamp is the time of the read, so a sent or scheduled copy keeps the figures as they were (step 4a snapshot).
+- Region, period and company options do not apply. The row limit of Settings > Reports applies.
+- This branch carries the K5 engine commits of #651 so it can build on it; after #651 merges they drop out of the diff.
