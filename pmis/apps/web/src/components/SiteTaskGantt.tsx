@@ -13,9 +13,9 @@ interface Row { kind: 'stage' | 'task'; key: string; label: string; code?: strin
  * predecessor to the task that waits for it (red when the task starts before the predecessor ends), the today line, and, when the setting allows
  * it, a Critical path switch that marks the longest chain and shows the slack of every task. Read only: dates change through the normal change flow.
  */
-export function SiteTaskGantt({ siteId, canCritical, today }: { siteId: string; canCritical: boolean; today: string }) {
+export function SiteTaskGantt({ siteId, canCritical, today, stream, view }: { siteId: string; canCritical: boolean; today: string; stream?: string | null; view?: string | null }) {
   const { t, i18n } = useTranslation();
-  const grid = useSiteTasks(siteId, null, true);
+  const grid = useSiteTasks(siteId, stream ?? null, true, view ?? null);
   const edgesQ = useSiteTaskEdges(siteId, true);
   const [crit, setCrit] = useState(false);
   const model = useMemo(() => {

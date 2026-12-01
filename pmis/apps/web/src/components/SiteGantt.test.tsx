@@ -30,6 +30,44 @@ describe('SiteGantt', () => {
   });
 });
 
+describe('SiteGantt stream and view filters (item 28 stage 3)', () => {
+  it('a stream narrows every layout over the same stage grouping', async () => {
+    const { signIn, renderApp } = await import('@/test/utils');
+    const { siteMeta, pipelineOf, gridOf } = await import('@/mocks/sites');
+    await signIn('pm');
+    const site = { id: siteMeta(0).id, pipeline: pipelineOf(0) } as never;
+    const { unmount } = renderApp(<SiteGantt site={site} tasks={{ critical: true }} stream="CW" today="2026-10-25" />);
+    await screen.findByTestId('site-gantt');
+    await userEvent.click(screen.getByTestId('gantt-view-tasks'));
+    await screen.findByTestId('site-task-gantt');
+    const cw = gridOf(0, 'CW').stages.flatMap((s) => s.tasks.map((x) => x.task_code));
+    const others = gridOf(0).stages.flatMap((s) => s.tasks.map((x) => x.task_code)).filter((c) => !cw.includes(c));
+    const rows = document.querySelectorAll('[data-testid^="tgantt-row-"]').length;
+    expect(rows).toBeGreaterThan(0);
+    for (const c of others) expect(screen.queryByTestId(`tgantt-row-${c}`)).toBeNull();
+    unmount();
+    renderApp(<SiteGantt site={site} tasks={{ critical: true }} today="2026-10-25" />);
+    await screen.findByTestId('site-gantt');
+    await userEvent.click(screen.getByTestId('gantt-view-tasks'));
+    await screen.findByTestId('site-task-gantt');
+    expect(document.querySelectorAll('[data-testid^="tgantt-row-"]').length).toBeGreaterThan(rows);
+  });
+  it('a view narrows the tasks the same way', async () => {
+    const { signIn, renderApp } = await import('@/test/utils');
+    const { siteMeta, pipelineOf, gridOf } = await import('@/mocks/sites');
+    await signIn('pm');
+    const site = { id: siteMeta(0).id, pipeline: pipelineOf(0) } as never;
+    renderApp(<SiteGantt site={site} tasks={{ critical: true }} view="OM" today="2026-10-25" />);
+    await screen.findByTestId('site-gantt');
+    await userEvent.click(screen.getByTestId('gantt-view-tasks'));
+    await screen.findByTestId('site-task-gantt');
+    const om = gridOf(0, undefined, 'OM').stages.flatMap((s) => s.tasks.map((x) => x.task_code));
+    expect(om).toContain('B14');
+    expect(screen.getByTestId('tgantt-row-B14')).toBeTruthy();
+    expect(screen.queryByTestId('tgantt-row-B15')).toBeNull(); // B15 is CW-view only
+  });
+});
+
 describe('SiteGantt with the task graph (item 28)', () => {
   it('rolls the task graph up to stages: the network follows the real edges and marks the critical stages', async () => {
     const { signIn, renderApp } = await import('@/test/utils');

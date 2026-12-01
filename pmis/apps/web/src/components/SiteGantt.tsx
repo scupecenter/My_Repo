@@ -12,25 +12,26 @@ type SiteDetail = components['schemas']['SiteDetail'];
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
 interface Rolled { edges: { from: string; to: string }[]; crit: Set<string>; order: string[] }
 
-export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean } }) {
+export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; stream?: string | null; view?: string | null }) {
   // The task queries need the app query client, so they run only in the child, only when the task Gantt is on.
   return props.tasks ? <SiteGanttWithTasks {...props} tasks={props.tasks} /> : <SiteGanttBody {...props} rolled={null} />;
 }
 
 /** Item 28: with the task Gantt on, the stage graph is the task graph rolled up to stages (not "each stage waits for the one before
  * it"), so the Timeline and the Network layouts agree with the Tasks layout; the critical stages come from the same critical path. */
-function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: string; tasks: { critical: boolean } }) {
+function SiteGanttWithTasks({ site, today, tasks, stream, view }: { site: SiteDetail; today?: string; tasks: { critical: boolean }; stream?: string | null; view?: string | null }) {
   const edgesQ = useSiteTaskEdges(site.id, true);
-  const grid = useSiteTasks(site.id, null, true);
+  // item 28 stage 3: the same stream/view filters as the list, over the one stage grouping
+  const grid = useSiteTasks(site.id, stream ?? null, true, view ?? null);
   const rolled: Rolled | null = useMemo(() => {
     if (!grid.data || !edgesQ.data) return null;
     const g = taskGraph(grid.data.stages ?? [], edgesQ.data.edges);
     return { edges: g.stageEdges, crit: g.criticalStageSet, order: (grid.data.stages ?? []).map((st) => st.code) };
   }, [grid.data, edgesQ.data]);
-  return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} />;
+  return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} stream={stream} view={view} />;
 }
 
-function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; rolled: Rolled | null }) {
+function SiteGanttBody({ site, today, tasks, rolled, stream, view: taskView }: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; rolled: Rolled | null; stream?: string | null; view?: string | null }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network' | 'tasks'>('timeline'); // C-092: the layout choice of the card
   const built = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
@@ -65,7 +66,7 @@ function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today
         ))}
       </div>
       {view === 'network' && <SiteNetwork model={m} critical={rolled?.crit} />}
-      {view === 'tasks' && tasks && <SiteTaskGantt siteId={site.id} canCritical={tasks.critical} today={today ?? new Date().toISOString().slice(0, 10)} />}
+      {view === 'tasks' && tasks && <SiteTaskGantt siteId={site.id} canCritical={tasks.critical} today={today ?? new Date().toISOString().slice(0, 10)} stream={stream} view={taskView} />}
       {view !== 'tasks' && <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>}
       {view === 'timeline' && (
       <div className="relative">
