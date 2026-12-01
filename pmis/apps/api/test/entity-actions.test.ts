@@ -80,5 +80,7 @@ describe('follow, labels and activity by kind', () => {
     expect(p1.body.items).toHaveLength(1);
     expect(p1.body.page.next_cursor).toBeTruthy();
     expect((await stranger.api.call('get', `/entities/task/${tid}/activity?include=comments`)).status).toBe(404);
+    expect((await a.api.call('get', `/entities/task/${tid}/activity?include=comments,links`)).status).toBe(200);
+    expect((await a.api.call('get', `/entities/task/${tid}/activity?include=nope`)).status).toBe(422);
   });
 });

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
+import { Prisma } from "@prisma/client";
 import { problems } from "../common/problem";
 import { oneParam } from "../common/query";
 import { uuidSchema } from "../common/zod";
@@ -79,9 +80,11 @@ export class EntityActionsService {
     if (kind !== "task" && kind !== "register_record") throw problems.notFound();
     const reg = kind === "register_record" ? await this.registerOf(id) : null;
     const history = (qq: Record<string, unknown>) => (reg ? this.registers.history(auth, reg.register_key, reg.id, qq) : this.workflow.history(auth, id, qq));
-    // Default: the history alone, exactly as before. `include=comments` merges the comments of the record into one feed (FR-6 step 2).
-    if (oneParam(q, "include") !== "comments") return history(q);
-    const commentsOn = (await this.db.tx.$queryRaw<{ code: string }[]>`SELECT code FROM entity_features WHERE kind = ${kind} AND feature = 'comments' AND is_active`).length > 0;
+    // Default: the history alone, exactly as before. `include=comments,links` merges those sources into one feed (FR-6 step 2).
+    const inc = new Set((oneParam(q, "include") ?? "").split(",").filter(Boolean));
+    if ([...inc].some((x) => x !== "comments" && x !== "links")) throw problems.validation([{ path: "/include", code: "invalid", message: "include is comments, links or both." }]);
+    if (inc.size === 0) return history(q);
+    const commentsOn = inc.has("comments") && (await this.db.tx.$queryRaw<{ code: string }[]>`SELECT code FROM entity_features WHERE kind = ${kind} AND feature = 'comments' AND is_active`).length > 0;
     const limit = parseLimit(oneParam(q, "limit"));
     const cursor = oneParam(q, "cursor");
     decodeCursor(cursor, 2); // a bad cursor is a 400 before any read
@@ -89,15 +92,31 @@ export class EntityActionsService {
     // Each source keeps its own read checks, paging and DTO; both order by (created_at, id) and take the same (timestamp, id) cursor.
     const h = await history(sub);
     const c = commentsOn ? (reg ? await this.registers.comments(auth, reg.register_key, reg.id, sub) : await this.workflow.comments(auth, id, sub)) : { items: [] as unknown[], page: { limit, next_cursor: null as string | null } };
-    type Row = { kind: "history" | "comment"; at: string; id: string; item: unknown };
+    // Links: the rows of record_links that touch this record. The table is read with its own row-level rule (both ends must be readable), so a link to a record the caller cannot read is not listed.
+    const links = inc.has("links") ? await this.links(kind, id, limit, cursor) : [];
+    type Row = { kind: "history" | "comment" | "link"; at: string; id: string; item: unknown };
     const at = (x: unknown): string => new Date((x as { created_at: string | Date }).created_at).toISOString();
     const rows: Row[] = [
       ...h.items.map((x): Row => ({ kind: "history", at: at(x), id: String((x as { id: string }).id), item: x })),
       ...(c.items as unknown[]).map((x): Row => ({ kind: "comment", at: at(x), id: String((x as { id: string }).id), item: x })),
+      ...links.map((x): Row => ({ kind: "link", at: x.created_at.toISOString(), id: x.id, item: { id: x.id, link_type: x.link_type, direction: x.direction, other_kind: x.other_kind, other_id: x.other_id, created_at: x.created_at } })),
     ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    const more = rows.length > limit || !!h.page.next_cursor || !!c.page.next_cursor;
+    const more = rows.length > limit || !!h.page.next_cursor || !!c.page.next_cursor || links.length > limit;
     return { items: page.map((r) => ({ kind: r.kind, at: r.at, ...(r.item as object) })), page: { limit, next_cursor: more && last ? encodeCursor([last.at, last.id]) : null } };
+  }
+
+  private async links(kind: string, id: string, limit: number, cursor: string | undefined) {
+    const c = decodeCursor(cursor, 2);
+    const after = c ? Prisma.sql`AND (l.created_at, l.id) > (${c[0]}::timestamptz, ${c[1]}::uuid)` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<{ id: string; link_type: string; direction: string; other_kind: string; other_id: string; created_at: Date }[]>(Prisma.sql`
+      SELECT l.id::text AS id, l.link_type, CASE WHEN l.from_kind = ${kind} AND l.from_id = ${id}::uuid THEN 'out' ELSE 'in' END AS direction,
+             CASE WHEN l.from_kind = ${kind} AND l.from_id = ${id}::uuid THEN l.to_kind ELSE l.from_kind END AS other_kind,
+             (CASE WHEN l.from_kind = ${kind} AND l.from_id = ${id}::uuid THEN l.to_id ELSE l.from_id END)::text AS other_id, l.created_at
+        FROM record_links l JOIN link_types t ON t.code = l.link_type AND t.is_active
+       WHERE ((l.from_kind = ${kind} AND l.from_id = ${id}::uuid) OR (l.to_kind = ${kind} AND l.to_id = ${id}::uuid)) ${after}
+       ORDER BY l.created_at, l.id LIMIT ${limit + 1}`);
+    return rows;
   }
 }
