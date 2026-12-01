@@ -47,6 +47,32 @@ export const useDashboard = (q: DashboardQuery, enabled = true) =>
     queryFn: () => api.get<Dashboard>('/dashboard', { query: clean(q) }),
   });
 
+/** DB-P6: the sections of `GET /dashboard` the page asks for in two steps: the first screen (headline, pipeline, streams), then the rest. */
+export const DASH_FIRST_PARTS = ['headline', 'pipeline', 'streams'] as const;
+export const DASH_REST_PARTS = ['sla', 'gates', 'issues', 'health', 'delay', 'regions'] as const;
+export type DashPart = (typeof DASH_FIRST_PARTS)[number] | (typeof DASH_REST_PARTS)[number];
+
+/**
+ * DB-P6: the dashboard in two steps. The first query asks for the first screen, the second (started when the first has an answer) for the rest; the answers are
+ * merged into one `Dashboard`. `has(part)` says whether a section is really there, so a card shows its skeleton, never a zero, until its data has come. When a
+ * step fails (for example a server that does not know `parts`), the full payload is read instead and every section counts as loaded.
+ */
+export function useDashboardStaged(q: DashboardQuery, enabled = true) {
+  const first = useDashboard({ ...q, parts: DASH_FIRST_PARTS.join(',') }, enabled);
+  const rest = useDashboard({ ...q, parts: DASH_REST_PARTS.join(',') }, enabled && !!first.data && !first.isPlaceholderData);
+  // a refusal (no access) is shown as it is; any other failure of a step reads the full payload
+  const refused = (e: unknown): boolean => { const c = (e as { status?: number } | null)?.status; return c === 401 || c === 403; };
+  const failed = ((first.isError && !first.data) || (rest.isError && !rest.data)) && !refused(first.error) && !refused(rest.error);
+  const full = useDashboard({ ...q, parts: '' }, enabled && failed);
+  if (failed) return { data: full.data, has: (p: DashPart): boolean => !!full.data && p.length > 0, query: full, staged: false };
+  // while the answer of the first step is still the earlier filter's (kept on screen), the rest of that earlier filter goes with it; a rest that is
+  // older than the first step is not shown, so two filters are never mixed on one page
+  const restOk = !!rest.data && (first.isPlaceholderData ? rest.isPlaceholderData : !rest.isPlaceholderData);
+  const data = first.data ? ({ ...first.data, ...(restOk ? rest.data : {}) } as Dashboard) : undefined;
+  const has = (p: DashPart): boolean => ((DASH_FIRST_PARTS as readonly string[]).includes(p) ? !!first.data : restOk);
+  return { data, has, query: first, staged: true };
+}
+
 /** Downloads exactly the view on screen (`GET /dashboard/export`, needs the export right; the server audits it). Excel by default (Q127), CSV as an option. */
 export const downloadDashboard = (q: DashboardQuery, format: ExportFormat = 'xlsx') => downloadFile('/dashboard/export', { ...clean(q), format });
 
