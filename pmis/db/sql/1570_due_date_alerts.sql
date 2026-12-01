@@ -1,4 +1,4 @@
--- 1570_due_date_alerts: R3 Due dates (Ahmed approved 2026-12-01 16:28:48 and 16:31:13; design = Instinct as tech lead). Off by default. Notify only.
+-- 1570_due_date_alerts: R3 Due dates (design = Instinct as tech lead). Off by default. Notify only.
 --   ui.features gains the section `due_dates`: {enabled, lead_days[] (0..90, up to 6 values), snag, issue, risk, meeting_action, document} (the five source switches).
 --   due_date_alerts(timestamptz): a new function (not the expiry radar), definer only, no grant, no table, no trigger. The hourly notif_policy_tick (patched in place) calls it; it does
 --   nothing before 07:00 local time, so the notices land in the morning, and it is safe to repeat: one notice per (person, record, due date, lead day).
