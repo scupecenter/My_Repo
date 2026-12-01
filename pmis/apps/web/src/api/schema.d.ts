@@ -9478,6 +9478,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/save-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The conflicts a draft record would meet later (0.15.1626)
+         * @description 0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
+         */
+        get: operations["getRegisterSaveWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -47032,6 +47052,41 @@ export interface operations {
                             target_record_type?: string | null;
                             same_site: boolean;
                             enforce: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterSaveWarnings: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                /** @description The draft data as a JSON object */
+                data?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warnings: {
+                            /** @enum {string} */
+                            kind: "team_scope" | "no_contract" | "permit_expired";
+                            message: string;
                         }[];
                     };
                 };

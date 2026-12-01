@@ -221,3 +221,21 @@ describe('remaining register links (migration 0888, L10)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('save warnings (migration 1626, L7)', () => {
+  it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}W`.toUpperCase() });
+    await db.query(
+      `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
+      [site.id, REGION, `${PREFIX}-PT`]);
+    const before = (await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c;
+    const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
+    expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
+    const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
+    expect(other.warnings).toEqual([]);
+    expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
+    await db.query('ROLLBACK');
+  });
+});

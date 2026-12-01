@@ -125,6 +125,20 @@ export class P4cService {
     return { items };
   }
 
+  /** GET /registers/{key}/save-warnings?site_id= with the draft as `data` JSON (L7): the conflicts the record would meet later. A warning only, never a block; same view right as the register. */
+  async registerSaveWarnings(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ warnings: unknown[] }> {
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
+    const site = oneParam(q, 'site_id');
+    if (site && !uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const raw = oneParam(q, 'data') ?? '{}';
+    let data: Record<string, unknown>;
+    try { const v: unknown = JSON.parse(raw); if (!v || typeof v !== 'object' || Array.isArray(v) || raw.length > 4000) throw new Error('x'); data = v as Record<string, unknown>; }
+    catch { throw problems.validation([{ path: '/data', code: 'invalid', message: 'data is a JSON object of up to 4000 characters.' }]); }
+    await this.access.requireRegions(key, 'view');
+    const r = await this.registers.call<{ warnings: unknown[] }>(auth, Prisma.sql`SELECT register_save_warnings(${key}::text, ${site ?? null}::uuid, ${JSON.stringify(data)}::jsonb) AS r`);
+    return { warnings: r.warnings ?? [] };
+  }
+
   /** GET /registers/invoices/supplier-options : the active companies of the Contractors list. */
   async invoiceSupplierOptions(auth: AuthContext): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('invoices', 'view');

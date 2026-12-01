@@ -31,7 +31,7 @@ import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
-import { useRegisterLinks } from '@/api/p4c';
+import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
@@ -242,6 +242,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const labelOf = (code: string) => { if (code === 'record_type') return t('registers.record_type'); const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
+  /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
+  const warnable = key === 'procurement' || key === 'dismantle';
+  const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
@@ -345,6 +348,13 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {!record && copyOf && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-copy-banner"><Copy size={14} className="me-1 inline" aria-hidden />{t('registers.dup_banner', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) })}</p>}
         {record && <EditingNotice kind="record" id={record.id} editing={editable} testid="reg-editing-notice" />}
         {editable && <DraftBar draft={dr} onRestore={(v) => { if (v.data && typeof v.data === 'object') setData(v.data as Data); if (typeof v.record_type === 'string') setRtype(v.record_type); setDirty(true); }} />}
+        {(saveWarn.data?.length ?? 0) > 0 && (
+          <div role="status" data-testid="reg-save-warnings" className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+            <p className="font-semibold">{t('p4c.save_warn_title')}</p>
+            <ul className="list-disc ps-5">{saveWarn.data?.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+            <p className="text-mute">{t('p4c.save_warn_note')}</p>
+          </div>
+        )}
         {OWNER_NOTE[key] && <p className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-owner-note">{t(OWNER_NOTE[key])}</p>}
         {src && record?.site_id && (
           <p className="flex items-center gap-2 rounded-md bg-openBg p-3 text-sm text-openInk" data-testid="reg-source">
