@@ -8801,6 +8801,8 @@
     "link_archive": "Archive settings",
     "settings_note": "Forms are uploaded, versioned and approved in Settings > Documents.",
     "upload_signed": "Upload the signed copy",
+    "upload_hint": "Allowed: {{types}}, up to {{mb}} MB.",
+    "signed_needed": "This document type needs a signed copy: sign the printed copy, then upload it here.",
     "uploaded": "Signed copy uploaded. The L2 holder approves it with the task.",
     "upload_no_slot": "This document has no open slot on its task.",
     "no_cards": "No document has a file or a generated copy yet.",
