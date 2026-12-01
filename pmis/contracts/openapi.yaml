@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1459 (2026-12-01): warehouse stock count (WH-1; migration 1459, mirror `db/sql/1459_warehouse_stock_count.sql`; spec `docs/plans/specs/warehouse-stock-count.md`, ops `docs/ops/warehouse-stock-count.md`). Additive; a draft: the switch (`warehouse.stock_count`) is off by default and while it is off the Stock tab shows no count button. No table and no constraint change: the count posts one ordinary adjustment movement (`record_type 'adj'`, quantity = counted minus system, a reason required) through the existing approval chain. New operations: `GET /warehouse/stock-count-settings` (every signed-in user) and `GET`/`PUT /settings/warehouse-stock-count` (System Admin, reason, step-up, If-Match; audited `wh_stock_count_update`). New schemas `StockCountView`, `StockCountConfig`, `StockCountSetting`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -19420,6 +19421,64 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stock-count-settings:
+    get:
+      tags: [warehouse]
+      operationId: getStockCountView
+      summary: Whether the warehouse stock count is switched on
+      description: '0.15.1459 (migration 1459). Every signed-in user. While `enabled` is false the Stock tab shows no count button.'
+      responses:
+        '200':
+          description: The public view of the stock count setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-stock-count:
+    get:
+      tags: [settings]
+      operationId: getStockCountSetting
+      summary: Settings > Registers > Stock count (the switch)
+      description: '0.15.1459 (migration 1459). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStockCountSetting
+      summary: Switch the warehouse stock count on or off
+      description: '0.15.1459: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).'
+      x-db-path: admin_save_wh_stock_count
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/StockCountConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -35204,6 +35263,25 @@ components:
         region_name: { type: string }
         wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
         version: { type: integer, description: '0 = never set.' }
+    StockCountView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountSetting:
+      allOf:
+      - { $ref: '#/components/schemas/StockCountConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
     WarehouseConfigGaps:
       type: object
       required: [pending_need_rules, provisional_codes, regions_without_wl_vendor, regions_without_sequence]
