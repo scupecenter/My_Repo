@@ -416,7 +416,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/dashboard/curve-source', 'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method',
       'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
       'GET /settings/change-log', 'GET /settings/goals', 'PUT /settings/goals', 'GET /goals/progress', 'GET /settings/pm-schedules',
-      'GET /settings/pm-schedules/auto', 'PUT /settings/pm-schedules/auto', 'PUT /settings/pm-schedules', 'POST /pm-schedules/:id/generate',
+      'GET /settings/pm-schedules/auto', 'PUT /settings/pm-schedules/auto', 'PUT /settings/pm-schedules/auto-notify', 'PUT /settings/pm-schedules', 'POST /pm-schedules/:id/generate',
       'GET /dashboard/extras', 'GET /dashboard/issues-trend', 'GET /dashboard/ops', 'GET /settings/dashboard/custom-widgets',
       'PUT /settings/dashboard/custom-widgets', 'GET /dashboard/custom-widgets/:code', 'PUT /dashboard/pipeline-variant',
       'POST /project-status/manual-items/:item_code/plan', 'GET /documents/grid', 'GET /documents/grid/view', 'PUT /documents/grid/view',

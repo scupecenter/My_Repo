@@ -234,7 +234,7 @@ export class SearchService {
           WHERE r.register_key = 'meetings' AND r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern}
             ${regions === null ? Prisma.empty : Prisma.sql`AND (r.region_id IS NULL OR r.region_id = ANY(${regions}::int[]))`}
           UNION ALL
-          -- 0.15.1604 (WH-29 item B): the comments on a meetings record match too; the hit deep-links to the comment in the record drawer.
+          -- 0.15.1606 (WH-29 item B): the comments on a meetings record match too; the hit deep-links to the comment in the record drawer.
           SELECT r.id::text AS id, coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'meeting_title', ''), rd.name_en) AS title,
             coalesce(nullif(r.data ->> 'meeting_date', ''), to_char(c.created_at, 'YYYY-MM-DD')) AS subtitle, r.region_id,
             '/registers/meetings?record=' || r.id::text || '&comment=' || c.id::text AS href,
@@ -251,7 +251,7 @@ export class SearchService {
       const regions = await this.access.regions('sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`;
-      // 0.15.1604 (WH-29 item B): the comments of an update match too; the hit deep-links to the comment on the page.
+      // 0.15.1606 (WH-29 item B): the comments of an update match too; the hit deep-links to the comment on the page.
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT *, (COUNT(*) OVER())::int AS total FROM (
           SELECT u.id::text AS id, left(u.summary, 80) AS title,
             (CASE WHEN u.scope = 'team' THEN u.team ELSE (SELECT r.code FROM regions r WHERE r.id = u.region_id) END) || ' - ' || to_char(u.week_start, 'YYYY-MM-DD') AS subtitle,

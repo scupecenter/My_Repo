@@ -32,7 +32,7 @@ info:
 
     ## Versions
 
-    - 0.15.1604 (2026-12-01): WH-29 item B, comments on weekly status updates and comment-search widening (migration 1604, mirror `db/sql/1604_su_comments.sql`). Additive. New `GET`/`POST /status-updates/{update_id}/comments` (`listStatusUpdateComments`, `addStatusUpdateComment`, db function `su_add_comment`): the thread lives in the shared comments table (entity_type `status_update`); the bar to read or write is reading the update (Sites regions, X7); a team update (no region) takes no comments yet, exactly like a global register record; mentions follow the register-comment rule, audited as `status_update_comment`. Search: the `meetings` group also matches comments on meetings register records and the `status_updates` group also matches comments of an update; both deep-link to the comment (`&comment={id}`, the page or drawer opens the thread and highlights it). Read only otherwise; no new table, column, RLS or role.
+    - 0.15.1606 (2026-12-01): WH-29 item B, comments on weekly status updates and comment-search widening (migration 1606, mirror `db/sql/1606_su_comments.sql`). Additive. New `GET`/`POST /status-updates/{update_id}/comments` (`listStatusUpdateComments`, `addStatusUpdateComment`, db function `su_add_comment`): the thread lives in the shared comments table (entity_type `status_update`); the bar to read or write is reading the update (Sites regions, X7); a team update (no region) takes no comments yet, exactly like a global register record; mentions follow the register-comment rule, audited as `status_update_comment`. Search: the `meetings` group also matches comments on meetings register records and the `status_updates` group also matches comments of an update; both deep-link to the comment (`&comment={id}`, the page or drawer opens the thread and highlights it). Read only otherwise; no new table, column, RLS or role.
     - 0.15.1516 (2026-12-01): WH-29, comment-search widening (no migration). `SearchType` gains `status_updates`: the weekly status updates found by their summary text (reads follow the Sites regions of the caller, as X7); the hit opens `/status-updates?update={id}` which highlights the update. The `meetings` group also matches the meetings register records by their stored text (decisions, actions, minutes reference) and deep-links to the record (`/registers/meetings?record={id}`, opens the record drawer). Read only; a group the caller may not read is left out as before.
     - 0.15.1515 (2026-12-01): WH-29, the read-only "Recently removed" index (no migration, no table). New `GET /settings/recently-removed` (`getRecentlyRemoved`, `RecentlyRemoved`): retired matrix cells, deleted users, inactive register (custom) fields, retired library templates, disabled alert rules and deactivated saved views, newest first with the remover when the row records one. System Admin or `admin.settings` view. Nothing is restorable from here.
     - 0.15.1514 (2026-12-01): WH-29, skipped-export notices and the Automation overview (migration 1514, mirror `db/sql/1514_export_skip_notify.sql`). Additive, off by default. Setting `export.skip_notify`; `PUT /exports/skip-notify` (`setExportSkipNotify`, db function `admin_save_export_skip_notify`); `ExportUnattended` gains `notify` and `notify_version`. While ON, a scheduled export whose run is skipped (the `disable_export` lock, or a failed or empty start) notifies the schedule owner and the System Admins (notification kind `export_skipped`). New `GET /settings/automation-overview` (`getAutomationOverview`): the read-only, derived list of every automatic switch with its state, last run and the link to the owning screen. No new table.
@@ -22035,7 +22035,7 @@ paths:
     get:
       tags: [status-updates]
       operationId: listStatusUpdateComments
-      summary: Comment thread of a status update (0.15.1604, WH-29 item B)
+      summary: Comment thread of a status update (0.15.1606, WH-29 item B)
       description: The thread lives in the shared comments table (entity_type `status_update`). Reading it is reading the update (the Sites regions of the caller, X7; 404 when the update is not visible). Comments on a team update (no region) are not supported yet.
       parameters:
       - {$ref: '#/components/parameters/Limit'}
@@ -22058,7 +22058,7 @@ paths:
     post:
       tags: [status-updates]
       operationId: addStatusUpdateComment
-      summary: Comment on a status update (0.15.1604, WH-29 item B)
+      summary: Comment on a status update (0.15.1606, WH-29 item B)
       description: The bar to comment is the bar to read the update. Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body; only a person who can read the update (Sites view in its region) is stored as mentioned and notified; anyone else is dropped silently. Audited as `status_update_comment`.
       x-db-path: su_add_comment
       requestBody:

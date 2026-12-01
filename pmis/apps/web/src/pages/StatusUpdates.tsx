@@ -101,7 +101,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   );
 }
 
-/** WH-29 item B (0.15.1604): the comment thread of one status update. */
+/** WH-29 item B (0.15.1606): the comment thread of one status update. */
 function StatusComments({ updateId, focusId }: { updateId: string; focusId: string | null }) {
   const { t } = useTranslation();
   const comments = useStatusComments(updateId);
@@ -122,7 +122,7 @@ export function StatusUpdates() {
   const highlight = sp.get('update');
   const focusComment = sp.get('comment');
   const [openComments, setOpenComments] = useState<string | null>(null);
-  // WH-29 (0.15.1604): a comment deep link opens the thread of the update it belongs to.
+  // WH-29 (0.15.1606): a comment deep link opens the thread of the update it belongs to.
   useEffect(() => { if (highlight && focusComment) setOpenComments(highlight); }, [highlight, focusComment]);
   useEffect(() => { if (highlight) document.querySelector(`[data-testid="status-update-${highlight}"]`)?.scrollIntoView({ block: 'center' }); }, [highlight]);
   const { t, i18n } = useTranslation();

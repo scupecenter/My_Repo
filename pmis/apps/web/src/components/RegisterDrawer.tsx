@@ -142,7 +142,7 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
 }
 
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
-export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null, focusComment = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null; /** WH-29 (0.15.1604): a comment id from a search hit opens the Comments tab on it */ focusComment?: string | null }) {
+export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null, focusComment = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null; /** WH-29 (0.15.1606): a comment id from a search hit opens the Comments tab on it */ focusComment?: string | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const key = rawDef.register_key;
@@ -218,7 +218,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [voiding, setVoiding] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [tab, setTab] = useState('data');
-  // WH-29 (0.15.1604): a comment deep link opens the Comments tab and scrolls to the comment.
+  // WH-29 (0.15.1606): a comment deep link opens the Comments tab and scrolls to the comment.
   useEffect(() => { if (focusComment && record) setTab('comments'); }, [focusComment, record]);
   useEffect(() => { if (focusComment && tab === 'comments' && comments.isSuccess) document.querySelector(`[data-testid="comment-${focusComment}"]`)?.scrollIntoView({ block: 'center' }); }, [focusComment, tab, comments.isSuccess]);
   useReportDirty(dirty);
@@ -560,7 +560,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 }
 
 /** `recordId`: an id opens that record, 'new' opens an empty form, null is closed. `nav` = the ids of the list shown behind, for next/previous. */
-export function RegisterDrawer({ def, recordId, onClose, onOpen, nav, focusComment = null }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[]; /** WH-29 (0.15.1604): a comment id from a search hit */ focusComment?: string | null }) {
+export function RegisterDrawer({ def, recordId, onClose, onOpen, nav, focusComment = null }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[]; /** WH-29 (0.15.1606): a comment id from a search hit */ focusComment?: string | null }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';
   const q = useRegisterRecord(def.register_key, isNew ? null : recordId);

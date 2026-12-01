@@ -124,7 +124,7 @@ export class StatusUpdatesService {
     return { items: await this.dtos(page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.week_start, last.ts, last.id]) : null } };
   }
 
-  // ------------------------------------------------------------------ comments (WH-29 item B, contract 0.15.1604, migration 1604)
+  // ------------------------------------------------------------------ comments (WH-29 item B, contract 0.15.1606, migration 1606)
 
   /** The update must be visible to the caller (the Sites regions, as every read here); answers not_found otherwise. */
   private async visibleUpdate(auth: AuthContext, id: string): Promise<{ id: string; region_id: number | null }> {
@@ -149,7 +149,7 @@ export class StatusUpdatesService {
     return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
   }
 
-  /** POST /status-updates/:id/comments: the door su_add_comment (1604) checks the visibility and audits. */
+  /** POST /status-updates/:id/comments: the door su_add_comment (1606) checks the visibility and audits. */
   async addComment(auth: AuthContext, id: string, rawBody: unknown) {
     const body = parse(z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional() }).strict(), rawBody);
     await this.visibleUpdate(auth, id);

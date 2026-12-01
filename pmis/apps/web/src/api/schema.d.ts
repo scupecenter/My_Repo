@@ -14248,13 +14248,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Comment thread of a status update (0.15.1604, WH-29 item B)
+         * Comment thread of a status update (0.15.1606, WH-29 item B)
          * @description The thread lives in the shared comments table (entity_type `status_update`). Reading it is reading the update (the Sites regions of the caller, X7; 404 when the update is not visible). Comments on a team update (no region) are not supported yet.
          */
         get: operations["listStatusUpdateComments"];
         put?: never;
         /**
-         * Comment on a status update (0.15.1604, WH-29 item B)
+         * Comment on a status update (0.15.1606, WH-29 item B)
          * @description The bar to comment is the bar to read the update. Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body; only a person who can read the update (Sites view in its region) is stored as mentioned and notified; anyone else is dropped silently. Audited as `status_update_comment`.
          */
         post: operations["addStatusUpdateComment"];

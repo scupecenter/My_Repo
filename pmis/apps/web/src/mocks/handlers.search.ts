@@ -19,7 +19,7 @@ const RECORDS: MockRecord[] = [
   { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009' },
   { type: 'meetings', id: '60000000-0000-4000-8000-000000000008', title: 'Coordination meeting decisions', subtitle: '2026-11-24', region_id: null, href: '/registers/meetings?record=60000000-0000-4000-8000-000000000008' },
   { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009' },
-  // 0.15.1604 (WH-29 item B): a comment hit deep-links to the comment.
+  // 0.15.1606 (WH-29 item B): a comment hit deep-links to the comment.
   { type: 'meetings', id: '60000000-0000-4000-8000-000000000008', title: 'Coordination meeting decisions', subtitle: '2026-11-24', region_id: null, href: '/registers/meetings?record=60000000-0000-4000-8000-000000000008&comment=60000000-0000-4000-8000-0000000000c1', snippet: '...the crane delivery moves to Thursday...' },
   { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009&comment=60000000-0000-4000-8000-0000000000c2', snippet: '...handover waits for the generator...' },
 ];

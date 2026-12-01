@@ -17,6 +17,8 @@ const me = (): UserRef => { const v = viewer()!; return { id: uid(v.employee_id 
 /** A lead in the mock: the System Admin account and the Team Lead account (they hold the reassign right). */
 const isLead = () => ['pm', 'reviewer'].includes(viewer()?.key ?? '');
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
+/** WH-29 (0.15.1606): comments on status updates, by update id. Survives resetDb so a test can seed a comment another test deep-links to. */
+const suComments: Record<string, Comment[]> = {};
 
 // ---------------------------------------------------------------------------------------------------------------- mentions
 /**
@@ -396,7 +398,7 @@ export const xHandlers = [
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),
-  // ---- WH-29 item B (0.15.1604): comments on status updates
+  // ---- WH-29 item B (0.15.1606): comments on status updates
   http.get(`${B}/status-updates/:id/comments`, ({ params }) => {
     const g = guard(); if (g) return g;
     if (!db().x.statuses.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');

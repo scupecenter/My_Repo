@@ -66,11 +66,11 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
 export type CommentSendOpts = { parent_id?: string; cell_key?: string };
-export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
+export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells, focusId }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
   error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
-  /** WH-29 (0.15.1604): a comment deep-linked from search is ringed. */
+  /** WH-29 (0.15.1606): a comment deep-linked from search is ringed. */
   focusId?: string | null;
 }) {
   const { t } = useTranslation();

@@ -1,5 +1,5 @@
--- 1604_su_comments: comments on weekly status updates (WH-29 item B; contract 0.15.1604).
--- Mirror: db/sql/1604_su_comments.sql (kept identical to prisma/migrations/1604_su_comments/migration.sql).
+-- 1606_su_comments: comments on weekly status updates (WH-29 item B; contract 0.15.1606).
+-- Mirror: db/sql/1606_su_comments.sql (kept identical to prisma/migrations/1606_su_comments/migration.sql).
 --
 --   1. The write door su_add_comment(p_update, p_body, p_mentions): the update must be visible to the caller (the Sites
 --      regions, as every read of status updates, X7); the comment lands in the shared comments table
@@ -48,7 +48,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('su_comments_applied', 'workflow', NULL,
         jsonb_build_object('door', 'su_add_comment'),
-        'Comments on weekly status updates (migration 1604, contract 0.15.1604).');
+        'Comments on weekly status updates (migration 1606, contract 0.15.1606).');
 
 DO $$
 DECLARE f text;

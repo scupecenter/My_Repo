@@ -39,7 +39,7 @@ export function useFollowToggle() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- X3 register comments
-// WH-29 item B (0.15.1604): comments on weekly status updates.
+// WH-29 item B (0.15.1606): comments on weekly status updates.
 export const useStatusComments = (id: string, enabled = true) =>
   useQuery({ queryKey: ['status-comments', id], enabled, queryFn: () => api.get<Page<Comment>>(`/status-updates/${id}/comments`) });
 export function useAddStatusComment(id: string) {
