@@ -689,7 +689,7 @@ export class SitesService {
   }
 
   /**
-   * GET /sites/{id}/record-links (migration 1528, item 28 decision 13): the register records of the site (current, not voided) and the declared links between them, for the
+   * GET /sites/{id}/record-links (migration 1528, item 28): the register records of the site (current, not voided) and the declared links between them, for the
    * dependency lines on the site Gantt. Read only, no new storage. The links are the ones `record_related` (0324) reads; `from` is the record that is waited on, `to` the
    * record that waits (the one that holds the link field). A record shows only when the caller may view its register in its region; a line shows only when both ends show.
    * The date of a record is its approval date, else its creation date.

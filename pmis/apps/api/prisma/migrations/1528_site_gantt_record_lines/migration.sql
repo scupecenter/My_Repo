@@ -1,4 +1,4 @@
--- 1528_site_gantt_record_lines: item 28 (owner decision 13, 2026-12-01) - dependency lines between the register records of a site as an overlay on the site
+-- 1528_site_gantt_record_lines: item 28 - dependency lines between the register records of a site as an overlay on the site
 -- Gantt, behind one switch: ui.features, section site_gantt gains the key record_lines (default OFF). Display only. ui_features_seed() and
 -- ui_features_validate(jsonb) are patched IN PLACE and idempotently (same mechanism as 1458); no owner, revoke or grant statement is needed or issued.
 -- Additive; no table or permission change. Mirror: apps/api/prisma/migrations/1528_site_gantt_record_lines/migration.sql (kept byte-identical).
