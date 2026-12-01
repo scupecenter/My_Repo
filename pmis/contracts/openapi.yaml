@@ -263,6 +263,7 @@ info:
     - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
     - 0.15.607 (2026-11-29): Report Center, alert me (R9, migration 1634, db/sql 1634). Additive. `ReportScheduleInput.alert` and `ReportSchedule.alert`, `last_alert_hit`, `last_alert_value`: a schedule may carry a condition (`metric` = `count` or a number column code, `op` gt, gte, lt or lte, `value`). The hourly job still runs the schedule on its cadence as its owner, under the same switch `export.unattended` and lock `disable_export`, but sends the report only when the total of the metric meets the condition; otherwise it records the value checked and sends nothing. PUT without `alert` clears it. No new route, switch or job.
+    - 0.15.1700 (2026-12-02): Report Center sort. Additive, no migration. `ReportRunInput`, `ReportSendInput` and `ReportDesignOptions` (and so a schedule's options) gain `sort_by` (the code of one column of the report) and `sort_dir` (`asc` default, or `desc`). The rows are sorted by that column (numbers as numbers, text with numeric collation, empty values last, stable) before the calculated columns and colour rules; an unknown column is 422. Groups, totals and the chart do not depend on row order. The Report Center page also gains a region picker (`region_id` was already accepted). No grant, role or permission change.
     - 0.15.612 (2026-11-29): Report Center, canvas layout (R3, no migration). Additive. `ReportRunInput.canvas` (up to 40 `{code, width}`: the columns the report shows, in order, `narrow`, `normal` or `wide`; also in schedule params and saved design options) is applied last, after the join, calculated columns and colour rules, so the page, CSV, PDF, Word, Excel and picture show the same placement. `ReportRun.columns` then holds the placed columns (each with its `width`) and `ReportRun.available_columns` the full list. Rows keep every value. A code the report does not have is skipped. No path, table or permission change.
     - 0.15.611 (2026-11-29): Report Center, join between two sources (no migration). Additive. `ReportRunInput.join` `{source, left, right, type}` (also in schedule params and saved design options): the report is joined with a second register report (a `src_<register>` source or a ready report that reads a register, not the ranking). Each side is read through its own register list service under the caller's own grants, regions and row rules, then rows are matched in memory on one column of each side (text, ignoring case and spaces); `type` `left` (default) keeps every left row, `inner` keeps matches only. Right columns are added as `r_<code>`; the row limit of Settings > Reports caps the result. A missing key column or a same or ranking source is 422. No new path, table, RLS or permission change.
     - 0.15.610 (2026-11-29): Report Center, data source catalogue (R2, no migration). Additive. `GET /reports/library` also lists, in the group `sources` (Data sources), one source per enabled register the caller may view in at least one region that has no ready report of its own; its key is `src_<register_key>` and it runs, prints, exports, sends, schedules and saves designs like any report, with the register's list columns. It reads through the same register list service, so the grants, regions and row rules are the register screen's own; unknown or disabled registers answer 404. No new path, table or permission.
@@ -25544,6 +25545,8 @@ components:
               op: {type: string, enum: [gt, gte, lt, lte, eq]}
               value: {type: number}
               colour: {type: string, enum: [red, amber, green]}
+        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: '0.15.1700. Code of one column of the report: the rows are sorted by it (numbers as numbers, dates and text in order, empty values last), before the calculated columns and colour rules. 422 when the report has no such column.'}
+        sort_dir: {type: string, enum: [asc, desc], default: asc}
     ReportSendInput:
       type: object
       required: [recipients]
@@ -25556,6 +25559,8 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$'}
+        sort_dir: {type: string, enum: [asc, desc]}
     ReportSendResult:
       type: object
       required: [id, as_of, recipients]
@@ -25657,6 +25662,8 @@ components:
         join: {$ref: '#/components/schemas/ReportRunInput/properties/join'}
         calc: {$ref: '#/components/schemas/ReportRunInput/properties/calc'}
         colours: {$ref: '#/components/schemas/ReportRunInput/properties/colours'}
+        sort_by: {$ref: '#/components/schemas/ReportRunInput/properties/sort_by'}
+        sort_dir: {$ref: '#/components/schemas/ReportRunInput/properties/sort_dir'}
     ReportDesignInput:
       type: object
       required: [report_key, name]

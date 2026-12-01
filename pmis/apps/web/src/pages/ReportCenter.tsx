@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Download, Eye, FileText, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
+import { useRegions } from '@/api/sites';
 import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportCanvasPanel } from '@/components/ReportCanvasPanel';
@@ -44,6 +45,10 @@ export function ReportCenter() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [by, setBy] = useState('');
+  const [region, setRegion] = useState('');
+  const [sortBy, setSortBy] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const regions = useRegions();
   const items = lib.data?.items ?? [];
   const key = picked || items[0]?.key || '';
   const current = items.find((i) => i.key === key);
@@ -53,14 +58,16 @@ export function ReportCenter() {
   const layout = layouts[key] ?? loadLayout(key) ?? EMPTY_LAYOUT;
   const setLayout = (l: Layout) => { setLayouts((m) => ({ ...m, [key]: l })); try { localStorage.setItem(`rc-layout-${key}`, JSON.stringify(l)); } catch { /* storage may be off */ } };
   const lp = layoutParams(layout);
+  const pick = { ...(region ? { region_id: Number(region) } : {}), ...(sortBy ? { sort_by: sortBy, sort_dir: sortDir } : {}) };
   const [snap, setSnap] = useState<ReportRun | null>(null);
   const [sending, setSending] = useState(false);
   const [sentOk, setSentOk] = useState(false);
   const live = run.data && run.data.key === key ? run.data : undefined;
   const result = snap ?? live;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
-  const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => { setSnap(null); run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp } }); };
+  const regionName = (() => { const r = regions.data?.find((x) => String(x.id) === region); return r ? (ar ? r.name_ar ?? r.name_en : r.name_en) : region; })();
+  const filters = useMemo(() => [region && `${t('reportCenter.region')} ${regionName}`, sortBy && `${t('reportCenter.sort')} ${sortBy} ${t(`reportCenter.sort_${sortDir}`)}`, from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, region, regionName, sortBy, sortDir, t]);
+  const doRun = () => { setSnap(null); run.mutate({ key, params: { ...pick, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp } }); };
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -72,7 +79,7 @@ export function ReportCenter() {
   const [pdfErr, setPdfErr] = useState(false);
   const pdf = async (fmt: 'pdf' | 'xlsx' | 'docx' | 'png' = 'pdf') => {
     setPdfErr(false);
-    try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }); } catch { setPdfErr(true); }
+    try { await postDownload(`/reports/${key}/${fmt}`, { ...pick, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }); } catch { setPdfErr(true); }
   };
   const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
   const allCols = result?.available_columns ?? result?.columns ?? [];
@@ -95,12 +102,30 @@ export function ReportCenter() {
                 })}
               </select>
             </label>
+            <label className="text-sm">{t('reportCenter.region')}
+              <select className="input block" data-testid="rc-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+                <option value="">{t('reportCenter.all_regions')}</option>
+                {(regions.data ?? []).filter((r) => r.visible).map((r) => <option key={r.id} value={String(r.id)}>{ar ? r.name_ar ?? r.name_en : r.name_en}</option>)}
+              </select>
+            </label>
             <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.group_by')}
               <select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
                 <option value="">{t('reportCenter.by_default')}</option>
                 {GROUP_BY.map((g) => <option key={g} value={g}>{t(`reportCenter.by.${g}`)}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">{t('reportCenter.sort')}
+              <select className="input block" data-testid="rc-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="">{t('reportCenter.sort_none')}</option>
+                {allCols.map((c) => <option key={c.code} value={c.code}>{ar ? c.label_ar : c.label_en}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">{t('reportCenter.sort_dir')}
+              <select className="input block" data-testid="rc-sort-dir" value={sortDir} disabled={!sortBy} onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')}>
+                <option value="asc">{t('reportCenter.sort_asc')}</option>
+                <option value="desc">{t('reportCenter.sort_desc')}</option>
               </select>
             </label>
             <Tip text={t('reportCenter.view_hint')}>
@@ -113,8 +138,8 @@ export function ReportCenter() {
       </section>
 
       <ReportDesignsPanel reportKey={key}
-        current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp })}
-        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [], ...(o.join ? { join: o.join } : {}), ...(o.canvas?.length ? { canvas: o.canvas } : {}) }); }} />
+        current={() => ({ view, ...pick, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp })}
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setRegion(o.region_id ? String(o.region_id) : ''); setSortBy(o.sort_by ?? ''); setSortDir(o.sort_dir ?? 'asc'); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [], ...(o.join ? { join: o.join } : {}), ...(o.canvas?.length ? { canvas: o.canvas } : {}) }); }} />
       {result && (
         <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
           <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
@@ -171,8 +196,8 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
-      <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
-      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }} metrics={allCols.filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+      <ReportSendDialog reportKey={key} params={{ ...pick, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
+      <ReportSchedulePanel reportKey={key} params={{ ...pick, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }} metrics={allCols.filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );

@@ -191,6 +191,32 @@ describe('Report Center', () => {
     localStorage.clear();
   });
 
+  it('picks a region and a sort column, runs with them, and the rows come back in that order', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    await waitFor(() => expect((screen.getByTestId('rc-region') as HTMLSelectElement).options.length).toBeGreaterThan(1));
+    expect((screen.getByTestId('rc-sort-dir') as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('T-101'));
+    fireEvent.change(screen.getByTestId('rc-sort'), { target: { value: 'site_code' } });
+    fireEvent.change(screen.getByTestId('rc-sort-dir'), { target: { value: 'desc' } });
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await waitFor(() => {
+      const ids = screen.getByTestId('rc-table').textContent ?? '';
+      expect(ids.indexOf('T-104')).toBeGreaterThan(-1);
+      expect(ids.indexOf('T-104')).toBeLessThan(ids.indexOf('T-101'));
+    });
+    const region = screen.getByTestId('rc-region') as HTMLSelectElement;
+    const second = [...region.options].find((o) => o.value !== '');
+    fireEvent.change(region, { target: { value: second!.value } });
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent(/T-10\d/));
+    localStorage.clear();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

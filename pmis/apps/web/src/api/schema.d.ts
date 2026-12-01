@@ -16664,6 +16664,13 @@ export interface components {
                 /** @enum {string} */
                 colour: "red" | "amber" | "green";
             }[];
+            /** @description 0.15.1700. Code of one column of the report: the rows are sorted by it (numbers as numbers, dates and text in order, empty values last), before the calculated columns and colour rules. 422 when the report has no such column. */
+            sort_by?: string;
+            /**
+             * @default asc
+             * @enum {string}
+             */
+            sort_dir: "asc" | "desc";
         };
         ReportSendInput: {
             recipients: string[];
@@ -16677,6 +16684,9 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            sort_by?: string;
+            /** @enum {string} */
+            sort_dir?: "asc" | "desc";
         };
         ReportSendResult: {
             /** Format: uuid */
@@ -16776,6 +16786,8 @@ export interface components {
             join?: components["schemas"]["ReportRunInput"]["join"];
             calc?: components["schemas"]["ReportRunInput"]["calc"];
             colours?: components["schemas"]["ReportRunInput"]["colours"];
+            sort_by?: components["schemas"]["ReportRunInput"]["sort_by"];
+            sort_dir?: components["schemas"]["ReportRunInput"]["sort_dir"];
         };
         ReportDesignInput: {
             /** Format: uuid */
