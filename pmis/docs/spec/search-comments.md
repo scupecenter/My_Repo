@@ -5,8 +5,12 @@ Owner decision 2026-12-01 16:40 (engine reuse, ENG-3). Warehouse items are alrea
 ## This step
 A Settings option, off by default: `search.include_comments` = `{"enabled": false}`. Edited in Settings > Documents > Search (existing section). Own save with reason, If-Match and one audit row `search_comments_update`. System Admin or an `admin.settings` delegate. Guarded reader `search_comments_json()` and writer `admin_save_search_comments()`.
 
-## Not in this step (waits for the owner's explicit yes)
-The search group `comments` itself: which comments a caller may find. Plan: a comment is found only when the caller can already open its parent (a task on a site by the sites view right and region, or a register record by the register's module right and region), the same reach rules as the groups tasks and registers. No new grant, no change to row level security. The group appears only while this option is on.
+## Step 2 (contract 0.15.1453, no migration): the search group `comments`
+Owner decision 2026-12-01 17:15 (Ahmed's quote-reply "نعم", relayed by Main): comment search, exposure only to those who can read the parent, off by default.
+- The group `comments` appears in `GET /search` only while the option is on. Title is the first 120 characters of the comment; subtitle is the site and task, or the register name; the hit opens the task on its site page or the register record.
+- Task comments: the task's site must be in the caller's Site Register reach (module `sites` view and region), the same rule as the tasks group.
+- Register comments: the current, not voided register record must be in the caller's reach for that register (module view and region or global), the same rule as the registers group.
+- Row level security on `comments` applies beneath. No new right, grant or policy.
 
 ## Screen
 A switch with a hover hint under the counts of Settings > Documents > Search. EN and AR.
@@ -15,4 +19,4 @@ A switch with a hover hint under the counts of Settings > Documents > Search. EN
 API: off by default, admin only, reason, version, audit before and after. Web: the switch saves with a reason and moves the version; the server refuses a missing reason and a stale version.
 
 ## Rollout
-Applies to the Settings option only; global search results do not change until the group step is approved and built. Does not apply to warehouse items (already searchable). Off by default.
+Applies to the global search box and the search page once a System Admin turns the option on. Does not apply to warehouse items (already searchable). Off by default.

@@ -9,7 +9,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'comments'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -247,6 +247,31 @@ export class SearchService {
         FROM task_instances t JOIN d ON d.id = t.task_def_id JOIN s ON s.id = t.site_id
         WHERE d.nt || ' ' || s.nc LIKE ${pattern}
         ORDER BY s.site_code, d.sort_order LIMIT ${limit}`);
+    }
+    if (type === 'comments') {
+      // ENG-3 step 2 (contract 0.15.1453): comment text, only while the Settings option is on (search.include_comments, off by default). A comment is found only when the caller can
+      // already open its parent: a task of a site in the Site Register reach (as the tasks group) or a current register record in the module and region reach (as the registers group).
+      // Row-level security on comments applies beneath. No new right.
+      const st = await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT search_comments_json() AS j`;
+      if (!st[0]?.j.enabled) return null;
+      const regions = await this.access.regions('sites', 'view');
+      const clauses = await this.registerReach(null, 'rr');
+      if (regions !== null && regions.length === 0 && clauses === null) return null;
+      const taskReach = regions === null ? Prisma.sql`TRUE` : regions.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`s.region_id = ANY(${regions}::int[])`;
+      const regReach = clauses === null ? Prisma.sql`FALSE` : Prisma.sql`(${Prisma.join(clauses, ' OR ')})`;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT c.id::text AS id, left(c.body, 120) AS title,
+          CASE WHEN c.task_id IS NOT NULL THEN s.site_code || ' - ' || d.code ELSE rd.name_en END AS subtitle, c.region_id,
+          CASE WHEN c.task_id IS NOT NULL THEN concat('/sites/', s.id::text, '?task=', t.id::text) ELSE '/registers/' || rr.register_key || '?record=' || rr.id::text END AS href,
+          (COUNT(*) OVER())::int AS total
+        FROM comments c
+        LEFT JOIN task_instances t ON t.id = c.task_id
+        LEFT JOIN sites s ON s.id = t.site_id
+        LEFT JOIN task_definitions d ON d.id = t.task_def_id
+        LEFT JOIN register_records rr ON c.task_id IS NULL AND rr.entity_id = c.entity_id AND rr.is_current AND rr.voided_at IS NULL
+        LEFT JOIN register_definitions rd ON rd.register_key = rr.register_key
+        WHERE search_norm(c.body) LIKE ${pattern}
+          AND ((c.task_id IS NOT NULL AND s.is_active AND ${taskReach}) OR (c.task_id IS NULL AND rr.id IS NOT NULL AND ${regReach}))
+        ORDER BY c.created_at DESC LIMIT ${limit}`);
     }
     if (type === 'warehouse_items') {
       // Read only; the Warehouse module view is the same right as GET /warehouse/items. Items are global (no region).
