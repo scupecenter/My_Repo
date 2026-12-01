@@ -10518,8 +10518,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Restore a withdrawn document file (System Admin) (0.15.1452)
-         * @description 0.15.1452. Only a file withdrawn inside the retention window of the recycle bin setting. It returns as the current version of its slot and the slot status is recomputed like a withdraw does. 409 `invalid_transition` while the slot is under review or approved, while a newer version of the file is current, or when the slot already holds its maximum number of files. Needs a reason (422), a step-up, System Admin (403). Audited `document_file_restore`.
+         * Restore a withdrawn document file (System Admin) (0.15.1454)
+         * @description 0.15.1454. Only a file withdrawn inside the retention window of the recycle bin setting. It returns as the current version of its slot and the slot status is recomputed like a withdraw does. 409 `invalid_transition` while the slot is under review or approved, while a newer version of the file is current, or when the slot already holds its maximum number of files. Needs a reason (422), a step-up, System Admin (403). Audited `document_file_restore`.
          */
         post: operations["restoreDocumentFile"];
         delete?: never;
@@ -10536,8 +10536,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The sites hidden by a merge inside the retention window, read only (0.15.1452)
-         * @description 0.15.1452. System Admin only (403 otherwise). Each item names the site that was kept. A merge re-points the data of the duplicate, so there is no restore here. Newest first, at most 500.
+         * The sites hidden by a merge inside the retention window, read only (0.15.1454)
+         * @description 0.15.1454. System Admin only (403 otherwise). Each item names the site that was kept. A merge re-points the data of the duplicate, so there is no restore here. Newest first, at most 500.
          */
         get: operations["listRecycleBinSites"];
         put?: never;
@@ -16405,7 +16405,7 @@ export interface components {
                 display_name: string;
             } | null;
         };
-        /** @description 0.15.1452. The sites hidden by a merge (read only). */
+        /** @description 0.15.1454. The sites hidden by a merge (read only). */
         RecycleBinSites: {
             retention_days: number;
             items: {

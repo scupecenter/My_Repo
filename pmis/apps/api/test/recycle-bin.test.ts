@@ -89,7 +89,7 @@ describe('recycle bin', () => {
     expect(Array.isArray(r.body.items)).toBe(true);
   });
 
-  it('restores nothing without a reason, refuses a file that is not withdrawn, and lists merged sites for a System Admin only (0.15.1452)', async () => {
+  it('restores nothing without a reason, refuses a file that is not withdrawn, and lists merged sites for a System Admin only (0.15.1454)', async () => {
     const t = await team(app, db, 'hlc', 'hlc', R);
     const admin = await plainAdmin(app, db);
     const nope = '00000000-0000-4000-8000-00000000ffff';

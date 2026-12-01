@@ -1,5 +1,5 @@
--- 1452_recycle_bin_restore (contract 0.15.1452, ENG-2 step 2): restore a withdrawn document file, and the merged-away sites in the bin (read only).
--- Mirror: db/sql/1452_recycle_bin_restore.sql (kept identical).
+-- 1454_recycle_bin_restore (contract 0.15.1454, ENG-2 step 2): restore a withdrawn document file, and the merged-away sites in the bin (read only).
+-- Mirror: db/sql/1454_recycle_bin_restore.sql (kept identical).
 --
 -- Owner decisions 2026-12-01 17:15 (relayed by Main): the restore door for files, and question A = option 2 (list the merged-away sites read only, with a link to the kept site, no restore).
 -- No table, role, profile or row level security policy changes. The only SQL grants are EXECUTE on the two new functions for the app role.

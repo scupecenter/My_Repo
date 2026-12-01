@@ -13,7 +13,7 @@ export const useRecycleBin = () => useQuery({ queryKey: ['recycleBin'], queryFn:
 export type RecycleBinDocuments = S['RecycleBinDocuments'];
 export const useRecycleBinDocuments = () => useQuery({ queryKey: ['recycleBin', 'documents'], queryFn: () => api.get<RecycleBinDocuments>('/recycle-bin/documents') });
 
-/** 0.15.1452: the sites hidden by a merge (read only) and the restore of a withdrawn file. */
+/** 0.15.1454: the sites hidden by a merge (read only) and the restore of a withdrawn file. */
 export type RecycleBinSites = S['RecycleBinSites'];
 export const useRecycleBinSites = () => useQuery({ queryKey: ['recycleBin', 'sites'], queryFn: () => api.get<RecycleBinSites>('/recycle-bin/sites') });
 
