@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -16,6 +17,8 @@ const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === nu
  * the regions of the person, and names what is wrong without showing field values. The setting is audited, with a reason, a step-up and If-Match.
  */
 export function DataQualityScreen() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useDataQualitySettings(), set = useSetDataQualitySettings();
@@ -52,7 +55,7 @@ export function DataQualityScreen() {
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
         {ro ? <p className="text-sm text-mute" data-testid="dq-readonly">{t('dq.readonly')}</p>
-          : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          : (inShell ? <PageBarSlot id="dq" dirty={dirty} saveDisabled={false} saveTestId="dq-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
         {open && (
           <FormDialog open onClose={() => setOpen(false)} testid="dq-dialog" title={t('dq.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
             onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

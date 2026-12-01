@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { MessagesSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,8 @@ type Draft = { enabled: boolean; notify_parent_author: boolean };
  * one field of the record. Off refuses new replies and field comments; existing comments read as before. A System Admin changes it with a reason and a step-up (audited).
  */
 export function CommentThreadsSettings() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useCommentThreadSettings(), set = useSetCommentThreadSettings();
@@ -46,7 +49,7 @@ export function CommentThreadsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="threads-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (inShell ? <PageBarSlot id="threads" dirty={dirty} saveDisabled={false} saveTestId="threads-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('threads.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

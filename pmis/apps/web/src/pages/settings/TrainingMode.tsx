@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,8 @@ type Draft = { on: boolean; text_en: string; text_ar: string };
  * changes it with a reason and a step-up (audited).
  */
 export function TrainingModeSettings() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useTrainingMode(), set = useSetTrainingMode();
@@ -50,7 +53,7 @@ export function TrainingModeSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="training-readonly">{t('training.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (inShell ? <PageBarSlot id="training" dirty={dirty} saveDisabled={false} saveTestId="training-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('training.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
