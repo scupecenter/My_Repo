@@ -8,12 +8,13 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import {accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls} from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
 import { byId, staffRef, uid } from './ids';
 import { STAFF } from './staff';
+import { SITE_COUNT, siteIndex, siteMeta } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
@@ -1328,6 +1329,154 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), access off by default (no read, no write); a provider key is write-only; the calls page is the per-use audit
+  http.get(`${B}/settings/ai`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(c.version));
+  }),
+  http.put(`${B}/settings/ai`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
+    const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'reason'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
+      || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
+      || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
+      || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
+      || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
+      || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
+      || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
+    if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
+      || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))
+      || provBad('local', b.providers?.local) || provBad('external', b.providers?.external)
+      || typeof b.external_allowed !== 'boolean' || typeof b.fallback !== 'boolean'
+      || !b.features || typeof b.features !== 'object' || Object.keys(b.features).some((k) => !FEATS.includes(k)) || Object.values(b.features).some((v) => typeof v !== 'boolean')
+      || typeof b.per_user_daily !== 'number' || b.per_user_daily < 1 || b.per_user_daily > 1000
+      || typeof b.global_daily !== 'number' || b.global_daily < 1 || b.global_daily > 100000
+      || typeof b.keep_text !== 'boolean'
+      || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)
+      || typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 3650) errs.push({ path: '/config', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiConfig().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    const next = { access: b.access, provider: b.provider, providers: b.providers, external_allowed: b.external_allowed, fallback: b.fallback, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact, retention_days: b.retention_days };
+    if (JSON.stringify(next) === JSON.stringify({ access: cur.access, provider: cur.provider, providers: cur.providers, external_allowed: cur.external_allowed, fallback: cur.fallback, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact, retention_days: cur.retention_days })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
+    const v = viewer()!;
+    Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/ai/key`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; key?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    Object.assign(cur, { has_key: { ...cur.has_key, [String(b.provider)]: true }, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/ai/calls`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
+  }),
+
+  // ------------------------------------------------------------------ 0.15.1661+: POST /ai/draft-text (the draft feature: access read or read_write and the feature switch on; the answer cites the site it read)
+  http.post(`${B}/ai/draft-text`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.draft_text) return problem(403, 'forbidden', 'The draft feature is off.');
+    const b = await body<{ site_id?: unknown; instruction?: unknown }>(request);
+    const id = typeof b.site_id === 'string' ? b.site_id : '';
+    const i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+    const m = siteMeta(i);
+    const text = `${m.code} ${m.name} is ${m.status.replace(/_/g, ' ')}. Progress is at stage ${m.p} of 10 in cluster ${m.cluster}.${typeof b.instruction === 'string' && b.instruction.trim() ? ' Note: ' + b.instruction.trim() : ''}`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'draft_text', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: text.length + 40, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
+  // ------------------------------------------------------------------ POST /ai/doc-reading (one image in, fields out; the upload is the source)
+  http.post(`${B}/ai/doc-reading`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.doc_reading) return problem(403, 'forbidden', 'The document reading feature is off.');
+    const b = await body<{ filename?: unknown; mime?: unknown; content_base64?: unknown }>(request);
+    const filename = typeof b.filename === 'string' && b.filename.trim() ? b.filename.trim() : '';
+    if (!filename || !['image/jpeg', 'image/png', 'image/webp'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image is needed.');
+    const text = `number: DN-77\ndate: 2026-11-30\npallets: 4`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'upload', id: filename, display: filename }] });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
+  http.post(`${B}/ai/data-quality`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.data_quality) return problem(403, 'forbidden', 'The data quality feature is off.');
+    const m0 = siteMeta(0), m1 = siteMeta(1);
+    const text = `Possible duplicate: ${m0.code} "${m0.name}" and ${m1.code} "${m1.name}" - confirm they are two different sites. ${siteMeta(2).code} has no coordinates - fill them from the survey.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'data_quality', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 120, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [m0, m1, siteMeta(2)].map((m) => ({ entity: 'site', id: m.id, display: `${m.code} ${m.name}` })) });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/search (natural-language search: the mock maps a few word shapes, the rest is a text search)
+  http.post(`${B}/ai/search`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.nl_search) return problem(403, 'forbidden', 'The search feature is off.');
+    const b = await body<{ question?: unknown }>(request);
+    const q0 = typeof b.question === 'string' ? b.question.trim() : '';
+    if (!q0) return problem(422, 'validation_failed', 'The question is empty.');
+    const lower = q0.toLowerCase();
+    const filter = {
+      overall_status: (/hold/.test(lower) ? 'on_hold' : /complete|done/.test(lower) ? 'completed' : /not started/.test(lower) ? 'not_started' : /progress/.test(lower) ? 'in_progress' : null) as string | null,
+      region_id: null as number | null,
+      overdue: /overdue|late/.test(lower) ? (true as const) : null,
+      q: null as string | null,
+    };
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => siteMeta(i)).filter((m) => !filter.overall_status || m.status === filter.overall_status);
+    const sample = all.slice(0, 6);
+    const text = `Filter: ${filter.overall_status ? 'status = ' + filter.overall_status.replace(/_/g, ' ') : 'all sites'}${filter.overdue ? ', with overdue open tasks' : ''}. ${all.length} sites match.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'nl_search', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: q0.length + 40, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, filter, total: all.length, sources: sample.map((m) => ({ entity: 'site', id: m.id, display: `${m.code} ${m.name}` })) });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/summarize (the summarize feature: the task status of one site, cited)
+  http.post(`${B}/ai/summarize`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.summarize) return problem(403, 'forbidden', 'The summarize feature is off.');
+    const b = await body<{ site_id?: unknown }>(request);
+    const id = typeof b.site_id === 'string' ? b.site_id : '';
+    const i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+    const m = siteMeta(i);
+    const text = `${m.code} ${m.name}: ${m.p} of 10 stages approved, status ${m.status.replace(/_/g, ' ')}.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'summarize', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 80, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
+
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
   http.get(`${B}/settings/login-page`, () => { const g = guard(); if (g) return g; const j = loginPageView(); return HttpResponse.json(j, tag(j.version)); }),
@@ -2264,6 +2413,12 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'derived_dates') {
+        for (const k of Object.keys(o)) {
+          if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

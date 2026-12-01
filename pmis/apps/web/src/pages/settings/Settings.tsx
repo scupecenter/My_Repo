@@ -5,6 +5,7 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { AiSettings } from './AiSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
@@ -101,6 +102,7 @@ import { DashPrintSettings } from './DashPrintSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { BiFeed } from './BiFeed';
 import { MaskedFields } from './MaskedFields';
+import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -125,6 +127,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+    // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
+  { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];
@@ -199,6 +203,7 @@ function Layout() {
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
+      <ChangePreviewSwitch />
       <SettingsSearch />
       <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
         <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
@@ -295,6 +300,10 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="ai" element={<TabFrame tab="ai" />}>
+          <Route index element={<Navigate to="config" replace />} />
+          <Route path="config" element={<AiSettings />} />
+        </Route>
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
