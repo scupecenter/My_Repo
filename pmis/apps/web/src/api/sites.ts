@@ -56,6 +56,10 @@ export const useSiteTasks = (id: string, stream?: string | null, enabled = true,
 /** ENG-11 (0.15.1458): the dependency edges between the tasks of a site, for the task Gantt. Read only; fetched when the layout is open. */
 export const useSiteTaskEdges = (id: string, enabled = true) =>
   useQuery({ queryKey: ['site-task-edges', id], enabled, queryFn: () => api.get<{ edges: { from: string; to: string }[] }>(`/sites/${id}/task-edges`) });
+/** Item 28 (0.15.1528): the records of a site and the declared links between them, for the dependency-line overlay on the site Gantt. Read only. */
+export type SiteRecordLinks = { records: { entity_id: string; register_key: string; title: string; state: string; date: string }[]; edges: { from: string; to: string; field: string }[] };
+export const useSiteRecordLinks = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['site-record-links', id], enabled, queryFn: () => api.get<SiteRecordLinks>(`/sites/${id}/record-links`) });
 export const useHistory = (id: string) => useQuery({ queryKey: ['task-history', id], queryFn: () => api.get<Page<WorkflowStep>>(`/tasks/${id}/history`) });
 export const useComments = (id: string) => useQuery({ queryKey: ['task-comments', id], queryFn: () => api.get<Page<Comment>>(`/tasks/${id}/comments`) });
 

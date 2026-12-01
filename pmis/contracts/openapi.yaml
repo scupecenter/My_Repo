@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1528 (2026-12-01): item 28, dependency lines between the register records of a site on the site Gantt (migration 1528, mirror `db/sql/1528_site_gantt_record_lines.sql`; owner decision 13). Additive. New `GET /sites/{site_id}/record-links` (`listSiteRecordLinks`, read only, no new storage): the site's current records that have a declared link (the list of `record_related`, 0324) and the links between them (`from` = the record waited on, `to` = the record that waits); the date of a record is its approval date, else its creation date. A record shows only with the view right of its register in its region, a line only when both ends show. The interface features setting gains `site_gantt.record_lines` (default off) that switches the overlay. No other operation changes.
     - 0.15.1458 (2026-12-01): ENG-11, task Gantt with dependencies and critical path (migration 1458, mirror `db/sql/1458_site_gantt_tasks.sql`). Additive. New `GET /sites/{site_id}/task-edges` (`listSiteTaskEdges`, read only, same visibility as the task grid). The interface features setting gains the section `site_gantt` (`tasks`, `critical_path`, default off). No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -4731,6 +4732,47 @@ paths:
                       properties:
                         from: { type: string, description: 'Task code of the predecessor.' }
                         to: { type: string, description: 'Task code of the task that waits for it.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sites/{site_id}/record-links:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteRecordLinks
+      summary: Register records of a site and the declared links between them (Gantt dependency lines, read only)
+      description: 0.15.1528 (item 28). The current, not voided records of the site that have a declared link (as listed by `record_related`, 0324) and the links between them. `date` is the approval date, else the creation date. A record shows only when the caller may view its register in its region; a link only when both ends show. At most 500 records are read. Changes nothing.
+      responses:
+        '200':
+          description: The records and links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records, edges]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, register_key, title, state, date]
+                      properties:
+                        entity_id: { type: string, format: uuid }
+                        register_key: { type: string }
+                        title: { type: string }
+                        state: { type: string }
+                        date: { type: string, format: date }
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [from, to, field]
+                      properties:
+                        from: { type: string, format: uuid, description: 'Entity id of the record that is waited on.' }
+                        to: { type: string, format: uuid, description: 'Entity id of the record that waits (it holds the link field).' }
+                        field: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -30720,6 +30762,7 @@ components:
       properties:
         tasks: { type: boolean }
         critical_path: { type: boolean }
+        record_lines: { type: boolean, description: '0.15.1528: item 28: the dependency lines between the register records of the site as an overlay on the site Gantt (off by default).' }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'

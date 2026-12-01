@@ -40,6 +40,11 @@ export function SiteGanttSettings() {
         {t('ui.sg_critical')}
       </label>
       <FieldErr errs={errs} path="/sections/site_gantt/critical_path" />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="sg-record-lines" checked={v.record_lines} onChange={(e) => setF({ ...v, record_lines: e.target.checked })} />
+        {t('ui.sg_record_lines')}
+      </label>
+      <FieldErr errs={errs} path="/sections/site_gantt/record_lines" />
       {can ? (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="sg-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>

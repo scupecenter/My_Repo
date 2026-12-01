@@ -5,6 +5,7 @@ import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
 import { criticalPath, criticalStages, rollUpStageEdges, type CpNode } from '@/lib/criticalPath';
 import { buildGantt, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { SiteRecordLines } from './SiteRecordLines';
 import { SiteTaskGantt } from './SiteTaskGantt';
 
 type SiteDetail = components['schemas']['SiteDetail'];
@@ -12,14 +13,14 @@ type SiteDetail = components['schemas']['SiteDetail'];
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
 interface Rolled { edges: { from: string; to: string }[]; crit: Set<string> }
 
-export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean } }) {
+export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; recordLines?: boolean }) {
   // The task queries need the app query client, so they run only in the child, only when the task Gantt is on.
   return props.tasks ? <SiteGanttWithTasks {...props} tasks={props.tasks} /> : <SiteGanttBody {...props} rolled={null} />;
 }
 
 /** Item 28: with the task Gantt on, the stage graph is the task graph rolled up to stages (not "each stage waits for the one before
  * it"), so the Timeline and the Network layouts agree with the Tasks layout; the critical stages come from the same critical path. */
-function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: string; tasks: { critical: boolean } }) {
+function SiteGanttWithTasks({ site, today, tasks, recordLines }: { site: SiteDetail; today?: string; tasks: { critical: boolean }; recordLines?: boolean }) {
   const edgesQ = useSiteTaskEdges(site.id, true);
   const grid = useSiteTasks(site.id, null, true);
   const rolled: Rolled | null = useMemo(() => {
@@ -35,10 +36,10 @@ function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: 
     const of = (c: string) => stageOf.get(c) ?? null;
     return { edges: rollUpStageEdges(edgesQ.data.edges, of), crit: criticalStages(edgesQ.data.edges, of, criticalPath(nodes, edgesQ.data.edges)) };
   }, [grid.data, edgesQ.data]);
-  return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} />;
+  return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} recordLines={recordLines} />;
 }
 
-function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; rolled: Rolled | null }) {
+function SiteGanttBody({ site, today, tasks, rolled, recordLines }: { site: SiteDetail; today?: string; tasks?: { critical: boolean }; rolled: Rolled | null; recordLines?: boolean }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network' | 'tasks'>('timeline'); // C-092: the layout choice of the card
   const built = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
@@ -111,6 +112,7 @@ function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today
         )}
       </div>
       )}
+      {recordLines && view !== 'network' && <SiteRecordLines siteId={site.id} />}
     </details>
   );
 }

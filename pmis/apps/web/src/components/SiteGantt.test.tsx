@@ -47,3 +47,22 @@ describe('SiteGantt with the task graph (item 28)', () => {
     expect(stages.some((s) => s.getAttribute('data-critical') === 'true')).toBe(true);
   });
 });
+
+describe('SiteGantt record dependency lines (item 28, switch site_gantt.record_lines)', () => {
+  it('is absent by default and, when switched on, draws a line per link: red where the waiting record is dated earlier', async () => {
+    const { signIn, renderApp } = await import('@/test/utils');
+    const { siteMeta, pipelineOf } = await import('@/mocks/sites');
+    await signIn('pm');
+    const site = { id: siteMeta(0).id, pipeline: pipelineOf(0) } as never;
+    const off = renderApp(<SiteGantt site={site} today="2026-10-25" />);
+    await screen.findByTestId('site-gantt');
+    expect(screen.queryByTestId('gantt-records')).toBeNull();
+    off.unmount();
+    renderApp(<SiteGantt site={site} today="2026-10-25" recordLines />);
+    await screen.findByTestId('gantt-records');
+    const ok = await screen.findAllByTestId('gantt-rec-dep-00000000-0000-4000-8000-000000000a02');
+    expect(ok[0]!.getAttribute('data-conflict')).toBe('false');
+    const bad = await screen.findAllByTestId('gantt-rec-dep-00000000-0000-4000-8000-000000000a03');
+    expect(bad[0]!.getAttribute('data-conflict')).toBe('true');
+  });
+});

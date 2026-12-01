@@ -143,7 +143,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} tasks={siteGantt.tasks ? { critical: siteGantt.critical_path } : undefined} />
+          <SiteGantt site={s} tasks={siteGantt.tasks ? { critical: siteGantt.critical_path } : undefined} recordLines={siteGantt.record_lines} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />

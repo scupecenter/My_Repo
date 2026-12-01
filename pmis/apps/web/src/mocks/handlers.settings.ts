@@ -2059,7 +2059,7 @@ export const settingsHandlers = [
         }
       } else if (name === 'site_gantt') {
         for (const k of Object.keys(o)) {
-          if (!['tasks', 'critical_path'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          if (!['tasks', 'critical_path', 'record_lines'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'dash_print') {

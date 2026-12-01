@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { z } from 'zod';
 import { checkIfMatch, contentVersion } from '../common/etag';
+import { regionAllows } from '../relations/entity-related.rules';
 import { mapDbError } from '../common/db-errors';
 import { parse, uuidSchema } from '../common/zod';
 import { ProblemException, problems } from '../common/problem';
@@ -209,6 +210,18 @@ export function siteLocksGapsConds(locks?: string, gaps?: string): Prisma.Sql[] 
   if (gaps) out.push(gaps === 'with' ? Prisma.sql`site_data_gap_count(s.id) > 0` : Prisma.sql`site_data_gap_count(s.id) = 0`);
   return out;
 }
+
+/** The declared register links (the list inside record_related, migration 0324): the record of `from_register` holds `field`, which names a record of `to_register`. */
+const RECORD_LINKS = [
+  { from_register: 'warehouse', field: 'procurement_order_id', to_register: 'procurement' },
+  { from_register: 'dismantle', field: 'procurement_order_id', to_register: 'procurement' },
+  { from_register: 'issues', field: 'procurement_order_id', to_register: 'procurement' },
+  { from_register: 'quality', field: 'procurement_order_id', to_register: 'procurement' },
+  { from_register: 'car_dispatcher', field: 'procurement_record_id', to_register: 'procurement' },
+  { from_register: 'financial_advances', field: 'procurement_record_id', to_register: 'procurement' },
+  { from_register: 'issues', field: 'risk_entity_id', to_register: 'risks' },
+  { from_register: 'dismantle', field: 'closing_rn_id', to_register: 'warehouse' },
+] as const;
 
 @Injectable()
 export class SitesService {
@@ -673,6 +686,37 @@ export class SitesService {
       throw p;
     }
     return this.get(auth, id);
+  }
+
+  /**
+   * GET /sites/{id}/record-links (migration 1528, item 28 decision 13): the register records of the site (current, not voided) and the declared links between them, for the
+   * dependency lines on the site Gantt. Read only, no new storage. The links are the ones `record_related` (0324) reads; `from` is the record that is waited on, `to` the
+   * record that waits (the one that holds the link field). A record shows only when the caller may view its register in its region; a line shows only when both ends show.
+   * The date of a record is its approval date, else its creation date.
+   */
+  async recordLinks(id: string): Promise<{ records: Record<string, unknown>[]; edges: { from: string; to: string; field: string }[] }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    const fields = Array.from(new Set(RECORD_LINKS.map((l) => l.field)));
+    const rows = await this.db.tx.$queryRaw<{ entity_id: string; register_key: string; region_id: number | null; state: string; date: string; title: string; links: Record<string, string | null> }[]>(Prisma.sql`
+      SELECT r.entity_id::text AS entity_id, r.register_key, r.region_id, r.state, coalesce(r.approved_at, r.created_at)::date::text AS date,
+        coalesce(nullif(r.data ->> 'doc_no', ''), nullif(r.data ->> 'po_wo_no', ''), nullif(r.data ->> 'pr_no', ''), nullif(r.data ->> 'risk_id', ''), left(r.entity_id::text, 8)) AS title,
+        (SELECT coalesce(jsonb_object_agg(f, r.data ->> f) FILTER (WHERE r.data ->> f IS NOT NULL), '{}'::jsonb) FROM unnest(${fields}::text[]) f) AS links
+      FROM register_records r WHERE r.site_id = ${site.id}::uuid AND r.is_current AND r.state <> 'voided' ORDER BY r.created_at, r.id LIMIT 500`);
+    const mods = new Map<string, number[] | null>();
+    for (const k of new Set(rows.map((r) => r.register_key))) mods.set(k, await this.access.regions(k, 'view'));
+    const seen = rows.filter((r) => regionAllows(mods.get(r.register_key) ?? [], r.region_id, false));
+    const byEntity = new Map(seen.map((r) => [r.entity_id, r]));
+    const edges: { from: string; to: string; field: string }[] = [];
+    for (const r of seen) {
+      for (const l of RECORD_LINKS) {
+        const target = l.from_register === r.register_key ? byEntity.get(String(r.links[l.field] ?? '')) : undefined;
+        if (target && target.register_key === l.to_register) edges.push({ from: target.entity_id, to: r.entity_id, field: l.field });
+      }
+    }
+    const linked = new Set(edges.flatMap((e) => [e.from, e.to]));
+    return { records: seen.filter((r) => linked.has(r.entity_id)).map((r) => ({ entity_id: r.entity_id, register_key: r.register_key, title: r.title, state: r.state, date: r.date })), edges };
   }
 
   /** GET /sites/{id}/admin-edits: the direct admin edits of the site (20 newest) and how many are in force. */

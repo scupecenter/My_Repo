@@ -100,6 +100,22 @@ export const siteHandlers = [
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
   }),
 
+  // 0.15.1528 (item 28): the records of a site and the declared links between them: in the mock a goods receipt waits for a purchase order and the order for its request
+  http.get(`${B}/sites/:id/record-links`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = siteIndex(params.id as string);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
+    const ids = ['00000000-0000-4000-8000-000000000a01', '00000000-0000-4000-8000-000000000a02', '00000000-0000-4000-8000-000000000a03'];
+    return HttpResponse.json({
+      records: [
+        { entity_id: ids[0], register_key: 'procurement', title: 'PO-100', state: 'approved', date: '2026-11-10' },
+        { entity_id: ids[1], register_key: 'warehouse', title: 'GRN-7', state: 'approved', date: '2026-11-20' },
+        { entity_id: ids[2], register_key: 'quality', title: 'QC-3', state: 'approved', date: '2026-11-05' },
+      ],
+      edges: [{ from: ids[0], to: ids[1], field: 'procurement_order_id' }, { from: ids[0], to: ids[2], field: 'procurement_order_id' }],
+    });
+  }),
+
   // 0.15.1458 (ENG-11): the dependency edges of the task Gantt: in the mock each task waits for the one before it in its stage
   http.get(`${B}/sites/:id/task-edges`, ({ params }) => {
     const g = guard(); if (g) return g;
