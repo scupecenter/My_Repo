@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -67,9 +68,9 @@ export function ReorderLimits() {
       {dlg && (
         <FormDialog open onClose={() => setDlg(null)} testid="wh-rl-dialog" title={t('wh.rl_title', { item: dlg.label })} busy={save.isPending} error={err} disabled={bad} onSubmit={(r) => submit(r)}>
           <label className="block text-sm font-semibold">{t('wh.rl_level')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-level" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
+            <PlainInput type="number" code="level" value={level} onChange={setLevel} extra={{ testid: 'wh-rl-level', className: 'input mt-1 font-normal', min: 0, step: 'any' }} /></label>
           <label className="block text-sm font-semibold">{t('wh.rl_qty')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-qty" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+            <PlainInput type="number" code="qty" value={qty} onChange={setQty} extra={{ testid: 'wh-rl-qty', className: 'input mt-1 font-normal', min: 0, step: 'any' }} /></label>
           {dlg.version !== undefined && <button type="button" className="btn" data-testid="wh-rl-clear" onClick={() => submit(t('wh.rl_clear_reason'), true)}>{t('wh.rl_clear')}</button>}
         </FormDialog>
       )}
@@ -126,13 +127,11 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => setF({ ...f, item_id: e.target.value })}>
-              <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </select></label>
+            <PlainInput type="list" code="item_id" value={f.item_id} onChange={(v) => setF({ ...f, item_id: v })} extra={{ testid: 'wh-rma-item', className: 'input mt-1 font-normal' }} options={[{ value: '', label: '' }, ...items.map((s) => ({ value: s.item_id, label: `${s.item_code} (${s.quarantine})` }))]} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
+            <PlainInput type="number" code="qty" value={f.qty} onChange={(v) => setF({ ...f, qty: v })} extra={{ testid: 'wh-rma-qty', className: 'input mt-1 font-normal', min: 0, step: 'any' }} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
-            <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>
+            <PlainInput type="text" code="supplier" value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} extra={{ testid: 'wh-rma-supplier', className: 'input mt-1 font-normal', maxLength: 200 }} /></label>
         </FormDialog>
       )}
       {step && (
