@@ -150,7 +150,7 @@ describe('The Master import apply reads the upload policy', () => {
     expect(await locks(good.id)).toBe(true);   // sites are not opened by this policy
     const ex = await admin.api.raw('get', `/master-import/runs/${up.body.id}/export`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(ex.body as Buffer);
+    await wb.xlsx.load(ex.body as unknown as ExcelJS.Buffer);
     expect(wb.getWorksheet('Skipped rows')).toBeTruthy();
   });
 });
