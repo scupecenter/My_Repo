@@ -248,3 +248,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 (decX10, migration 1077, contract 0.15.1077): the field-trip request prerequisites (procurement approved, access request registered) are two switches in Settings > My Work > Daily Plan (`daily_plan.settings.request_gate`, both on by default). A site that misses one stays visible in the Plan page and the Create plan list with a warning that says why; only its field-trip request is blocked. `field_trip_status()` and `dp_needs_action()` return `blockers`; spec `docs/spec/site-requests-gate.md`.
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
+| 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
