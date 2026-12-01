@@ -16977,6 +16977,9 @@ export interface components {
             /** Format: date-time */
             snooze_until: string | null;
             quiet_now: boolean;
+            channel_optout?: ("whatsapp" | "sms")[];
+            /** @description Channels the organisation sends to the recipient on. */
+            recipient_channels?: ("whatsapp" | "sms")[];
             org: {
                 allow_personal?: boolean;
                 allow_dnd?: boolean;
@@ -26850,6 +26853,8 @@ export interface components {
             provider: "default";
             sender: string;
             has_key: boolean;
+            /** @description Send to the profile phone of the person a notice is for (whatsapp and sms). */
+            to_recipient: boolean;
             templates: {
                 [key: string]: string;
             };
@@ -26882,6 +26887,8 @@ export interface components {
             secret?: string;
             /** @default false */
             clear_key: boolean;
+            /** @description whatsapp and sms only; kept when absent. */
+            to_recipient?: boolean;
             /** @description default or a notification kind; only {title}, {event}, {link} and {at}. */
             templates?: {
                 [key: string]: string;
@@ -31621,6 +31628,8 @@ export interface operations {
                             email?: boolean;
                         };
                     };
+                    /** @description Channels the person does not want on their own phone (0.15.1008). */
+                    channel_optout?: ("whatsapp" | "sms")[];
                     dnd?: {
                         enabled?: boolean;
                         start?: number;
