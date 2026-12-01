@@ -94,7 +94,7 @@ describe('company score API', () => {
     expect(r.body.items.some((i: { party_id: string }) => i.party_id === id)).toBe(true);
   });
 
-  it('with the cap set to no limit (100) a large adjustment is accepted, and 5 refuses what 10 would allow', async () => {
+  it('with the cap set to no limit (100) the largest adjustment (50, the table limit) is accepted, and 5 refuses what 10 would allow', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const p = await db.query(`INSERT INTO external_parties (name, type) VALUES ('Score Cap Co', 'cw_contractor') RETURNING id`);
     const id = p.rows[0].id;
@@ -106,9 +106,9 @@ describe('company score API', () => {
       expect((await put(5)).status).toBe(200);
       expect((await api.call('post', `/companies/${id}/score/adjustment`, { points: 8, reason: 'over the cap of 5' })).status).toBe(422);
       expect((await put(100)).status).toBe(200);
-      const big = await api.call('post', `/companies/${id}/score/adjustment`, { points: 60, reason: 'no limit set' });
+      const big = await api.call('post', `/companies/${id}/score/adjustment`, { points: 50, reason: 'no limit set' });
       expect(big.status, JSON.stringify(big.body)).toBe(200);
-      expect((await api.call('get', `/companies/${id}/score`)).body.adjustment.points).toBe(60);
+      expect((await api.call('get', `/companies/${id}/score`)).body.adjustment.points).toBe(50);
     } finally {
       await put(10);
     }
