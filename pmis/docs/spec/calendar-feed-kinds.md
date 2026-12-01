@@ -11,3 +11,9 @@ Choices
 - No new table, endpoint or grant. Own rows only, so no new visibility rule.
 - pm_due uses the schedule's next due date for schedules whose last record the user created.
 - Feed writer only gains kind names; the ICS format is unchanged.
+
+Item 13 follow-up (migration 1530)
+- Three more kinds, all off by default, own rows only (records the person created): issue_due (open issues, no resolution date), invoice_due (unpaid), deliverable_due (not accepted). Each is a line on the record's due_date.
+- One line per equipment: a PM schedule on the Tools & Equipment register whose data names an equipment_no the person holds, with the same next due date as the equipment record, shows only the calibration line.
+- My Work shows a small status door next to the ICS button: feed on or off and the last read date, linking to Profile where the link is managed.
+- Not built: the in-app timeline. The feed function is keyed by the token hash, so an in-app read needs a new definer function with its own EXECUTE grant. Waiting for a decision.

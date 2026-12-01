@@ -64,6 +64,25 @@ BEGIN
   END IF;
 END $$;
 
+-- One line for a maintenance schedule that is tied to a Tools & Equipment record: when the schedule's register is tools_equipment and its data names an
+-- equipment_no that the person holds (custodian) with the same next due date, the calibration line already covers it, so the pm_due line is not repeated.
+-- Only that pm_due branch is patched (idempotent, an error when the anchor is missing). Nothing is written and no grant changes.
+DO $$
+DECLARE
+  def text;
+  anchor text := $a$coalesce((sc->>'active')::boolean, true) AND sc->>'next_due' ~ '^\d{4}-\d{2}-\d{2}$'$a$;
+  extra text := $a$
+      AND NOT (public.calendar_feed_kind_on('tool_calibration') AND coalesce(sc->>'register_key', '') = 'tools_equipment' AND coalesce(sc->'data'->>'equipment_no', '') <> ''
+        AND EXISTS (SELECT 1 FROM public.register_records q WHERE q.register_key = 'tools_equipment' AND q.is_current AND q.data->>'custodian' = v_user::text
+          AND q.data->>'equipment_no' = sc->'data'->>'equipment_no' AND q.data->>'next_due_date' = sc->>'next_due'))$a$;
+BEGIN
+  def := pg_get_functiondef('public.calendar_feed_events(text)'::regprocedure);
+  IF position($a$sc->'data'->>'equipment_no'$a$ IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'calendar_feed_events() has no pm_due branch to patch (apply 1444 first)'; END IF;
+    EXECUTE replace(def, anchor, anchor || extra);
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
