@@ -67,7 +67,7 @@ describe('the shared panel', () => {
     await switchOn();
     const before = await api.get<{ signoffs: { id: string; event: string; revoked: boolean }[] }>('/documents/signoffs', { query: { kind: 'file', ref: REF } });
     let l1 = before.signoffs.find((r) => r.event === 'sign' && !r.revoked);
-    if (!l1) l1 = await api.post<{ id: string; event: string }>('/documents/signoffs', { body: { doc_kind: 'file', doc_ref: REF, level: 1 } }).then((r) => ({ ...r, event: 'sign' }));
+    if (!l1) l1 = await api.post<{ id: string; event: string }>('/documents/signoffs', { body: { doc_kind: 'file', doc_ref: REF, level: 1 } }).then((r) => ({ ...r, event: 'sign', revoked: false }));
     renderApp(<SignoffPanel kind="file" docRef={REF} testid="sp" />);
     expect(await screen.findByTestId('sp')).toBeInTheDocument();
     expect(await screen.findByTestId(`sp-row-${l1.id}`)).toBeInTheDocument();

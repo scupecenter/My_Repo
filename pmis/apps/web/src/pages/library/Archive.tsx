@@ -12,7 +12,7 @@ import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
-import { SignoffToggle } from '@/components/SignoffPanel';
+import { SignoffPanel, SignoffToggle } from '@/components/SignoffPanel';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
