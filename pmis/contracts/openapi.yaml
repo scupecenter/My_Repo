@@ -79,6 +79,7 @@ info:
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
     - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
+    - 0.15.1767 (2026-11-29): Offline register entry in Field mode (migration 1767, mirror `db/sql/1767_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.1098 (2026-11-30): the import pipeline closes its loop (FR-9, migration 1098, mirror `db/sql/1098_import_batch_undo.sql`). Additive. The declared door `POST /import-batches/{batch_id}/undo` is built: an applied register batch is undone by its uploader or a System Admin, with a reason, a step-up and If-Match, audited `import_batch_undo`. A created record still in the open flow is voided (hide, never delete); an updated record gets a new version with the row's old cell values, reviewed like any other; rows that cannot be undone are listed in `outcome.held`. The one evaluator over the existing filter JSON (`filter-compiler` / `filter-catalog`, 0117) and the one import/export pipeline (the import batches and the Master export spec `master-layout`) already exist and are reused as they are. No grant, role or permission change.
@@ -31178,6 +31179,12 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    UiFieldRegisters:
+      type: object
+      description: '0.15.1767: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default.'
+      additionalProperties: false
+      properties:
+        keys: { type: array, maxItems: 20, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -31222,7 +31229,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -31235,6 +31242,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -31258,6 +31266,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }

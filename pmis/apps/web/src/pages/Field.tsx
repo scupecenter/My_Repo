@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, ListPlus, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,11 +7,14 @@ import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
-import type { TaskSummary } from '@/api/types';
+import { useUiFeatures } from '@/api/uiFeatures';
+import type { RegisterDefinition, RegisterRecord, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { FIELD_FORM_KIND, registerFieldFormSender } from '@/api/fieldForms';
+import { FIELD_ENTRY_KIND, registerFieldEntrySender } from '@/api/fieldRegisters';
 import { enqueue, indexedDbStore, labelOf, newActionId, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
@@ -22,7 +25,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'forms' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'registers' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -51,6 +54,7 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
 });
 
 registerFieldFormSender();
+registerFieldEntrySender();
 
 export function Field() {
   const { t } = useTranslation();
@@ -69,6 +73,11 @@ export function Field() {
   const stored = useMemo(() => { try { return me ? localStorage.getItem(siteKey) : null; } catch { return null; } }, [me, siteKey]);
   const siteId = siteChoice === undefined ? stored : siteChoice;
   const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); } catch { /* storage may be blocked */ } };
+  const regKeys = useUiFeatures().field_registers?.keys ?? [];
+  const regDefs = useKept<RegisterDefinition[]>(store, 'register-defs', cfg.cache_hours, cfg.enabled && regKeys.length > 0, async () => (await api.get<{ items: RegisterDefinition[] }>('/registers')).items);
+  const [regOpen, setRegOpen] = useState('');
+  const regEntries = useKept<RegisterRecord[]>(store, `reg-entries:${regOpen}:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!regOpen && !!siteId,
+    async () => (await api.get<Page<RegisterRecord>>(`/registers/${regOpen}/records`, { query: { site_id: siteId ?? undefined, state: 'entry', limit: 50 } })).items);
   const syncing = useRef(false);
 
   const reload = useCallback(async () => { if (store) setQueue(await store.list()); }, [store]);
@@ -154,6 +163,17 @@ export function Field() {
     if (online) void sync();
     return true;
   }
+  /** A register entry (0.15.1767): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
+  async function addEntry(d: EntryDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    const r = await enqueue(store, { kind: FIELD_ENTRY_KIND, groupId: `reg:${d.recordId ?? newActionId()}`, label: `${d.registerLabel} ${code}`.trim(), payload: { siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data }, capturedAt: new Date().toISOString() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -172,6 +192,7 @@ export function Field() {
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     { key: 'forms', label: t('field.tab_forms'), icon: FileSignature, badge: 0 },
+    ...(regKeys.length > 0 ? [{ key: 'registers' as FieldTab, label: t('field.tab_registers'), icon: ListPlus, badge: 0 }] : []),
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -249,6 +270,7 @@ export function Field() {
       </section>}
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
+      {tab === 'registers' && regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
         <div className="mx-auto flex max-w-lg">
