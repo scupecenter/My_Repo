@@ -292,6 +292,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/sessions/revoke-others'],
   ['post', '/me/sessions/:id/revoke'],
   ['patch', '/me/profile'],
+  ['get', '/entity-locks/overview'],
   ['get', '/admin/document-search-index'],
   ['put', '/admin/document-search-index/ocr'],
   ['get', '/me/push'],
