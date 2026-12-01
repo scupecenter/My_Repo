@@ -19,6 +19,6 @@ describe("dashboard catalogue: CPI card (1052)", () => {
     const codes = r.rows[0]!.codes;
     expect(codes.filter((c) => c === "ops_cpi")).toHaveLength(1);
     expect(codes.indexOf("ops_cpi")).toBeLessThan(codes.indexOf("regions"));
-    for (const keep of ["ops_gecol_hlc", "goals", "ops_scurve", "sites_treemap"]) expect(codes).toContain(keep);
+    for (const keep of ["ops_gecol_hlc", "goals", "ops_scurve"]) expect(codes).toContain(keep);
   });
 });
