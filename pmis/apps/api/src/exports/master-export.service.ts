@@ -23,6 +23,7 @@ import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
+import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
@@ -42,6 +43,9 @@ const bodySchema = z.object({
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
+  // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
+  pack: z.literal('weekly').optional(),
+  format: z.enum(['xlsx', 'pdf']).optional(),
 }).strict();
 type Body = z.infer<typeof bodySchema>;
 type View = z.infer<typeof viewSchema>;
@@ -67,7 +71,7 @@ interface JobRow {
 /** What the job does, as stored in document_export_jobs.scope. */
 interface Scope {
   kind: 'master_export';
-  export_kind: 'full' | 'partial' | 'view' | 'site_pack';
+  export_kind: 'full' | 'partial' | 'view' | 'site_pack' | 'pack';
   parts: PartKey[];
   view: View | null;
   regions: number[] | null;
@@ -75,6 +79,8 @@ interface Scope {
   /** site_pack: the site and its code (for the file name). */
   site_id?: string;
   site_code?: string;
+  /** export_kind pack: the file form. */
+  pack_format?: PackFormat;
 }
 
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
@@ -130,6 +136,7 @@ export class MasterExportService {
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
     private readonly mail: MailService,
+    private readonly pack: WeeklyPackService,
   ) {}
 
   /** Waits for the jobs started by this process (tests, shutdown). */
@@ -280,6 +287,10 @@ export class MasterExportService {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }
     if (body.site_pack?.parts && new Set(body.site_pack.parts).size !== body.site_pack.parts.length) throw problems.validation([{ path: '/site_pack/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
+    if (body.format && !body.pack) throw problems.validation([{ path: '/format', code: 'pack_required', message: 'format belongs to the weekly pack: send pack too.' }]);
+    if (body.pack && (body.parts?.length || body.view || body.regions)) {
+      throw problems.validation([{ path: '/pack', code: 'pack_exclusive', message: 'The weekly pack is sent alone: no parts, view or regions.' }]);
+    }
     if (body.parts?.length && body.view) {
       throw problems.validation([{ path: '/view', code: 'parts_and_view_exclusive', message: 'Send parts or view, not both.' }]);
     }
@@ -292,6 +303,18 @@ export class MasterExportService {
       throw problems.validation([{ path: '/as_of', code: 'as_of_unsupported', message: 'Only today can be exported: past values are not kept.' }]);
     }
 
+    if (body.pack) {
+      const format: PackFormat = body.format ?? 'xlsx';
+      await this.pack.precheck(auth, format);
+      const packScope: Scope = { kind: 'master_export', export_kind: 'pack', parts: [], view: null, regions: null, as_of: today, pack_format: format };
+      return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
+        const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(packScope)}::jsonb)::text AS id`);
+        const id = (r[0] as { id: string }).id;
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL, ${JSON.stringify({ kind: 'pack', pack: 'weekly', format, as_of: today })}::jsonb, NULL)`);
+        onStarted(() => this.schedule(id, auth, packScope, notify));
+        return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
+      });
+    }
     const cat = await this.catalogue();
     const info = new Map(cat.map((p) => [p.key, p]));
     const regionsOf = new Map<PartKey, number[] | null>();
@@ -397,6 +420,7 @@ export class MasterExportService {
   /** The file name: the full Master, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
     if (s.export_kind === 'site_pack') return `GSDN_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
+    if (s.export_kind === 'pack') return `GSDN_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
     if (s.export_kind === 'full') return `GSDN_Site_Master_${ymd(at)}.xlsx`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
     const tag = parts.length === 1 ? (parts[0] as string).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('') : 'Parts';
@@ -419,7 +443,7 @@ export class MasterExportService {
         row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
     return {
       file: new StreamableFile(await this.storage.store.get(j.storage_key), {
-        type: j.scope.export_kind === 'site_pack' ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
+        type: j.scope.export_kind === 'site_pack' ? 'application/zip' : j.scope.export_kind === 'pack' && j.scope.pack_format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
       }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
@@ -456,8 +480,14 @@ export class MasterExportService {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       await this.inContext(auth, async () => {
         let counts: SheetCount[];
-        if (pack) counts = await this.writePack(tmp, id, auth, scope);
-        else {
+        if (scope.export_kind === 'pack') {
+          // dashboard item 7: the weekly pack is built in memory by WeeklyPackService (the dashboard figures with the caller's own rights) and stored like any export
+          const pk = await this.pack.build(auth, scope.pack_format ?? 'xlsx');
+          await fs.writeFile(tmp, pk.buffer);
+          counts = [{ sheet: pk.sheets.join(', '), part: 'weekly_pack', rows: pk.rows }];
+        } else if (pack) {
+          counts = await this.writePack(tmp, id, auth, scope);
+        } else {
           const wb = workbookWriter(tmp);
           counts = await this.writeBook(wb, id, auth, scope);
           await wb.commit();
