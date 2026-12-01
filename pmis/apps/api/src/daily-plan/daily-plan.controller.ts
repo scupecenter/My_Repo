@@ -47,6 +47,22 @@ export class DailyPlanController {
     return this.idem.run(auth.user.id, 'importDailyPlan', key, fingerprint, () => this.svc.importTemplate(auth, file, req.id));
   }
 
+  /** 1534 (PW-1): the work type and the task checklist of one plan row. */
+  @Get('rows/:rowId/tasks')
+  rowTasks(@Param('rowId') row: string) {
+    return this.svc.rowTasks(row);
+  }
+
+  @Put('rows/:rowId/work-type')
+  setRowWorkType(@Param('rowId') row: string, @Body() body: unknown) {
+    return this.svc.setRowWorkType(row, body);
+  }
+
+  @Put('rows/:rowId/tasks/:taskId')
+  setRowTask(@Param('rowId') row: string, @Param('taskId') task: string, @Body() body: unknown) {
+    return this.svc.setRowTask(row, task, body);
+  }
+
   @Post(':date/regions/:regionId/sites')
   @HttpCode(200)
   addSite(@Param('date') d: string, @Param('regionId') r: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {

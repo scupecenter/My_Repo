@@ -9698,6 +9698,82 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/rows/{row_id}/tasks:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanRowTasks
+      summary: The task checklist of a plan row
+      description: 'Every task of the work type stage at the row site, and every task ticked by hand, with its state, whether it is ready, whether it is done and whether it is ticked. Also the site blockers of the field-trip request. Needs the view right on the Daily Plan of the region.'
+      x-db-path: dp_row_tasks_json
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The checklist.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /daily-plans/rows/{row_id}/work-type:
+    put:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowWorkType
+      summary: Set the work type of a plan row
+      description: 'L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). Drops the earlier default ticks and ticks the tasks of the new stage that are still to do (Settings: select_all_default). Ticks added by hand stay. null clears the type. Audited.'
+      x-db-path: dp_row_set_work_type
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_type]
+              properties:
+                work_type: {type: [string, 'null'], description: 'A code of the work type list (Settings > My Work > Daily Plan), or null.'}
+      responses:
+        '200':
+          description: The checklist after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/rows/{row_id}/tasks/{task_id}:
+    put:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowTask
+      summary: Tick or untick one task on a plan row
+      description: 'Same rights as the work type. A task of the site that the work type does not list is added by hand. Audited.'
+      x-db-path: dp_row_task_set
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [selected]
+              properties:
+                selected: {type: boolean}
+      responses:
+        '200':
+          description: The checklist after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /daily-plans/{date}/regions/{region_id}/sites:
     post:
       tags: [daily-plan]
@@ -31010,6 +31086,8 @@ components:
       required: [region_id, site_id, site_code, origin, values, auto, overridden, planned_count, actual_count, below_target, reason_missing, frozen]
       properties:
         row_id: {type: [string, 'null'], format: uuid, description: 'The stored row (null until the row is saved or added); the target of a row lock (0.15.409).'}
+        work_type: {type: [string, 'null'], description: '1535 (PW-1). The stage code chosen as the work type of the row; null on rows that never chose one.'}
+        tasks_managed: {type: boolean, description: '1535. True when the row has ticked tasks: its planned and actual items and counts then come from them.'}
         region_id: {type: integer}
         site_id: {type: string, format: uuid}
         site_code: {type: string}
@@ -31111,6 +31189,32 @@ components:
         plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0826).'}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0826).'}
+    DailyPlanRowTasks:
+      type: object
+      required: [row_id, work_type, blockers, tasks]
+      properties:
+        row_id: {type: string, format: uuid}
+        work_type: {type: [string, 'null']}
+        blockers: {type: object, description: 'trip_blockers of the site (procurement, access): true = the field-trip request is closed for that reason.', additionalProperties: {type: boolean}}
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [task_id, code, name_en, stage, state, selected, ready, done]
+            properties:
+              task_id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              stage: {type: string}
+              state: {type: string}
+              planned_date: {type: [string, 'null'], format: date}
+              actual_date: {type: [string, 'null'], format: date}
+              selected: {type: boolean}
+              source: {type: [string, 'null'], enum: [default, added, null]}
+              carried: {type: boolean, description: 'Copied from the previous working day.'}
+              ready: {type: boolean, description: 'The task can be worked now (open, entry or returned).'}
+              done: {type: boolean, description: 'Submitted with an actual date.'}
     DailyPlanSettingsInput:
       type: object
       required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]
@@ -31136,6 +31240,20 @@ components:
           properties:
             procurement: {type: boolean, description: 'Block while the site has procurement records and none is approved (422 procurement_pending).'}
             access: {type: boolean, description: 'Block while the site has no registered access permit or permit request (422 permit_missing).'}
+        work_types:
+          type: array
+          description: '1534 (PW-1). Optional (absent keeps the stored value): the work types of a plan row, each a stage code. Empty = one work type per stage of each stream.'
+          items:
+            type: object
+            required: [code, label_en]
+            properties:
+              code: {type: string, description: 'The stage code (for example MS3).'}
+              label_en: {type: string}
+              label_ar: {type: [string, 'null']}
+              stream: {type: [string, 'null']}
+        select_all_default: {type: boolean, description: '1534. Optional, true by default: choosing a work type ticks every task of that stage that is still to do.'}
+        carry_over: {type: boolean, description: '1534. Optional, true by default: unfinished ticked tasks are copied to the next working day.'}
+        ready_check: {type: boolean, description: '1534. Optional, true by default: the checklist shows a ready dot per task.'}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}
