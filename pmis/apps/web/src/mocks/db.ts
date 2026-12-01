@@ -63,7 +63,7 @@ type MockTask = TaskSummary & {
 const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> = {}, state?: TaskSummary['state']): MockTask => ({
   id: `10000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   site_id: `20000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
-  site_code: site, region_id: region, task_code: code, name_en: name, name_ar: null, stage_code: code.startsWith('D') ? 'te_pac' : 'site_release',
+  site_code: site, site_cancelled: false, region_id: region, task_code: code, name_en: name, name_ar: null, stage_code: code.startsWith('D') ? 'te_pac' : 'site_release',
   state: state ?? (kind === 'review' ? 'in_review' : 'in_approval'), current_level: kind === 'review' ? 2 : 3, levels_required: 3,
   planned_date: '2026-10-14', actual_date: '2026-10-19', sla: { colour: 'green', min_wd: 3, max_wd: 5, elapsed_wd: 2, due_date: '2026-10-27' },
   slots_filled: 1, slots_required: 1, return_count: 0, ...extra, version: 1,
@@ -75,7 +75,7 @@ const fresh = () => ({
   tasks: [
     mk(1, 'WM105', 3, 'D14', 'PAT · NOC alarms', 'approve', '1204'),
     mk(2, 'GM117', 6, 'A2', 'TSSR approval', 'approve', '1102'),
-    mk(3, 'MI129', 2, 'A3', 'Site acquisition · contract signed', 'approve', '1102'),
+    mk(3, 'MI129', 2, 'A3', 'Site acquisition · contract signed', 'approve', '1102', { site_cancelled: true }),
     mk(4, 'SB121', 7, 'D16', 'TE PAC', 'approve', '1205'),
     mk(5, 'GM131', 6, 'D16', 'TE PAC', 'approve', '1205'),
     mk(6, 'TR204', 1, 'B3', 'CW access permission', 'review', '1204'),
