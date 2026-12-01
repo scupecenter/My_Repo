@@ -200,6 +200,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [sp, setSp] = useSearchParams();
   const key = def.register_key;
   const recordId = sp.get("record");
+  // WH-29 (0.15.1604): a comment id from a search hit; the drawer opens the Comments tab on it.
+  const focusComment = sp.get("comment");
   // Filters live in the URL beside `record`, so Back and shared links restore the view (plan F9).
   const f: RecordFilters = {
     q: sp.get("q") ?? "",
@@ -1585,6 +1587,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         nav={real.map((r) => r.id)}
         onClose={() => setRecord(null)}
         onOpen={setRecord}
+        focusComment={focusComment}
       />
     </div>
   );

@@ -7,10 +7,12 @@ import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
-import { isCalendarDate, oneParam } from '../common/query';
+import { TS_TEXT, isCalendarDate, oneParam } from '../common/query';
+import { resolveMentions } from '../common/mentions';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { WorkflowService } from '../workflow/workflow.service';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z
@@ -69,7 +71,7 @@ interface RegionHealthRow {
 /** X7: weekly status updates. Reads follow the Sites regions of the caller; writes go through x_status_post / x_status_edit (lead only, audited). */
 @Injectable()
 export class StatusUpdatesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly view: TaskViewService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly view: TaskViewService, private readonly workflow: WorkflowService) {}
 
   private select(auth: AuthContext, where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<Row[]> {
     return this.db.tx.$queryRaw<Row[]>(Prisma.sql`
@@ -120,6 +122,50 @@ export class StatusUpdatesService {
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return { items: await this.dtos(page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.week_start, last.ts, last.id]) : null } };
+  }
+
+  // ------------------------------------------------------------------ comments (WH-29 item B, contract 0.15.1604, migration 1604)
+
+  /** The update must be visible to the caller (the Sites regions, as every read here); answers not_found otherwise. */
+  private async visibleUpdate(auth: AuthContext, id: string): Promise<{ id: string; region_id: number | null }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const reach = regions === null ? Prisma.empty : Prisma.sql`AND (u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`;
+    const rows = await this.db.tx.$queryRaw<{ id: string; region_id: number | null }[]>(Prisma.sql`SELECT u.id::text AS id, u.region_id FROM status_updates u WHERE u.id = ${id}::uuid ${reach}`);
+    if (rows.length === 0) throw problems.notFound('The status update does not exist or is not visible to you.');
+    return rows[0]!;
+  }
+
+  /** GET /status-updates/:id/comments: the thread of the update (entity_type 'status_update'), oldest first. */
+  async comments(auth: AuthContext, id: string, q: Record<string, unknown>) {
+    await this.visibleUpdate(auth, id);
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
+    const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; ts: string }[]>(Prisma.sql`
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      FROM comments c WHERE c.entity_type = 'status_update' AND c.entity_id = ${id}::uuid ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
+  }
+
+  /** POST /status-updates/:id/comments: the door su_add_comment (1604) checks the visibility and audits. */
+  async addComment(auth: AuthContext, id: string, rawBody: unknown) {
+    const body = parse(z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional() }).strict(), rawBody);
+    await this.visibleUpdate(auth, id);
+    const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
+    let cid: string;
+    try {
+      cid = (await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT su_add_comment(${id}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS r`))[0]!.r;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${cid}::uuid`);
+    const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
+    return dto;
   }
 
   /** GET /status-updates/region-health (contract 0.15.241): the current-week region updates of the Weekly status, one row per visible region. */

@@ -142,7 +142,7 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
 }
 
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
-export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
+export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null, focusComment = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null; /** WH-29 (0.15.1604): a comment id from a search hit opens the Comments tab on it */ focusComment?: string | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const key = rawDef.register_key;
@@ -218,6 +218,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [voiding, setVoiding] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [tab, setTab] = useState('data');
+  // WH-29 (0.15.1604): a comment deep link opens the Comments tab and scrolls to the comment.
+  useEffect(() => { if (focusComment && record) setTab('comments'); }, [focusComment, record]);
+  useEffect(() => { if (focusComment && tab === 'comments' && comments.isSuccess) document.querySelector(`[data-testid="comment-${focusComment}"]`)?.scrollIntoView({ block: 'center' }); }, [focusComment, tab, comments.isSuccess]);
   useReportDirty(dirty);
   const settle = useDrawerSettled();
 
@@ -492,7 +495,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           <div {...panelProps('comments', tab)}>
             {/* a global record (no region) has no thread yet: the server answers 422, so the box is not offered */}
             {record.region_id ? (
-              <CommentsPanel items={comments.data?.items} loaded={comments.isSuccess} pending={addComment.isPending} error={addComment.isError ? registerErrorMessage(t, addComment.error) : null}
+              <CommentsPanel items={comments.data?.items} loaded={comments.isSuccess} pending={addComment.isPending} error={addComment.isError ? registerErrorMessage(t, addComment.error) : null} focusId={focusComment}
                 cells={def.fields.filter((f) => f.type !== 'file').map((f) => ({ key: f.code, label: labelOf(f.code) }))}
                 onSend={(body, ids, o) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
                 onReact={(commentId, emoji, on) => reactComment.mutate({ commentId, emoji, on })}
@@ -557,7 +560,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 }
 
 /** `recordId`: an id opens that record, 'new' opens an empty form, null is closed. `nav` = the ids of the list shown behind, for next/previous. */
-export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[] }) {
+export function RegisterDrawer({ def, recordId, onClose, onOpen, nav, focusComment = null }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[]; /** WH-29 (0.15.1604): a comment id from a search hit */ focusComment?: string | null }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';
   const q = useRegisterRecord(def.register_key, isNew ? null : recordId);
@@ -567,7 +570,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
   return (
     <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
-        : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
+        : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} focusComment={focusComment} />
           : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
     </DrawerFrame>
   );

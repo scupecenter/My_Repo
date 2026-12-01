@@ -14238,6 +14238,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status-updates/{update_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                update_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Comment thread of a status update (0.15.1604, WH-29 item B)
+         * @description The thread lives in the shared comments table (entity_type `status_update`). Reading it is reading the update (the Sites regions of the caller, X7; 404 when the update is not visible). Comments on a team update (no region) are not supported yet.
+         */
+        get: operations["listStatusUpdateComments"];
+        put?: never;
+        /**
+         * Comment on a status update (0.15.1604, WH-29 item B)
+         * @description The bar to comment is the bar to read the update. Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body; only a person who can read the update (Sites view in its region) is stored as mentioned and notified; anyone else is dropped silently. Audited as `status_update_comment`.
+         */
+        post: operations["addStatusUpdateComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status-updates/region-health": {
         parameters: {
             query?: never;
@@ -55787,6 +55813,71 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStatusUpdateComments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                update_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["Comment"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addStatusUpdateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                update_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    mention_user_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -39,6 +39,17 @@ export function useFollowToggle() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- X3 register comments
+// WH-29 item B (0.15.1604): comments on weekly status updates.
+export const useStatusComments = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['status-comments', id], enabled, queryFn: () => api.get<Page<Comment>>(`/status-updates/${id}/comments`) });
+export function useAddStatusComment(id: string) {
+  const qc = useQueryClient();
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({
+    mutationFn: (b) => api.post<Comment>(`/status-updates/${id}/comments`, { body: b }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['status-comments', id] }),
+  });
+}
+
 export const useRegisterComments = (key: string, id: string, enabled = true) =>
   useQuery({ queryKey: ['register-comments', key, id], enabled, queryFn: () => api.get<Page<Comment>>(`/registers/${key}/records/${id}/comments`) });
 export function useAddRegisterComment(key: string, id: string) {

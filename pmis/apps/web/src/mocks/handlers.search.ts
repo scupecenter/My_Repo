@@ -4,7 +4,7 @@ import { API_BASE } from '@/api/client';
 
 const B = API_BASE;
 
-interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'status_updates'; id: string; title: string; subtitle: string | null; region_id: number | null; href: string }
+interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'status_updates'; id: string; title: string; subtitle: string | null; region_id: number | null; href: string; snippet?: string }
 
 const RECORDS: MockRecord[] = [
   { type: 'sites', id: '60000000-0000-4000-8000-000000000001', title: 'TR-101 - Tripoli test site one - موقع طرابلس التجريبي الأول', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
@@ -19,6 +19,9 @@ const RECORDS: MockRecord[] = [
   { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009' },
   { type: 'meetings', id: '60000000-0000-4000-8000-000000000008', title: 'Coordination meeting decisions', subtitle: '2026-11-24', region_id: null, href: '/registers/meetings?record=60000000-0000-4000-8000-000000000008' },
   { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009' },
+  // 0.15.1604 (WH-29 item B): a comment hit deep-links to the comment.
+  { type: 'meetings', id: '60000000-0000-4000-8000-000000000008', title: 'Coordination meeting decisions', subtitle: '2026-11-24', region_id: null, href: '/registers/meetings?record=60000000-0000-4000-8000-000000000008&comment=60000000-0000-4000-8000-0000000000c1', snippet: '...the crane delivery moves to Thursday...' },
+  { type: 'status_updates', id: '60000000-0000-4000-8000-000000000009', title: 'Civil works on track, two crews on site', subtitle: 'cw - 2026-11-23', region_id: 1, href: '/status-updates?update=60000000-0000-4000-8000-000000000009&comment=60000000-0000-4000-8000-0000000000c2', snippet: '...handover waits for the generator...' },
 ];
 
 /** Lower case, Latin accents and tashkeel removed, alef forms folded: a rough copy of the server rule, enough for the mock. */
@@ -33,10 +36,10 @@ export const searchHandlers = [
     const types = u.searchParams.getAll('types').flatMap((v) => v.split(',')).filter(Boolean);
     const needle = fold(q);
     const groups = (types.length ? types : ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'status_updates']).map((type) => {
-      const all = RECORDS.filter((r) => r.type === type && fold(r.title + ' ' + (r.subtitle ?? '')).includes(needle));
+      const all = RECORDS.filter((r) => r.type === type && fold(r.title + ' ' + (r.subtitle ?? '') + ' ' + (r.snippet ?? '')).includes(needle));
       const items = all.slice(0, limit).map((r) => {
         const at = fold(r.title).indexOf(needle);
-        return { id: r.id, title: r.title, subtitle: r.subtitle, region_id: r.region_id, href: r.href, match_ranges: at >= 0 ? [[at, at + needle.length]] : [] };
+        return { id: r.id, title: r.title, subtitle: r.subtitle, region_id: r.region_id, href: r.href, snippet: r.snippet && fold(r.snippet).includes(needle) ? r.snippet : null, match_ranges: at >= 0 ? [[at, at + needle.length]] : [] };
       });
       return { type, total: all.length, truncated: all.length > items.length, items };
     }).filter((g) => g.items.length > 0 || g.total > 0);

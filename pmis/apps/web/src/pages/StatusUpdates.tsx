@@ -1,11 +1,12 @@
-import { Pencil, Plus } from 'lucide-react';
+import { MessageSquare, Pencil, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
-import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { useAddStatusComment, useRegionHealth, useStatusComments, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { CommentsPanel } from '@/components/Comments';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { StatusUpdatePhotos } from '@/components/PhotoField';
@@ -100,10 +101,29 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   );
 }
 
+/** WH-29 item B (0.15.1604): the comment thread of one status update. */
+function StatusComments({ updateId, focusId }: { updateId: string; focusId: string | null }) {
+  const { t } = useTranslation();
+  const comments = useStatusComments(updateId);
+  const add = useAddStatusComment(updateId);
+  useEffect(() => { if (focusId && comments.isSuccess) document.querySelector(`[data-testid="comment-${focusId}"]`)?.scrollIntoView({ block: 'center' }); }, [focusId, comments.isSuccess]);
+  return (
+    <div className="mt-2 border-t border-line pt-2" data-testid={`status-comments-panel-${updateId}`}>
+      <CommentsPanel items={comments.data?.items} loaded={comments.isSuccess} pending={add.isPending}
+        error={add.isError ? errText(add.error, t) : null} focusId={focusId}
+        onSend={(body, ids) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}) })} />
+    </div>
+  );
+}
+
 /** X7: the weekly status per region or team. Everyone who can read Sites reads; a lead (the reassign right) writes, and the author edits until the week ends. */
 export function StatusUpdates() {
   const [sp] = useSearchParams();
   const highlight = sp.get('update');
+  const focusComment = sp.get('comment');
+  const [openComments, setOpenComments] = useState<string | null>(null);
+  // WH-29 (0.15.1604): a comment deep link opens the thread of the update it belongs to.
+  useEffect(() => { if (highlight && focusComment) setOpenComments(highlight); }, [highlight, focusComment]);
   useEffect(() => { if (highlight) document.querySelector(`[data-testid="status-update-${highlight}"]`)?.scrollIntoView({ block: 'center' }); }, [highlight]);
   const { t, i18n } = useTranslation();
   const me = useMe(true);
@@ -144,9 +164,11 @@ export function StatusUpdates() {
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
+                    <button className="btn px-2 py-1 text-xs" data-testid={`status-comments-${u.id}`} aria-expanded={openComments === u.id} aria-label={t('drawer.comments')} title={t('drawer.comments')} onClick={() => setOpenComments(openComments === u.id ? null : u.id)}><MessageSquare size={14} aria-hidden />{t('drawer.comments')}</button>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm" data-testid={`status-summary-${u.id}`}>{u.summary}</p>
                   <div className="mt-2"><StatusUpdatePhotos updateId={u.id} region={u.region_id} /></div>
+                  {openComments === u.id && <StatusComments updateId={u.id} focusId={focusComment} />}
                 </li>
               ))}
             </ul>

@@ -57,4 +57,15 @@ describe('WH-29 comment-search widening (0.15.1516)', () => {
     await userEvent.type(screen.getByTestId('palette-input'), 'meeting decisions');
     expect((await screen.findAllByText((_, el) => el?.textContent === 'Coordination meeting decisions')).length).toBeGreaterThan(0);
   });
+
+  it('0.15.1604: a comment on a meeting record or a status update is found and deep-links to the comment', async () => {
+    renderPalette();
+    await userEvent.type(await screen.findByTestId('palette-input'), 'crane delivery');
+    const m = await screen.findByTestId('palette-snippet-60000000-0000-4000-8000-000000000008');
+    expect(m).toHaveTextContent('crane delivery moves to Thursday');
+    expect(screen.getByTestId('palette-hit-meetings-60000000-0000-4000-8000-000000000008')).toBeInTheDocument();
+    await userEvent.clear(screen.getByTestId('palette-input'));
+    await userEvent.type(screen.getByTestId('palette-input'), 'generator');
+    expect(await screen.findByTestId('palette-snippet-60000000-0000-4000-8000-000000000009')).toHaveTextContent('handover waits for the generator');
+  });
 });

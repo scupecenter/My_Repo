@@ -70,6 +70,8 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
   error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
+  /** WH-29 (0.15.1604): a comment deep-linked from search is ringed. */
+  focusId?: string | null;
 }) {
   const { t } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
@@ -83,7 +85,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   const row = (x: Comment, top: boolean) => {
     const ack = x.reactions?.find((r) => r.emoji === '👍');
     return (
-      <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
+      <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}${focusId === x.id ? ' ring-2 ring-accent' : ''}`} data-testid={`comment-${x.id}`}>
         <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
         {(onReact || onToggleResolved || (threads && top)) && (

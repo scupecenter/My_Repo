@@ -275,7 +275,7 @@ describe('hybrid mode list', () => {
       'DELETE /comments/:id/resolved', 'GET /plan-freezes', 'POST /plan-freezes', 'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report',
       'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by', 'GET /reports/time-in-state', 'GET /sites/:siteId/stage-times',
       'GET /reports/stage-times', 'GET /reports/workload', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates',
-      'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links', 'POST /dashboard/share-links/:id/revoke',
+      'PATCH /status-updates/:id', 'GET /status-updates/:id/comments', 'POST /status-updates/:id/comments', 'GET /dashboard/share-links', 'POST /dashboard/share-links', 'POST /dashboard/share-links/:id/revoke',
       'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots',
       'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id',
       'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items',

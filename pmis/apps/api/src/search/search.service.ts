@@ -233,6 +233,16 @@ export class SearchService {
           FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
           WHERE r.register_key = 'meetings' AND r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern}
             ${regions === null ? Prisma.empty : Prisma.sql`AND (r.region_id IS NULL OR r.region_id = ANY(${regions}::int[]))`}
+          UNION ALL
+          -- 0.15.1604 (WH-29 item B): the comments on a meetings record match too; the hit deep-links to the comment in the record drawer.
+          SELECT r.id::text AS id, coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'meeting_title', ''), rd.name_en) AS title,
+            coalesce(nullif(r.data ->> 'meeting_date', ''), to_char(c.created_at, 'YYYY-MM-DD')) AS subtitle, r.region_id,
+            '/registers/meetings?record=' || r.id::text || '&comment=' || c.id::text AS href,
+            '...' || substr(search_norm(c.body), 1, 120) || '...' AS snippet
+          FROM comments c JOIN register_records r ON r.entity_id = c.entity_id AND r.register_key = 'meetings' AND r.is_current AND r.voided_at IS NULL
+            JOIN register_definitions rd ON rd.register_key = r.register_key
+          WHERE c.entity_type = 'register_record' AND search_norm(c.body) LIKE ${pattern}
+            ${regions === null ? Prisma.empty : Prisma.sql`AND (r.region_id IS NULL OR r.region_id = ANY(${regions}::int[]))`}
         ) mm ORDER BY mm.subtitle DESC NULLS LAST, mm.title LIMIT ${limit}`);
     }
     if (type === 'status_updates') {
@@ -241,11 +251,20 @@ export class SearchService {
       const regions = await this.access.regions('sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`;
-      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT u.id::text AS id, left(u.summary, 80) AS title,
-          (CASE WHEN u.scope = 'team' THEN u.team ELSE (SELECT r.code FROM regions r WHERE r.id = u.region_id) END) || ' - ' || to_char(u.week_start, 'YYYY-MM-DD') AS subtitle,
-          u.region_id, '/status-updates?update=' || u.id::text AS href, NULL::text AS snippet, (COUNT(*) OVER())::int AS total
-        FROM status_updates u WHERE search_norm(u.summary) LIKE ${pattern} ${reach}
-        ORDER BY u.week_start DESC LIMIT ${limit}`);
+      // 0.15.1604 (WH-29 item B): the comments of an update match too; the hit deep-links to the comment on the page.
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT *, (COUNT(*) OVER())::int AS total FROM (
+          SELECT u.id::text AS id, left(u.summary, 80) AS title,
+            (CASE WHEN u.scope = 'team' THEN u.team ELSE (SELECT r.code FROM regions r WHERE r.id = u.region_id) END) || ' - ' || to_char(u.week_start, 'YYYY-MM-DD') AS subtitle,
+            u.region_id, '/status-updates?update=' || u.id::text AS href, NULL::text AS snippet
+          FROM status_updates u WHERE search_norm(u.summary) LIKE ${pattern} ${reach}
+          UNION ALL
+          SELECT u.id::text AS id, left(u.summary, 80) AS title,
+            (CASE WHEN u.scope = 'team' THEN u.team ELSE (SELECT r.code FROM regions r WHERE r.id = u.region_id) END) || ' - ' || to_char(u.week_start, 'YYYY-MM-DD') AS subtitle,
+            u.region_id, '/status-updates?update=' || u.id::text || '&comment=' || c.id::text AS href,
+            '...' || substr(search_norm(c.body), 1, 120) || '...' AS snippet
+          FROM comments c JOIN status_updates u ON u.id = c.entity_id
+          WHERE c.entity_type = 'status_update' AND search_norm(c.body) LIKE ${pattern} ${reach}
+        ) su ORDER BY su.subtitle DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
       if (!(await this.access.hasGrant(auth, 'admin.users', 'view'))) return null;

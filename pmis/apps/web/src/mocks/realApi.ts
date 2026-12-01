@@ -204,6 +204,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
+  ['get', '/status-updates/:id/comments'],
+  ['post', '/status-updates/:id/comments'],
   // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
   ['get', '/dashboard/share-links'],
   ['post', '/dashboard/share-links'],
