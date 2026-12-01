@@ -164,7 +164,7 @@ const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGrou
   : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
   : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
 
-// Contract 0.15.1473: private notes. One note per signed-in account and record; nobody else's account sees it (the key holds the account).
+// Contract 0.15.1477: private notes. One note per signed-in account and record; nobody else's account sees it (the key holds the account).
 const notes = new WeakMap<Db, Map<string, { body: string; updated_at: string }>>();
 const noteStore = () => { const d = db(); let m = notes.get(d); if (!m) { m = new Map(); notes.set(d, m); } return m; };
 const noteShape = (type: string, id: string) => {

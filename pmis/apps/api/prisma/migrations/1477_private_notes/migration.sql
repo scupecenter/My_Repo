@@ -1,5 +1,5 @@
--- 1473: private notes on a record (item 7 of the display extras; contract 0.15.1473).
--- Mirror: apps/api/prisma/migrations/1473_private_notes/migration.sql (kept byte-identical).
+-- 1477: private notes on a record (item 7 of the display extras; contract 0.15.1477).
+-- Mirror: apps/api/prisma/migrations/1477_private_notes/migration.sql (kept byte-identical).
 --
 -- A note the caller keeps on a task or a register record that nobody else can read: not the owner of the record, not a System Admin through the app.
 -- One note per person and record; saving an empty text keeps the row with an empty body (hide, never delete). Additive; no permission is widened.
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS private_notes (
   updated_at   timestamptz(6) NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, entity_type, entity_id)
 );
-COMMENT ON TABLE private_notes IS 'Private notes (contract 0.15.1473): one note per person and record, readable only by its author. Door table: written and read only by private_note_get() and private_note_set().';
+COMMENT ON TABLE private_notes IS 'Private notes (contract 0.15.1477): one note per person and record, readable only by its author. Door table: written and read only by private_note_get() and private_note_set().';
 ALTER TABLE private_notes ENABLE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'private_notes' AND policyname = 'private_notes_door') THEN

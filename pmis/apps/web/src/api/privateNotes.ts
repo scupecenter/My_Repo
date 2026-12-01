@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
-/** Contract 0.15.1473 (migration 1473): my private note on a task or a register record. Nobody else can read it. */
+/** Contract 0.15.1477 (migration 1477): my private note on a task or a register record. Nobody else can read it. */
 export type PrivateNote = components['schemas']['PrivateNote'];
 export type NoteEntity = 'task' | 'register_record';
 const KEY = (t: NoteEntity, id: string) => ['private-note', t, id] as const;

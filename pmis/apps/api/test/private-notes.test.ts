@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin, type Actor } from './wf-helpers';
 
-/** Private notes (migration 1473, contract 0.15.1473): my own note on a task, readable by nobody else, a System Admin included. */
+/** Private notes (migration 1477, contract 0.15.1477): my own note on a task, readable by nobody else, a System Admin included. */
 let app: NestExpressApplication;
 let db: PgClient;
 let me: Actor;

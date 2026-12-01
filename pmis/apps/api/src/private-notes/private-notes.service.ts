@@ -10,7 +10,7 @@ const TYPES = ['task', 'register_record'] as const;
 
 export interface PrivateNoteDto { entity_type: string; entity_id: string; body: string; updated_at: string | null }
 
-/** Private notes (migration 1473, contract 0.15.1473): the caller's own note on a task or a register record; the database only ever reads and writes the caller's row. */
+/** Private notes (migration 1477, contract 0.15.1477): the caller's own note on a task or a register record; the database only ever reads and writes the caller's row. */
 @Injectable()
 export class PrivateNotesService {
   constructor(private readonly db: DbService) {}
