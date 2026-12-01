@@ -20,7 +20,7 @@ The load test covers only read screens. Nothing measures report generation, expo
 ## Not covered
 No change to the PDF limits, the queue (one render at a time) or Settings. No external load tool. No change to permissions.
 
-## Open questions for the owner
-1. Which report outputs must be in the test: only exports and the weekly pack, or every library report once the Report Center ships?
-2. Target for a PDF under load (seconds) and the acceptable queue wait.
-3. Run on the production-like host only, or also in CI on a small size?
+## Owner answers (2026-12-01, decided)
+1. The list export and the weekly pack now; the mix is structured so each future Report Center report is one config entry. The test does not wait for the Report Center to ship.
+2. First-run baselines: PDF render p95 under the existing 30 s timeout (the hard ceiling already in `PdfService`), PDF queue wait p95 under 30 s at the 100-user / 5% share. Confirmed or adjusted after the first measured run; they are baselines, not SLAs.
+3. The production-like host produces the real numbers (run last, after the main queue merges, as the owner set for m177); a tiny CI smoke variant (a few users, one round, reports share on) keeps the test from rotting and asserts mechanics, not timings.
