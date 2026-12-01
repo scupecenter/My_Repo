@@ -44,6 +44,8 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   const id = `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
   const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  // XL-6 e4: a computed value is derived on the server (the trigger overwrites anything typed), so it never takes an input
+  if ((field.type as string) === 'computed') return <span id={id} className="font-semibold whitespace-pre-line" data-testid={`reg-view-${field.code}`}>{showValue(field, value, i18n.language, t, ctx)}</span>;
   switch (field.type) {
     case 'date':
       return <DateInput className="input mono" min={DATE_MIN} max={DATE_MAX} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
