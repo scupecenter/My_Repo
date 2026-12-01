@@ -7,6 +7,7 @@ import {
   useSaveOutboundDestination,
   useSetOutboundEnabled,
   type OutboundDestination,
+  type OutboundKind,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
@@ -30,7 +31,7 @@ export function OutboundSettings() {
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
   const [dlg, setDlg] = useState<Dlg | null>(null);
-  const [kind, setKind] = useState<"webhook" | "email">("webhook");
+  const [kind, setKind] = useState<OutboundKind>("webhook");
   const [label, setLabel] = useState("");
   const [target, setTarget] = useState("");
   const [secret, setSecret] = useState("");
