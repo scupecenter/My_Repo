@@ -1629,6 +1629,7 @@
     "section_documents_forms": "Form templates",
     "section_documents_search": "Search index",
     "section_documents_archive": "Archive",
+    "section_documents_retention": "Retention",
     "section_documents_numbering": "Numbering",
     "section_data_counts": "GECOL / HLC counts",
     "section_registers_recycle": "Recycle bin",
@@ -8961,6 +8962,8 @@
     "tab_forms": "Forms",
     "tab_templates": "Templates",
     "tab_archive": "Archive",
+    "tab_disposal": "Disposal",
+    "due_shown": "Documents due for disposal are shown. They are hidden by default and are never deleted.",
     "templates_title": "Templates",
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
@@ -9150,6 +9153,32 @@
     "saved": "Saved.",
     "reason": "Reason",
     "no_cards": "No document type has a file yet; cards appear here once they do."
+  },
+  "lret": {
+    "title": "Retention",
+    "note": "The years an approved document of each type is kept in the Archive. An older document is hidden from the Archive and listed on Library > Disposal; nothing is deleted. Empty means kept forever.",
+    "col_type": "Document type",
+    "col_years": "Retention (years)",
+    "keep_forever": "Forever",
+    "range": "A whole number from 1 to 100.",
+    "saved": "Saved."
+  },
+  "disp": {
+    "title": "Due for disposal",
+    "note": "The approved documents past the retention of their document type (Settings > Documents > Retention). Read-only: they are hidden from the Archive and never deleted here.",
+    "search": "Search site, document number or file",
+    "none": "Nothing is due for disposal.",
+    "col_site": "Site",
+    "col_region": "Region",
+    "col_document": "Document",
+    "col_file": "File",
+    "col_approved": "Approved",
+    "col_years": "Retention",
+    "col_due": "Due since",
+    "col_overdue": "Overdue",
+    "years": "{{n}} years",
+    "overdue_days": "{{n}} days",
+    "open_archive": "Open in Archive"
   },
   "tplmenu": {
     "title": "Templates & export"

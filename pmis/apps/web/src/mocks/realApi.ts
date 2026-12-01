@@ -981,6 +981,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/library-archive'],
   ['get', '/settings/document-marks'],
   ['put', '/settings/document-marks/:code'],
+  // Contract 0.15.1515 (migration 1515; WH-18): retention per document type and the read-only due-for-disposal list.
+  ['get', '/settings/library-retention'],
+  ['put', '/settings/library-retention'],
+  ['get', '/library/disposal'],
   // Contract 0.15.401 (migration 0560): structure proposals, the change of a register's columns made from a modified template.
   ['get', '/settings/structure-policy'],
   ['put', '/settings/structure-policy'],

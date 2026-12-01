@@ -12487,6 +12487,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/disposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The due-for-disposal list (approved documents past their document type's retention; read-only)
+         * @description 0.15.1515 (WH-18, migration 1515). `sites.documents` view; the caller's regions and register modules apply, as in `GET /library/archive/rows`. One row per approved document (current or superseded) whose `approved_at` is more than the `years` of `library.retention` for its document type ago; `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name. Sorted by the most overdue. Read-only: these rows are hidden from the Archive and are never deleted.
+         */
+        get: operations["listLibraryDisposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/archive/zip": {
         parameters: {
             query?: never;
@@ -12614,6 +12634,30 @@ export interface paths {
          * @description 0.15.70: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body, every key required: `hidden` and `order` (document codes; `unknown_document`, `duplicate`), `default_columns` (`unknown_column`), `zip_limit` 1..5000 (`out_of_range`); `unknown_key` at its path. Audited (`library_archive_update`, before and after).
          */
         put: operations["setLibraryArchiveSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/library-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Documents > Retention (retention years per document type)
+         * @description 0.15.1515 (WH-18, migration 1515). Every signed-in user. Without a saved value: no rows, nothing is hidden.
+         */
+        get: operations["getLibraryRetention"];
+        /**
+         * Set the retention years per document type
+         * @description 0.15.1515: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body, `rows` required: one row per document type (`duplicate`), each `{doc_type_id, years}` with a known document type (`unknown_document`, `invalid`) and a whole number of years 1..100 (`out_of_range`); `unknown_key` at its path. Audited (`library_retention_update`, before and after).
+         */
+        put: operations["setLibraryRetention"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16736,6 +16780,62 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
+        };
+        LibraryRetentionConfig: {
+            rows: {
+                /** Format: uuid */
+                doc_type_id: string;
+                years: number;
+            }[];
+        };
+        LibraryRetention: components["schemas"]["LibraryRetentionConfig"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        LibraryDisposalRow: {
+            /** @description Stable row key (the slot, or the file of a superseded row). */
+            key: string;
+            /** Format: uuid */
+            slot_id: string;
+            status: components["schemas"]["LibraryDocStatus"];
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name?: string | null;
+            region_id?: components["schemas"]["RegionId"];
+            region_name?: string | null;
+            region_name_ar?: string | null;
+            cluster?: string | null;
+            /** Format: uuid */
+            doc_type_id?: string;
+            doc_code: string;
+            doc_name_en?: string;
+            doc_name_ar?: string | null;
+            candidate_label?: string | null;
+            /** @description The number of the latest generated copy. */
+            doc_number?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            file_name?: string | null;
+            file_count?: number;
+            /** Format: date-time */
+            uploaded_at?: string | null;
+            /**
+             * Format: date
+             * @description The approval date the retention clock runs from.
+             */
+            approved_at?: string | null;
+            /** @description The retention of the document type. */
+            years: number;
+            /**
+             * Format: date
+             * @description approved_at + years.
+             */
+            due_since?: string | null;
+            /** @description The days since due_since. */
+            days_overdue: number;
         };
         /**
          * @description The section of a Master column. `status` columns are in every menu.
@@ -52134,6 +52234,8 @@ export interface operations {
                 site_id?: string;
                 status?: components["schemas"]["LibraryDocStatus"];
                 include_superseded?: boolean;
+                /** @description 0.15.1515 (WH-18): also list the rows past their document type's retention, hidden by default. */
+                include_due?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
                 /** @description JSON of the filter tree (`FilterTree`). */
@@ -52158,6 +52260,42 @@ export interface operations {
                         items?: components["schemas"]["LibraryArchiveRow"][];
                         counts: components["schemas"]["ListCounts"];
                         search?: components["schemas"]["PastedSearch"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLibraryDisposal: {
+        parameters: {
+            query?: {
+                doc_code?: string;
+                site_id?: string;
+                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+                q?: components["parameters"]["SiteSearch"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["LibraryDisposalRow"][];
+                        counts: {
+                            total: number;
+                        };
                     };
                 };
             };
@@ -52411,6 +52549,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryArchiveSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getLibraryRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryRetention"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLibraryRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["LibraryRetentionConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryRetention"];
                 };
             };
             401: components["responses"]["Unauthorized"];

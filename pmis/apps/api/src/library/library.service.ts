@@ -322,6 +322,37 @@ export class LibraryMenuService {
     return this.one(Prisma.sql`SELECT admin_set_library_archive(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text, ${version}::int) AS j`);
   }
 
+  // ----------------------------------------------------------------------------------------------------------------- Retention settings (WH-18, contract 0.15.1515)
+
+  /** GET /settings/library-retention: the retention years per document type (empty = nothing is hidden). */
+  retentionSetting(): Promise<{ version: number; rows: { doc_type_id: string; years: number }[] }> {
+    return this.one(Prisma.sql`SELECT library_retention_json() AS j`);
+  }
+
+  /** PUT /settings/library-retention: replace the rows, with a reason (audited; System Admin or an all-regions delegate of admin.settings). */
+  async setRetentionSetting(ifMatch: string | undefined, raw: unknown): Promise<{ version: number; rows: { doc_type_id: string; years: number }[] }> {
+    const version = parseIfMatch(ifMatch);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const { reason, ...rest } = raw as Record<string, unknown>;
+    if (reason !== undefined && typeof reason !== 'string') throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
+    return this.one(Prisma.sql`SELECT admin_set_library_retention(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text, ${version}::int) AS j`);
+  }
+
+  /** The retention rows as a SQL VALUES list (doc_type_id, years), or NULL when no retention is set. */
+  private async retentionValues(): Promise<Prisma.Sql | null> {
+    const setting = await this.retentionSetting();
+    const rows = (setting.rows ?? []).filter((r) => typeof r.doc_type_id === 'string' && Number.isInteger(r.years) && r.years > 0);
+    if (!rows.length) return null;
+    return Prisma.join(rows.map((r) => Prisma.sql`(${r.doc_type_id}::uuid, ${r.years}::int)`));
+  }
+
+  /** WH-18: the condition over an archive-rows alias `s` that is true when the row is past its document type's retention (approved_at + years before today). NULL when no retention is set. */
+  private async dueCond(): Promise<Prisma.Sql | null> {
+    const values = await this.retentionValues();
+    if (!values) return null;
+    return Prisma.sql`EXISTS (SELECT 1 FROM (VALUES ${values}) rt(id, years) WHERE rt.id = s.doc_type_id AND s.approved_at IS NOT NULL AND (s.approved_at + make_interval(years => rt.years))::date < current_date)`;
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- Archive
 
   /** The visibility of the archive rows (alias `s`): the caller's Documents regions and the register modules (as GET /documents). */
@@ -336,6 +367,9 @@ export class LibraryMenuService {
   async archive() {
     const regions = await this.access.requireRegions(SITE_DOCS, 'view');
     const vis = await this.scope(regions);
+    // WH-18: rows past their document type's retention are hidden from the cards too (never deleted; they are on Library > Disposal)
+    const due = await this.dueCond();
+    if (due) vis.push(Prisma.sql`NOT (${due})`);
     const counts = await this.db.tx.$queryRaw<{ doc_type_id: string; doc_code: string; name_en: string; name_ar: string | null; total: number; approved: number; waiting: number; missing: number; generated: number; files: number }[]>(Prisma.sql`
       SELECT s.doc_type_id::text AS doc_type_id, s.doc_code, min(s.doc_name_en) AS name_en, min(s.doc_name_ar) AS name_ar, count(*)::int AS total,
         count(*) FILTER (WHERE s.status = 'approved')::int AS approved,
@@ -418,6 +452,8 @@ export class LibraryMenuService {
     if (sc) conds.push(sc);
     const { where } = await this.filters.compile(ARCHIVE_SCREEN, q);
     if (where) conds.push(where);
+    // WH-18: rows past their document type's retention are hidden (never deleted) unless include_due asks for them
+    if (!boolParam(q, 'include_due')) { const due = await this.dueCond(); if (due) conds.push(Prisma.sql`NOT (${due})`); }
     const superseded = boolParam(q, 'include_superseded') || status === 'superseded';
     return { conds, superseded, search };
   }
@@ -477,6 +513,49 @@ export class LibraryMenuService {
     const f = await this.db.tx.$queryRaw<{ doc_type_id: string; trigger_task_code: string; id: string }[]>(Prisma.sql`
       SELECT doc_type_id::text AS doc_type_id, trigger_task_code, id::text AS id FROM library_form_templates WHERE status = 'approved' AND doc_type_id = ANY(${ids}::uuid[])`);
     return new Map(f.map((x) => [`${x.doc_type_id}|${x.trigger_task_code}`, x.id]));
+  }
+
+  /** GET /library/disposal (WH-18): the read-only due-for-disposal list - the approved rows past their document type's retention, most overdue first. Nothing is deleted. */
+  async disposal(q: Query) {
+    const regions = await this.access.requireRegions(SITE_DOCS, 'view');
+    const raw = typeof q.limit === 'string' ? Number(q.limit) : 50;
+    const limit = Number.isInteger(raw) && raw >= 1 ? Math.min(raw, MAX_LIMIT) : 50;
+    const offset = typeof q.cursor === 'string' && /^[0-9]{1,7}$/.test(q.cursor) ? Number(q.cursor) : 0;
+    const conds = await this.scope(regions);
+    const doc = oneParam(q, 'doc_code');
+    if (doc !== undefined) conds.push(Prisma.sql`s.doc_code = ${doc}`);
+    const site = oneParam(q, 'site_id');
+    if (site !== undefined) {
+      if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'Not a uuid.' }]);
+      conds.push(Prisma.sql`s.site_id = ${site}::uuid`);
+    }
+    const search = parseSiteSearch(oneParam(q, 'q'));
+    const sc = siteSearchCond(search, 's', [Prisma.sql`s.doc_number`, Prisma.sql`s.file_name`]);
+    if (sc) conds.push(sc);
+    const values = await this.retentionValues();
+    const from = this.fromRows(true);
+    const join = values
+      ? Prisma.sql`JOIN (VALUES ${values}) rt(id, years) ON rt.id = s.doc_type_id AND s.approved_at IS NOT NULL AND (s.approved_at + make_interval(years => rt.years))::date < current_date`
+      : Prisma.sql`JOIN (VALUES (NULL::uuid, NULL::int)) rt(id, years) ON false`;
+    const rows = await this.db.tx.$queryRaw<(RowDb & { years: number; due_since: string | Date; days_overdue: number })[]>(Prisma.sql`
+      SELECT s.*, rt.years, (s.approved_at + make_interval(years => rt.years))::date AS due_since,
+        (current_date - (s.approved_at + make_interval(years => rt.years))::date)::int AS days_overdue
+      FROM ${from} s ${join} WHERE ${Prisma.join(conds, ' AND ')}
+      ORDER BY days_overdue DESC, s.site_code, s.doc_code, s.candidate_label NULLS FIRST, s.key
+      LIMIT ${limit + 1} OFFSET ${offset}`);
+    const cnt = await this.db.tx.$queryRaw<{ total: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS total FROM ${from} s ${join} WHERE ${Prisma.join(conds, ' AND ')}`);
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map((r) => ({
+        key: r.key, slot_id: r.slot_id, status: r.status, site_id: r.site_id, site_code: r.site_code, site_name: r.name, region_id: r.region_id,
+        region_name: r.region_name, region_name_ar: r.region_name_ar, cluster: r.cluster, doc_type_id: r.doc_type_id, doc_code: r.doc_code, doc_name_en: r.doc_name_en,
+        doc_name_ar: r.doc_name_ar, candidate_label: r.candidate_label, doc_number: r.doc_number, file_id: r.file_id, file_name: r.file_name, file_count: r.file_count,
+        uploaded_at: r.uploaded_at, approved_at: dateOnly(r.approved_at), years: r.years, due_since: dateOnly(r.due_since), days_overdue: r.days_overdue,
+      })),
+      page: { limit, next_cursor: rows.length > limit ? String(offset + limit) : null },
+      counts: { total: cnt[0]?.total ?? 0 },
+    };
   }
 
   /** POST /library/archive/zip: the uploaded files of the filtered rows, through the existing zip export (its job, manifest and audit). */

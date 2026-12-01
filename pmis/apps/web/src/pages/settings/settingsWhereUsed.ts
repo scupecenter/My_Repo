@@ -30,6 +30,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'documents/types': { en: 'The document slots of tasks, the document library, the upload checks and the dashboard document figures.', ar: 'خانات مستندات المهام ومكتبة المستندات وفحوص الرفع وأرقام المستندات في لوحة المعلومات.' },
   'documents/forms': { en: 'The form templates people fill in on tasks and records.', ar: 'قوالب النماذج التي يملؤها الناس في المهام والسجلات.' },
   'documents/archive': { en: 'What is moved to the archive and when, shown in the document archive.', ar: 'ما يُنقل إلى الأرشيف ومتى، ويظهر في أرشيف المستندات.' },
+  'documents/retention': { en: 'The retention years per document type; documents past their retention move to Library > Disposal.', ar: 'سنوات الاحتفاظ لكل نوع مستند؛ المستندات التي تجاوزت مدة الاحتفاظ تنتقل إلى المكتبة > الاستبعاد.' },
   'documents/media': { en: 'The photo and file rules (types and sizes) used by uploads.', ar: 'قواعد الصور والملفات (الأنواع والأحجام) المستخدمة في الرفع.' },
   'documents/numbering': { en: 'The numbers given to documents and records when they are created.', ar: 'الأرقام الممنوحة للمستندات والسجلات عند إنشائها.' },
   'documents/search': { en: 'The text search index of documents, used by the document search.', ar: 'فهرس البحث النصي للمستندات، ويستخدمه بحث المستندات.' },

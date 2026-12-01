@@ -190,9 +190,9 @@ export function ArchiveList() {
   const [sp, setSp] = useSearchParams();
   const setting = useArchiveSetting();
   const cards = useArchive();
-  const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true';
+  const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true', due = sp.get('due') === 'true';
   const advTree = decodeFilter(adv);
-  const query: ArchiveQuery = { doc_code: docCode, q, filter: adv || undefined, include_superseded: superseded };
+  const query: ArchiveQuery = { doc_code: docCode, q, filter: adv || undefined, include_superseded: superseded, include_due: due };
   const rows = useArchiveRows(query);
   const defaults = setting.data?.default_columns;
   const defs = COLS.map((c) => (c.pinned || c.id === 'rowno' || c.id === 'actions' || !defaults ? c : { ...c, off: !defaults.includes(c.id as never) }));
@@ -204,7 +204,7 @@ export function ArchiveList() {
   const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const counts = rows.data?.pages[0]?.counts;
-  const active = !!(q.trim() || adv || superseded);
+  const active = !!(q.trim() || adv || superseded || due);
   const card = cards.data?.groups.flatMap((g) => g.cards).find((c) => c.doc_code === docCode);
   const title = card ? `${(i18n.language === 'ar' && card.name_ar) || card.name_en}` : docCode;
   const exportView = async () => {
@@ -247,6 +247,7 @@ export function ArchiveList() {
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
+      {due && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="lib-archive-due-shown">{t('lib.due_shown')}</p>}
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
