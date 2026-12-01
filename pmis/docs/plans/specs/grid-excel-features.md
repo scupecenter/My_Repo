@@ -1,11 +1,11 @@
 # Grid Excel features: sort, column filters, totals, number format, formatting scales
 
-Owner request 2026-12-01 (Ahmed): bring Excel's table/rule features into the system tables, close to Excel's feel, without clutter or
-complexity. From the read-only survey of the same day, approved for build (Ahmed's pick: the ones that cause no problems for the
+Goal (2026-12-01): bring Excel's table/rule features into the system tables, close to Excel's feel, without clutter or
+complexity. From the read-only survey of the same day, selected for build (the ones that cause no problems for the
 system), in this order: (1) server-side multi-column sort on register grids, (2) a per-column value-checklist filter in the same
 header menu, (3) an opt-in totals row + (8) the existing number format applied to grid numeric cells, then (5) color scales and data
-bars in conditional formatting. Range copy/paste on registers (4) was approved 2026-12-01 once the read-side
-chain was delivered (S5 below, batches c1-c3). **Not approved**: calculated columns (deferred), row grouping (deferred). Nothing
+bars in conditional formatting. Range copy/paste on registers (4) follows once the read-side
+chain is delivered (S5 below, batches c1-c3). **Not in scope**: calculated columns (deferred), row grouping (deferred). Nothing
 in S1-S4 changes permissions, visibility or stored data: every piece is read-side and advisory, computed server-side inside the
 read scope the caller already has. S5's paste and fill-down write only through the register's existing one-cell edit, with its
 validation, audit and edit right, so they add no permission either.
@@ -65,7 +65,7 @@ validation, audit and edit right, so they add no permission either.
 
 ## S5 - Range copy, paste and fill-down on register grids (XL-4)
 
-Approved 2026-12-01 after the read-side chain. Brings the spreadsheet editing of N-054 (`lib/rangeClip`, the selection footer)
+Planned after the read-side chain. Brings the spreadsheet editing of N-054 (`lib/rangeClip`, the selection footer)
 to the register grid, on the register save path.
 
 - **Reuse, on the register save path.** The selection model, the clipboard text shape (tab and line separated) and the selection
@@ -111,4 +111,4 @@ to the register grid, on the register save path.
 
 Each batch (b and c alike): HANDOVER row, relations-map entry when the schema changes, plan doc, changelog fragment, vitest +
 Playwright EN/AR; README bullet with b1 and c1, the customer doc with b3 and c2.
-- 2026-12-01: XL-4 (range copy, paste and fill-down on registers) approved once the read-side chain was delivered; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
+- 2026-12-01: XL-4 (range copy, paste and fill-down on registers) planned after the read-side chain; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
