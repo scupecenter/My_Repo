@@ -946,6 +946,7 @@
     "tasks": "Tasks",
     "all_stages": "All stages",
     "back": "Site Master",
+    "new_record": "New record",
     "stream_summary": "{{done}} of {{total}} tasks done",
     "late_n": "{{count}} late",
     "milestone_date": "Milestone {{date}}",
@@ -5859,7 +5860,14 @@
     "default_edit": "Default value of {{code}}",
     "default_title": "Default value of {{code}}",
     "default_note": "Prefilled on a new record and shown as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
-    "default_clear": "Clear the default"
+    "default_clear": "Clear the default",
+    "prefill_from_last": "From latest",
+    "prefill_on": "On",
+    "prefill_edit": "Prefill {{code}} from the latest record of the site",
+    "prefill_title": "Prefill {{code}} from the latest record",
+    "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
+    "prefill_turn_on": "Switch on",
+    "prefill_turn_off": "Switch off"
   },
   "lists": {
     "colour": "Colour",
