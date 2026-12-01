@@ -5726,6 +5726,7 @@
     "restore_note": "The register is available again with all its records."
   },
   "entity_qr": {
+    "due": "Due: {{date}}",
     "title": "Label {{code}}",
     "title_many": "{{count}} labels",
     "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
