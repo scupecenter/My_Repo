@@ -10690,6 +10690,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/prefill-from-last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the prefill-from-latest-record flag of a register column
+         * @description 0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
+         */
+        put: operations["setRegisterFieldPrefill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields-order": {
         parameters: {
             query?: never;
@@ -21949,6 +21969,11 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
+        UiDashPrint: {
+            filter_header?: boolean;
+            card_csv?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21994,10 +22019,12 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
+
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
+            dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -22018,6 +22045,7 @@ export interface components {
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
+            dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -22847,6 +22875,8 @@ export interface components {
             import_aliases?: string[];
             /** @description 0.15.154. Prefilled on a new record (null or absent = none). */
             default_value?: unknown;
+            /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
+            prefill_from_last?: boolean;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -22982,6 +23012,8 @@ export interface components {
             in_list?: boolean;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
+            /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
+            prefill_from_last?: boolean;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -26196,6 +26228,11 @@ export interface components {
             contract_qty?: number | null;
             /** Format: date */
             planned_delivery_date?: string | null;
+            /**
+             * Format: date
+             * @description Optional expiry date of the item (1367). The expiry radar notices the Warehouse Matrix holders 30, 14 and 7 days before it.
+             */
+            expiry_date?: string | null;
             /** @description The Project Status item code the received quantity feeds (D65). */
             progress_item_code?: string | null;
             need_rules?: components["schemas"]["NeedRule"][];
@@ -48666,6 +48703,45 @@ export interface operations {
                         code: string;
                         version: number;
                         default_value?: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRegisterFieldPrefill: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        prefill_from_last: boolean;
                     };
                 };
             };
