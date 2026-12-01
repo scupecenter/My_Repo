@@ -6287,6 +6287,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/scope-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workflow scope flags (Settings-managed, LS-6)
+         * @description 0.15.1093 (migration 1093). Needs the Settings screen (`admin.settings` view). The flags with the six site scope columns a new flag can read. The ETag is the version of the whole list.
+         */
+        get: operations["getScopeFlags"];
+        /**
+         * Save the scope flags (reason, If-Match, audited)
+         * @description 0.15.1093. System Admin, or a delegation of `task_definitions` edit for all regions. The eight engine flags take new labels only (`system_flag`); a new flag names one to six site scope columns (`unknown_column`) and is hidden with `is_active` false, never deleted.
+         *     Field errors: `invalid`, `duplicate`, `system_flag`, `unknown_column`. Audited as `scope_flags_update`.
+         */
+        put: operations["setScopeFlags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scenario-rules": {
         parameters: {
             query?: never;
@@ -6513,6 +6538,32 @@ export interface paths {
          * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
          */
         put: operations["setFinanceBudgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/company-score/custom-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custom score factors and the measures they may read
+         * @description K8 (migration 1180). Needs `contractors` view. `factors` is the saved list, `measures` the closed list a factor may read, `can_edit` true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getCompanyScoreCustomFactors"];
+        /**
+         * Save the custom factors (reason, If-Match, audited)
+         * @description K8 (migration 1180). At most 20 factors. Each has a new `code`, EN and AR labels, a `measure` from the closed list, `good` (scores 100) and `bad` (scores 0) limits that differ, a `weight` 1-50,
+         *     the company types it applies to (`party_types`, empty means all) and `enabled`. The enabled weights add up to at most 50 (`weights_over_50`); they are taken from the built-in factors in proportion.
+         *     Nothing is deleted: switch a factor off. Audited as `company_score_custom`. System Admin, or a delegate of `settings` edit for all regions.
+         */
+        put: operations["setCompanyScoreCustomFactors"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9998,6 +10049,32 @@ export interface paths {
          *     (`weekday` is a whole number from 0 to 6). One audit row with before and after values and the reason. Applies from the next snapshot; stored snapshots are not moved.
          */
         put: operations["setSnapshotSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/tab-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Project Status activities of the CW and TE dashboard tabs (0.15.1220)
+         * @description 0.15.1220. The setting `dashboard.tab_activities`: the activity codes the CW tab and the TE tab count (default CW = A2, A4 and TE = A5, A6, A7). The PMO tab counts every activity.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getTabActivities"];
+        /**
+         * Save the activities of the CW and TE dashboard tabs (reason, If-Match, audited)
+         * @description 0.15.1220. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+         *     on `/cw` or `/te` (one to 30 different codes such as A2). One audit row with before and after values and the reason. The tab figures follow from the next read.
+         */
+        put: operations["setTabActivities"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17121,7 +17198,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -19312,11 +19389,8 @@ export interface components {
              * @enum {string}
              */
             rule: "applies" | "na" | "sla_not_measured" | "flag";
-            /**
-             * @description Only with `flag` (Master AA:AF). 0.15.37: `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type.
-             * @enum {string|null}
-             */
-            flag_expr: "cw" | "tower" | "adaption_only" | "gecol" | "hlc" | "rfi" | "te" | "hub_terminal" | null;
+            /** @description Only with `flag` (Master AA:AF). One of the Settings scope flag list (0.15.1093, LS-6); the eight engine flags (`cw`, `tower`, `adaption_only`, `gecol`, `hlc`, `rfi`, `te`, `hub_terminal`) keep their meaning, and `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type. */
+            flag_expr: string | null;
             reason: string;
             version?: number;
             /** Format: date-time */
@@ -21102,6 +21176,30 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        ScopeFlags: {
+            flags: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                /** @description Engine flag: code and definition fixed, labels editable */
+                is_system: boolean;
+                expr_cols: string[];
+                is_active: boolean;
+            }[];
+            site_columns: string[];
+            version: number;
+            can_edit: boolean;
+        };
+        ScopeFlagsInput: {
+            reason: string;
+            flags: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                expr_cols?: string[];
+                is_active?: boolean;
+            }[];
+        };
         PartyTypeMap: {
             map: {
                 /** @description The normalized Company Type value */
@@ -21969,6 +22067,7 @@ export interface components {
                 overall_status: string;
                 why: ("open_work" | "open_problem")[];
                 open_problems: number;
+                blockers?: components["schemas"]["FieldTripBlockers"];
                 cw: boolean;
                 te: boolean;
             }[];
@@ -22139,6 +22238,13 @@ export interface components {
             /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
             discipline_view: {
                 enabled: boolean;
+            };
+            /** @description 1077 (decX10). Optional (absent keeps the stored value): which prerequisites block a field-trip request. Both true by default; false lets the request through for that prerequisite. The site stays visible in the Plan page and the Create-plan list either way. */
+            request_gate?: {
+                /** @description Block while the site has procurement records and none is approved (422 procurement_pending). */
+                procurement?: boolean;
+                /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
+                access?: boolean;
             };
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
@@ -22762,7 +22868,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -23249,6 +23355,11 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
+        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -23259,6 +23370,7 @@ export interface components {
             engineer?: string | null;
         };
         FieldTripStatus: {
+            blockers?: components["schemas"]["FieldTripBlockers"];
             vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
             advance?: components["schemas"]["FieldTripKindStatus"] | null;
             letter?: components["schemas"]["FieldTripKindStatus"] | null;
@@ -25344,6 +25456,19 @@ export interface components {
                 state: string;
                 count: number;
             }[];
+        };
+        TabActivitiesInput: {
+            /** @description Activity codes the CW tab counts. */
+            cw: string[];
+            /** @description Activity codes the TE tab counts. */
+            te: string[];
+        };
+        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
+        TabActivities: components["schemas"]["TabActivitiesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -40680,6 +40805,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getScopeFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeFlags"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setScopeFlags: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeFlagsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeFlags"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     listScenarioRules: {
         parameters: {
             query?: never;
@@ -41093,6 +41274,73 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The custom factors. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    factors: {
+                        code: string;
+                        label_en: string;
+                        label_ar: string;
+                        /** @enum {string} */
+                        measure: "snags_overdue_pct" | "snags_returned_pct" | "quality_fail_pct" | "orders_open_pct" | "tasks_late_pct" | "late_days" | "issue_delay_days" | "sites_started_in_time_pct" | "avg_days_access_to_start" | "avg_days_assigned_to_access";
+                        good: number;
+                        bad: number;
+                        weight: number;
+                        party_types: string[];
+                        enabled: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getContractorPerformanceThresholds: {
@@ -47100,6 +47348,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTabActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two lists. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TabActivities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setTabActivities: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TabActivitiesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TabActivities"];
                 };
             };
             401: components["responses"]["Unauthorized"];
