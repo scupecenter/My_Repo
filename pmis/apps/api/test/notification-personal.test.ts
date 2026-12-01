@@ -206,7 +206,7 @@ describe('personal digest choice (FINAL-T5 a)', () => {
     // through the API: saved, read back, and an unknown value is refused
     const g = await a.api.call('get', '/me/notification-prefs');
     const put = await a.api.call('put', '/me/notification-prefs', { digest_frequency: 'weekly' }, { 'If-Match': `"${g.body.version}"` });
-    expect(put.status).toBe(200);
+    expect(put.status, JSON.stringify(put.body).slice(0, 400)).toBe(200);
     expect(put.body.digest_frequency).toBe('weekly');
     const bad = await a.api.call('put', '/me/notification-prefs', { digest_frequency: 'hourly' }, { 'If-Match': `"${put.body.version}"` });
     expect(bad.status).toBe(422);
