@@ -5,6 +5,7 @@ import { useCustomFactors, useSetCustomFactors, type CustomFactor } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const blank = (measure: string): CustomFactor => ({ code: '', label_en: '', label_ar: '', measure, good: 0, bad: 100, weight: 5, party_types: [], enabled: true });
 const CODE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -32,6 +33,7 @@ export function CustomFactorsSettings() {
   };
   return (
     <section className="card space-y-3 p-4" data-testid="page-custom-factors">
+      <UnsavedGuard scope="settings" dirty={!!list && !over} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, factors: cur, reason }, { onSuccess: () => { setList(null); res(true); }, onError: () => res(false) }))} />
       <h2 className="font-bold">{t('companyScore.custom_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.custom_note')}</p>
       {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
