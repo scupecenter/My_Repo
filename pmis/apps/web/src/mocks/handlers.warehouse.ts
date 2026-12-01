@@ -230,7 +230,8 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const item = new URL(request.url).searchParams.get('item_id');
     const last = RMAS.find((r) => r.item_id === item);
-    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null });
+    // WH-10 (0.15.1592): the supplier candidates of the order and of the region vendor join the last RMA; the web applies the precedence.
+    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null, order_supplier: item ? 'Orbit Wireless' : null, order_supplier_party_id: null, region_vendor: item ? 'Cambium' : null });
   }),
   http.post(`${B}/warehouse/rma`, async ({ request }) => {
     const g = guard(); if (g) return g;
