@@ -56,7 +56,7 @@ export function ReorderLimits() {
                 <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
                 <td className="px-3 py-2">{fmtNum(r.reorder_level, i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty === null || r.reorder_qty === undefined ? '-' : fmtNum(r.reorder_qty, i18n.language)}</td>
-                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
+                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{fmtNum(r.available, i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
                 <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
