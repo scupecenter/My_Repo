@@ -1,4 +1,5 @@
 import { Plus, Undo2 } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +81,7 @@ export function Delegation() {
   const setDlg = (v: null | 'grant' | string) => { setDlgState(v); if (params.has('grant')) { params.delete('grant'); setParams(params, { replace: true }); } };
   return (
     <div data-testid="page-delegation">
+      <PrintViewButton title={t('deleg.title')} />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('deleg.title')}</h2><p className="text-mute">{t('deleg.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</button>

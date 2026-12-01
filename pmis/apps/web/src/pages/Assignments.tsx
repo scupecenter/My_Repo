@@ -1,4 +1,5 @@
 import { UserPlus, UserMinus } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BulkError, useAssignments, useEndByRole, useRoles } from '@/api/admin';
@@ -32,6 +33,7 @@ export function Assignments() {
   const bulkErr = end.error instanceof BulkError ? end.error : null;
   return (
     <div data-testid="page-assignments">
+      <PrintViewButton title={t('assign.title')} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('assign.title_page')}</h2><p className="text-mute">{t('assign.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="assignments-assign" disabled={!roleId} onClick={() => setDlg('assign')}><UserPlus size={16} />{t('assign.assign_to_role')}</button>

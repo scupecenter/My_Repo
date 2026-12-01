@@ -6,6 +6,7 @@ import { ContractorPerformance } from './ContractorPerformance';
 import { CompanyScoreRanking } from './CompanyScoreRanking';
 import { TeamScopeMatch } from './settings/TeamScopeMatch';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { PrintViewButton } from '@/components/PrintAction';
 
 const forbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
 
@@ -20,7 +21,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
   const show = (k: CompanySection) => !section || section === k;
   return (
     <div className="space-y-4" data-testid="page-contractors-reports">
-      {!section && <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('contractorReports.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="contractor_reports" /></span></div>}
+      {!section && <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('contractorReports.title')}</h1><span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="contractor_reports" /><PrintViewButton title={t('contractorReports.title')} /></span></div>}
 
       {show('ranking') && <CompanyScoreRanking />}
 

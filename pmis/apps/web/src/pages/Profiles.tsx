@@ -1,4 +1,5 @@
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
+import { PrintViewButton } from '@/components/PrintAction';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
@@ -113,6 +114,7 @@ export function Profiles() {
   const [dlg, setDlg] = useState<null | 'new' | PermissionProfile>(null);
   return (
     <div data-testid="page-profiles">
+      <PrintViewButton title={t('profiles.title')} />
       <AccessRequestsPanel />
       <AccessRequestTexts />
       <UnopenableModulesNote />

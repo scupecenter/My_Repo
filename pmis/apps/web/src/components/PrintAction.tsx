@@ -5,7 +5,7 @@ import { useMe } from '@/api/hooks';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { printPage } from '@/lib/printPage';
-import type { MoreItem } from './PageHeader';
+import { MoreMenu, type MoreItem } from './PageHeader';
 import { Tip } from './Tip';
 
 /**
@@ -49,4 +49,10 @@ export function PrintRecord({ title, children, testid = 'print-record' }: { titl
       <div ref={ref} data-print-record="1">{children}</div>
     </div>
   );
+}
+
+/** R3-15: the More menu with the one Print / Save as PDF item, for a list page that has no PageHeader (its own heading or a tab of a bigger page). */
+export function PrintViewButton({ title, filters }: { title: string; filters?: string[] }) {
+  const p = usePrintAction();
+  return <div className="mb-2 flex justify-end print:hidden"><MoreMenu items={[p.view(title, filters)]} /></div>;
 }

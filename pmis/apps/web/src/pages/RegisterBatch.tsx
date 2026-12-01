@@ -1,4 +1,5 @@
 import { OlderTemplateNote } from '@/components/OlderTemplateNote';
+import { PrintViewButton } from '@/components/PrintAction';
 import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -157,6 +158,7 @@ export function RegisterBatch() {
     <div data-testid="page-register-batch" data-status={b?.status}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="flex-1"><h1 className="text-2xl font-bold">{t('batch.title', { name })}</h1><p className="text-mute">{b?.file_name} {b && `· ${b.template_id} v${b.template_version}`}</p></div>
+        <PrintViewButton title={t('batch.title', { name })} />
         <ScreenSettingsLink screen="batch" />
         {back}
       </div>

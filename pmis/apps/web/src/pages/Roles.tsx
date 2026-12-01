@@ -1,4 +1,5 @@
 import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
+import { PrintViewButton } from '@/components/PrintAction';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -135,6 +136,7 @@ export function Roles() {
   const meaning = roleMeaningOn();
   return (
     <div data-testid="page-roles">
+      <PrintViewButton title={t('roles.title')} />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('roles.title')}</h2><p className="text-mute">{t('roles.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>

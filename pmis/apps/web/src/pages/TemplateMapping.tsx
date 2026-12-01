@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -25,6 +26,7 @@ export function TemplateMappingPanel() {
   const tab = (TABS as readonly string[]).includes(sp.get('tab') ?? '') ? (sp.get('tab') as Tab) : 'fields';
   return (
     <div data-testid="page-template-mapping">
+      <PrintViewButton title={t('tmap.title')} />
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
       <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {TABS.map((x) => (

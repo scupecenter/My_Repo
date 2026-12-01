@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { PrintViewButton } from '@/components/PrintAction';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -222,6 +223,7 @@ export function MatrixPage() {
 
   return (
     <div data-testid="page-matrix">
+      <PrintViewButton title={t('matrix.title')} />
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="flex-1"><h2 className="text-lg font-bold">{t('matrix.title')}</h2><p className="text-mute">{t('matrix.subtitle')}</p></div>
         <span className="text-sm text-mute" data-testid="matrix-dirty">{t('matrix.changes', { count: dirty })}</span>

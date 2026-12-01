@@ -1,4 +1,5 @@
 import { LogOut } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -24,6 +25,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
   const when = (s: string) => new Date(s).toISOString().replace('T', ' ').slice(11, 19);
   return (
     <div data-testid="page-online" className="space-y-3">
+      <PrintViewButton title={t('nav.admin.online')} />
       <div>{!embedded && <h2 className="text-lg font-bold">{t('nav.admin.online')}</h2>}<p className="text-mute">{t('online.subtitle', { seconds: LIVE_POLL_MS / 1000 })}</p></div>
       <div className="flex flex-wrap gap-2">
         <input className="input max-w-64" data-testid="online-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />

@@ -1,4 +1,5 @@
 import { ArrowLeft, History, Plus } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -126,6 +127,7 @@ export function ManualItems() {
       <header>
         <Link to="/dashboard" className="text-sm text-link hover:underline" data-testid="manual-back"><ArrowLeft size={14} className="inline rtl:rotate-180" /> {t('manual.back')}</Link>
         <h1 className="mt-1 text-2xl font-bold">{t('manual.title')}</h1>
+        <PrintViewButton title={t('manual.title')} />
         <p className="text-mute">{t('manual.subtitle')}</p>
       </header>
       {q.isLoading && <LoadingSkeleton rows={6} testid="manual-loading" />}

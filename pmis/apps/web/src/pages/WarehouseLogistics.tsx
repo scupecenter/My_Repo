@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -36,6 +37,7 @@ export function ReorderLimits() {
   const free = (items.data?.items ?? []).filter((i) => !(lim.data?.items ?? []).some((r) => r.item_id === i.id));
   return (
     <div data-testid="wh-reorder">
+      <PrintViewButton title={t('wh.tab_reorder')} />
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
@@ -98,6 +100,7 @@ export function SupplierReturns() {
   const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
   return (
     <div data-testid="wh-rma">
+      <PrintViewButton title={t('wh.tab_rma')} />
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>

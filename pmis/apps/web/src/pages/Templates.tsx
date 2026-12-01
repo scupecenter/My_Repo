@@ -56,7 +56,7 @@ export function TemplatesPage() {
 
   return (
     <div data-testid="page-templates">
-      <PageHeader title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" context={
+      <PageHeader print title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" context={
         <span className="ms-auto flex flex-wrap gap-1">
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}

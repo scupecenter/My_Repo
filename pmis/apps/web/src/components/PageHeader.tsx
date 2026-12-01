@@ -8,6 +8,7 @@ import type { ScreenKey } from '@/lib/screenSettings';
 import { ICONS } from '@/lib/icons';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
+import { usePrintAction } from './PrintAction';
 
 /**
  * "What is this page" bubble (N-116): a small ? beside the page title opens three short lines made from the title: what the page is, how to find
@@ -33,10 +34,16 @@ export function PageHelp({ title, hasSettings, lines }: { title: string; hasSett
 }
 
 /** Page header (plan T1): title + context chip, optional subtitle, then the page's own tabs go below it. */
-export function PageHeader({ title, subtitle, context, testid, settings, help }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[] }) {
+/** R3-15: the page prints its live list from the More menu (Print / Save as PDF); `filters` are the filter lines of the view. */
+function PrintMenu({ title, filters }: { title: string; filters?: string[] }) {
+  const printer = usePrintAction();
+  return <MoreMenu items={[printer.view(title, filters)]} />;
+}
+
+export function PageHeader({ title, subtitle, context, testid, settings, help, print }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[]; print?: boolean | string[] }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{(settings || print) && <span className="ms-auto flex items-center gap-2">{settings && <ScreenSettingsLink screen={settings} />}{print && <PrintMenu title={title} filters={Array.isArray(print) ? print : undefined} />}</span>}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );
