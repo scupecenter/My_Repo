@@ -99,6 +99,8 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
+import { SiteHealthController } from './dashboard/site-health.controller';
+import { SiteHealthService } from './dashboard/site-health.service';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { TxInterceptor } from './db/tx.interceptor';
@@ -352,6 +354,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
+      SiteHealthController, // 0.15.591 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
@@ -414,6 +417,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      SiteHealthService, // 0.15.591 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
