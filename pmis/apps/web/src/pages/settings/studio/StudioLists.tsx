@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { Field } from '@/components/ui';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -170,13 +171,11 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
-          <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
-            <select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
-              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+          <Field label={t('studio.milestone')}><select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
+              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></Field>
         )}
-        <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
-          <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-            <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
+        <Field label={t('studioLists.status')}><select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+            <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></Field>
         {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
       </div>
 

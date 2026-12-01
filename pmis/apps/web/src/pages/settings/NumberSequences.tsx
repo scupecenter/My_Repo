@@ -68,17 +68,11 @@ export function NumberSequences() {
           error={save.isError ? registerErrorMessage(t, save.error) : null}
           onSubmit={(reason) => save.mutate({ key: row.key, version: row.version, patch, reason }, { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
           <div className="grid gap-3 md:grid-cols-2">
-            <label className="text-sm font-semibold">{t('seq.col_pattern')}
-              <input className="input mono mt-1" dir="ltr" data-testid="seq-pattern" value={f.pattern} onChange={(e) => setF({ ...f, pattern: e.target.value })} />
-              <span className="mt-1 block text-xs font-normal text-mute">{t('seq.pattern_help')}</span>
-            </label>
+            <Field label={t('seq.col_pattern')} hint={t('seq.pattern_help')}><input className="input mono mt-1" dir="ltr" data-testid="seq-pattern" value={f.pattern} onChange={(e) => setF({ ...f, pattern: e.target.value })} /></Field>
             <Field label={t('seq.col_reset')}><select className="input mt-1" data-testid="seq-reset" value={f.reset} onChange={(e) => setF({ ...f, reset: e.target.value as Form['reset'] })}>
                 <option value="yearly">{t('seq.reset_yearly')}</option><option value="never">{t('seq.reset_never')}</option>
               </select></Field>
-            <label className="text-sm font-semibold">{t('seq.col_next')}
-              <input className="input mt-1" dir="ltr" inputMode="numeric" data-testid="seq-next" aria-invalid={badNext} value={f.next_value} onChange={(e) => setF({ ...f, next_value: e.target.value })} />
-              <span className="mt-1 block text-xs font-normal text-mute">{t('seq.next_help')}</span>
-            </label>
+            <Field label={t('seq.col_next')} hint={t('seq.next_help')}><input className="input mt-1" dir="ltr" inputMode="numeric" data-testid="seq-next" aria-invalid={badNext} value={f.next_value} onChange={(e) => setF({ ...f, next_value: e.target.value })} /></Field>
             <Field label={t('seq.region_code')}><input className="input mono mt-1" dir="ltr" data-testid="seq-region" value={f.region_code} onChange={(e) => setF({ ...f, region_code: e.target.value })} /></Field>
             <Switch label={t('seq.col_active')} data-testid="seq-active" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />
           </div>

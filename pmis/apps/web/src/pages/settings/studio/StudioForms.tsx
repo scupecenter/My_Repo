@@ -16,6 +16,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { Field } from '@/components/ui';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -106,11 +107,10 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
 
       <StudioCard title={t('studio.general')} testid="studio-card-general">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
-          <label className={lbl}>{t('studio.milestone')}
-            <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
-              {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+          <Field label={t('wfe.name_en')}><input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></Field>
+          <Field label={t('wfe.name_ar')}><input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></Field>
+          <Field label={t('studio.milestone')}><select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
+              {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></Field>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
@@ -175,8 +175,8 @@ function Names({ en, ar, setEn, setAr, dis, prefix }: { en: string; ar: string; 
   const { t } = useTranslation();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid={`${prefix}-name-en`} disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid={`${prefix}-name-ar`} disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <Field label={t('wfe.name_en')}><input className={field} dir="ltr" data-testid={`${prefix}-name-en`} disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></Field>
+      <Field label={t('wfe.name_ar')}><input className={field} dir="rtl" data-testid={`${prefix}-name-ar`} disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></Field>
     </div>
   );
 }
@@ -213,8 +213,8 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
       <StudioCard title={t('studio.general')} testid="studio-card-gate">
         <Names en={en} ar={ar} setEn={setEn} setAr={setAr} dis={dis} prefix="studio-gate" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-min" disabled={dis} value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.sla_max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-max" disabled={dis} value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+          <Field label={t('wfe.sla_min')}><input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-min" disabled={dis} value={mn} onChange={(e) => setMn(e.target.value)} /></Field>
+          <Field label={t('wfe.sla_max')}><input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-max" disabled={dis} value={mx} onChange={(e) => setMx(e.target.value)} /></Field>
         </div>
         <MasterLine col={masterCol(g)} testid="studio-gate-master" />
       </StudioCard>
@@ -225,8 +225,8 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
       </StudioCard>
       <StudioCard title={t('studio.gate_opens')} testid="studio-card-opens">
         <div className="grid gap-3 sm:grid-cols-2" data-testid="studio-gate-move">
-          <label className={lbl}>{t('studio.gate_after')}<select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.gate_to')}<select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+          <Field label={t('studio.gate_after')}><select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></Field>
+          <Field label={t('studio.gate_to')}><select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></Field>
           <button type="button" className="btn min-h-11 sm:col-span-2" data-testid="studio-gate-move-save" disabled={!c.can.struct || !moved} title={!c.can.struct ? c.can.why ?? undefined : undefined} onClick={move}>{t('studio.gate_move')}</button>
         </div>
         <p className="text-sm text-mute">{from && next ? t('studio.gate_between', { from: c.nm(from), to: c.nm(next) }) : ''}</p>

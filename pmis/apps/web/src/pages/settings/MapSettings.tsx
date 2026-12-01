@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -42,45 +42,22 @@ export function MapSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <Switch label={t('maps.enabled')} disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-        <label className="block text-sm">
-          <span className="font-semibold">{t('maps.tile_url')}</span>
-          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
-            onChange={(e) => setF({ ...v, tile_url: e.target.value.trim() })} />
-          <span className="block text-xs text-mute">{t('maps.tile_url_note')}</span>
-          {urlBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-tile-url-bad">{t('maps.tile_url_bad')}</span>}
+        <Field label={t('maps.tile_url')} hint={t('maps.tile_url_note')} after={<>{urlBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-tile-url-bad">{t('maps.tile_url_bad')}</span>}</>}><input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
+            onChange={(e) => setF({ ...v, tile_url: e.target.value.trim() })} /></Field>
           <FieldErr errs={errs} path="/sections/map/tile_url" />
-        </label>
         <div className="flex flex-wrap gap-4">
           {ZOOMS.map((z) => (
-            <label key={z.key} className="block text-sm">
-              <span className="font-semibold">{t(`maps.${z.key}`)}</span>
-              <input type="number" className="input mt-1 w-24" disabled={!can} min={z.min} max={z.max} data-testid={`maps-${z.key}`} value={v[z.key]} onChange={(e) => setF({ ...v, [z.key]: Number(e.target.value) })} />
-              <FieldErr errs={errs} path={`/sections/map/${z.key}`} />
-            </label>
+            <Field label={t(`maps.${z.key}`)} key={z.key} after={<><FieldErr errs={errs} path={`/sections/map/${z.key}`} /></>}><input type="number" className="input mt-1 w-24" disabled={!can} min={z.min} max={z.max} data-testid={`maps-${z.key}`} value={v[z.key]} onChange={(e) => setF({ ...v, [z.key]: Number(e.target.value) })} /></Field>
           ))}
         </div>
         {zoomBad && <p role="alert" className="text-xs text-lateInk" data-testid="maps-zoom-bad">{t('maps.zoom_bad')}</p>}
         <div className="flex flex-wrap gap-4">
-          <label className="block text-sm"><span className="font-semibold">{t('maps.center_lat')}</span>
-            <input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-85} max={85} data-testid="maps-center-lat" value={v.center_lat} onChange={(e) => setF({ ...v, center_lat: Number(e.target.value) })} />
-            <FieldErr errs={errs} path="/sections/map/center_lat" /></label>
-          <label className="block text-sm"><span className="font-semibold">{t('maps.center_lon')}</span>
-            <input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-180} max={180} data-testid="maps-center-lon" value={v.center_lon} onChange={(e) => setF({ ...v, center_lon: Number(e.target.value) })} />
-            <FieldErr errs={errs} path="/sections/map/center_lon" /></label>
+          <Field label={t('maps.center_lat')} after={<><FieldErr errs={errs} path="/sections/map/center_lat" /></>}><input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-85} max={85} data-testid="maps-center-lat" value={v.center_lat} onChange={(e) => setF({ ...v, center_lat: Number(e.target.value) })} /></Field>
+          <Field label={t('maps.center_lon')} after={<><FieldErr errs={errs} path="/sections/map/center_lon" /></>}><input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-180} max={180} data-testid="maps-center-lon" value={v.center_lon} onChange={(e) => setF({ ...v, center_lon: Number(e.target.value) })} /></Field>
         </div>
-        <label className="block text-sm">
-          <span className="font-semibold">{t('maps.attribution')}</span>
-          <input type="text" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} data-testid="maps-attribution" value={v.attribution} onChange={(e) => setF({ ...v, attribution: e.target.value })} />
-          <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
-          <FieldErr errs={errs} path="/sections/map/attribution" />
-        </label>
-        <label className="block text-sm">
-          <span className="font-semibold">{t('maps.route_link')}</span>
-          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} />
-          <span className="block text-xs text-mute">{t('maps.route_link_note')}</span>
-          {routeBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-route-link-bad">{t('maps.route_link_bad')}</span>}
+        <Field label={t('maps.attribution')} hint={t('maps.attribution_note')} after={<><FieldErr errs={errs} path="/sections/map/attribution" /></>}><input type="text" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} data-testid="maps-attribution" value={v.attribution} onChange={(e) => setF({ ...v, attribution: e.target.value })} /></Field>
+        <Field label={t('maps.route_link')} hint={t('maps.route_link_note')} after={<>{routeBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-route-link-bad">{t('maps.route_link_bad')}</span>}</>}><input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} /></Field>
           <FieldErr errs={errs} path="/sections/map/route_link_url" />
-        </label>
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (

@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 type Draft = Pick<MediaGeoSettings, 'enabled' | 'max_distance_m' | 'flag_missing' | 'panorama' | 'panorama_min_ratio' | 'panorama_min_width_px' | 'drone_makes'>;
 
@@ -29,7 +29,7 @@ export function MediaGeoSettingsCard() {
   const bool = (id: string, label: string, note: string, val: boolean, on: (b: boolean) => void) => (
     <Switch label={label} description={note} data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />);
   const num = (id: string, label: string, note: string, val: number, on: (n: number) => void, min: number, max: number, step = 1) => (
-    <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} step={step} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /><span className="font-normal">{note}</span></label>);
+    <Field label={label} after={<><span className="font-normal">{note}</span></>}><input type="number" min={min} max={max} step={step} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /></Field>);
   const done = () => { setDraft(null); setMakes(null); };
   const st = status.data;
   return (
@@ -43,9 +43,7 @@ export function MediaGeoSettingsCard() {
       </div>
       {bool('mg-missing', t('mediaGeo.missing'), t('mediaGeo.missing_note'), v.flag_missing, (b) => patch({ flag_missing: b }))}
       {bool('mg-panorama', t('mediaGeo.panorama'), t('mediaGeo.panorama_note'), v.panorama, (b) => patch({ panorama: b }))}
-      <label className="block text-xs font-semibold text-mute">{t('mediaGeo.makes')}
-        <input dir="ltr" className="input mt-1 w-full" data-testid="mg-makes" disabled={ro} value={makes ?? v.drone_makes.join(', ')} onChange={(e) => setMakes(e.target.value)} />
-        <span className="font-normal">{t('mediaGeo.makes_note')}</span></label>
+      <Field label={t('mediaGeo.makes')} after={<><span className="font-normal">{t('mediaGeo.makes_note')}</span></>}><input dir="ltr" className="input mt-1 w-full" data-testid="mg-makes" disabled={ro} value={makes ?? v.drone_makes.join(', ')} onChange={(e) => setMakes(e.target.value)} /></Field>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="mg-readonly">{t('mediaGeo.readonly')}</p>

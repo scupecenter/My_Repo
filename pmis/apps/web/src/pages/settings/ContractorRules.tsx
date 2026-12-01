@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Field } from '@/components/ui';
 
 type Form = { lead: string; roles: string; scopes: string[]; internal: string; closed: string };
 const list = (s: string) => s.split(/[,;،]/).map((x) => x.trim()).filter(Boolean);
@@ -34,11 +35,8 @@ export function ContractorRules() {
     <section className="card space-y-3 p-4" data-testid="page-contractor-rules">
       <h2 className="font-bold">{t('contractorRules.title')}</h2>
       <p className="text-sm text-mute">{t('contractorRules.note')}</p>
-      <label className="block max-w-56 text-sm font-semibold">{t('contractorRules.lead_days')}
-        <input type="number" min={0} max={365} className="input mt-1 font-normal" aria-invalid={bad} data-testid="cr-lead" value={v.lead} onChange={(e) => setF({ ...v, lead: e.target.value })} />
-        <span className="text-xs font-normal text-mute">{t('contractorRules.lead_note')}</span>{err('/safety_cert_lead_days')}</label>
-      <label className="block text-sm font-semibold">{t('contractorRules.roles')}
-        <input className="input mt-1 font-normal" data-testid="cr-roles" value={v.roles} onChange={(e) => setF({ ...v, roles: e.target.value })} />{err('/recipient_roles')}</label>
+      <Field label={t('contractorRules.lead_days')} hint={t('contractorRules.lead_note')} className="max-w-56" after={<>{err('/safety_cert_lead_days')}</>}><input type="number" min={0} max={365} className="input mt-1 font-normal" aria-invalid={bad} data-testid="cr-lead" value={v.lead} onChange={(e) => setF({ ...v, lead: e.target.value })} /></Field>
+      <Field label={t('contractorRules.roles')} after={<>{err('/recipient_roles')}</>}><input className="input mt-1 font-normal" data-testid="cr-roles" value={v.roles} onChange={(e) => setF({ ...v, roles: e.target.value })} /></Field>
       <fieldset className="space-y-1">
         <legend className="text-sm font-semibold">{t('contractorRules.cw_scopes')}</legend>
         <p className="text-xs text-mute">{t('contractorRules.cw_scopes_note')}</p>
@@ -52,10 +50,8 @@ export function ContractorRules() {
         </div>
         {err('/cw_delivery_scopes')}
       </fieldset>
-      <label className="block text-sm font-semibold">{t('contractorRules.internal_types')}
-        <input className="input mt-1 font-normal" data-testid="cr-internal" value={v.internal} onChange={(e) => setF({ ...v, internal: e.target.value })} />{err('/internal_team_types')}</label>
-      <label className="block text-sm font-semibold">{t('contractorRules.closed')}
-        <input className="input mt-1 font-normal" data-testid="cr-closed" value={v.closed} onChange={(e) => setF({ ...v, closed: e.target.value })} />{err('/closed_order_statuses')}</label>
+      <Field label={t('contractorRules.internal_types')} after={<>{err('/internal_team_types')}</>}><input className="input mt-1 font-normal" data-testid="cr-internal" value={v.internal} onChange={(e) => setF({ ...v, internal: e.target.value })} /></Field>
+      <Field label={t('contractorRules.closed')} after={<>{err('/closed_order_statuses')}</>}><input className="input mt-1 font-normal" data-testid="cr-closed" value={v.closed} onChange={(e) => setF({ ...v, closed: e.target.value })} /></Field>
       <p className="mono text-xs text-mute" data-testid="cr-version">{t('scopeMatch.version', { version: q.data?.version })}</p>
       <button className="btn btn-accent" data-testid="cr-save" disabled={bad || !q.data || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, safety_cert_lead_days: n, recipient_roles: list(v.roles), cw_delivery_scopes: v.scopes, internal_team_types: list(v.internal), closed_order_statuses: list(v.closed), } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

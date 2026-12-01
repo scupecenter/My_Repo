@@ -3,6 +3,7 @@ import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
+import { Field } from '@/components/ui';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
 
@@ -82,9 +83,8 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
           {c.type === 'date_field' && (
             <>
               <DateRefInput value={c.ref} onChange={(ref) => set(i, { ref })} tasks={tasks} prefix={`${prefix}-${i}`} />
-              <label className="flex items-center gap-1 text-xs">{t('wfe.cond.offset')}
-                <input type="number" min={-365} max={365} step={1} className="input w-20" dir="ltr" data-testid={`${prefix}-offset-${i}`} value={c.offset_wd ?? 0}
-                  onChange={(e) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} /></label>
+              <Field label={t('wfe.cond.offset')}><input type="number" min={-365} max={365} step={1} className="input w-20" dir="ltr" data-testid={`${prefix}-offset-${i}`} value={c.offset_wd ?? 0}
+                  onChange={(e) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} /></Field>
             </>
           )}
           {c.type !== 'stop_work_blocks' && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.accept_na ?? false} onChange={(e) => set(i, { accept_na: e.target.checked })} />{t('wfe.accept_na')}</label>}

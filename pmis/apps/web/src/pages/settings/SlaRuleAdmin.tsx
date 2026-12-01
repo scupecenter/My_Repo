@@ -223,10 +223,7 @@ export function SlaBulkAdmin() {
           </select></Field>
       </div>
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
-        <label className="flex-1">
-          {t("sla_admin.inline_reason")}
-          <input className="input w-full" data-testid="sla-inline-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-        </label>
+        <Field label={t("sla_admin.inline_reason")} className="flex-1"><input className="input w-full" data-testid="sla-inline-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
       <div className="overflow-x-auto">
@@ -294,9 +291,7 @@ export function SlaBulkAdmin() {
           {t("sla_admin.bulk_title", { n: picked.size })}
         </legend>
         <div className="flex flex-wrap items-end gap-2 text-sm">
-          <label>
-            {t("sla_admin.col_unit")}
-            <select
+          <Field label={t("sla_admin.col_unit")}><select
               className="input"
               data-testid="sla-bulk-unit"
               value={bulkUnit}
@@ -311,11 +306,8 @@ export function SlaBulkAdmin() {
               <option value="calendar">
                 {t("wfe.sla_section.unit_calendar")}
               </option>
-            </select>
-          </label>
-          <label>
-            {t("sla_admin.col_warning")}
-            <input
+            </select></Field>
+          <Field label={t("sla_admin.col_warning")}><input
               className="input w-20"
               type="number"
               min={0}
@@ -323,11 +315,8 @@ export function SlaBulkAdmin() {
               data-testid="sla-bulk-warn"
               value={bulkWarn}
               onChange={(e) => setBulkWarn(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("sla_admin.col_pause")}
-            <select
+            /></Field>
+          <Field label={t("sla_admin.col_pause")}><select
               className="input"
               data-testid="sla-bulk-pause"
               value={bulkPause}
@@ -338,17 +327,13 @@ export function SlaBulkAdmin() {
               <option value="">{t("sla_admin.keep")}</option>
               <option value="yes">{t("common.yes")}</option>
               <option value="no">{t("common.no")}</option>
-            </select>
-          </label>
-          <label className="flex-1">
-            {t("sla_admin.reason")}
-            <input
+            </select></Field>
+          <Field label={t("sla_admin.reason")} className="flex-1"><input
               className="input w-full"
               data-testid="sla-bulk-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
+            /></Field>
           <button
             type="button"
             className="btn"

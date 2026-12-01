@@ -8,6 +8,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { QueryFallback, EmptyState } from '@/components/States';
 import { DocumentMarksSettings } from './DocumentMarksSettings';
 import { useToast } from '@/components/Toast';
+import { Field } from '@/components/ui';
 
 type Col = (typeof ARCHIVE_COLUMNS)[number];
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
@@ -58,7 +59,7 @@ export function ArchiveSettings() {
         </div>
       </fieldset>
       <DocumentMarksSettings types={known.map((c) => ({ code: c.doc_code, name: nameOf(c.doc_code) }))} />
-      <label className="block max-w-xs text-sm font-semibold">{t('as.zip_limit')}<input type="number" min={1} max={5000} className="input mt-1 w-full" data-testid="as-zip" value={d.zip} onChange={(e) => setDraft({ ...d, zip: e.target.value })} /></label>
+      <Field label={t('as.zip_limit')} className="max-w-xs"><input type="number" min={1} max={5000} className="input mt-1 w-full" data-testid="as-zip" value={d.zip} onChange={(e) => setDraft({ ...d, zip: e.target.value })} /></Field>
       <UnsavedGuard scope="settings" dirty={!!draft && valid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ hidden: d.hidden, order: d.order, default_columns: d.cols, zip_limit: zip, reason, version: s.data!.version }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button type="button" className="btn btn-primary" data-testid="as-save" disabled={!valid || !draft} onClick={() => setSaving(true)}>{t('as.save')}</button>
       <FormDialog open={saving} onClose={() => setSaving(false)} title={t('as.title')} testid="as-save-dialog" busy={save.isPending} error={save.isError ? errText(save.error) : null}

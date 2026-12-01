@@ -8,7 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -41,10 +41,7 @@ export function FinanceHubSettings() {
       </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.thresholds_title')}</h2><p className="text-sm text-mute">{t('fhs.thresholds_note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <span className="min-w-52">{t('fhs.settle_warn_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} />
-        </label>
+        <Field label={t('fhs.settle_warn_days')}><input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} /></Field>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
         <div className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.aging_days')}</span>

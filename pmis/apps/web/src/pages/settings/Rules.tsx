@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
@@ -31,9 +31,9 @@ export function Dlp() {
         <h2 className="font-bold">{t('rules.dlp')}</h2>
         <p className="text-sm text-mute">{t('rules.dlp_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-semibold">{t('rules.dlp_cw')}<input type="number" min={0} max={120} className="input mt-1 font-normal" data-testid="dlp-cw" value={v.cw} onChange={(e) => setF({ ...v, cw: e.target.value })} /><FieldErr errs={errs} path="/cw_months" /></label>
-          <label className="text-sm font-semibold">{t('rules.dlp_te')}<input type="number" min={0} max={120} className="input mt-1 font-normal" data-testid="dlp-te" value={v.te} onChange={(e) => setF({ ...v, te: e.target.value })} /><FieldErr errs={errs} path="/te_months" /></label>
-          <label className="text-sm font-semibold">{t('rules.effective_from')}<DateInput className="input mt-1 font-normal" data-testid="dlp-from" value={v.from} onChange={(e) => setF({ ...v, from: e.target.value })} /><FieldErr errs={errs} path="/effective_from" /></label>
+          <Field label={t('rules.dlp_cw')} after={<><FieldErr errs={errs} path="/cw_months" /></>}><input type="number" min={0} max={120} className="input mt-1 font-normal" data-testid="dlp-cw" value={v.cw} onChange={(e) => setF({ ...v, cw: e.target.value })} /></Field>
+          <Field label={t('rules.dlp_te')} after={<><FieldErr errs={errs} path="/te_months" /></>}><input type="number" min={0} max={120} className="input mt-1 font-normal" data-testid="dlp-te" value={v.te} onChange={(e) => setF({ ...v, te: e.target.value })} /></Field>
+          <Field label={t('rules.effective_from')} after={<><FieldErr errs={errs} path="/effective_from" /></>}><DateInput className="input mt-1 font-normal" data-testid="dlp-from" value={v.from} onChange={(e) => setF({ ...v, from: e.target.value })} /></Field>
         </div>
         <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
       </section>
@@ -65,8 +65,7 @@ export function Idle() {
       <h2 className="font-bold">{t('rules.idle')}</h2>
       <p className="text-sm text-mute">{t('rules.idle_note')}</p>
       <Switch label={t('rules.idle_enabled')} data-testid="idle-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-      <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
-        <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>
+      <Field label={t('rules.idle_days')} hint={t('rules.range', { min: 1, max: 30 })} className="max-w-48" after={<><FieldErr errs={errs} path="/working_days" /></>}><input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></Field>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="idle-invalid">{t('rules.range', { min: 1, max: 30 })}</p>}
       <button className="btn btn-accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && q.data && (

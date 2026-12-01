@@ -86,14 +86,12 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
   const up = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="doc-form">
-      <label className="text-sm font-semibold">{t('docs.lib.code')}<input className="input mt-1 font-normal" data-testid="doc-code" disabled={!create} value={d.code} onChange={(e) => up('code', e.target.value.toUpperCase())} />{err('/code')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.kind')}
-        <select className="input mt-1 font-normal" data-testid="doc-kind" value={d.kind} onChange={(e) => up('kind', e.target.value as Draft['kind'])}>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select>{err('/kind')}</label>
+      <Field label={t('docs.lib.code')} after={<>{err('/code')}</>}><input className="input mt-1 font-normal" data-testid="doc-code" disabled={!create} value={d.code} onChange={(e) => up('code', e.target.value.toUpperCase())} /></Field>
+      <Field label={t('docs.lib.kind')} after={<>{err('/kind')}</>}><select className="input mt-1 font-normal" data-testid="doc-kind" value={d.kind} onChange={(e) => up('kind', e.target.value as Draft['kind'])}>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></Field>
       {d.kind === 'generated_form' && (
-        <label className="text-sm font-semibold">{t('docs.lib.form_kind')}
-          <select className="input mt-1 font-normal" data-testid="doc-form-kind" value={d.form_kind} onChange={(e) => up('form_kind', e.target.value)}><option value="">—</option>{FORM_KINDS.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select>{err('/form_kind')}</label>
+        <Field label={t('docs.lib.form_kind')} after={<>{err('/form_kind')}</>}><select className="input mt-1 font-normal" data-testid="doc-form-kind" value={d.form_kind} onChange={(e) => up('form_kind', e.target.value)}><option value="">—</option>{FORM_KINDS.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select></Field>
       )}
-      <label className="text-sm font-semibold">{t('docs.lib.name_en')}<input className="input mt-1 font-normal" data-testid="doc-name-en" value={d.name_en} onChange={(e) => up('name_en', e.target.value)} />{err('/name_en')}</label>
+      <Field label={t('docs.lib.name_en')} after={<>{err('/name_en')}</>}><input className="input mt-1 font-normal" data-testid="doc-name-en" value={d.name_en} onChange={(e) => up('name_en', e.target.value)} /></Field>
       <Field label={t('docs.lib.name_ar')}><input className="input mt-1 font-normal" dir="rtl" data-testid="doc-name-ar" value={d.name_ar} onChange={(e) => up('name_ar', e.target.value)} /></Field>
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
@@ -110,18 +108,17 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
       </fieldset>
       <Switch label={t('docs.lib.mandatory')} data-testid="doc-mandatory" checked={d.mandatory} onChange={(e) => up('mandatory', e.target.checked)} />
       <Switch label={t('docs.lib.active')} data-testid="doc-active" checked={d.active} onChange={(e) => up('active', e.target.checked)} />
-      <label className="text-sm font-semibold sm:col-span-2">{t('docs.lib.rule')}<textarea className="input mono mt-1 min-h-14 font-normal" dir="ltr" data-testid="doc-rule" value={d.rule} placeholder='{"is_yes": "site.custom.near_airport"}' onChange={(e) => up('rule', e.target.value)} />
-        <span className="text-xs font-normal text-mute">{t('docs.lib.rule_help')}</span>{err('/condition_rule')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.formats')}<input className="input mt-1 font-normal" dir="ltr" data-testid="doc-formats" value={d.formats} onChange={(e) => up('formats', e.target.value)} />{err('/formats')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.max_size')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-size" value={d.max_size_mb} onChange={(e) => up('max_size_mb', e.target.value)} />{err('/max_size_mb')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.min_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-min-files" value={d.min_files} onChange={(e) => up('min_files', e.target.value)} />{err('/min_files')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.max_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-files" value={d.max_files} placeholder={t('docs.lib.unlimited')} onChange={(e) => up('max_files', e.target.value)} />{err('/max_files')}</label>
+      <Field label={t('docs.lib.rule')} hint={t('docs.lib.rule_help')} className="sm:col-span-2" after={<>{err('/condition_rule')}</>}><textarea className="input mono mt-1 min-h-14 font-normal" dir="ltr" data-testid="doc-rule" value={d.rule} placeholder='{"is_yes": "site.custom.near_airport"}' onChange={(e) => up('rule', e.target.value)} /></Field>
+      <Field label={t('docs.lib.formats')} after={<>{err('/formats')}</>}><input className="input mt-1 font-normal" dir="ltr" data-testid="doc-formats" value={d.formats} onChange={(e) => up('formats', e.target.value)} /></Field>
+      <Field label={t('docs.lib.max_size')} after={<>{err('/max_size_mb')}</>}><input type="number" className="input mt-1 font-normal" data-testid="doc-max-size" value={d.max_size_mb} onChange={(e) => up('max_size_mb', e.target.value)} /></Field>
+      <Field label={t('docs.lib.min_files')} after={<>{err('/min_files')}</>}><input type="number" className="input mt-1 font-normal" data-testid="doc-min-files" value={d.min_files} onChange={(e) => up('min_files', e.target.value)} /></Field>
+      <Field label={t('docs.lib.max_files')} after={<>{err('/max_files')}</>}><input type="number" className="input mt-1 font-normal" data-testid="doc-max-files" value={d.max_files} placeholder={t('docs.lib.unlimited')} onChange={(e) => up('max_files', e.target.value)} /></Field>
       <Switch label={t('docs.lib.expiry')} data-testid="doc-expiry" checked={d.expiry} onChange={(e) => up('expiry', e.target.checked)} />
       {d.kind === 'photo' && (
         <fieldset className="sm:col-span-2 rounded-md border border-line p-2" data-testid="doc-photo-rules">
           <legend className="px-1 text-sm font-semibold">{t('docs.lib.photo_rules')}</legend>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label>{t('docs.lib.photo_min')}<input type="number" className="input ms-2 w-20" data-testid="doc-photo-min" value={d.photo_min} onChange={(e) => up('photo_min', e.target.value)} /></label>
+            <Field label={t('docs.lib.photo_min')}><input type="number" className="input ms-2 w-20" data-testid="doc-photo-min" value={d.photo_min} onChange={(e) => up('photo_min', e.target.value)} /></Field>
             {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} />{f}</label>)}
             <Switch label={t('docs.lib.camera_only')} data-testid="doc-camera-only" checked={d.camera_only} onChange={(e) => up('camera_only', e.target.checked)} />
             <Switch label={t('docs.lib.blocks_send')} data-testid="doc-blocks-send" checked={d.blocks_send} onChange={(e) => up('blocks_send', e.target.checked)} />
@@ -186,7 +183,7 @@ function Publish({ id, onClose }: { id: string; onClose: () => void }) {
         <label className="flex items-start gap-2"><input type="radio" name="apply" data-testid="doc-apply-new" checked={apply === 'new_only'} onChange={() => setApply('new_only')} /><span><b>{t('docs.lib.apply_new')}</b><br /><span className="text-mute">{t('docs.lib.apply_new_help')}</span></span></label>
         <label className="flex items-start gap-2"><input type="radio" name="apply" data-testid="doc-apply-open" checked={apply === 'open_too'} onChange={() => setApply('open_too')} /><span><b>{t('docs.lib.apply_open')}</b><br /><span className="text-mute" data-testid="doc-open-count">{t('docs.lib.apply_open_help', { count: d.open_task_count ?? 0 })}</span></span></label>
       </fieldset>
-      <label className="text-sm font-semibold">{t('docs.lib.effective')}<DateInput className="input mt-1 font-normal" data-testid="doc-effective" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <Field label={t('docs.lib.effective')}><DateInput className="input mt-1 font-normal" data-testid="doc-effective" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
     </FormDialog>
   );
 }

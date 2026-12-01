@@ -11,7 +11,7 @@ import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
@@ -47,8 +47,8 @@ export function Notifications() {
         <Switch label={t('np.enabled')} data-testid="np-enabled" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /><FieldErr errs={errs} path="/timezone" /></label>
-          <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
+          <Field label={t('np.timezone')} after={<><FieldErr errs={errs} path="/timezone" /></>}><input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /></Field>
+          <Field label={t('np.digest_hour')} hint={t('rules.range', { min: 0, max: 23 })} after={<><FieldErr errs={errs} path="/digest_hour" /></>}><input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /></Field>
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <Switch label={t('np.follow_calendar')} data-testid="np-follow" checked={d.follow} onChange={(e) => set({ follow: e.target.checked })} />
@@ -60,11 +60,7 @@ export function Notifications() {
         <h2 className="mb-2 font-bold">{t('np.thresholds')}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {(Object.keys(LIMITS) as (keyof NotificationThresholds)[]).map((k) => (
-            <label key={k} className="text-sm font-semibold">{t(`np.th_${k}`)}
-              <input type="number" className="input mt-1 font-normal" aria-invalid={!!errs[`/thresholds/${k}`]} data-testid={`np-th-${k}`} value={d.thresholds[k]} onChange={(e) => set({ thresholds: { ...d.thresholds, [k]: e.target.value === '' ? '' : Number(e.target.value) } })} />
-              <span className="text-xs font-normal text-mute" data-testid={`np-range-${k}`}>{t('rules.range', { min: LIMITS[k][0], max: LIMITS[k][1] })}</span>
-              <FieldErr errs={errs} path={`/thresholds/${k}`} />
-            </label>))}
+            <Field label={t(`np.th_${k}`)} key={k} after={<><span className="text-xs font-normal text-mute" data-testid={`np-range-${k}`}>{t('rules.range', { min: LIMITS[k][0], max: LIMITS[k][1] })}</span><FieldErr errs={errs} path={`/thresholds/${k}`} /></>}><input type="number" className="input mt-1 font-normal" aria-invalid={!!errs[`/thresholds/${k}`]} data-testid={`np-th-${k}`} value={d.thresholds[k]} onChange={(e) => set({ thresholds: { ...d.thresholds, [k]: e.target.value === '' ? '' : Number(e.target.value) } })} /></Field>))}
         </div>
       </section>
       <section className="card overflow-x-auto p-4">

@@ -49,9 +49,7 @@ export function AlertSettingsPanel() {
       <Field label={t('rules.floor')}><select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>
           {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
         </select></Field>
-      <label className="block text-sm font-semibold">{t('rules.networks')}
-        <textarea className="input mono mt-1 min-h-16 font-normal" dir="ltr" data-testid="rules-networks" value={v.nets} placeholder="10.20.0.0/16" onChange={(e) => setEdit({ ...v, nets: e.target.value })} />
-        <span className="text-xs font-normal text-mute">{t('rules.networks_hint')}</span></label>
+      <Field label={t('rules.networks')} hint={t('rules.networks_hint')}><textarea className="input mono mt-1 min-h-16 font-normal" dir="ltr" data-testid="rules-networks" value={v.nets} placeholder="10.20.0.0/16" onChange={(e) => setEdit({ ...v, nets: e.target.value })} /></Field>
       {badNets.length > 0 && <p role="alert" className="text-sm text-lateInk" data-testid="rules-bad-net" dir="ltr">{t('rules.bad_net')} {badNets.join(', ')}</p>}
       {weaker && <p role="alert" className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="rules-weaker">{t('rules.weaker')}</p>}
       <UnsavedGuard scope="settings" dirty={!!edit && badNets.length === 0} needsReason label={t('ui.guard_settings')}

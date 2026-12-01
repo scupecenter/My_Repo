@@ -201,24 +201,18 @@ export function AlertRules() {
           )}
           {v.kind === 'region_progress_drop' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold" title={t('alertRules.points_hint')}>{t('alertRules.points')}
-                <input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></label>
-              <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
-                <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <Field label={t('alertRules.points')} hint={t('alertRules.points_hint')}><input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></Field>
+              <Field label={t('alertRules.window_days')} hint={t('alertRules.window_hint')}><input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></Field>
             </div>
           )}
           {v.kind === 'stuck_site' && (
-            <label className="block text-sm font-semibold" title={t('alertRules.idle_hint')}>{t('alertRules.idle_days')}
-              <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+            <Field label={t('alertRules.idle_days')} hint={t('alertRules.idle_hint')}><input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></Field>
           )}
           {v.kind === 'contractor_rejection_spike' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
-                <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
-              <label className="text-sm font-semibold" title={t('alertRules.min_rej_hint')}>{t('alertRules.min_rej')}
-                <input type="number" min={1} max={1000} className="input mt-1 w-28 font-normal" data-testid="ar-min-rej" value={v.min_rej} onChange={(e) => setF({ ...v, min_rej: e.target.value })} /></label>
-              <label className="text-sm font-semibold" title={t('alertRules.factor_hint')}>{t('alertRules.factor')}
-                <input type="number" min={1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-factor" value={v.factor} onChange={(e) => setF({ ...v, factor: e.target.value })} /></label>
+              <Field label={t('alertRules.window_days')} hint={t('alertRules.window_hint')}><input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></Field>
+              <Field label={t('alertRules.min_rej')} hint={t('alertRules.min_rej_hint')}><input type="number" min={1} max={1000} className="input mt-1 w-28 font-normal" data-testid="ar-min-rej" value={v.min_rej} onChange={(e) => setF({ ...v, min_rej: e.target.value })} /></Field>
+              <Field label={t('alertRules.factor')} hint={t('alertRules.factor_hint')}><input type="number" min={1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-factor" value={v.factor} onChange={(e) => setF({ ...v, factor: e.target.value })} /></Field>
             </div>
           )}
           {v.kind === 'kpi_threshold' && (

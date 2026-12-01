@@ -157,15 +157,12 @@ export function FormTemplates() {
         {field('name_en', t('ft.name_en'), { maxLength: 200 })}
         {field('name_ar', t('ft.name_ar'), { maxLength: 200, dir: 'rtl' })}
         {field('trigger_task_code', t('ft.trigger'), { maxLength: 40 })}
-        <label className="block text-sm font-semibold">{t('ft.pattern')}<input className="input mono mt-1 w-full" data-testid="ft-numbering_pattern" value={f.numbering_pattern} placeholder="SSR-{YYYY}-{SEQ:4}" onChange={(e) => set('numbering_pattern', e.target.value)} />
-          <span className="text-xs font-normal text-mute">{t('ft.pattern_hint')}</span></label>
+        <Field label={t('ft.pattern')} hint={t('ft.pattern_hint')}><input className="input mono mt-1 w-full" data-testid="ft-numbering_pattern" value={f.numbering_pattern} placeholder="SSR-{YYYY}-{SEQ:4}" onChange={(e) => set('numbering_pattern', e.target.value)} /></Field>
         <Field label={t('ft.reset')}><select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
             <option value="yearly">{t('ft.reset_yearly')}</option><option value="never">{t('ft.reset_never')}</option>
           </select></Field>
         <Field label={t('ft.file')}><input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
-          <textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} />
-          <span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></label>
+        <Field label={t('ft.bindings')} className="sm:col-span-2" after={<><span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></>}><textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} /></Field>
         <div className="sm:col-span-2"><button type="button" className="btn btn-primary" data-testid="ft-upload" disabled={!ready || uploading} onClick={() => setUploading(true)}><Upload size={14} />{t('ft.upload')}</button></div>
       </form>
       {previewing && <PreviewDialog tpl={previewing} onClose={() => setPreviewing(null)} />}

@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Field } from '@/components/ui';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string }
@@ -70,26 +71,15 @@ export function DailyPlanSettings() {
         <Columns tab="tomorrow" f={f} setF={setForm} known={known} errs={errs} />
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
-        <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
+        <Field label={t('dailyPlanSettings.scope')} after={<><FieldErr errs={errs} path="/default_region_scope" /></>}><select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
             <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
             <option value="all">{t('dailyPlanSettings.scope_all')}</option>
-          </select>
-          <FieldErr errs={errs} path="/default_region_scope" />
-        </label>
-        <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
-          <input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })} />
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.lock_time_hint')}</span>
-          <FieldErr errs={errs} path="/auto_lock_time" />
-        </label>
-        <label className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
-          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
+          </select></Field>
+        <Field label={t('dailyPlanSettings.lock_time')} hint={t('dailyPlanSettings.lock_time_hint')} after={<><FieldErr errs={errs} path="/auto_lock_time" /></>}><input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })} /></Field>
+        <Field label={t('dailyPlanSettings.reminder')} hint={t('dailyPlanSettings.reminder_hint')} after={<><FieldErr errs={errs} path="/reminder_hour" /></>}><select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-          </select>
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
-          <FieldErr errs={errs} path="/reminder_hour" />
-        </label>
+          </select></Field>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>

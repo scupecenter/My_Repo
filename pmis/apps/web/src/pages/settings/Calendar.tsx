@@ -32,7 +32,7 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
         const body = { date: f.date, name_en: f.name_en, ...(f.name_ar ? { name_ar: f.name_ar } : {}), kind: f.kind, reason };
         if (h) change.mutate({ h, patch: body }, done); else create.mutate({ ...body, tentative: f.tentative }, done);
       }}>
-      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <Field label={t('cal.date')}><DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
       <FieldErr errs={errs} path="/date" />
       <Field label={t('cal.name_en')}><input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></Field>
       <FieldErr errs={errs} path="/name_en" />
@@ -121,7 +121,7 @@ export function Calendar() {
       {dlg?.kind === 'confirm' && (
         <InlinePanel onClose={() => setDlg(null)} testid="holiday-confirm-dialog" title={t('cal.confirm_title', { date: dlg.h.date })} busy={change.isPending} error={change.isError ? errText(change.error, t) : null}
           onSubmit={(reason) => change.mutate({ h: dlg.h, patch: { reason, confirm: true, ...(confirmDate ? { date: confirmDate } : {}) } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } })}>
-          <label className="block text-sm font-semibold">{t('cal.announced_date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-confirm-date" value={confirmDate} onChange={(e) => setConfirmDate(e.target.value)} /><span className="text-xs font-normal text-mute">{t('cal.announced_hint')}</span></label>
+          <Field label={t('cal.announced_date')} hint={t('cal.announced_hint')}><DateInput className="input mt-1 font-normal" data-testid="holiday-confirm-date" value={confirmDate} onChange={(e) => setConfirmDate(e.target.value)} /></Field>
         </InlinePanel>
       )}
     </>
@@ -151,7 +151,7 @@ export function Calendar() {
           <button className="btn btn-accent" data-testid="cal-add" onClick={() => setDlg({ kind: 'edit', h: null })}><Plus size={14} />{t('cal.add')}</button>
         </div>
         {dlg?.kind === 'edit' && !dlg.h && <div className="mb-3">{dlgPanel}</div>}
-        <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
+        <Field label={t('cal.inline_reason')} className="mb-2"><input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></Field>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('cal.date')}</th><th className="p-2 text-start">{t('cal.name')}</th><th className="p-2 text-start">{t('cal.kind')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>

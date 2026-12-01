@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Field } from '@/components/ui';
 
 type Pending = { kind: 'set' } | { kind: 'bypass' };
 
@@ -52,7 +53,7 @@ export function NewDeviceCode() {
         </label>
         {!cur.mail_ready && <p className="text-sm text-lateInk" data-testid="newdevice-no-mail">{t('newdevice.no_mail')}</p>}
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label>{t('newdevice.minutes')}<input type="number" min={5} max={30} className="input ms-2 w-24" data-testid="newdevice-minutes" value={v.minutes} onChange={(e) => setDraft({ ...v, minutes: Number(e.target.value) })} /></label>
+          <Field label={t('newdevice.minutes')}><input type="number" min={5} max={30} className="input ms-2 w-24" data-testid="newdevice-minutes" value={v.minutes} onChange={(e) => setDraft({ ...v, minutes: Number(e.target.value) })} /></Field>
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="newdevice-admins" checked={v.admins} onChange={(e) => setDraft({ ...v, admins: e.target.checked })} />{t('newdevice.include_admins')}</label>
         </div>
         <p className="text-xs text-mute">{t('newdevice.admins_note')}</p>
@@ -71,7 +72,7 @@ export function NewDeviceCode() {
                 <input className="input w-64" data-testid="newdevice-search" placeholder={t('newdevice.who_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
                 <ul className="mt-1 max-w-sm">{(picker.data ?? []).map((u) => <li key={u.id}><button type="button" className="btn" data-testid={`newdevice-pick-${u.id}`} onClick={() => setWho({ id: u.id, name: u.display_name })}>{u.display_name}</button></li>)}</ul>
               </>}
-          <label className="block">{t('newdevice.bypass_minutes')}<input type="number" min={1} max={60} className="input ms-2 w-24" data-testid="newdevice-bypass-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>
+          <Field label={t('newdevice.bypass_minutes')}><input type="number" min={1} max={60} className="input ms-2 w-24" data-testid="newdevice-bypass-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></Field>
         </div>
         <button className="btn" data-testid="newdevice-bypass" disabled={!who || minutes < 1 || minutes > 60} onClick={() => setPending({ kind: 'bypass' })}>{t('newdevice.bypass_btn')}</button>
         {until && <p className="text-sm" role="status" data-testid="newdevice-bypass-until">{t('newdevice.bypass_until', { when: fmtDateTime(until, ar ? 'ar' : 'en') })}</p>}

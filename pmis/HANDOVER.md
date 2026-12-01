@@ -18,6 +18,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 2. What exists
 
 | Area | Path | State |
+| Settings field wrappers (DS-12, slice 1) | pmis/apps/web/src/pages/settings (158 label→Field in 49 files), pmis/apps/web/src/components/ui/Field.tsx (after prop, aria preservation) | Built on this branch 2026-12-02: raw <label>+control blocks converted to Field; option rows and htmlFor-without-control labels left by design; security screens untouched. Slice 2 (no-control labels) open. |
 |---|---|---|
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
