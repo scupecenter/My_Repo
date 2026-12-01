@@ -37,6 +37,7 @@ import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
+import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
@@ -211,6 +212,19 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
+  const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
+  const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
+  const wdmMonths = wdm.data?.months ?? null;
+  useEffect(() => {
+    if (wdmMonths === null) return;
+    const empty = data.months === undefined || data.months === null || data.months === '';
+    if (!empty && !prefilled.has('months')) return;
+    if (data.months === wdmMonths) return;
+    setPrefilled((p) => new Set(p).add('months'));
+    setData((d) => ({ ...d, months: wdmMonths }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wdmMonths]);
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {

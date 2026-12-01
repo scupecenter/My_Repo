@@ -6448,6 +6448,25 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "warrantyMonths": {
+    "title": "Default warranty months",
+    "note": "The months a new Warranty / DLP record starts with, by contractor and scope. The scope is a scope flag of Settings > Workflow, the contractor a record of the Contractors register. The most specific row wins: contractor and scope, then scope only, then contractor only. The person can still change the months on the record. An empty table prefills nothing. The period starts at PAC and ends at FAC. Own save, reason and audit row.",
+    "empty": "No default months. New records are not prefilled.",
+    "contractor": "Contractor",
+    "contractor_hint": "A company of the Contractors register. Leave on Any contractor for a scope-only row.",
+    "any_contractor": "Any contractor",
+    "scope": "Scope",
+    "scope_hint": "A scope flag evaluated on the site. Leave on Any scope for a contractor-only row.",
+    "any_scope": "Any scope",
+    "months": "Months",
+    "months_hint": "Whole months, 1 to 240.",
+    "add": "Add row",
+    "add_hint": "Add a default for a contractor, a scope or both.",
+    "remove": "Remove",
+    "remove_hint": "Remove this row.",
+    "invalid": "Each row needs a contractor or a scope, months from 1 to 240, and no contractor and scope twice.",
+    "prefilled": "Months prefilled from Settings"
+  },
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",
