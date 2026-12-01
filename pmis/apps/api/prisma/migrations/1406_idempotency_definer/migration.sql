@@ -4,7 +4,7 @@
 -- Depends on 1405 (the table), 0402_ops_limits (ops_limits_catalogue()) and 0146 (data_reset_plan()).
 --
 --   1. idempotency_keys: row security on and forced, one policy for pmis_definer (the owner of the functions below); pmis_app has no right on the table.
---   2. Five functions, SECURITY DEFINER, owned by pmis_definer, EXECUTE revoked from PUBLIC and granted to pmis_app (owner decision 2026-12-01):
+--   2. Five functions, SECURITY DEFINER, owned by pmis_definer, EXECUTE revoked from PUBLIC and granted to pmis_app:
 --        idem_begin(id, hash, now_ms, ttl_ms, stale_ms)  expires an old row of that id, inserts the first request as 'pending', or says what is there
 --        idem_get(id, hash)                              the same answer without inserting (a waiting replay polls it)
 --        idem_finish(id, result)                         pending -> done with the JSON result
