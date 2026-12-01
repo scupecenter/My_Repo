@@ -40,7 +40,7 @@ describe("FR-4: the kind of a list value", () => {
     await admin.api.call("post", `/list-catalogues/${LIST}/values`, { code: "plain", reason: "no kind sent" });
     // a kind on creation
     const made = await admin.api.call("post", `/list-catalogues/${LIST}/values`, { code: "started", kind: "open", reason: "kind on create" });
-    expect(made.status).toBe(200);
+    expect(made.status).toBe(201); // the create route answers 201 Created
     // an unknown kind is a 422
     const bad = await admin.api.call("post", `/list-catalogues/${LIST}/values`, { code: "weird", kind: "purple", reason: "bad kind" });
     expect(bad.status).toBe(422);
