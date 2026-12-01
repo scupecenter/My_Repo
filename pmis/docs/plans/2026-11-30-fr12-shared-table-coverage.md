@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 36 (local), units kept distinct: 84 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables; Dashboard, partially - 4 of its 6 tables), 17 files still with a raw <table> = 12 in scope + 5 excluded; census 73 + 27 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 100 = 90 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 32 adds 3 suppressed. Assessments: 12 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 13 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
+Status as of batch 36 (local), units kept distinct: 84 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables; Dashboard, partially - 4 of its 6 tables), 17 files still with a raw <table> = 12 in scope (11 unsuitable verdicts + 1 deliberate exclusion) + 5 excluded; census 73 + 27 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 100 = 90 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 32 adds 3 suppressed. Assessments: 12 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 13 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
 
 ## Held for review (batch 24, NOT for publication until cleared)
 
@@ -46,7 +46,7 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Converted in batch 35 | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Unsuitable (stays; already on the shared TableKit) | Re-assessed in batch 35 from the code: it already takes its frozen column and row padding from the shared TableKit (pin, rowPad; N-019, asserted by tableKitUse.test and rowPadShared.test), its visible columns are chosen and saved per user on the server (useDocsGridView), and it owns paste, status and date filters. StandardTable would add a second, local column menu beside the saved one and drop the server-saved view's single owner. Pending review. |
 
-## Remaining, to convert (3 pages, all deferred until the export audit) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
+## Remaining: nothing left to convert; 1 deliberate exclusion (Profiles grant matrix)
 
 
 dashboards (0): all five converted in batch 34
@@ -55,7 +55,7 @@ other pages (0 left; Announcements, Assignments and UserDetail were converted in
 
 (Export audit done in batch 36: none of Assignments, UserDetail, Announcements ever had an export; conversion adds none, all three set export={false}.)
 
-held (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted; the module x action grant editor stays raw pending explicit authority - see Held for review)
+deliberate exclusion (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted). It is a permissions screen: standing rule from the owner is to leave security/permission screens alone in UI redesigns, and the kit toolbar would let a grant-toggle column be hidden or reordered and store a per-user layout. Decision by the tech lead 2026-12-01 (option b).
 
 ## Converted (81, batches 4-35)
 
@@ -111,3 +111,5 @@ Batch 34: the five dashboard card files, all search={false} export={false}: dash
 Batch 35: components/RegisterGrid.tsx (the register Grid view: search={false} export={false}; # column with the evidence dot, first field column pinned, inline edit kept through an editable wrapper inside the cell with stopPropagation, row open on click and Enter; Space no longer opens a row, the kit's standard; tests moved from td/tr selectors to role=row and [data-col], and the editable marker is now on the wrapper inside the cell) and components/SiteMap.tsx (the map-list fallback: search={false} export={false}, rows keep map-row-CODE and data-light/pulse/late, the route add button is an action column, the LIST_LIMIT note stays). DocumentsGrid re-assessed and kept (see assessments).
 
 Batch 36: pages/Assignments.tsx, pages/Announcements.tsx, pages/UserDetail.tsx (export audit: no established export on any of the three, so search={false} export={false}; all row/select/level/count/list/empty test ids kept; Assignments keeps its own more/total controls and filters; one test query moved from tr to role=row). 112 -> 115 call sites, 102 -> 105 suppressed, 10 established, 81 -> 84 files.
+
+Batch 36 close: Profiles grant matrix recorded as a deliberate exclusion (permissions screen), not an unsuitable verdict. FR-12 is closed for the converted scope.
