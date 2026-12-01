@@ -13165,6 +13165,50 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
+    "/warehouse/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether unit costs and the stock value are on (0.15.1361)
+         * @description 0.15.1361. Needs `warehouse.view`. Off until a System Admin turns it on.
+         */
+        get: operations["getWarehouseValuation"];
+        /**
+         * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1361)
+         * @description 0.15.1361. System Admin only (403 `action_forbidden`), a reason of at least 3 characters and If-Match. 409 `invalid_transition` when it already is the value in force.
+         */
+        put: operations["setWarehouseValuation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/serials/{serial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One serial with its status, history and Tools & Equipment record (0.15.1361)
+         * @description 0.15.1361. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.
+         */
+        get: operations["getWarehouseSerial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/stock": {
         parameters: {
             query?: never;
@@ -24776,6 +24820,70 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.1361. The warehouse valuation setting (`warehouse.valuation`, migration 1361). */
+        WarehouseValuation: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        WarehouseValuationInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
+        /** @description 0.15.1361. One serial: its status, its history and its Tools & Equipment record. */
+        SerialLookup: {
+            serial_no: string;
+            /**
+             * @description The stored status in the words of the serial control: In Stock, Dispatched = issued, Returned = faulty (quarantine), Written Off = scrapped.
+             * @enum {string}
+             */
+            state: "in_stock" | "issued" | "faulty" | "scrapped" | "returned_to_supplier" | "other";
+            /** @description The stored status text. */
+            status?: string | null;
+            item: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            };
+            site_code?: string | null;
+            pl_invoice_no?: string | null;
+            dn_no?: string | null;
+            rn_no?: string | null;
+            return_condition?: string | null;
+            /** Format: date */
+            dispatch_date?: string | null;
+            /** @description Every document that is not cancelled and names the serial, oldest first. A pending document is listed with its pending status. */
+            history: {
+                /** Format: uuid */
+                movement_id: string;
+                record_type?: string | null;
+                kind: string;
+                /** @enum {string} */
+                status: "pending" | "posted";
+                doc_no?: string | null;
+                site_code?: string | null;
+                condition?: string | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+            /** @description The current Tools & Equipment record with the same Serial No., null when none or when the caller cannot see that register. */
+            equipment?: null | {
+                /** Format: uuid */
+                record_id: string;
+                equipment_no?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                site_code?: string | null;
+                /** Format: date */
+                next_due_date?: string | null;
+                custodian?: components["schemas"]["UserRef"] | null;
+            };
+        };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
         };
@@ -25623,6 +25731,8 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
+            /** @description 0.15.1361. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
+            stock_value?: number | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */
@@ -26428,6 +26538,10 @@ export interface components {
             quarantine?: number;
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
             quarantine_pending?: number;
+            /** @description 0.15.1361. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed. */
+            avg_unit_cost?: number | null;
+            /** @description 0.15.1361. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
+            stock_value?: number | null;
         };
         /**
          * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
@@ -26573,6 +26687,8 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
+            /** @description 0.15.1361. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
+            unit_cost?: number | null;
         };
         StockMovement: {
             /** Format: uuid */
@@ -53615,6 +53731,87 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseValuationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseSerial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serial: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The serial. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialLookup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listStockLevels: {
         parameters: {
             query?: {
@@ -53640,6 +53837,11 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
+                        /** @description 0.15.1361. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
+                        valuation?: {
+                            enabled: boolean;
+                            total_value: number | null;
+                        };
                     };
                 };
             };
