@@ -138,6 +138,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  // Contract 0.15.673 (migration 0673): budget and cost tracking
+  ['get', '/finance-hub/budget'],
+  ['get', '/settings/finance-budgets'],
+  ['put', '/settings/finance-budgets'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -386,6 +390,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/config-gaps'],
   // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
+  // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
+  ['get', '/settings/job-registry'],
+  ['put', '/settings/job-registry'],
+  ['get', '/settings/registry'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],
@@ -642,6 +650,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
   ['put', '/settings/register-links'],
+  ['get', '/settings/link-fills'],
+  ['put', '/settings/link-fills'],
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
