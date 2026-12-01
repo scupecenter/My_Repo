@@ -1,4 +1,4 @@
--- 1370_legal_hold (item 19 of the consolidated proposals of 2026-12-01, approved by the owner 2026-12-01): a legal hold on one document file or on a whole site.
+-- 1370_legal_hold (item 19 of the consolidated proposals of 2026-12-01): a legal hold on one document file or on a whole site.
 -- Mirror: db/sql/1370_legal_hold.sql (kept identical to prisma/migrations/1370_legal_hold/migration.sql).
 -- Spec: docs/spec/legal-hold.md.
 --
