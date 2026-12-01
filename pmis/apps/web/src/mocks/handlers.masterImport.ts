@@ -46,7 +46,7 @@ function st(): State {
       summary: { rows: 3, sites_matched: 2, sites_unknown: 1, cells_compared: 220, matches: 214, diffs: 3, missing_in_pmis: 1, missing_in_master: 0, exceptions: 2, applicable: 2, staff_mapped: 0, staff_rows: 2 },
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
       apply_reason: null, apply_mode: null, group_id: null, outcome: null, has_file: true, version: 1,
-      // 0.15.73: the mock's System Admin may create the sites of the file that are not in GSDN Workspace
+      // 0.15.73: the mock's System Admin may create the sites of the file that are not in the workspace
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
     const d = (id: string, o: Partial<MasterImportDiff>): MasterImportDiff => ({ id, sheet: 'Master', row_no: 5, source_ref: 'Master!5', site_code: 'TR-0001', site_id: null, region_id: 1,
@@ -180,7 +180,7 @@ export const masterImportHandlers = [
         ...(big ? { queued: true, job_id: uid('job'), rows: rowsToSend } : {}) }] as Record<string, unknown>[], skipped: [] as Record<string, unknown>[],
       registers: false, register_notes: [] as Record<string, unknown>[],
       reapply, discarded: (reapply ? [{ id: uid('batch'), stream_code: 'CW', register_key: null, status_before: 'in_approval', rows_rejected: 1, rows_sent_open: 0 }] : []) as Record<string, unknown>[],
-      // 0.15.73: the Site ID of the file that is not in GSDN Workspace (XX-9999, row 7) is created first
+      // 0.15.73: the Site ID of the file that is not in the workspace (XX-9999, row 7) is created first
       ...(body.create_sites ? { create_sites: { batch_id: uid('batch'), created: [{ row_no: 7, site_code: 'XX-9999', site_id: uid('site'), region_id: 1, self_approval: true }], skipped: [],
         created_count: 1, skipped_count: 0 } } : {}) };
     if (body.historical_load?.registers && !draft) {

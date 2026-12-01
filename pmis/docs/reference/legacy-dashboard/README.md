@@ -1,6 +1,6 @@
-# GSDN Site Delivery Dashboard
+# Site Delivery Dashboard
 
-A single offline HTML file. Open `GSDN_Dashboard.html` in a browser and load the GSDN Master workbook
+A single offline HTML file. Open `GSDN_Dashboard.html` in a browser and load the Master workbook
 (.xlsx or .xlsb). The file is read in the browser only; nothing is uploaded or stored.
 
 - Pages: Project Overview, CW, TE. CW and TE share one eight-tab template.

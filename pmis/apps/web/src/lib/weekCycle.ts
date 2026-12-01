@@ -11,7 +11,7 @@ export interface CarryItem { site_id: string; site_code: string; region_id: numb
 
 const day = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-/** The week that holds `date`, seven ISO dates from `weekStart` (0 = Sunday, the first day of the Libyan work week; 1 = Monday). */
+/** The week that holds `date`, seven ISO dates from `weekStart` (0 = Sunday, the first day of the national work week; 1 = Monday). */
 export function weekDays(date: string, weekStart = 0): string[] {
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
   const first = day(date, -((dow - weekStart + 7) % 7));

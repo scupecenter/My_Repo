@@ -1,4 +1,4 @@
-"""Synthetic 500-site GSDN master for dashboard testing: values written over the formulas of the real template."""
+"""Synthetic 500-site site master for dashboard testing: values written over the formulas of the real template."""
 import datetime as dt
 import random
 import sys

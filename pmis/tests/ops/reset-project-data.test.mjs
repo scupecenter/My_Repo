@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GSDN Workspace: test of the project data reset (infra/scripts/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
+// Workspace: test of the project data reset (infra/scripts/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
 //
 // Builds a scratch database from every migration and the grants (as apps/api/test/global-setup.ts does), bootstraps the first System Admin,
 // loads synthetic users, configuration, sites, tasks, registers, documents, import batches, notifications and log rows (reset-seed.sql),
