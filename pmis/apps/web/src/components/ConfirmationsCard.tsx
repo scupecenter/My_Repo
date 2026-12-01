@@ -13,7 +13,7 @@ const LENGTHS = ['0', '3', '5', '8', '10', '15', '30'] as const;
 /**
  * Settings > Screens > Interface: the personal confirmation choices of the Settings redesign. "Show confirmations" (default on) hides the success
  * toasts; an error and a lock notice always show. "Countdown on high-risk confirmations" is the seconds OK stays disabled on a high-risk dialog
- * (default 5, 0 = off). Both are appearance dimensions of the profile (migration 1390): saved on the server for the person, across devices; the
+ * (default 5, 0 = off). Both are appearance dimensions of the profile (migration 1621): saved on the server for the person, across devices; the
  * default shown is the organization default (Settings > Identity) when one is set. An administrator's personal-choice lock is answered with the lock tone.
  * They change no stored project data and touch no security setting. The preview opens a sample high-risk dialog (it does nothing).
  */
