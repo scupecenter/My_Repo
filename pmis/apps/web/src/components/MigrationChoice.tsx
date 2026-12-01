@@ -16,7 +16,7 @@ import { setMigrationUser } from '@/lib/migrationState';
 import { errText } from './FormDialog';
 
 /**
- * UX-13 phase 6 (owner-approved 2026-11-30, relayed by the reviewer): the explicit, ownership-confirmed migration choice.
+ * UX-13 phase 6: the explicit, ownership-confirmed migration choice.
  * When this browser still holds legacy keys that carry no user id (record memory, recent filters, the toggle keys) the
  * signed-in person is asked once whether the data is theirs. "They are mine" imports it - the import is idempotent and a
  * value already on the server is kept (the server copy wins). "Not now" asks again after MIGRATION_DEFER_DAYS days;

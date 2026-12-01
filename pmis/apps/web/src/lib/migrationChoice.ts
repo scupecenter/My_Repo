@@ -5,7 +5,7 @@ import type { ToggleKey } from './appearance';
 import type { ServerMemory } from '@/api/userMemory';
 
 /**
- * UX-13 phase 6 (owner-approved 2026-11-30, relayed by the reviewer): the payload and import helpers of the explicit,
+ * UX-13 phase 6: the payload and import helpers of the explicit,
  * ownership-confirmed migration choice. The decision state and the ownership gate live in lib/migrationState.
  * The unscoped legacy keys are read ONLY here, for the dialog the person explicitly answers, and they are never written
  * by anything (deletion stays deferred: they wait, untouched, until the separate cleanup decision).
