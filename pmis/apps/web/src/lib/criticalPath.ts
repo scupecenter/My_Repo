@@ -55,3 +55,38 @@ export function criticalPath(nodes: CpNode[], edges: CpEdge[]): CpResult {
   }
   return { tasks, conflicts, projectEnd, criticalCodes: order.filter((c) => tasks[c]!.critical), hasCycle: false };
 }
+
+/**
+ * Item 28 (2026-12-01): roll the task graph up to stages, so the Timeline and the Network layouts read the real dependencies instead of
+ * "every stage waits for the one before it". An edge between two tasks of different stages becomes one stage edge; duplicates and
+ * self-loops drop out. The original order of first appearance is kept, so the drawing is stable.
+ */
+export function rollUpStageEdges(taskEdges: CpEdge[], stageOf: (task: string) => string | null): CpEdge[] {
+  const seen = new Set<string>();
+  const out: CpEdge[] = [];
+  for (const e of taskEdges) {
+    const a = stageOf(e.from); const b = stageOf(e.to);
+    if (a === null || b === null || a === b) continue;
+    const k = `${a}>${b}`;
+    if (!seen.has(k)) { seen.add(k); out.push({ from: a, to: b }); }
+  }
+  return out;
+}
+
+/**
+ * The critical stages of the rolled-up graph: a stage is critical when two critical tasks of different stages follow each other on the
+ * critical path and the edge between them survives the roll-up — both its stages are then on the longest chain. Pure, no I/O.
+ */
+export function criticalStages(taskEdges: CpEdge[], stageOf: (task: string) => string | null, cp: CpResult): Set<string> {
+  const crit = new Set<string>();
+  if (cp.hasCycle) return crit;
+  const isCrit = (c: string) => cp.tasks[c]?.critical === true;
+  for (const e of taskEdges) {
+    if (!isCrit(e.from) || !isCrit(e.to)) continue;
+    const a = stageOf(e.from); const b = stageOf(e.to);
+    if (a === null || b === null || a === b) continue;
+    if (cp.tasks[e.from]!.end > cp.tasks[e.to]!.end) continue;
+    crit.add(a); crit.add(b);
+  }
+  return crit;
+}
