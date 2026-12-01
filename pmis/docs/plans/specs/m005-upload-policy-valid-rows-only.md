@@ -22,9 +22,9 @@ Three modes were asked for; two exist. No policy loads only the rows that pass v
 ## Not covered
 No change to who may set the policy or to row-level security, grants or lock rules. No partial apply inside one row. No new import format.
 
-## Open questions for the owner
-1. What counts as an invalid row for this policy: only the rows the comparison already flags, or also rows a trigger would reject at apply time (skip and continue, or stop)?
-2. Should a skipped-row list be kept after the run (how long)?
-3. Is it allowed together with the historical load, or only for the normal Master upload?
+## Owner answers (2026-12-01, decided)
+1. Invalid row = only the rows the comparison already flags (the existing diff kinds and resolutions). A row a trigger would reject at apply time keeps today's behavior: the run fails; it is never silently skipped.
+2. The skipped-row list is kept inside the run's stored result for the run's own lifetime (same retention as the run record and its download). No separate expiry, no new table.
+3. The normal Master upload only. The historical load is unchanged; `valid_rows_only` for it is a possible small follow-up, not part of this spec.
 
 Connections: data reset plan unchanged (no new table); openapi and contract Versions line when built; relations map and HANDOVER when built.
