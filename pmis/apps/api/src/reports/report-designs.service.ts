@@ -27,7 +27,7 @@ const itemSchema = z.object({
 }).strict();
 
 /**
- * Saved report designs (Report Center R3, migration 1636). A design is the options of one ready report (display, period, grouping, calculated columns, colour rules),
+ * Saved report designs (Report Center R3, migration 1670). A design is the options of one ready report (display, period, grouping, calculated columns, colour rules),
  * private or shared read-only. It holds no figures: opening it fills the options in and the run reads the register under the reader's own grants, regions and row
  * rules, so a shared design never widens what anyone sees. Only the owner changes or hides it.
  */

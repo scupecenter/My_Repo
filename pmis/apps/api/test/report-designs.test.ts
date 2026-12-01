@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.609 (migration 1636): saved report designs, private or shared read only. */
+/** Contract 0.15.609 (migration 1670): saved report designs, private or shared read only. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => { app = await startApp(); db = await superDb(); });
