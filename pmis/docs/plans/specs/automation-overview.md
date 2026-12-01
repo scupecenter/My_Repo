@@ -23,3 +23,7 @@ One new EXECUTE grant: `admin_save_export_skip_notify(boolean,text,integer)` (se
 
 ## Out of scope
 Per-schedule pause/resume, a notifications history screen, and recurrence-of/carry-over and the comment deep link (spec-only, #1571).
+
+## Recently removed (contract 0.15.1515, no migration)
+- `GET /settings/recently-removed` (admin.settings view): the read-only index of retired/inactive admin objects: retired matrix cells (their task definition is inactive), deleted users (tombstones of 0088), inactive register (custom) fields (0018), retired library templates (0150), disabled alert rules (0341) and deactivated saved views (0064). Times and actors come from the row itself; register fields carry no timestamps and report null.
+- Nothing is restorable from here: restores stay on the screens that own each kind. Web: a second table on Settings > Registers > Recycle bin.

@@ -119,6 +119,8 @@ import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controll
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { AutomationOverviewController } from './settings/automation-overview.controller';
 import { AutomationOverviewService } from './settings/automation-overview.service';
+import { RecentlyRemovedController } from './settings/recently-removed.controller';
+import { RecentlyRemovedService } from './settings/recently-removed.service';
 import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
@@ -356,6 +358,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       AutomationOverviewController, // 0.15.1514 (own line)
+      RecentlyRemovedController, // 0.15.1515 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
@@ -419,6 +422,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       AutomationOverviewService, // 0.15.1514 (own line)
+      RecentlyRemovedService, // 0.15.1515 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)

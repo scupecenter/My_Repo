@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
+import { useRecentlyRemoved } from '@/api/recentlyRemoved';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -15,6 +16,7 @@ export function RecycleBinScreen() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useRecycleBin();
+  const rr = useRecentlyRemoved();
   const restore = useRestoreRecord();
   const setRet = useSetRecycleRetention();
   const [reg, setReg] = useState('');
@@ -52,6 +54,22 @@ export function RecycleBinScreen() {
                   {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
                     : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h3 className="pt-2 font-bold">{t('recentRemoved.title')}</h3>
+      <p className="text-sm text-mute">{t('recentRemoved.note')}</p>
+      {!rr.data ? <QueryFallback queries={[rr]} testid="rr-loading" /> : rr.data.items.length === 0 ? <p className="text-sm text-mute" data-testid="rr-none">{t('recentRemoved.none')}</p> : (
+        <table className="w-full text-sm" data-testid="rr-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recentRemoved.kind')}</th><th className="text-start">{t('recentRemoved.item')}</th><th className="text-start">{t('recentRemoved.removed')}</th></tr></thead>
+          <tbody>
+            {rr.data.items.map((i, n) => (
+              <tr key={n} data-testid={`rr-row-${n}`}>
+                <td>{t(`recentRemoved.kind_${i.kind}`)}</td>
+                <td>{i.label}</td>
+                <td>{i.removed_at ? new Date(i.removed_at).toLocaleDateString() : '-'}{i.removed_by ? ` · ${i.removed_by}` : ''}</td>
               </tr>
             ))}
           </tbody>

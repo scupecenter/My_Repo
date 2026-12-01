@@ -7916,6 +7916,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/recently-removed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recently removed admin objects (read only, derived)
+         * @description 0.15.1515 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens.
+         */
+        get: operations["getRecentlyRemoved"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules/auto": {
         parameters: {
             query?: never;
@@ -16415,6 +16435,17 @@ export interface components {
                 last_result?: string | null;
                 /** @description The settings or logs path that owns the switch. */
                 link: string;
+            }[];
+        };
+        /** @description 0.15.1515. The derived list of recently removed admin objects. */
+        RecentlyRemoved: {
+            items: {
+                /** @enum {string} */
+                kind: "matrix_cell" | "user" | "custom_field" | "template" | "alert_rule" | "saved_view";
+                label: string;
+                /** Format: date-time */
+                removed_at?: string | null;
+                removed_by?: string | null;
             }[];
         };
         /** @description 0.15.584. The system switch `export.unattended`. */
@@ -44264,6 +44295,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getRecentlyRemoved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The removed objects, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentlyRemoved"];
                 };
             };
             401: components["responses"]["Unauthorized"];

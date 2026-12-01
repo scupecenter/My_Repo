@@ -407,7 +407,7 @@ describe('hybrid mode list', () => {
       'PUT /workflow/versions/:version/milestones/:code/task-order', 'PATCH /workflow/versions/:version/milestones/:code',
       'PATCH /workflow/versions/:version/gates/:code', 'POST /workflow/versions/:version/migration-preview', 'GET /workflow/site-migrations',
       'GET /settings/task-definitions', 'GET /boards/sites', 'GET /boards/tasks', 'GET /settings/kanban-wip', 'PUT /settings/kanban-wip',
-      'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/automation-overview', 'GET /settings/dashboard/snapshot-schedule', 'PUT /settings/dashboard/snapshot-schedule',
+      'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/automation-overview', 'GET /settings/recently-removed', 'GET /settings/dashboard/snapshot-schedule', 'PUT /settings/dashboard/snapshot-schedule',
       'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
       'PUT /settings/dashboard/progress-rag', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled',
       'POST /settings/integrations/outbound/destinations', 'PUT /settings/integrations/outbound/destinations/:id',

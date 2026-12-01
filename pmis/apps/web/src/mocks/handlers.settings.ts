@@ -832,6 +832,15 @@ export const settingsHandlers = [
       { key: 'pm.auto', name_en: 'Scheduled drafts (pm timer)', name_ar: null, state: 'off', detail: '0 of 0 schedules on', last_run_at: null, last_result: null, link: '/admin/settings/screens/pm-schedules' },
     ] });
   }),
+  // ------------------------------------------------------------------ recently removed (contract 0.15.1515, WH-29)
+  http.get(`${B}/settings/recently-removed`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [
+      { kind: 'user', label: 'Former Site Engineer', removed_at: '2026-11-30T09:00:00.000Z', removed_by: 'Admin One' },
+      { kind: 'saved_view', label: 'Old dashboard view (dashboard)', removed_at: '2026-11-29T15:00:00.000Z', removed_by: 'Admin One' },
+      { kind: 'alert_rule', label: 'Weekly status missing', removed_at: null, removed_by: null },
+    ] });
+  }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');

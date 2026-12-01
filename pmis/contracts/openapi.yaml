@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1515 (2026-12-01): WH-29, the read-only "Recently removed" index (no migration, no table). New `GET /settings/recently-removed` (`getRecentlyRemoved`, `RecentlyRemoved`): retired matrix cells, deleted users, inactive register (custom) fields, retired library templates, disabled alert rules and deactivated saved views, newest first with the remover when the row records one. System Admin or `admin.settings` view. Nothing is restorable from here.
     - 0.15.1514 (2026-12-01): WH-29, skipped-export notices and the Automation overview (migration 1514, mirror `db/sql/1514_export_skip_notify.sql`). Additive, off by default. Setting `export.skip_notify`; `PUT /exports/skip-notify` (`setExportSkipNotify`, db function `admin_save_export_skip_notify`); `ExportUnattended` gains `notify` and `notify_version`. While ON, a scheduled export whose run is skipped (the `disable_export` lock, or a failed or empty start) notifies the schedule owner and the System Admins (notification kind `export_skipped`). New `GET /settings/automation-overview` (`getAutomationOverview`): the read-only, derived list of every automatic switch with its state, last run and the link to the owning screen. No new table.
     - 0.15.1472 (2026-12-01): ENG-4 follow-up, timer notices (migration 1472, mirror `db/sql/1472_pm_auto_notify.sql`). Additive, off by default. Setting `pm.auto_notify`; `PUT /settings/pm-schedules/auto-notify` (`setPmAutoNotify`, db function `admin_save_pm_auto_notify`); `PmAuto` gains `notify` and `notify_version`. When on, a skipped timer run notifies the owner and the System Admins and a created draft notifies the owner (notifications, kinds `pm_skipped`, `pm_draft`). No new table.
     - 0.15.1474 (2026-12-01): ENG-4 follow-up, optional `after_close_days` per schedule (migration 1474, mirror `db/sql/1474_pm_after_close.sql`). Additive, empty by default. A schedule with it is due that many days after its previous draft was closed; the list gains `waiting`, `due_from`, `due_now` for it. Settings reader `pm_schedule_gates_json` (db). No new table or column.
@@ -12388,6 +12389,20 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AutomationOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/recently-removed:
+    get:
+      tags: [settings]
+      operationId: getRecentlyRemoved
+      summary: Recently removed admin objects (read only, derived)
+      description: 0.15.1515 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens.
+      responses:
+        '200':
+          description: The removed objects, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecentlyRemoved'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/pm-schedules/auto:
@@ -25221,6 +25236,21 @@ components:
               last_run_at: { type: [string, 'null'] }
               last_result: { type: [string, 'null'] }
               link: { type: string, description: 'The settings or logs path that owns the switch.' }
+    RecentlyRemoved:
+      type: object
+      description: '0.15.1515. The derived list of recently removed admin objects.'
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, label]
+            properties:
+              kind: { type: string, enum: [matrix_cell, user, custom_field, template, alert_rule, saved_view] }
+              label: { type: string }
+              removed_at: { type: [string, 'null'], format: date-time }
+              removed_by: { type: [string, 'null'] }
     ExportUnattended:
       type: object
       description: '0.15.584. The system switch `export.unattended`.'
