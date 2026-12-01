@@ -6533,6 +6533,7 @@
     "kind_label": "Widget kind (library)",
     "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
     "kind": {
+      "custom": "Custom combination",
       "count": "Number: records matching",
       "share": "Number: share of all records",
       "avg_days": "Number: average days between two dates",
