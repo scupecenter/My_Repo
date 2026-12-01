@@ -1,5 +1,4 @@
--- 1371_document_classification (item 20 of the consolidated proposals of 2026-12-01; owner decisions relayed 2026-12-01: the mapping below, and that L2 approvers and Site
--- Engineers of a task keep downloading restricted files of their own tasks; no new table and no new grant).
+-- 1371_document_classification (item 20 of the consolidated proposals of 2026-12-01): a classification level on the document type.
 -- Mirror: db/sql/1371_document_classification.sql (kept identical to prisma/migrations/1371_document_classification/migration.sql).
 -- Spec: docs/spec/legal-hold.md (section Item 20).
 --
