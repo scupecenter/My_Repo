@@ -1,9 +1,11 @@
 import { Search } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { searchSettings } from '@/lib/settingsSearch';
+import { WHERE_USED } from './settingsWhereUsed';
+import { SETTINGS_TABS } from './Settings';
 
 /**
  * SL-1: the Settings search box at the top of every Settings page. It searches the one catalogue of tabs and sections
@@ -73,5 +75,48 @@ export function SettingsSearch() {
         </ul>
       )}
     </div>
+  );
+}
+
+
+export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
+
+/** Lowercase, tatweel and spaces folded, so a typed word matches inside a label. */
+export const fold = (s: string): string => s.toLowerCase().replace(/\u0640/g, "").replace(/\s+/g, " ").trim();
+
+/** True when every word of the query appears in the text. */
+export const matches = (query: string, haystack: string): boolean => {
+  const words = fold(query).split(" ").filter(Boolean);
+  const h = fold(haystack);
+  return words.length > 0 && words.every((w) => h.includes(w));
+};
+
+/** The search index of Settings, built from the real tabs and sections (admin-only ones only for system administrators). */
+export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean): SettingsHit[] {
+  const whereUsed = (k: string) => (lang === "ar" ? WHERE_USED[k]?.ar : WHERE_USED[k]?.en) ?? "";
+  const out: SettingsHit[] = [];
+  for (const tab of SETTINGS_TABS) {
+    const tabName = t(`settings.tab_${tab.key}`);
+    out.push({ tab: tab.key, section: null, to: `/admin/settings/${tab.key}`, haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
+    for (const s of tab.sections) {
+      if (s.adminOnly && !isAdmin) continue;
+      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${tab.key}/${s.key}`, haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
+    }
+  }
+  return out;
+}
+
+/** The search box at the top of Settings: type a word, pick a section. Arrow keys and Enter work, Escape clears. */
+
+export function WhereUsed({ id }: { id: string }) {
+  const { t, i18n } = useTranslation();
+  const w = WHERE_USED[id];
+  if (!w) return null;
+  return (
+    <details className="mb-3 rounded-md border border-line p-2 text-sm" data-testid={`where-used-${id.replace("/", "-")}`}>
+      <summary className="cursor-pointer font-semibold" title={t("settingsUse.hint")}>{t("settingsUse.title")}</summary>
+      <p className="mt-1 text-mute">{i18n.language === "ar" ? w.ar : w.en}</p>
+      {w.to && <Link to={w.to} className="btn mt-1 px-2 py-1 text-xs" data-testid={`where-used-open-${id.replace("/", "-")}`}>{t("settingsUse.open")}</Link>}
+    </details>
   );
 }

@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/utils';
 import { CommandPalette, siteIdTokens } from './CommandPalette';
@@ -7,7 +8,11 @@ import { CommandPalette, siteIdTokens } from './CommandPalette';
 const NAV = [{ key: 'sites', to: '/sites' }, { key: 'messages', to: '/messages' }];
 
 function renderPalette() {
-  return renderApp(<CommandPalette open onOpenChange={() => {}} items={NAV} />);
+  function Wrap() {
+    const [open, setOpen] = useState(true);
+    return <CommandPalette open={open} onOpenChange={setOpen} items={NAV} />;
+  }
+  return renderApp(<Wrap />);
 }
 
 describe('siteIdTokens', () => {
