@@ -7778,7 +7778,7 @@ export interface paths {
         get: operations["getImportsUploadPolicy"];
         /**
          * Change the upload policy (reason, If-Match, audited)
-         * @description 0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce` or `accept_incomplete` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.
+         * @description 0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce`, `accept_incomplete` or (0.15.1405) `valid_rows_only` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.
          */
         put: operations["setImportsUploadPolicy"];
         post?: never;
@@ -20822,6 +20822,19 @@ export interface components {
                 /** @description 0.15.58: the notes of the Master rules of the batch (counts only). */
                 import_notes?: components["schemas"]["ImportNote"][];
             }[];
+            /** @description 0.15.1405: the apply ran under the upload policy valid_rows_only (present only when rows were left out). */
+            valid_rows_only?: boolean;
+            /** @description 0.15.1405: under valid_rows_only, the rows the comparison and the staging already marked invalid, left out of their batch, each with its reason code. Part of the stored result of the run (kept for its lifetime); also a sheet of the comparison report download. */
+            skipped_rows?: {
+                /** Format: uuid */
+                batch_id?: string;
+                row_no?: number;
+                /** @description The human key of the row (the Site ID). */
+                key?: string | null;
+                /** @description The reason code (for example formula_not_allowed). */
+                code?: string | null;
+                message?: string | null;
+            }[];
             /** @description 0.15.11: the apply approved the submitted rows directly (historical load, admin override). */
             approve_directly?: boolean;
             /** @description 0.15.11: the register sheets of the file were loaded. */
@@ -21971,7 +21984,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -23807,13 +23819,13 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
+        /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. 0.15.1405 adds `valid_rows_only`. */
         ImportsUploadPolicy: {
             /** @enum {string} */
-            policy: "enforce" | "accept_incomplete";
+            policy: "enforce" | "accept_incomplete" | "valid_rows_only";
             /** @enum {string} */
             default_policy: "enforce";
-            policies: ("enforce" | "accept_incomplete")[];
+            policies: ("enforce" | "accept_incomplete" | "valid_rows_only")[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;

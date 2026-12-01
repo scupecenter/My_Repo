@@ -92,10 +92,11 @@ export class MasterImportService {
     private readonly locks: SiteLocksService,
   ) {}
 
-  /** The upload policy in force (imports.upload_policy, migration 0492): enforce or accept_incomplete; anything else reads as enforce. */
-  private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete'> {
+  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1405): enforce, accept_incomplete or valid_rows_only; anything else reads as enforce. */
+  private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete' | 'valid_rows_only'> {
     const r = await this.db.tx.$queryRaw<{ p: string }[]>(Prisma.sql`SELECT imports_upload_policy_json() ->> 'policy' AS p`);
-    return r[0]?.p === 'accept_incomplete' ? 'accept_incomplete' : 'enforce';
+    const p = r[0]?.p;
+    return p === 'accept_incomplete' || p === 'valid_rows_only' ? p : 'enforce';
   }
 
   private async canUse(): Promise<boolean> {
@@ -511,6 +512,17 @@ export class MasterImportService {
     }
     for (let r = 2; r <= ws.rowCount; r++) ws.getRow(r).eachCell((c) => { if (typeof c.value === 'string') c.value = { richText: [{ text: c.value }] }; });
     ws.autoFilter = { from: 'A1', to: 'O1' };
+    // m005 (1405): under the upload policy valid_rows_only the invalid rows the apply left out, each with its reason code (the run's stored result).
+    const skippedRows = ((run.outcome as { skipped_rows?: { row_no?: number; key?: string; code?: string; message?: string }[] } | null)?.skipped_rows) ?? [];
+    if (skippedRows.length > 0) {
+      const sk = wb.addWorksheet('Skipped rows');
+      sk.columns = [{ header: 'Source row', key: 'row', width: 12 }, { header: 'Site / key', key: 'key', width: 24 },
+        { header: 'Reason code', key: 'code', width: 24 }, { header: 'Reason', key: 'msg', width: 60 }];
+      sk.getRow(1).font = { bold: true };
+      for (const x of skippedRows) sk.addRow({ row: x.row_no ?? null, key: txt(x.key), code: txt(x.code), msg: txt(x.message) });
+      for (let r = 2; r <= sk.rowCount; r++) sk.getRow(r).eachCell((c) => { if (typeof c.value === 'string') c.value = { richText: [{ text: c.value }] }; });
+      sk.autoFilter = { from: 'A1', to: 'D1' };
+    }
     const info = wb.addWorksheet('Run');
     const by = run.created_by as { display_name?: string; employee_id?: string } | undefined;
     for (const [k, v] of [

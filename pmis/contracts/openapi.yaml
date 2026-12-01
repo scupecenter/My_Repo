@@ -93,6 +93,7 @@ info:
     - 0.15.350 (2026-11-27): two admin alerts for operations (production readiness, item 4; migration 0421, mirror `db/sql/420_ops_alerts.sql`). Additive. `SecurityAlertRule` and `AlertSeverityMap` gain `backup_late` (the database backup check found WAL archiving or a backup late; default severity high; one alert per 6 hours) and `job_failed` (a background job run failed; default medium; one alert per job and day). They use the existing alert channel (bell, and mail to the System Admins by `email_min_severity`); the severity of each is set in Settings like the other rules. `mail.notification_kinds` is unchanged. No grant, role or permission change.
     - 0.15.332 (2026-11-27): the generic link declaration (D60, phase 1; migration 0409, mirror `db/sql/408_register_links.sql`). Additive. New table `register_links` (one row per link field), `GET /registers/{key}/links` (`listRegisterLinks`) and `GET /registers/{key}/link-options/{field}` (`listRegisterLinkOptions`); `record_related` also reads the declared links; links flagged `enforce` are checked in entry. Existing links are declared with the check off.
     - 0.15.333 (2026-11-27): the link declaration learns the filters and labels of the hand-coded pickers (D60, phase 2; migration 0410, mirror `db/sql/409_register_links_filters.sql`). Additive, no new path. `GET /registers/{key}/link-options/{field}` applies the link's data filters (for example advances in disbursed or settlement, orders not cancelled) and labels items with the PO / WO No. and the contractor; the web register drawer uses it instead of the hand-coded order and advance pickers. Links stay declared with the check off.
+    - 0.15.1405 (2026-12-01): the third upload policy of the imports, valid rows only (m005; migration 1405, mirror `db/sql/1405_valid_rows_only.sql`; spec `docs/plans/specs/m005-upload-policy-valid-rows-only.md`; spec-gap decisions by Instinct as tech lead 2026-12-01, no permission change). Additive. (1) `imports.upload_policy` gains `valid_rows_only` (`ImportsUploadPolicy.policy` and `policies`); read and change exactly as 0.15.322 (no right, role, grant or lock change). (2) `POST /master-import/runs/{run_id}/apply` under this policy (normal Master upload only, never the historical load): the rows the comparison and the staging already mark invalid are left out of their batch and listed with their reason code in `MasterImportOutcome.skipped_rows` (the run's stored result, kept for the run's lifetime); the valid rows are sent through the unchanged path of `enforce`. A row a trigger refuses at send time still lands in the failed list; it is never silently skipped. (3) The comparison report download (`GET /master-import/runs/{run_id}/export`) gains a Skipped rows sheet with the same list. The sites of the file are NOT opened (that belongs to `accept_incomplete` only).
     - 0.15.322 (2026-11-27): the upload policy of the imports, Enforce or Accept incomplete (owner decision D49 part 3, 2026-11-27; migration 0492, mirror `db/sql/491_upload_policy.sql`). Additive; the default is `enforce`, which is today's behaviour. (1) `GET /settings/imports/upload-policy` (every signed-in user) and `PUT /settings/imports/upload-policy` (a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `imports_upload_policy_update` with before and after): the setting `imports.upload_policy`, `enforce` or `accept_incomplete`. (2) `POST /master-import/runs/{run_id}/apply` reads it. With `accept_incomplete` (and no historical-load option, which opens its sites itself) the sites of the file are opened first through the same door as `POST /sites/workflow-locks`: the unlock right of each region (403 `action_forbidden` otherwise), a step-up (401 `step_up_required`), an audit row per site; the tasks approved on an open site while a lock would have held them are flagged `lock_bypassed` (Admin override). Sites that a `create_sites` apply creates are not in the file yet and keep their locks. No right, role or grant changes. (3) `SiteImportStatus` (`GET /master-import/runs/{run_id}/sites`, `GET /import-batches/{batch_id}/sites`) gains `data_gap_items`: the items of `site_data_gaps` of each site, the per-row missing-data indicator. The third mode (valid rows only) is not part of this change.
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
     - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
@@ -12187,7 +12188,7 @@ paths:
       tags: [settings]
       operationId: setImportsUploadPolicy
       summary: Change the upload policy (reason, If-Match, audited)
-      description: '0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce` or `accept_incomplete` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.'
+      description: '0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce`, `accept_incomplete` or (0.15.1405) `valid_rows_only` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.'
       x-db-path: admin_set_imports_upload_policy
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -29294,6 +29295,18 @@ components:
               approved: { type: integer, description: '0.15.11: the rows of the batch already approved (with `approve_directly`, every submitted row). A queued batch counts them in its `ImportBatch.progress`.' }
               skipped: { type: integer, description: '0.15.11: rows that change nothing (the register or the task already holds these values).' }
               import_notes: { type: array, items: { $ref: '#/components/schemas/ImportNote' }, description: '0.15.58: the notes of the Master rules of the batch (counts only).' }
+        valid_rows_only: { type: boolean, description: '0.15.1405: the apply ran under the upload policy valid_rows_only (present only when rows were left out).' }
+        skipped_rows:
+          type: array
+          description: '0.15.1405: under valid_rows_only, the rows the comparison and the staging already marked invalid, left out of their batch, each with its reason code. Part of the stored result of the run (kept for its lifetime); also a sheet of the comparison report download.'
+          items:
+            type: object
+            properties:
+              batch_id: { type: string, format: uuid }
+              row_no: { type: integer }
+              key: { type: [string, 'null'], description: 'The human key of the row (the Site ID).' }
+              code: { type: [string, 'null'], description: 'The reason code (for example formula_not_allowed).' }
+              message: { type: [string, 'null'] }
         approve_directly: { type: boolean, description: '0.15.11: the apply approved the submitted rows directly (historical load, admin override).' }
         registers: { type: boolean, description: '0.15.11: the register sheets of the file were loaded.' }
         reapply: { type: boolean, description: '0.15.36: the file was applied again with direct approval (`historical_load.reapply`).' }
@@ -32259,12 +32272,12 @@ components:
         can_edit: { type: boolean }
     ImportsUploadPolicy:
       type: object
-      description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data.'
+      description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. 0.15.1405 adds `valid_rows_only`.'
       required: [policy, default_policy, policies, version, can_edit]
       properties:
-        policy: { type: string, enum: [enforce, accept_incomplete] }
+        policy: { type: string, enum: [enforce, accept_incomplete, valid_rows_only] }
         default_policy: { type: string, enum: [enforce] }
-        policies: { type: array, items: { type: string, enum: [enforce, accept_incomplete] } }
+        policies: { type: array, items: { type: string, enum: [enforce, accept_incomplete, valid_rows_only] } }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
