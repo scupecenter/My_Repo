@@ -73,7 +73,7 @@ CREATE TRIGGER b_settings_recrem_delete BEFORE DELETE ON settings FOR EACH ROW
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('recently_removed_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'recently_removed'),
-        'The OFF-by-default switch of the Recently removed index (migration 1593, contract 0.15.1603).');
+        'The OFF-by-default switch of the Recently removed index (migration 1603, contract 0.15.1603).');
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. Rights
