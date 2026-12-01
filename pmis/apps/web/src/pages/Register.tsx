@@ -46,8 +46,9 @@ import {
 } from "@/api/registers";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, rowRule, TONE_STYLE } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
+import { registerFormatCols } from "@/lib/tableCatalogue";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
@@ -683,11 +684,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   useAutoFit(tbl, label, items, fitText, i18n.language);
   // Conditional formatting rules (decision 2026-11-28): the listed fields a rule can look at, and the rule a cell or a row meets
-  const fmtKind = (ty: string): RuleKind => (ty === "number" || (ty as string) === "percentage" ? "number" : ty === "date" ? "date" : ty === "list" || ty === "yes_no" ? "list" : "text");
-  const formatCols: FormatCol[] = fieldCols.map((c) => ({
-    id: `f:${c.code}`, label: fieldLabel(c, i18n.language), kind: fmtKind(c.type),
-    ...(c.type === "list" && c.options?.length ? { options: c.options.map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) } : {}),
-  }));
+  const formatCols: FormatCol[] = registerFormatCols(def.fields, i18n.language);
   const fmtNow = new Date();
   // a rule on a column the screen does not offer (hidden from this reader, or gone from the register) never applies
   const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));

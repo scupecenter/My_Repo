@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { cellRule, rowRule, TONE_STYLE, type FormatRule, type RuleKind } from '@/lib/condFormat';
 import { ruleText, type FormatCol } from '@/components/FormatRulesEditor';
 import type { TableApi } from '@/components/TableKit';
+import { recordTable } from '@/lib/tableCatalogue';
 
 /**
  * Conditional formatting for a table that draws its own rows (R3-40): the person's rules of the table (kept with the column prefs), the columns a rule can look at
@@ -20,6 +21,7 @@ export type FormatApi<T> = {
 
 export function useFormatRules<T>(tbl: TableApi, cols: { id: string; label: string; kind?: RuleKind }[], valueOf: (r: T, col: string) => { v: unknown; shown?: string }): FormatApi<T> {
   const formatCols: FormatCol[] = useMemo(() => cols.map((c) => ({ id: c.id, label: c.label, kind: c.kind ?? 'text' })), [cols]);
+  useEffect(() => recordTable(tbl.screen, formatCols), [tbl.screen, formatCols]);
   const live = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const now = useMemo(() => new Date(), []);
   return {

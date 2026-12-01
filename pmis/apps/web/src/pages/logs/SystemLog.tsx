@@ -13,6 +13,7 @@ import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ActiveChips, ColumnMenu, useTablePrefs, type Chip } from '@/components/TableKit';
 import { useFormatRules } from '@/components/useFormatRules';
+import { registerTable, staticFormatCols } from '@/lib/tableCatalogue';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -28,6 +29,9 @@ const DEFS: ColDef[] = [
   { id: 'at', w: 170, min: 120, pinned: true }, { id: 'level', w: 100, min: 70 }, { id: 'source', w: 140, min: 80 }, { id: 'message', w: 380, min: 160 },
   { id: 'user', w: 200, min: 110 }, { id: 'request', w: 150, min: 80 }, { id: 'route', w: 200, min: 90, off: true }, { id: 'id', w: 80, min: 50, off: true },
 ];
+// TA-8: registered once, so the Settings editor of the default rules knows these columns without the table being opened; the table builds its own from the same entry
+registerTable('system-log', { cols: DEFS.map((d) => ({ id: d.id, labelKey: `syslog.c_${d.id}`, kind: d.id === 'at' ? 'date' : 'text' })) });
+
 const TONE: Record<string, string> = { error: 'bg-lateBg text-lateInk', warn: 'bg-waitBg text-waitInk', info: 'bg-openBg text-openInk' };
 
 const TRIPOLI = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -162,7 +166,7 @@ export function SystemLog() {
   const [f, setF] = useState<SysFilter>(EMPTY_SYS_FILTER);
   const q = useSystemLog(f);
   const tbl = useTablePrefs('system-log', DEFS);
-  const fmt = useFormatRules<SystemLogEntry>(tbl, DEFS.map((d) => ({ id: d.id, label: t(`syslog.c_${d.id}`), kind: d.id === 'at' ? 'date' : 'text' })), (r, c) => {
+  const fmt = useFormatRules<SystemLogEntry>(tbl, staticFormatCols('system-log', t), (r, c) => {
     const v = c === 'at' ? r.at : c === 'level' ? r.level : c === 'source' ? r.source : c === 'message' ? r.message : c === 'user' ? r.user?.display_name : c === 'request' ? r.request_id : c === 'route' ? r.route : c === 'id' ? r.id : undefined;
     return { v: v ?? undefined, shown: v == null ? '' : String(v) };
   });

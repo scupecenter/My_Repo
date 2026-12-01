@@ -7874,7 +7874,10 @@
     "defaults_title": "Table formatting defaults",
     "defaults_note": "The default colouring rules of each table. A person's own rules win over the default. Set a default from the Layout panel of the table.",
     "defaults_none": "No table has a default yet.",
-    "defaults_count": "{{count}} rules"
+    "defaults_count": "{{count}} rules",
+    "editor_table": "Table",
+    "editor_choose": "Choose a table",
+    "editor_note": "Tables with a fixed key are always listed. A table whose key is built when it opens appears here after it has been opened once in this browser. Registers are listed from their field definitions."
   },
   "chartv": {
     "title": "Chart",

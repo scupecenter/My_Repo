@@ -19,6 +19,7 @@ import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { useFormatRules } from '@/components/useFormatRules';
+import { registerTable, staticFormatCols } from '@/lib/tableCatalogue';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -29,6 +30,9 @@ const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'actor', w: 210, min: 120 }, { id: 'action', w: 150, min: 90 }, { id: 'entity', w: 130, min: 80 }, { id: 'site', w: 90, min: 60 }, { id: 'region', w: 100, min: 60 },
   { id: 'via', w: 100, min: 70 }, { id: 'device', w: 70, min: 50 }, { id: 'ip', w: 120, min: 80 }, { id: 'flags', w: 170, min: 90 }, { id: 'reason', w: 220, min: 90, off: true }, { id: 'id', w: 80, min: 50, off: true },
 ];
+// TA-8: registered once, so the Settings editor of the default rules knows these columns without the table being opened; the table builds its own from the same entry
+registerTable('audit-log', { cols: DEFS.map((d) => ({ id: d.id, labelKey: `logs.c_${d.id}`, kind: d.id === 'at' ? 'date' : 'text' })) });
+
 
 /** Before and after side by side; a changed key is highlighted and marked for screen readers. */
 export function Diff({ before, after }: { before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
@@ -109,7 +113,7 @@ export function AuditLog() {
   const [adv, setAdv] = useState('');
   const q = useAuditLog(f, adv);
   const tbl = useTablePrefs('audit-log', DEFS);
-  const fmt = useFormatRules<AuditRow>(tbl, DEFS.map((d) => ({ id: d.id, label: t(`logs.c_${d.id}`), kind: d.id === 'at' ? 'date' : 'text' })), (r, c) => {
+  const fmt = useFormatRules<AuditRow>(tbl, staticFormatCols('audit-log', t), (r, c) => {
     const v = c === 'at' ? r.at : c === 'actor' ? r.actor?.display_name : c === 'action' ? r.action : c === 'entity' ? r.entity_type : c === 'site' ? r.site_code : c === 'region' ? r.region_id : c === 'via' ? r.via : c === 'ip' ? r.ip : c === 'reason' ? r.reason : c === 'device' ? r.device?.type : undefined;
     return { v: v ?? undefined, shown: v == null ? '' : String(v) };
   });

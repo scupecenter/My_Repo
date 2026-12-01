@@ -1,10 +1,11 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { cellRule, inferKind, rowRule, textValue, TONE_STYLE, type RuleKind } from '@/lib/condFormat';
 import { ruleText, type FormatCol } from '@/components/FormatRulesEditor';
+import { recordTable } from '@/lib/tableCatalogue';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
@@ -91,6 +92,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   // Conditional formatting (decision 2026-11-28, every table): the person's own rules per table; no rule means no change
   const kindOf = useMemo(() => new Map(cols.map((c) => [c.id, c.kind ?? inferKind(rows.map((r) => c.text(r)))])), [cols, rows]);
   const formatCols: FormatCol[] = useMemo(() => cols.filter((c) => !c.action).map((c) => ({ id: c.id, label: c.label, kind: kindOf.get(c.id) ?? 'text' })), [cols, kindOf]);
+  useEffect(() => recordTable(tbl.screen, formatCols), [tbl.screen, formatCols]);
   const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const fmtNow = useMemo(() => new Date(), []);
   const fmtOf = (r: T, id: string) => {
