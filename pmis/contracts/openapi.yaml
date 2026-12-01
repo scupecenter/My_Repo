@@ -25407,7 +25407,13 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Unauthorized:
-      description: Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`).
+      description: >-
+        Not signed in, session expired, `mfa_required`, or `step_up_required` (with
+        `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110).
+      headers:
+        WWW-Authenticate:
+          description: The challenge; always `Bearer`.
+          schema: { type: string }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
