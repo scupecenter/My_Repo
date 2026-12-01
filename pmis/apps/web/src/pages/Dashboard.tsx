@@ -131,7 +131,7 @@ const FONT = "Cairo, system-ui, sans-serif";
 const BAND_CELL_KIND: Record<string, StateKind> = { low: 'done', medium: 'waiting', high: 'late', critical: 'late' };
 const bandCell = (b: string): string => `${toneFor(BAND_CELL_KIND, b)}${b === 'critical' ? ' font-bold' : ''}`;
 
-/** F13 (owner decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
+/** F13 (decisions of 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
 /** F20 (contract 0.15.24): the counters, coloured by the saved KPI thresholds (dashboard settings). */
 const COUNTER_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late', none: 'neutral' };
 
