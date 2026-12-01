@@ -1,9 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { downloadFile, fetchBlob, type ApiError } from '@/api/client';
 import { useDocuments } from '@/api/documents';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, DOC_STATUSES, type ArchiveQuery, type LibraryArchiveRow, type LibraryDocStatus } from '@/api/library';
@@ -12,6 +13,7 @@ import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
+import { SideTree, type SideTreeNode } from '@/components/SideTree';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
@@ -190,9 +192,40 @@ export function ArchiveList() {
   const [sp, setSp] = useSearchParams();
   const setting = useArchiveSetting();
   const cards = useArchive();
-  const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true';
+  const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true', siteParam = sp.get('site') ?? '';
   const advTree = decodeFilter(adv);
-  const query: ArchiveQuery = { doc_code: docCode, q, filter: adv || undefined, include_superseded: superseded };
+  const query: ArchiveQuery = { doc_code: docCode, site_id: siteParam || undefined, q, filter: adv || undefined, include_superseded: superseded };
+  const navigate = useNavigate();
+  const ar = i18n.language === 'ar';
+  // L-Tree batch 1: the side tree, built from the archive cards and all rows of this document type (the payloads the page already reads).
+  const treeRows = useQuery({ queryKey: ['library-tree-rows', docCode], queryFn: () => allArchiveRows({ doc_code: docCode }) });
+  const regionCond = advTree?.items.find((c) => 'field' in c && c.field === 'region_id');
+  const treeNodes = useMemo<SideTreeNode[]>(() => {
+    const regs = new Map<string, { label: string; sites: Map<string, { code: string; n: number }> }>();
+    for (const r of treeRows.data ?? []) {
+      const rk = String(r.region_id ?? 'none');
+      if (!regs.has(rk)) regs.set(rk, { label: ((ar && r.region_name_ar) || r.region_name) ?? '', sites: new Map() });
+      const g = regs.get(rk)!;
+      const s = g.sites.get(r.site_id) ?? { code: r.site_code, n: 0 };
+      s.n += 1; g.sites.set(r.site_id, s);
+    }
+    const regionNodes: SideTreeNode[] = [...regs.entries()].map(([rk, g]) => ({
+      id: `r:${rk}`, label: g.label, count: [...g.sites.values()].reduce((n, s) => n + s.n, 0),
+      children: [...g.sites.entries()].sort((a, b) => a[1].code.localeCompare(b[1].code)).map(([sid, s]) => ({ id: `s:${sid}`, label: s.code, mono: true, count: s.n })),
+    }));
+    return (cards.data?.groups ?? []).flatMap((g) => g.cards).map((c) => ({
+      id: `d:${c.doc_code}`, label: `${c.doc_code} ${(ar && c.name_ar) || c.name_en}`, count: c.counts.total,
+      children: c.doc_code === docCode && regionNodes.length ? regionNodes : undefined,
+    }));
+  }, [treeRows.data, cards.data, ar, docCode]);
+  const treeSelected = siteParam ? `s:${siteParam}` : regionCond ? `r:${String(regionCond.value)}` : null;
+  const onTreeSelect = (id: string | null) => {
+    const others = (advTree?.items ?? []).filter((c) => !('field' in c) || c.field !== 'region_id');
+    if (id === null) { setParams({ site: '', adv: encodeFilter(others.length ? ({ op: advTree?.op ?? 'and', items: others } as FilterTree) : null) }); return; }
+    if (id.startsWith('d:')) { navigate(`/library/archive/${id.slice(2)}`); return; }
+    if (id.startsWith('r:')) { setParams({ site: '', adv: encodeFilter({ op: advTree?.op ?? 'and', items: [...others, { field: 'region_id', operator: 'is', value: id.slice(2) }] } as FilterTree) }); return; }
+    if (id.startsWith('s:')) setParams({ site: id.slice(2) });
+  };
   const rows = useArchiveRows(query);
   const defaults = setting.data?.default_columns;
   const defs = COLS.map((c) => (c.pinned || c.id === 'rowno' || c.id === 'actions' || !defaults ? c : { ...c, off: !defaults.includes(c.id as never) }));
@@ -235,6 +268,9 @@ export function ArchiveList() {
   return (
     <div data-testid="page-library-archive-list" data-doc={docCode}>
       <PageHeader title={title} subtitle={t('lib.lifecycle_note')} context={<Link to="/library/archive" className="btn ms-auto px-2 py-1 text-xs" data-testid="lib-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('lib.back')}</Link>} />
+      <div className="md:flex md:items-start">
+      <SideTree testid="lib-tree" storageKey="library-archive" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={[`d:${docCode}`]} />
+      <div className="min-w-0 flex-1">
       <TableToolbar testid="lib-archive-toolbar"
         views={<SavedViews screen="library-archive" sharedScreen value={{ q, superseded: superseded ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={EMPTY} table={tbl}
           onApply={(v) => { const x = v as Record<string, unknown>; setParams({ q: String(x.q ?? ''), superseded: String(x.superseded ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) }); }} />}
@@ -258,6 +294,8 @@ export function ArchiveList() {
       <ShownFooter testid="lib-archive-shown" shown={items.length} filtered={counts?.filtered}>
         {rows.hasNextPage && <button type="button" className="btn" data-testid="lib-archive-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('logs.load_more')}</button>}
       </ShownFooter>
+      </div>
+      </div>
       {preview && <FilePreview row={preview} onClose={() => setPreview(null)} />}
       {history && <VersionHistory row={history} onClose={() => setHistory(null)} />}
     </div>
