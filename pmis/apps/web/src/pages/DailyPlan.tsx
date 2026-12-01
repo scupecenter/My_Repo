@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';

@@ -55,7 +55,7 @@ export function Notifications() {
       },
     })),
     ...p.columns.map((col): StdCol<CatalogueRow> => ({
-      id: `aud_${col.id}`, label: col.name, w: 120, text: (c) => t((rowOf(c.code)!.cells.find((x) => x.id === col.id)?.on ?? false) ? 'common.yes' : 'common.no'),
+      id: `aud_${col.id}`, label: col.name ?? "", w: 120, text: (c) => t((rowOf(c.code)!.cells.find((x) => x.id === col.id)?.on ?? false) ? 'common.yes' : 'common.no'),
       cell: (c) => {
         const r = rowOf(c.code)!, lock = isLocked(c);
         return c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>

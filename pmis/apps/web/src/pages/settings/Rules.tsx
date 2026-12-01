@@ -31,7 +31,7 @@ export function Dlp() {
     { id: 'cw', label: 'CW', w: 70, text: (h) => String(h.cw_months), cell: (h) => h.cw_months },
     { id: 'te', label: 'TE', w: 70, text: (h) => String(h.te_months), cell: (h) => h.te_months },
     { id: 'from', label: t('rules.effective_from'), w: 130, text: (h) => h.effective_from, cell: (h) => <span className="mono text-xs" dir="ltr">{h.effective_from}</span> },
-    { id: 'reason', label: t('common.reason'), w: 260, multi: true, text: (h) => h.reason, cell: (h) => <span className="text-mute" dir="auto">{h.reason}</span> },
+    { id: 'reason', label: t('common.reason'), w: 260, multi: true, text: (h) => h.reason ?? "", cell: (h) => <span className="text-mute" dir="auto">{h.reason}</span> },
   ];
   return (
     <div className="space-y-4" data-testid="page-dlp">
