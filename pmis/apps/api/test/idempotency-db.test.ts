@@ -1,22 +1,28 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IdempotencyService } from '../src/common/idempotency.service';
 import { DbService } from '../src/db/db.service';
-import { startApp } from './helpers';
+import { applyLimits, limit, resetLimits } from '../src/ops/ops-limits';
+import { startApp, superDb } from './helpers';
 
 /** The Idempotency-Key store lives in PostgreSQL (migration 1405): a restart or a second process sees the same entries. */
 let app: NestExpressApplication;
 let idem: IdempotencyService;
 let db: DbService;
+let sdb: PgClient;
 const TAG = `${Date.now()}`;
 const user = '00000000-0000-4000-8000-000000000001';
 beforeAll(async () => {
   app = await startApp();
   idem = app.get(IdempotencyService);
   db = app.get(DbService);
+  sdb = await superDb();
 });
 afterAll(async () => {
-  await db.client.$executeRaw`DELETE FROM idempotency_keys WHERE id LIKE ${user + '|%'}`;
+  resetLimits();
+  await sdb.query(`DELETE FROM idempotency_keys WHERE id LIKE $1`, [`${user}|%`]);
+  await sdb.end();
   await app.close();
 });
 
@@ -63,5 +69,42 @@ describe('Idempotency-Key in the database', () => {
     await idem.run(user, 'op', undefined, 1, async () => ++runs);
     await idem.run(user, 'op', undefined, 1, async () => ++runs);
     expect(runs).toBe(2);
+  });
+
+  it('forgets a key after the retention time (Settings > Security > Limits), and the retention default is 24 hours', async () => {
+    expect(limit('idempotency.retention_hours')).toBe(24);
+    const key = `old-${TAG}`;
+    await idem.run(user, 'op', key, 1, async () => 'first');
+    await sdb.query(`UPDATE idempotency_keys SET at_ms = $2 WHERE id = $1`, [`${user}|op|${key}`, Date.now() - 2 * 60 * 60 * 1000]);
+    expect(await idem.run(user, 'op', key, 1, async () => 'second')).toBe('first'); // two hours old, still inside 24 hours
+    applyLimits({ 'idempotency.retention_hours': 1 }, ['idempotency.retention_hours']);
+    expect(await idem.run(user, 'op', key, 1, async () => 'third')).toBe('third'); // two hours old, outside one hour
+    resetLimits();
+  });
+
+  it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE only on the doors', async () => {
+    const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'idempotency_keys'`);
+    expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    const app_ = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'pmis_app'`);
+    if (app_.rows.length === 1) {
+      const priv = await sdb.query(`SELECT has_table_privilege('pmis_app', 'idempotency_keys', 'SELECT') AS s, has_table_privilege('pmis_app', 'idempotency_keys', 'INSERT') AS i,
+        has_table_privilege('pmis_app', 'idempotency_keys', 'DELETE') AS d`);
+      expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
+      for (const f of ['idem_begin(text,text,bigint,bigint,bigint)', 'idem_get(text,text)', 'idem_finish(text,jsonb)', 'idem_release(text)', 'idem_sweep(bigint,bigint,bigint,integer)']) {
+        expect((await sdb.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
+      }
+      expect((await sdb.query(`SELECT has_function_privilege('pmis_app', 'idem_state(text,text)', 'EXECUTE') AS x`)).rows[0].x).toBe(false);
+    }
+  });
+
+  it('idem_sweep keeps the newest finished entries up to the maximum', async () => {
+    const base = Date.now();
+    for (let i = 0; i < 5; i++) {
+      await sdb.query(`INSERT INTO idempotency_keys (id, body_hash, at_ms, state, result) VALUES ($1, $2, $3, 'done', '{"v":1}'::jsonb)`, [`${user}|sweep|k${i}-${TAG}-0000`, 'a'.repeat(64), base - i * 1000]);
+    }
+    await sdb.query(`SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
+    const left = await sdb.query(`SELECT id FROM idempotency_keys WHERE id LIKE $1 ORDER BY at_ms DESC`, [`${user}|sweep|%`]);
+    expect(left.rows.map((r) => r.id.split('|')[2].slice(0, 2))).toContain('k0');
+    expect(left.rows.length).toBeLessThanOrEqual(2);
   });
 });

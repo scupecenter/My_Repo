@@ -5006,6 +5006,8 @@ paths:
       operationId: addTaskComment
       summary: Add a comment (with optional mentions)
       description: 0.4.10 (X3). Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the task is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the task.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -20776,6 +20778,8 @@ paths:
       operationId: createSnag
       summary: Raise a snag
       x-db-path: qc_raise_snag
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -21525,6 +21529,8 @@ paths:
       summary: Add a comment with mentions (0.4.10, X3)
       description: Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the record (module, region) is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the record. Audited.
       x-db-path: reg_add_comment
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -22682,6 +22688,8 @@ paths:
       summary: Add an item to the checklist of a task (0.15.887, N-067)
       description: Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
       x-db-path: task_checklist_add
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -33274,7 +33282,7 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
         group: { type: string, enum: [sessions, rows, exports, media] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
         default: { type: integer }

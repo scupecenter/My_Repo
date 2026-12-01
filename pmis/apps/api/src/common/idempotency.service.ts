@@ -4,7 +4,6 @@ import { DbService } from '../db/db.service';
 import { limit } from '../ops/ops-limits';
 import { ProblemException, problems } from './problem';
 
-const TTL_MS = 24 * 60 * 60 * 1000;
 /** A request that never finished (the API stopped in the middle of it) frees its key after this long. */
 const PENDING_STALE_MS = 10 * 60 * 1000;
 /** How long a replay waits for the first request of the same key to finish before it answers 409. */
@@ -12,20 +11,24 @@ const WAIT_MS = 120_000;
 const POLL_MS = 150;
 const KEY_PATTERN = /^[\x21-\x7e]{8,128}$/;
 
-interface Row {
-  body_hash: string;
-  state: string;
-  result: { v?: unknown } | null;
+interface State {
+  state: 'inserted' | 'pending' | 'done' | 'missing';
+  same_body?: boolean;
+  result?: { v?: unknown } | null;
 }
 
+/** How long a key is kept (Settings > Security > Limits, idempotency.retention_hours, default 24). */
+const ttlMs = (): number => limit('idempotency.retention_hours') * 60 * 60 * 1000;
+
 /**
- * Idempotency-Key (contract conventions): a replay of the same request within 24 hours returns the first response.
+ * Idempotency-Key (contract conventions): a replay of the same request within the retention time (24 hours by default) returns the first response.
  *
- * The entries are kept in PostgreSQL (table idempotency_keys, migration 1405), so a restart or a second API instance does not forget them. A key is
- * scoped to the signed-in user and the operation, and is bound to the request body: the same key with another body is 422. A failed request is not
- * remembered, so the client can retry it. A replay that arrives while the first request is still running waits for it and returns its answer.
- * The first request inserts its row (state pending) before it runs; only one request can insert a given key. The result is stored as JSON.
- * The writes use the plain client, outside the request transaction.
+ * The entries are kept in PostgreSQL (table idempotency_keys, migrations 1405 and 1406), so a restart or a second API instance does not forget them.
+ * The table has row security and no right for the application role: it is reached only through the definer functions idem_begin, idem_get, idem_finish,
+ * idem_release and idem_sweep. A key is scoped to the signed-in user and the operation, and is bound to the request body: the same key with another body
+ * is 422. A failed request is not remembered, so the client can retry it. A replay that arrives while the first request is still running waits for it and
+ * returns its answer. The first request inserts its row (state pending) before it runs; only one request can insert a given key. The result is stored as
+ * JSON. The calls use the plain client, outside the request transaction.
  */
 @Injectable()
 export class IdempotencyService {
@@ -40,18 +43,18 @@ export class IdempotencyService {
     }
     const id = `${userId}|${operation}|${key}`;
     const hash = createHash('sha256').update(JSON.stringify(body ?? null)).digest('hex');
-    const client = this.db.client;
     const deadline = Date.now() + WAIT_MS;
     await this.sweep(Date.now());
+    let first = true;
     for (;;) {
-      const now = Date.now();
-      await client.$executeRaw`DELETE FROM idempotency_keys WHERE id = ${id} AND (at_ms <= ${now - TTL_MS} OR (state = 'pending' AND at_ms <= ${now - PENDING_STALE_MS}))`;
-      const inserted = await client.$executeRaw`INSERT INTO idempotency_keys (id, body_hash, at_ms, state) VALUES (${id}, ${hash}, ${now}, 'pending') ON CONFLICT (id) DO NOTHING`;
-      if (inserted === 1) return this.runFirst(id, fn);
-      const rows = await client.$queryRaw<Row[]>`SELECT body_hash, state, result FROM idempotency_keys WHERE id = ${id}`;
-      const seen = rows[0];
-      if (!seen) continue; // the first request failed and removed its row: this one becomes the first
-      if (seen.body_hash !== hash) {
+      const seen = first ? await this.begin(id, hash) : await this.get(id, hash);
+      first = false;
+      if (seen.state === 'inserted') return this.runFirst(id, fn);
+      if (seen.state === 'missing') {
+        first = true; // the first request failed and removed its row: this one becomes the first
+        continue;
+      }
+      if (!seen.same_body) {
         throw problems.validation([{ path: 'Idempotency-Key', code: 'key_reused', message: 'This key was used for a different request body.' }]);
       }
       if (seen.state === 'done') return seen.result?.v as T;
@@ -60,31 +63,39 @@ export class IdempotencyService {
     }
   }
 
+  private async begin(id: string, hash: string): Promise<State> {
+    const rows = await this.db.client.$queryRaw<{ r: State }[]>`SELECT idem_begin(${id}, ${hash}, ${Date.now()}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint) AS r`;
+    return rows[0]!.r;
+  }
+
+  private async get(id: string, hash: string): Promise<State> {
+    const rows = await this.db.client.$queryRaw<{ r: State }[]>`SELECT idem_get(${id}, ${hash}) AS r`;
+    return rows[0]!.r;
+  }
+
   private async runFirst<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const client = this.db.client;
     let result: T;
     try {
       result = await fn();
     } catch (e) {
-      await client.$executeRaw`DELETE FROM idempotency_keys WHERE id = ${id}`;
+      await client.$executeRaw`SELECT idem_release(${id})`;
       throw e;
     }
     try {
       const json = JSON.stringify({ v: result });
-      await client.$executeRaw`UPDATE idempotency_keys SET state = 'done', result = ${json}::jsonb WHERE id = ${id}`;
+      await client.$executeRaw`SELECT idem_finish(${id}, ${json}::jsonb)`;
     } catch {
       // A result that cannot be stored is not remembered: the caller still gets it, and a replay runs again.
-      await client.$executeRaw`DELETE FROM idempotency_keys WHERE id = ${id}`;
+      await client.$executeRaw`SELECT idem_release(${id})`;
     }
     return result;
   }
 
-  /** Once a minute at most: drops expired rows and keeps only the newest `idempotency.max_entries` (Settings > Security > Limits). */
+  /** Once a minute at most: drops expired rows and keeps only the newest `idempotency.max_entries` finished rows (Settings > Security > Limits). */
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    const max = limit('idempotency.max_entries');
-    await this.db.client.$executeRaw`DELETE FROM idempotency_keys WHERE at_ms <= ${now - TTL_MS} OR (state = 'pending' AND at_ms <= ${now - PENDING_STALE_MS})`;
-    await this.db.client.$executeRaw`DELETE FROM idempotency_keys WHERE id IN (SELECT id FROM idempotency_keys WHERE state = 'done' ORDER BY at_ms DESC OFFSET ${max})`;
+    await this.db.client.$queryRaw`SELECT idem_sweep(${now}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint, ${limit('idempotency.max_entries')}::int)`;
   }
 }
