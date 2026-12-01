@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
+import { StandardTable } from './StandardTable';
 
 export interface GridColumn { id: string; label: string }
 
@@ -23,39 +24,20 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   testid?: string;
 }) {
   const { t } = useTranslation();
+  const rowsIdx = new Map(rows.map((r, i) => [r.id, i + 1]));
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid}>
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{t('viewMode.grid')}</caption>
-        <thead className="sticky top-0 z-10 bg-card">
-          <tr>
-            <th scope="col" data-col="#" className="whitespace-nowrap border-b border-line px-2 py-2 text-end font-semibold">#</th>
-            {columns.map((c, i) => (
-              <th key={c.id} scope="col" data-col={c.id} className={`whitespace-nowrap border-b border-line px-2 py-2 text-start font-semibold ${i === 0 ? 'sticky start-0 bg-card' : ''}`}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, idx) => (
-            <tr key={r.id} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
-              onClick={() => onOpen(r.id)}
-              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
-              <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
-              {columns.map((c, i) => {
-                const on = editing?.id === r.id && editing.col === c.id;
-                const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
-                return (
-                  <td key={c.id} data-col={c.id} data-editable={editable || undefined}
-                    onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
-                    className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
-                    {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <StandardTable<RegisterRecord> screen="register-grid" testid={testid} ariaLabel={t('viewMode.grid')} search={false} export={false} exportName="register-grid" noun="items"
+      cols={[
+        { id: 'rowno', label: '#', w: 70, text: (r) => String(rowsIdx.get(r.id) ?? ''), cell: (r) => (
+          <span data-testid="reg-grid-no" className="tabular-nums text-mute">{rowsIdx.get(r.id)}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></span>
+        ) },
+        ...columns.map((c, i) => ({ id: c.id, label: c.label, w: 150, pinned: i === 0, multi: true, text: (r: RegisterRecord) => { const v = cell(c.id, r); return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; }, cell: (r: RegisterRecord) => {
+          const on = editing?.id === r.id && editing.col === c.id;
+          const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
+          if (!editable) return on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r);
+          return <div data-editable="true" className="cursor-text" onClick={(e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); }}>{cell(c.id, r)}</div>;
+        } })),
+      ]}
+      rows={rows} rowId={(r) => r.id} rowTestId={(r) => `reg-grid-row-${r.id}`} rowAttrs={(r) => ({ 'data-state': r.state })} onOpen={(r) => onOpen(r.id)} />
   );
 }
