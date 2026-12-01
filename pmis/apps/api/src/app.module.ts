@@ -378,7 +378,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
-      DailyPlanCopyController, // 0.15.1446 (own line)
+      DailyPlanCopyController, // 0.15.1450 (own line)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
@@ -440,7 +440,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
-      DailyPlanCopyService, // 0.15.1446 (own line)
+      DailyPlanCopyService, // 0.15.1450 (own line)
       StaffRegistryService, // 0.15.56 (0142)
       DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
       LibraryMenuService, // 0.15.70 (0151, W5)

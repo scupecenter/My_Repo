@@ -1,5 +1,5 @@
--- 1446_dp_copy_previous (contract 0.15.1446, ENG-4): copy the previous working day's plan into a day as a reviewable draft. Off by default.
--- Mirror: db/sql/1446_dp_copy_previous.sql (kept identical).
+-- 1450_dp_copy_previous (contract 0.15.1450, ENG-4): copy the previous working day's plan into a day as a reviewable draft. Off by default.
+-- Mirror: db/sql/1450_dp_copy_previous.sql (kept identical).
 --
 -- Adds the setting daily_plan.copy_previous ({"enabled": false}) with a reader and a guarded writer, and the action dp_copy_previous. It changes no table, no role, no profile, no grant on
 -- data and no row level security policy. The action is a plain new function that reuses the existing checks of the daily plan (dp_for_change: region scope, view right, version, locked day;

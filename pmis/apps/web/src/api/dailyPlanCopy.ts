@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiError } from "./client";
 import type { components } from "./schema";
 
-/** 0.15.1446 (ENG-4): include the copy of the previous plan. Kept in the setting daily_plan.copy_previous. */
+/** 0.15.1450 (ENG-4): include the copy of the previous plan. Kept in the setting daily_plan.copy_previous. */
 export type DailyPlanCopy = components["schemas"]["DailyPlanCopy"];
 export const useDailyPlanCopy = () =>
   useQuery({
