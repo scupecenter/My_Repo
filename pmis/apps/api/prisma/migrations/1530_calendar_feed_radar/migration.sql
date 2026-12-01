@@ -63,4 +63,4 @@ GRANT SELECT ON register_definitions TO pmis_definer;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_feed_radar_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'calendar_feed.expiry_radar added, off', 'feed', 'radar registers as one generic kind, own rows only'),
-        'item 13 (feed from radar) (migration 1460): the personal calendar feed reads the expiry radar list. Off by default. (migration 1460, contract 0.15.1460).');
+        'item 13 (feed from radar) (migration 1530): the personal calendar feed reads the expiry radar list. Off by default. (migration 1460, contract 0.15.1460).');
