@@ -625,6 +625,20 @@
     "bulk_failed": "Failed",
     "bucket": "Bucket"
   },
+  "sreg": {
+    "title": "Settings registry",
+    "note": "Every settings key, its description and who changed it last. Read only: edit each key on its own Settings screen.",
+    "search": "Search keys",
+    "count": "Showing {{shown}} of {{total}}",
+    "col_key": "Key",
+    "col_description": "Description",
+    "col_changed": "Changed",
+    "col_by": "By",
+    "col_value": "Value",
+    "show": "Show",
+    "hide": "Hide",
+    "empty": "No settings key matches."
+  },
   "stepUp": {
     "title": "Re-authentication needed",
     "body": "Final approval needs a fresh sign-in. Verify once and the action continues.",
@@ -1701,7 +1715,8 @@
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
-    "section_data_training": "Training mode"
+    "section_data_training": "Training mode",
+    "section_data_registry": "Settings registry"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
