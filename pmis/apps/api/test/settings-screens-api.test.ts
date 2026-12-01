@@ -496,3 +496,44 @@ describe('holidays import from the approved template', () => {
     expect(await holidays([D3])).toHaveLength(1);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------- m124 (migration 1415)
+describe('Settings, Registers: the Copy to sites limit registers.copy_max_sites', () => {
+  const read = (who: Actor) => who.api.call('get', '/settings/registers/copy');
+  const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/registers/copy', body, tag === undefined ? {} : { 'If-Match': tag });
+  const value = async (): Promise<unknown> => (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'registers.copy_max_sites'`))[0]?.value;
+
+  it('every signed-in user reads it (default 25, range 1 to 100); a plain user and a one-region delegate cannot change it', async () => {
+    for (const [who, can] of [[plain, false], [delegateReg, false], [adminNoStep, true]] as [Actor, boolean][]) {
+      const r = await read(who);
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ max_sites: 25, default_max_sites: 25, min: 1, max: 100, can_edit: can });
+    }
+    expect((await new Api(app).raw('get', '/settings/registers/copy')).status).toBe(401);
+    const tag = etag(await read(adminNoStep));
+    for (const who of [plain, delegateReg]) {
+      const r = await put(who, { max_sites: 10, reason: 'I want it' }, tag);
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe('action_forbidden');
+    }
+    expect(await value()).toBeUndefined();
+  });
+
+  it('validates the value, reason and If-Match; a change is audited with before and after; the same value again is 409', async () => {
+    const cur = await read(adminNoStep);
+    expect((await put(adminNoStep, { max_sites: 10, reason: 'no tag' })).status).toBe(428);
+    expect((await put(adminNoStep, { max_sites: 10, reason: 'stale tag' }, '"1"')).status).toBe(412);
+    for (const bad of [{ max_sites: 10 }, { max_sites: 10, reason: 'ab' }, { max_sites: 0, reason: 'too small' }, { max_sites: 101, reason: 'too big' }, { max_sites: 5.5, reason: 'not whole' }]) {
+      expect((await put(adminNoStep, bad, etag(cur))).status).toBe(422);
+    }
+    const ok = await put(adminNoStep, { max_sites: 10, reason: 'Smaller copies for now' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ max_sites: 10, updated_by: { id: adminNoStep.user.id } });
+    expect(await value()).toBe(10);
+    const a = await q<{ before: any; after: any; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'registers_copy_cap_update' AND entity_id = 'registers.copy_max_sites' ORDER BY id`);
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ reason: 'Smaller copies for now', before: { max_sites: 25 }, after: { max_sites: 10 } });
+    const same = await put(adminNoStep, { max_sites: 10, reason: 'twice' }, etag(ok));
+    expect(same.status).toBe(409);
+  });
+});

@@ -7764,6 +7764,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/registers/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most sites one Copy to sites request may name
+         * @description m124, migration 1415. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).
+         */
+        get: operations["getRegistersCopySettings"];
+        /**
+         * Change the most sites of one Copy to sites request (reason, If-Match, audited)
+         * @description m124. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `max_sites` 1 to 100 (422 `validation_failed`), a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `registers_copy_cap_update` with before and after.
+         */
+        put: operations["setRegistersCopySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/imports/upload-policy": {
         parameters: {
             query?: never;
@@ -21971,7 +21995,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -23807,6 +23830,22 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description m124. The setting `registers.copy_max_sites`: the most sites one Copy to sites request may name. */
+        RegistersCopySettings: {
+            max_sites: number;
+            /** @description The default (25). */
+            default_max_sites: number;
+            /** @description 1 */
+            min: number;
+            /** @description 100 */
+            max: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
         ImportsUploadPolicy: {
             /** @enum {string} */
@@ -24731,6 +24770,9 @@ export interface components {
         };
         ImportsSettingsInput: components["schemas"]["WithReason"] & {
             async_rows: number;
+        };
+        RegistersCopySettingsInput: components["schemas"]["WithReason"] & {
+            max_sites: number;
         };
         CalendarConfirmationInput: components["schemas"]["WithReason"] & {
             /** @description true confirms the official calendar, false withdraws the confirmation. */
@@ -43602,6 +43644,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateChangeNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistersCopySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
