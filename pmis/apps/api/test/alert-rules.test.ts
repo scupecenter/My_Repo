@@ -307,8 +307,8 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     const first = await snagsOfSite();
     expect(first).toHaveLength(1);
     const sys = (await db.query('SELECT system_user_id() AS id')).rows[0].id as string;
-    expect(first[0]).toMatchObject({ raised_by: sys, found_by: sys, scope });
-    expect(first[0].title).toContain('Failed result');
+    expect(first[0]!).toMatchObject({ raised_by: sys, found_by: sys, scope });
+    expect(first[0]!.title).toContain('Failed result');
     expect(await targetFires(on.rows[0].j.id, 'autosnag', bad)).toBe(1);
     expect(await targetFires(on.rows[0].j.id, 'autosnag', linked)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
