@@ -1395,8 +1395,8 @@ export const settingsHandlers = [
   // ------------------------------------------------------------------ 0.15.1663: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).
   ...(() => {
     const SC = ['draft_records', 'comments', 'status_moves', 'documents'];
-    type WReq = { id: string; scope: string; kind: string; status: string; approval_required: boolean; target: Record<string, unknown>; payload: Record<string, unknown>; dry_run: Record<string, unknown>; client_id: string; created_at: string; error_code: string | null };
-    type WState = { cfg: { enabled: boolean; scopes: Record<string, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number }; keys: Record<string, boolean>; reqs: WReq[] };
+    type WReq = { id: string; scope: string; kind: string; status: string; approval_required: boolean; target: Record<string, unknown>; payload: Record<string, unknown>; dry_run: Record<string, unknown>; client_id: string; created_at: string; error_code: string | null; second_approved?: boolean; owner?: string };
+    type WState = { cfg: { enabled: boolean; scopes: Record<string, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean }; keys: Record<string, boolean>; reqs: WReq[] };
     const st = (): WState => {
       const c = aiConfig() as unknown as { aiWrite?: WState };
       return (c.aiWrite ??= { cfg: { enabled: false, scopes: Object.fromEntries(SC.map((k) => [k, { enabled: false, approval_required: true }])), per_user_daily_writes: 20, global_daily_writes: 500 }, keys: {}, reqs: [] });
@@ -1405,7 +1405,7 @@ export const settingsHandlers = [
       const c = aiConfig(), w = st();
       const usable = c.access === 'read_write' && w.cfg.enabled;
       const scopes = Object.fromEntries(SC.map((k) => [k, usable && w.cfg.scopes[k]!.enabled && !!w.keys[k]]));
-      const j: Record<string, unknown> = { can_write: usable && isAdmin(), scopes, can_edit: isAdmin() };
+      const j: Record<string, unknown> = { can_write: usable && isAdmin(), scopes, can_edit: isAdmin(), second_approver: w.cfg.second_approver === true };
       if (isAdmin()) Object.assign(j, { write: w.cfg, access: c.access, version: c.version, has_key: w.keys, usage: { today: w.reqs.length, mine_today: w.reqs.length } });
       return j;
     };
@@ -1421,7 +1421,7 @@ export const settingsHandlers = [
         if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
         if (!stepUpValid()) return stepUp();
         const w = st();
-        w.cfg = { enabled: b.enabled as boolean, scopes: Object.fromEntries(SC.map((k) => [k, { enabled: b.scopes![k]!.enabled as boolean, approval_required: b.scopes![k]!.approval_required as boolean }])), per_user_daily_writes: b.per_user_daily_writes as number, global_daily_writes: b.global_daily_writes as number };
+        w.cfg = { enabled: b.enabled as boolean, scopes: Object.fromEntries(SC.map((k) => [k, { enabled: b.scopes![k]!.enabled as boolean, approval_required: b.scopes![k]!.approval_required as boolean }])), per_user_daily_writes: b.per_user_daily_writes as number, global_daily_writes: b.global_daily_writes as number, second_approver: b.second_approver === true };
         aiConfig().version += 1; save();
         return HttpResponse.json(view(), tag(aiConfig().version));
       }),
@@ -1435,7 +1435,20 @@ export const settingsHandlers = [
         st().keys[String(b.scope)] = true; save();
         return HttpResponse.json(view());
       }),
-      http.get(`${B}/ai/write/requests`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...st().reqs].reverse() }); }),
+      http.get(`${B}/ai/write/requests`, ({ request }) => {
+        const g = guard(); if (g) return g;
+        const pending = new URL(request.url).searchParams.get('pending') === '1';
+        const items = st().reqs.filter((x) => (pending ? x.status === 'proposed' && !x.second_approved && x.owner === 'other' && st().cfg.second_approver === true : x.owner !== 'other'));
+        return HttpResponse.json({ items: [...items].reverse() });
+      }),
+      http.post(`${B}/ai/write/requests/:id/second`, ({ params }) => {
+        const g = guard(); if (g) return g;
+        const r = st().reqs.find((x) => x.id === params.id);
+        if (!r || r.owner !== 'other') return problem(404, 'not_found', 'Not found');
+        if (!st().cfg.second_approver || r.status !== 'proposed' || r.second_approved) return problem(409, 'invalid_transition', 'Not possible now.');
+        r.second_approved = true; save();
+        return HttpResponse.json(r);
+      }),
       http.post(`${B}/ai/write/propose`, async ({ request }) => {
         const g = guard(); if (g) return g;
         const b = await body<{ scope?: string; client_id?: string; instruction?: string; target?: Record<string, string> }>(request);
@@ -1446,7 +1459,7 @@ export const settingsHandlers = [
         const dup = w.reqs.find((r) => r.client_id === b.client_id); if (dup) return HttpResponse.json(dup, { status: 201 });
         const scope = String(b.scope);
         const r: WReq = { id: `00000000-0000-4000-8000-${String(w.reqs.length + 1).padStart(12, '0')}`, scope, kind: scope === 'comments' ? 'comment_task' : 'record_create', status: 'proposed', approval_required: scope === 'status_moves' || w.cfg.scopes[scope]!.approval_required,
-          target: b.target ?? {}, payload: { text: b.instruction }, dry_run: { would: scope === 'comments' ? 'post this comment as you' : 'create a draft record', text: b.instruction }, client_id: b.client_id, created_at: new Date().toISOString(), error_code: null };
+          target: b.target ?? {}, payload: { text: b.instruction }, dry_run: { would: scope === 'comments' ? 'post this comment as you' : 'create a draft record', text: b.instruction }, client_id: b.client_id, created_at: new Date().toISOString(), error_code: null, second_approved: false };
         w.reqs.push(r);
         if (!r.approval_required) r.status = 'applied';
         save();
@@ -1456,6 +1469,7 @@ export const settingsHandlers = [
         const g = guard(); if (g) return g;
         const r = st().reqs.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Not found');
         if (r.status !== 'proposed') return problem(409, 'invalid_transition', 'This proposal is already settled.');
+        if (st().cfg.second_approver && !r.second_approved) return problem(409, 'invalid_transition', 'A second approver is needed first.');
         r.status = 'applied'; save();
         return HttpResponse.json(r);
       }),

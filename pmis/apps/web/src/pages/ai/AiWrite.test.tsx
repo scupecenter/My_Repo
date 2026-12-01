@@ -53,3 +53,24 @@ describe('AI write', () => {
     await waitFor(() => expect(screen.getByTestId(/aiw-status-/)).toHaveTextContent('Done'));
   });
 });
+
+describe('AI write second approver', () => {
+  it('while the switch is on, the asker cannot approve until another holder of ai.write confirms; another person proposal can be confirmed', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read_write';
+    const c = aiConfig() as unknown as { aiWrite?: unknown };
+    const sc = (on: boolean) => ({ enabled: on, approval_required: true });
+    c.aiWrite = { cfg: { enabled: true, scopes: { draft_records: sc(false), comments: sc(true), status_moves: sc(false), documents: sc(false) }, per_user_daily_writes: 20, global_daily_writes: 500, second_approver: true }, keys: { comments: true },
+      reqs: [{ id: '00000000-0000-4000-8000-0000000000aa', scope: 'comments', kind: 'comment_task', status: 'proposed', approval_required: true, target: {}, payload: {}, dry_run: { would: 'post this comment as you' }, client_id: 'other-0001', created_at: new Date().toISOString(), error_code: null, second_approved: false, owner: 'other' }] };
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-write'));
+    await u.type(await screen.findByTestId('aiw-instruction'), 'Thank the site team');
+    await u.click(screen.getByTestId('aiw-propose'));
+    expect(await screen.findByTestId(/aiw-needs-second-/)).toBeInTheDocument();
+    expect(screen.getByTestId(/aiw-approve-/)).toBeDisabled();
+    await u.click(await screen.findByTestId('aiw-second-00000000-0000-4000-8000-0000000000aa'));
+    await waitFor(() => expect(screen.queryByTestId('aiw-pending')).not.toBeInTheDocument());
+  });
+});

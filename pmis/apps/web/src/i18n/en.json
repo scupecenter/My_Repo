@@ -32,6 +32,11 @@
     "set_key_note": "The token is stored encrypted and is never shown again.",
     "set_user_cap": "Writes per person per day",
     "set_global_cap": "Writes per day, all people",
+    "set_second": "Second approver required for write requests",
+    "set_second_note": "Off by default. When on, another person who holds ai.write confirms a proposal before the person who asked can approve it; it still runs as the person who asked.",
+    "needs_second": "Waiting for a second approver (another person with ai.write).",
+    "pending_title": "Waiting for your second approval",
+    "second": "Confirm as second approver",
     "set_save": "Save write settings"
   },
   "aiset": {

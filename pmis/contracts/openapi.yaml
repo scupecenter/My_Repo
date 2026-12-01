@@ -13011,6 +13011,7 @@ paths:
       tags: [AI]
       parameters:
         - { name: all, in: query, schema: { type: string, enum: ['1', 'true'] } }
+        - { name: pending, in: query, description: 'Other people proposals waiting for a second approval (needs ai.write while the second approval is on).', schema: { type: string, enum: ['1', 'true'] } }
       responses:
         '200': { description: The requests (at most 100)., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiWriteRequest' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -13037,6 +13038,20 @@ paths:
       requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
       responses:
         '200': { description: The outcome., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /ai/write/requests/{id}/second:
+    post:
+      summary: Second approval of a proposal by another holder of ai.write (0.15.1663)
+      description: "Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker."
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Confirmed., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -27541,6 +27556,7 @@ components:
         scopes: { type: object, required: [draft_records, comments, status_moves, documents], properties: { draft_records: { $ref: '#/components/schemas/AiWriteScope' }, comments: { $ref: '#/components/schemas/AiWriteScope' }, status_moves: { $ref: '#/components/schemas/AiWriteScope' }, documents: { $ref: '#/components/schemas/AiWriteScope' } } }
         per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
         global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
+        second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
     AiWriteConfigPut:
       allOf:
         - $ref: '#/components/schemas/AiWriteConfig'
@@ -27554,6 +27570,7 @@ components:
         can_write: { type: boolean }
         scopes: { type: object, additionalProperties: { type: boolean } }
         can_edit: { type: boolean }
+        second_approver: { type: boolean }
         write: { $ref: '#/components/schemas/AiWriteConfig' }
         access: { type: string, enum: [off, read, read_write] }
         version: { type: integer }
@@ -27578,6 +27595,7 @@ components:
         finished_at: { type: [string, 'null'], format: date-time }
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
+        second_approved: { type: boolean }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

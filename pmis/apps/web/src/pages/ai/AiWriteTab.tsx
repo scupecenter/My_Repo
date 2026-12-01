@@ -14,7 +14,8 @@ const IDS = ['register_key', 'record_id', 'task_id', 'slot_id'] as const;
 export function AiWriteTab() {
   const { t } = useTranslation();
   const state = useAiWriteState(), list = useAiWriteRequests();
-  const propose = useAiWritePropose(), approve = useAiWriteDecide('approve'), reject = useAiWriteDecide('reject');
+  const pendingList = useAiWriteRequests(true);
+  const propose = useAiWritePropose(), approve = useAiWriteDecide('approve'), reject = useAiWriteDecide('reject'), second = useAiWriteDecide('second');
   const [scope, setScope] = useState<AiWriteScope>('comments');
   const [instruction, setInstruction] = useState('');
   const [target, setTarget] = useState<Record<string, string>>({});
@@ -41,15 +42,30 @@ export function AiWriteTab() {
             <p className="font-medium">{t(`aiwrite.scope_${r.scope}`)} · <span data-testid={`aiw-status-${r.id}`}>{t(`aiwrite.status_${r.status}`)}</span></p>
             {r.dry_run && <pre className="whitespace-pre-wrap text-sm" dir="ltr" data-testid={`aiw-dry-${r.id}`}>{JSON.stringify(r.dry_run, null, 2)}</pre>}
             {r.status === 'failed' && <p className="text-sm text-danger">{r.error_code}</p>}
+            {r.status === 'proposed' && state.data.second_approver === true && !r.second_approved && <p className="text-sm" data-testid={`aiw-needs-second-${r.id}`}>{t('aiwrite.needs_second')}</p>}
             {r.status === 'proposed' && (
               <div className="flex gap-2">
-                <button className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending} onClick={() => approve.mutate({ id: r.id })}>{t('aiwrite.approve')}</button>
+                <button className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending || (state.data.second_approver === true && !r.second_approved)} onClick={() => approve.mutate({ id: r.id })}>{t('aiwrite.approve')}</button>
                 <button className="btn" data-testid={`aiw-reject-${r.id}`} disabled={reject.isPending} onClick={() => reject.mutate({ id: r.id })}>{t('aiwrite.reject')}</button>
               </div>
             )}
           </li>
         ))}
       </ul>
+      {state.data.second_approver === true && (pendingList.data?.items.length ?? 0) > 0 && (
+        <div className="space-y-2" data-testid="aiw-pending">
+          <h3 className="font-medium">{t('aiwrite.pending_title')}</h3>
+          <ul className="space-y-2">
+            {(pendingList.data?.items ?? []).map((r) => (
+              <li key={r.id} className="card space-y-1 p-3" data-testid={`aiw-pend-${r.id}`}>
+                <p className="font-medium">{t(`aiwrite.scope_${r.scope}`)}</p>
+                {r.dry_run && <pre className="whitespace-pre-wrap text-sm" dir="ltr">{JSON.stringify(r.dry_run, null, 2)}</pre>}
+                <button className="btn btn-primary" data-testid={`aiw-second-${r.id}`} disabled={second.isPending} onClick={() => second.mutate({ id: r.id }, { onSuccess: () => void pendingList.refetch() })}>{t('aiwrite.second')}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

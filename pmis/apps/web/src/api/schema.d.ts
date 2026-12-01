@@ -8618,6 +8618,8 @@ export interface paths {
             parameters: {
                 query?: {
                     all?: "1" | "true";
+                    /** @description Other people proposals waiting for a second approval (needs ai.write while the second approval is on). */
+                    pending?: "1" | "true";
                 };
                 header?: never;
                 path?: never;
@@ -8740,6 +8742,57 @@ export interface paths {
             };
             responses: {
                 /** @description The outcome. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second approval of a proposal by another holder of ai.write (0.15.1663)
+         * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Confirmed. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -19131,6 +19184,8 @@ export interface components {
             };
             per_user_daily_writes: number;
             global_daily_writes: number;
+            /** @description Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it. */
+            second_approver?: boolean;
         };
         AiWriteConfigPut: components["schemas"]["AiWriteConfig"] & {
             reason: string;
@@ -19141,6 +19196,7 @@ export interface components {
                 [key: string]: boolean;
             };
             can_edit: boolean;
+            second_approver?: boolean;
             write?: components["schemas"]["AiWriteConfig"];
             /** @enum {string} */
             access?: "off" | "read" | "read_write";
@@ -19185,6 +19241,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             mine?: boolean;
+            second_approved?: boolean;
         };
         /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {

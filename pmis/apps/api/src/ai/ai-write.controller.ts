@@ -28,8 +28,8 @@ export class AiWriteController {
   }
 
   @Get("ai/write/requests")
-  async list(@Query("all") all: string | undefined) {
-    return { items: await this.svc.list(all === "1" || all === "true") };
+  async list(@Query("all") all: string | undefined, @Query("pending") pending: string | undefined) {
+    return { items: await this.svc.list(all === "1" || all === "true", pending === "1" || pending === "true") };
   }
 
   @Post("ai/write/propose")
@@ -42,6 +42,12 @@ export class AiWriteController {
   @HttpCode(200)
   approve(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.decide(auth, id, true, body);
+  }
+
+  @Post("ai/write/requests/:id/second")
+  @HttpCode(200)
+  second(@Param("id") id: string, @Body() body: unknown) {
+    return this.svc.second(id, body);
   }
 
   @Post("ai/write/requests/:id/reject")

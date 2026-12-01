@@ -10,9 +10,10 @@
 --   * Table ai_write_keys: one encrypted write token per scope (API-side AES-256-GCM, never returned). A scope without a token cannot write.
 --   * Table ai_write_requests: the write audit and the proposals (who, scope, kind, target, payload, dry-run result, approval, outcome).
 --   * Right: module `ai`, action `create` (named right `ai.write` in the permission catalogue), granted to no role by default.
---     The same app_can() check as every other right; the right to settle (approve) a proposal belongs to the person who asked for it.
+--     The same app_can() check as every other right; the person who asked for a proposal settles it. An optional switch (write.second_approver,
+--     off by default) also needs another holder of ai.write to confirm it first; the proposal still runs as the asker.
 --   * Doors: ai_write_cfg, ai_write_state, admin_set_ai_write_config, admin_set_ai_write_key, ai_write_key_enc, ai_write_gate,
---     ai_write_propose, ai_write_decide, ai_write_finish, ai_write_list. The model only proposes; the API executes an approved proposal
+--     ai_write_propose, ai_write_decide, ai_write_second, ai_write_finish, ai_write_list. The model only proposes; the API executes an approved proposal
 --     through the existing audited doors of the module, as the calling user, so row security and workflow rules apply unchanged.
 --   * Table rules: RLS on (door policy for pmis_definer), KEEP in data_reset_plan(), pmis_reset_owner grant.
 
@@ -42,6 +43,9 @@ CREATE TABLE IF NOT EXISTS ai_write_requests (
   model         text,
   decided_by    uuid,
   decided_at    timestamptz(6),
+  second_by     uuid,
+  second_at     timestamptz(6),
+  second_reason text CHECK (second_reason IS NULL OR char_length(second_reason) <= 1000),
   decision_reason text CHECK (decision_reason IS NULL OR char_length(decision_reason) <= 1000),
   finished_at   timestamptz(6),
   error_code    text CHECK (error_code IS NULL OR char_length(error_code) <= 120),
@@ -70,7 +74,7 @@ CREATE OR REPLACE FUNCTION ai_write_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.ai_cfg(); w jsonb; d jsonb;
 BEGIN
-  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500}'::jsonb;
+  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500, "second_approver": false}'::jsonb;
   w := c -> 'write';
   IF w IS NULL OR jsonb_typeof(w) <> 'object' THEN RETURN d; END IF;
   RETURN d || w;
@@ -88,11 +92,11 @@ BEGIN
     sj := sj || jsonb_build_object(sc, usable AND (w -> 'scopes' -> sc ->> 'enabled')::boolean AND EXISTS (SELECT 1 FROM public.ai_write_keys k WHERE k.scope = sc));
   END LOOP;
   IF NOT adm THEN
-    RETURN jsonb_build_object('can_write', public.app_can('ai', 'create'::"PermissionAction") AND usable, 'scopes', sj, 'can_edit', false);
+    RETURN jsonb_build_object('can_write', public.app_can('ai', 'create'::"PermissionAction") AND usable, 'scopes', sj, 'can_edit', false, 'second_approver', (w ->> 'second_approver')::boolean);
   END IF;
   RETURN jsonb_build_object(
     'can_write', public.app_can('ai', 'create'::"PermissionAction") AND usable, 'scopes', sj, 'can_edit', public.app_actor_region_filter('ai', 'edit') IS NULL,
-    'write', w, 'access', c -> 'access', 'version', public.settings_etag('ai.config'),
+    'second_approver', (w ->> 'second_approver')::boolean, 'write', w, 'access', c -> 'access', 'version', public.settings_etag('ai.config'),
     'has_key', (SELECT coalesce(jsonb_object_agg(k.scope, true), '{}'::jsonb) FROM public.ai_write_keys k),
     'usage', jsonb_build_object(
       'today', (SELECT count(*) FROM public.ai_write_requests WHERE created_at >= date_trunc('day', now())),
@@ -107,15 +111,16 @@ BEGIN
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
+     OR (p_body ? 'second_approver' AND jsonb_typeof(p_body -> 'second_approver') <> 'boolean')
      OR jsonb_typeof(p_body -> 'scopes') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'scopes') x WHERE x <> ALL (scopes))
      OR jsonb_typeof(p_body -> 'per_user_daily_writes') <> 'number' OR (p_body ->> 'per_user_daily_writes')::numeric NOT BETWEEN 1 AND 500
      OR (p_body ->> 'per_user_daily_writes')::numeric <> trunc((p_body ->> 'per_user_daily_writes')::numeric)
      OR jsonb_typeof(p_body -> 'global_daily_writes') <> 'number' OR (p_body ->> 'global_daily_writes')::numeric NOT BETWEEN 1 AND 50000
      OR (p_body ->> 'global_daily_writes')::numeric <> trunc((p_body ->> 'global_daily_writes')::numeric) THEN
-    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000}.');
+    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver (optional true or false)}.');
   END IF;
   FOREACH sc IN ARRAY scopes LOOP
     IF jsonb_typeof(p_body -> 'scopes' -> sc) <> 'object'
@@ -128,6 +133,7 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'ai.config' FOR UPDATE;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('ai.config') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   cur := public.ai_write_cfg();
+  IF NOT p_body ? 'second_approver' THEN p_body := p_body || jsonb_build_object('second_approver', cur -> 'second_approver'); END IF;
   IF cur = p_body THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI write configuration.')); END IF;
   UPDATE public.settings SET value = public.ai_cfg() || jsonb_build_object('write', p_body), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.config';
   PERFORM public.log_audit_write('ai_write_config_update', 'setting', 'ai.config', jsonb_build_object('write', cur), jsonb_build_object('write', p_body), btrim(p_reason));
@@ -213,11 +219,32 @@ BEGIN
   IF r.status <> 'proposed' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This proposal is already settled.')); END IF;
   IF p_approve THEN
     PERFORM public.ai_write_gate(r.scope, false);
+    IF (public.ai_write_cfg() ->> 'second_approver')::boolean AND r.second_by IS NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A second person with the ai.write right must approve this first.'));
+    END IF;
     IF r.created_at < now() - interval '1 day' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This proposal is older than a day. Ask again.')); END IF;
   END IF;
   UPDATE public.ai_write_requests SET status = CASE WHEN p_approve THEN 'running' ELSE 'rejected' END, decided_by = a, decided_at = clock_timestamp(),
          decision_reason = left(btrim(p_reason), 1000), finished_at = CASE WHEN p_approve THEN NULL ELSE clock_timestamp() END WHERE id = p_id RETURNING * INTO r;
   PERFORM public.log_audit_write(CASE WHEN p_approve THEN 'ai_write_approved' ELSE 'ai_write_rejected' END, 'ai_write', r.id::text, NULL, jsonb_build_object('scope', r.scope, 'kind', r.kind), coalesce(nullif(btrim(p_reason), ''), 'AI write decision'));
+  RETURN to_jsonb(r) - 'user_id';
+END $$;
+
+-- The optional second approval (write.second_approver, off by default): another person who holds ai.write (never the asker) confirms the proposal;
+-- the asker then approves it and it runs as the asker. The second person never runs anything as themselves.
+CREATE OR REPLACE FUNCTION ai_write_second(p_id uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.ai_write_cfg() ->> 'second_approver')::boolean THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A second approval is not switched on.')); END IF;
+  SELECT * INTO r FROM public.ai_write_requests WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND OR r.user_id = a THEN PERFORM public.wf_err('not_found'); END IF;
+  IF r.status <> 'proposed' OR r.second_by IS NOT NULL THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This proposal is already settled or already has a second approval.')); END IF;
+  IF r.created_at < now() - interval '1 day' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This proposal is older than a day.')); END IF;
+  PERFORM public.ai_write_gate(r.scope, false);
+  UPDATE public.ai_write_requests SET second_by = a, second_at = clock_timestamp(), second_reason = left(btrim(p_reason), 1000) WHERE id = p_id RETURNING * INTO r;
+  PERFORM public.log_audit_write('ai_write_second_approved', 'ai_write', r.id::text, NULL, jsonb_build_object('scope', r.scope, 'kind', r.kind), coalesce(nullif(btrim(p_reason), ''), 'AI write second approval'));
   RETURN to_jsonb(r) - 'user_id';
 END $$;
 
@@ -234,17 +261,21 @@ BEGIN
   RETURN to_jsonb(r) - 'user_id';
 END $$;
 
--- The caller's own requests, newest first; an admin of `ai` also sees everyone's (with the person).
-CREATE OR REPLACE FUNCTION ai_write_list(p_all boolean DEFAULT false) RETURNS jsonb
+-- The caller's own requests, newest first; an admin of `ai` also sees everyone's (with the person). p_pending: the proposals of other people that
+-- wait for a second approval, for a person who holds ai.write while the second approval is on.
+CREATE OR REPLACE FUNCTION ai_write_list(p_all boolean DEFAULT false, p_pending boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); allv boolean;
+DECLARE a uuid := public.app_actor(); allv boolean; pend boolean;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   allv := p_all AND public.app_actor_is_admin('ai', 'edit');
+  pend := p_pending AND (public.ai_write_cfg() ->> 'second_approver')::boolean AND public.app_can('ai', 'create'::"PermissionAction");
   RETURN coalesce((SELECT jsonb_agg(x ORDER BY x.created_at DESC) FROM (
     SELECT q.id, q.scope, q.kind, q.target, q.payload, q.dry_run, q.status, q.approval_required, q.error_code, q.result, q.created_at, q.decided_at, q.finished_at,
-           q.provider, q.model, CASE WHEN allv THEN public.wfe_user_ref(q.user_id) ELSE NULL END AS requested_by, q.user_id = a AS mine
-      FROM public.ai_write_requests q WHERE allv OR q.user_id = a ORDER BY q.created_at DESC LIMIT 100) x), '[]'::jsonb);
+           q.provider, q.model, CASE WHEN allv THEN public.wfe_user_ref(q.user_id) ELSE NULL END AS requested_by, q.user_id = a AS mine, q.second_by IS NOT NULL AS second_approved
+      FROM public.ai_write_requests q
+     WHERE CASE WHEN pend THEN q.status = 'proposed' AND q.second_by IS NULL AND q.user_id <> a AND q.created_at >= now() - interval '1 day' ELSE allv OR q.user_id = a END
+     ORDER BY q.created_at DESC LIMIT 100) x), '[]'::jsonb);
 END $$;
 
 -- admin_set_ai_config keeps the stored write block (the connection screen does not send it), patched in place.
@@ -281,7 +312,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ai_write_cfg()', 'ai_write_state()', 'admin_set_ai_write_config(jsonb,text,integer)', 'admin_set_ai_write_key(text,text,text)',
                            'ai_write_key_enc(text)', 'ai_write_gate(text,boolean)', 'ai_write_propose(text,text,text,jsonb,jsonb,jsonb,text,text,text)',
-                           'ai_write_decide(uuid,boolean,text)', 'ai_write_finish(uuid,boolean,text,jsonb)', 'ai_write_list(boolean)', 'admin_set_ai_config(jsonb,text,integer)'] LOOP
+                           'ai_write_decide(uuid,boolean,text)', 'ai_write_second(uuid,text)', 'ai_write_finish(uuid,boolean,text,jsonb)', 'ai_write_list(boolean,boolean)', 'admin_set_ai_config(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -294,5 +325,5 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_write_applied_migration', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_write_keys', 'ai_write_requests'),
-                           'doors', jsonb_build_array('ai_write_cfg', 'ai_write_state', 'admin_set_ai_write_config', 'admin_set_ai_write_key', 'ai_write_key_enc', 'ai_write_gate', 'ai_write_propose', 'ai_write_decide', 'ai_write_finish', 'ai_write_list')),
+                           'doors', jsonb_build_array('ai_write_cfg', 'ai_write_state', 'admin_set_ai_write_config', 'admin_set_ai_write_key', 'ai_write_key_enc', 'ai_write_gate', 'ai_write_propose', 'ai_write_decide', 'ai_write_second', 'ai_write_finish', 'ai_write_list')),
         'AI write side (migration 1663). Off by default.');

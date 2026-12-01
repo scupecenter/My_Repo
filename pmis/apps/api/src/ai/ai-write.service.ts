@@ -23,6 +23,7 @@ const configBody = z.object({
   scopes: z.object({ draft_records: scopeBody, comments: scopeBody, status_moves: scopeBody, documents: scopeBody }).strict(),
   per_user_daily_writes: z.number().int().min(1).max(500),
   global_daily_writes: z.number().int().min(1).max(50000),
+  second_approver: z.boolean().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ scope: z.enum(WRITE_SCOPES), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -109,8 +110,15 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT admin_set_ai_write_key(${b.scope}::text, ${enc}::text, ${b.reason}::text) AS r`);
   }
 
-  list(all: boolean): Promise<WriteRow[]> {
-    return this.one(Prisma.sql`SELECT ai_write_list(${all}::boolean) AS r`);
+  list(all: boolean, pending = false): Promise<WriteRow[]> {
+    return this.one(Prisma.sql`SELECT ai_write_list(${all}::boolean, ${pending}::boolean) AS r`);
+  }
+
+  /** The optional second approval: another holder of ai.write confirms; nothing runs, the asker still approves and it runs as the asker. */
+  async second(id: string, raw: unknown): Promise<Record<string, unknown>> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const b = parse(decideBody, raw);
+    return this.one(Prisma.sql`SELECT ai_write_second(${id}::uuid, ${b.reason ?? "Second approval"}::text) AS r`);
   }
 
   /** Asks the model for one proposal, validates it, runs the dry-run and stores it. Runs it at once only when the scope needs no approval. */

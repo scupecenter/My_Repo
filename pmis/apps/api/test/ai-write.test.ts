@@ -14,6 +14,7 @@ let db: PgClient;
 let admin: Actor;
 let writer: Actor;
 let reader: Actor;
+let writer2: Actor;
 let server: Server;
 let reply = '';
 const REASON = 'AI write test';
@@ -38,6 +39,7 @@ beforeAll(async () => {
   db = await superDb();
   admin = await plainAdmin(app, db);
   writer = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai', 'create')], regions: [5], modules: null });
+  writer2 = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai', 'create')], regions: [5], modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
     req.resume();
@@ -119,5 +121,25 @@ describe('AI write', () => {
     const cur = await admin.api.call('get', '/ai/write');
     await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 1, reason: REASON }, { 'If-Match': etag(cur) });
     expect((await propose(writer, 'client-cap-0001')).status).toBe(409);
+  });
+});
+
+describe('AI write second approver (optional, off by default)', () => {
+  it('while on, the asker needs another holder of ai.write to confirm first; the asker never confirms their own; it still runs as the asker', async () => {
+    const cur = await admin.api.call('get', '/ai/write');
+    expect(cur.body.write.second_approver).toBe(false);
+    const on = await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: true, reason: REASON }, { 'If-Match': etag(cur) });
+    expect(on.status).toBe(200);
+    reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
+    const p = await propose(writer, 'client-two-0001');
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(409);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(404);
+    expect((await reader.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(403);
+    expect((await writer2.api.call('get', '/ai/write/requests?pending=1')).body.items.map((r: { id: string }) => r.id)).toContain(p.body.id);
+    expect((await writer2.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(200);
+    expect((await writer2.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(404); // only the asker settles
+    const a = await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {});
+    expect(a.status).toBe(200);
+    expect(a.body.status).toBe('failed');
   });
 });
