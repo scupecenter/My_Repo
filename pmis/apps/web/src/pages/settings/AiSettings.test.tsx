@@ -7,7 +7,7 @@ import { aiConfig } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** AI foundation (migration 1661, contract 0.15.1661): the Settings > AI page, off by default; the key is write-only; saves need a reason and the step-up. */
+/** AI foundation (migration 1661, contract 0.15.1661): the Settings > AI page, access off by default (no read, no write); a provider key is write-only; saves need a reason and the step-up. */
 const renderSettings = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/ai/config' });
 
 describe('Settings > AI', () => {
@@ -17,47 +17,50 @@ describe('Settings > AI', () => {
     expect(await screen.findByTestId('aiset-blocked')).toBeInTheDocument();
   });
 
-  it('the admin edits the connection, sets the key and saves with a reason; the audit table renders', async () => {
+  it('the admin picks the mode, configures the local provider, sets its key and saves with a reason; the audit table renders', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     await api.post('/__mock/step-up');
     renderSettings();
-    const enabled = await screen.findByTestId('aiset-enabled');
-    expect(enabled).not.toBeChecked();
-    await u.click(enabled);
-    await u.type(screen.getByTestId('aiset-endpoint'), 'http://gpu-box:11434/v1');
-    await u.type(screen.getByTestId('aiset-model'), 'qwen3:14b');
+    const access = await screen.findByTestId('aiset-access');
+    expect(access).toHaveValue('off');
+    await u.selectOptions(access, 'read');
+    await u.type(screen.getByTestId('aiset-endpoint-local'), 'http://gpu-box:11434/v1');
+    await u.type(screen.getByTestId('aiset-models-local'), 'qwen3:14b');
+    await u.clear(screen.getByTestId('aiset-defmodel-local'));
+    await u.type(screen.getByTestId('aiset-defmodel-local'), 'qwen3:14b');
     await u.click(screen.getByTestId('aiset-f-draft_text'));
     await u.click(screen.getByTestId('aiset-save'));
     const dialog = await screen.findByTestId('aiset-dialog');
     expect(dialog).toBeInTheDocument();
     await u.type(within(dialog).getByTestId('aiset-dialog-reason'), 'AI on for drafts');
     await u.click(within(dialog).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(aiConfig().enabled).toBe(true));
-    expect(aiConfig()).toMatchObject({ endpoint_url: 'http://gpu-box:11434/v1', model: 'qwen3:14b', features: { draft_text: true, summarize: false } });
-    // the key is write-only
-    await u.click(screen.getByTestId('aiset-key-open'));
+    await waitFor(() => expect(aiConfig().access).toBe('read'));
+    expect(aiConfig()).toMatchObject({ provider: 'local', external_allowed: false, features: { draft_text: true, summarize: false } });
+    expect(aiConfig().providers.local).toMatchObject({ endpoint_url: 'http://gpu-box:11434/v1', models: ['qwen3:14b'], default_model: 'qwen3:14b' });
+    // the key is write-only, per provider
+    await u.click(screen.getByTestId('aiset-key-open-local'));
     const kd = await screen.findByTestId('aiset-key-dialog');
     await u.type(within(kd).getByTestId('aiset-key-input'), 'sk-live-123456789');
     await u.type(within(kd).getByTestId('aiset-key-dialog-reason'), 'Provider key');
     await u.click(within(kd).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(aiConfig().has_key).toBe(true));
-    expect(await screen.findByTestId('aiset-key-state')).toBeInTheDocument();
+    await waitFor(() => expect(aiConfig().has_key.local).toBe(true));
+    expect(await screen.findByTestId('aiset-key-state-local')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('sk-live-123456789')).not.toBeInTheDocument();
     expect(screen.getByTestId('aiset-usage')).toBeInTheDocument();
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
   });
 
-  it('the kill switch clears the master switch with a reason', async () => {
+  it('the kill switch puts the mode back to off with a reason', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     await api.post('/__mock/step-up');
-    Object.assign(aiConfig(), { enabled: true, endpoint_url: 'http://gpu-box:11434/v1', model: 'm' });
+    Object.assign(aiConfig(), { access: 'read', providers: { ...aiConfig().providers, local: { endpoint_url: 'http://gpu-box:11434/v1', models: ['m'], default_model: 'm', timeout_ms: 30000 } } });
     renderSettings();
     await u.click(await screen.findByTestId('aiset-kill'));
     const d2 = await screen.findByTestId('aiset-kill-dialog');
     await u.type(within(d2).getByTestId('aiset-kill-dialog-reason'), 'Stop all AI');
     await u.click(within(d2).getByTestId('aiset-kill-dialog-submit'));
-    await waitFor(() => expect(aiConfig().enabled).toBe(false));
+    await waitFor(() => expect(aiConfig().access).toBe('off'));
   });
 });

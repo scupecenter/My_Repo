@@ -201,10 +201,11 @@ export function initLoginCard() {
 }
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
-type AiConfigRec = { enabled: boolean; mode: 'local' | 'external'; endpoint_url: string; model: string; features: Record<string, boolean>; per_user_daily: number; global_daily: number; keep_text: boolean; redact: string[] };
-export type AiCallRec = { id: string; feature: string; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
+type AiProviderRec = { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number };
+export type AiCallRec = { id: string; feature: string; provider: 'local' | 'external'; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
 function initAi() {
-  return { enabled: false, mode: 'local', endpoint_url: '', model: '', features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: false };
+  const prov = (): AiProviderRec => ({ endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 });
+  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
 }
 /** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
 export const aiConfig = () => (db().aiConfig ??= initAi());

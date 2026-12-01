@@ -8053,7 +8053,7 @@ export interface paths {
         };
         /**
          * The AI configuration (0.15.1661)
-         * @description Off by default. Every signed-in user reads the public part (the master switch and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+         * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
          */
         get: {
             parameters: {
@@ -8079,7 +8079,7 @@ export interface paths {
         };
         /**
          * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
-         * @description A System Admin or an all-regions delegate of `ai` edit. The master switch `enabled` is the instant kill switch. An external provider needs an https URL on a public address; a local endpoint must resolve to loopback or private addresses.
+         * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
          */
         put: {
             parameters: {
@@ -8130,8 +8130,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace the provider key (write-only, encrypted at rest) (0.15.1661)
-         * @description The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
          */
         put: {
             parameters: {
@@ -8143,6 +8143,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        provider: "local" | "external";
                         key: string;
                         reason: string;
                     };
@@ -8179,7 +8181,7 @@ export interface paths {
         };
         /**
          * The per-use audit of AI calls of one day (admin) (0.15.1661)
-         * @description Who, the feature, the model, the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
          */
         get: {
             parameters: {
@@ -18202,14 +18204,34 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
-        AiConfig: {
-            /** @description The master switch; off stops every call at once (kill switch). */
-            enabled: boolean;
-            /** @enum {string} */
-            mode: "local" | "external";
+        AiProviderCfg: {
             /** @description OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
-            model: string;
+            /** @description The model list of this provider. */
+            models: string[];
+            /** @description Empty or one of models; the model a call uses (else the first of the list). */
+            default_model: string;
+            timeout_ms: number;
+        };
+        AiConfig: {
+            /**
+             * @description The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).
+             * @enum {string}
+             */
+            access: "off" | "read" | "read_write";
+            /**
+             * @description The active provider.
+             * @enum {string}
+             */
+            provider: "local" | "external";
+            providers: {
+                local: components["schemas"]["AiProviderCfg"];
+                external: components["schemas"]["AiProviderCfg"];
+            };
+            /** @description The lock that lets data leave the network: while off, every external call (primary or fallback) is refused. */
+            external_allowed: boolean;
+            /** @description On: a failed call retries once against the other provider (an external fallback still needs external_allowed). */
+            fallback: boolean;
             features: {
                 draft_text?: boolean;
                 summarize?: boolean;
@@ -18226,12 +18248,17 @@ export interface components {
         };
         /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
+            /** @description access is not off. */
+            enabled?: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"];
             version?: number;
             can_edit?: boolean;
-            has_key?: boolean;
+            has_key?: {
+                local?: boolean;
+                external?: boolean;
+            };
             usage?: {
                 today?: number;
                 mine_today?: number;
@@ -18241,6 +18268,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             feature?: string;
+            /** @enum {string} */
+            provider?: "local" | "external";
             model?: string;
             /** @enum {string} */
             status?: "running" | "ok" | "error" | "refused";

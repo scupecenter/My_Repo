@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { AiService, type AiState } from "./ai.service";
 
-/** Contract 0.15.1661 (migration 1661): GET and PUT /settings/ai (the AI connection, off by default), PUT /settings/ai/key (the provider key, write-only), GET /settings/ai/calls (the per-use audit). */
+/** Contract 0.15.1661 (migration 1661): GET and PUT /settings/ai (the AI connection, access off by default: no read, no write), PUT /settings/ai/key (one provider key per provider, write-only), GET /settings/ai/calls (the per-use audit). */
 @Controller()
 export class AiController {
   constructor(private readonly svc: AiService) {}

@@ -1257,23 +1257,31 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), off by default; the key is write-only; the calls page is the per-use audit
+  // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), access off by default (no read, no write); a provider key is write-only; the calls page is the per-use audit
   http.get(`${B}/settings/ai`, () => {
     const g = guard(); if (g) return g;
     const c = aiConfig();
-    if (!isAdmin()) return HttpResponse.json({ enabled: c.enabled, features: c.features, can_edit: false });
-    const j = { ...c, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(c.version));
   }),
   http.put(`${B}/settings/ai`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown> }>(request);
-    const known = ['enabled', 'mode', 'endpoint_url', 'model', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'reason'];
+    const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
+    const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
-    if (typeof b.enabled !== 'boolean' || !['local', 'external'].includes(String(b.mode)) || typeof b.endpoint_url !== 'string' || String(b.endpoint_url).length > 200
-      || (String(b.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(b.endpoint_url))) || (b.mode === 'external' && !String(b.endpoint_url).startsWith('https://'))
-      || typeof b.model !== 'string' || String(b.model).length > 120
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
+      || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
+      || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
+      || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
+      || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
+      || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
+      || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
+    if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
+      || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))
+      || provBad('local', b.providers?.local) || provBad('external', b.providers?.external)
+      || typeof b.external_allowed !== 'boolean' || typeof b.fallback !== 'boolean'
       || !b.features || typeof b.features !== 'object' || Object.keys(b.features).some((k) => !FEATS.includes(k)) || Object.values(b.features).some((v) => typeof v !== 'boolean')
       || typeof b.per_user_daily !== 'number' || b.per_user_daily < 1 || b.per_user_daily > 1000
       || typeof b.global_daily !== 'number' || b.global_daily < 1 || b.global_daily > 100000
@@ -1285,24 +1293,25 @@ export const settingsHandlers = [
     const p = ver(request, aiConfig().version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const cur = aiConfig();
-    const next = { enabled: b.enabled, mode: b.mode, endpoint_url: b.endpoint_url, model: b.model, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact };
-    if (JSON.stringify(next) === JSON.stringify({ enabled: cur.enabled, mode: cur.mode, endpoint_url: cur.endpoint_url, model: cur.model, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
+    const next = { access: b.access, provider: b.provider, providers: b.providers, external_allowed: b.external_allowed, fallback: b.fallback, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact };
+    if (JSON.stringify(next) === JSON.stringify({ access: cur.access, provider: cur.provider, providers: cur.providers, external_allowed: cur.external_allowed, fallback: cur.fallback, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
     const v = viewer()!;
     Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
     save();
-    const j = { ...cur, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
   http.put(`${B}/settings/ai/key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ key?: string; reason?: string }>(request);
+    const b = await body<{ provider?: string; key?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
     if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!stepUpValid()) return stepUp();
     const cur = aiConfig();
-    Object.assign(cur, { has_key: true, updated_at: new Date().toISOString() });
+    Object.assign(cur, { has_key: { ...cur.has_key, [String(b.provider)]: true }, updated_at: new Date().toISOString() });
     save();
-    const j = { ...cur, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/settings/ai/calls`, () => {

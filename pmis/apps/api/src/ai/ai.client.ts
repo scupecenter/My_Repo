@@ -3,32 +3,43 @@ import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
 
 /**
- * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to the configured model endpoint
+ * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
  * (OpenAI-compatible chat completions; a local Ollama/vLLM/llama.cpp server or an external provider speak the same API).
- * No SDK, no new dependency. The endpoint rule (checked again at every call): mode "external" needs https and a public
- * address; mode "local" needs every address of the host to be loopback or private (the outbound webhook guard is
- * stricter and not reused, so an on-prem server is possible). The browser never talks to the model.
+ * No SDK, no new dependency. The provider abstraction: the setting picks the active provider and each provider carries
+ * its own endpoint, model list with a default, and timeout; a failed call may fall back to the other provider once.
+ * The endpoint rule (checked again at every call): an external provider needs https and a public address and is locked
+ * unless the admin switched external_allowed on (no data leaves the network otherwise); a local provider needs every
+ * address of the host to be loopback or private. The browser never talks to the model.
  */
 
-const TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_CHARS = 200_000;
 
+export type AiProviderKind = "local" | "external";
+export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number }
 export interface AiConfig {
-  enabled: boolean; mode: "local" | "external"; endpoint_url: string; model: string;
+  access: "off" | "read" | "read_write";
+  provider: AiProviderKind;
+  providers: Record<AiProviderKind, AiProviderCfg>;
+  external_allowed: boolean; fallback: boolean;
   features: Record<string, boolean>; per_user_daily: number; global_daily: number; keep_text: boolean; redact: string[];
 }
 
-/** The endpoint rule. Returns an error text, or null when the endpoint may be called in this mode. */
-export async function checkAiEndpoint(cfg: Pick<AiConfig, "mode" | "endpoint_url">): Promise<string | null> {
+/** The model a provider serves: its default, else the first of its list, else nothing configured. */
+export function providerModel(p: AiProviderCfg): string {
+  return p.default_model || p.models[0] || "";
+}
+
+/** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
+export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string): Promise<string | null> {
   let u: URL;
   try {
-    u = new URL(cfg.endpoint_url);
+    u = new URL(endpointUrl);
   } catch {
     return "not a URL";
   }
   if (u.username || u.password) return "no credentials in the URL";
   const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (cfg.mode === "external") {
+  if (kind === "external") {
     if (u.protocol !== "https:") return "https only";
     if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
     if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
@@ -61,15 +72,15 @@ export function redactText(text: string, redact: string[]): string {
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
 
-/** One chat completion against the configured endpoint. Throws Error with a short code on any failure. */
-export async function callModel(cfg: AiConfig, apiKey: string | null, prompt: string): Promise<AiReply> {
-  const bad = await checkAiEndpoint(cfg);
+/** One chat completion against one provider. Throws Error with a short code on any failure. */
+export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string): Promise<AiReply> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const body = JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: prompt }], stream: false });
+  const body = JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false });
   const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
-    const res = await fetch(`${cfg.endpoint_url.replace(/\/$/, "")}/chat/completions`, {
+    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
       body, signal: ac.signal,
