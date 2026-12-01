@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { StateChip } from '@/components/StateChip';
+import { kindOfState } from '@/lib/stateKinds';
 import { useTranslation } from 'react-i18next';
 import { useRelatedRecords } from '@/api/p4c';
 
@@ -20,7 +22,7 @@ export function RelatedRecords({ registerKey, entityId }: { registerKey: string;
               {g.items.map((i) => (
                 <li key={i.record_id} className="flex flex-wrap gap-x-3">
                   <Link className="mono underline" to={`/registers/${g.register_key}?record=${i.record_id}`}>{i.title}</Link>
-                  <span className="text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>
+                  <StateChip kind={kindOfState(i.state)} label={t(`regState.${i.state}`, { defaultValue: i.state })} />
                   {g.register_key === 'change_control' && g.direction === 'from' && ['entry', 'in_review', 'in_approval'].includes(i.state) && <span className="chip bg-waitBg text-waitInk" data-testid="reg-change-pending">{t('related.change_pending')}</span>}
                 </li>
               ))}

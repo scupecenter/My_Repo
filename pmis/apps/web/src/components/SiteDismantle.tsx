@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { StateChip } from '@/components/StateChip';
+import { kindOfState } from '@/lib/stateKinds';
 import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
 import { ApiError } from '@/api/client';
@@ -18,7 +20,7 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
   type Rec = (typeof rows)[number];
   const d = (r: Rec) => (r.data ?? {}) as Record<string, unknown>;
   const cols: StdCol<Rec>[] = [
-    { id: 'state', label: t('site.dismantle_col_state'), w: 160, pinned: true, text: (r) => t(`regState.${r.state}`), cell: (r) => <Link className="text-accentText underline" to={`/registers/dismantle?record=${r.id}`}>{t(`regState.${r.state}`)}</Link> },
+    { id: 'state', label: t('site.dismantle_col_state'), w: 160, pinned: true, text: (r) => t(`regState.${r.state}`), cell: (r) => <Link to={`/registers/dismantle?record=${r.id}`}><StateChip kind={kindOfState(r.state)} label={t(`regState.${r.state}`)} /></Link> },
     { id: 'rfd', label: t('site.dismantle_col_rfd'), w: 140, text: (r) => str(d(r).rfd_date), cell: (r) => str(d(r).rfd_date) },
     { id: 'start', label: t('site.dismantle_col_start'), w: 140, text: (r) => str(d(r).work_start_date), cell: (r) => str(d(r).work_start_date) },
     { id: 'end', label: t('site.dismantle_col_end'), w: 140, text: (r) => str(d(r).work_end_date), cell: (r) => str(d(r).work_end_date) },

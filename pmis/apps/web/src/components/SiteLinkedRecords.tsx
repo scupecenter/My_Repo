@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { StateChip } from '@/components/StateChip';
+import { kindOfState } from '@/lib/stateKinds';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteLinked } from '@/api/p4c';
@@ -34,7 +36,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
             {r.items.map((i) => (
               <li key={i.entity_id} data-testid={`site-linked-row-${r.register_key}`}>
                 <Link className="font-semibold text-accentText underline" to={`/registers/${r.register_key}?record=${i.record_id ?? i.entity_id}`}>{i.title ?? i.entity_id.slice(0, 8)}</Link>
-                {i.state && <span className="ms-2 text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>}
+                {i.state && <span className="ms-2"><StateChip kind={kindOfState(i.state)} label={t(`regState.${i.state}`, { defaultValue: i.state })} /></span>}
                 {i.links.map((l) => (
                   <span key={`${l.field}-${l.entity_id}`} className="ms-2 text-mute" data-testid="site-linked-link">
                     → {nameOf(l.target_register)}: <Link className="text-accentText underline" to={`/registers/${l.target_register}?record=${l.entity_id}`}>{l.label}</Link>

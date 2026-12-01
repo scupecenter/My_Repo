@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { StateChip } from '@/components/StateChip';
+import { kindOfState } from '@/lib/stateKinds';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
@@ -21,7 +23,7 @@ function Groups({ groups }: { groups: EntityRelatedGroup[] }) {
             {g.items.map((i) => (
               <li key={i.id} className="flex flex-wrap gap-x-3">
                 {i.href ? <Link className="mono underline" to={i.href}>{i.title}</Link> : <span className="mono">{i.title}</span>}
-                {i.state && <span className="text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>}
+                {i.state && <StateChip kind={kindOfState(i.state)} label={t(`regState.${i.state}`, { defaultValue: i.state })} />}
               </li>
             ))}
           </ul>
