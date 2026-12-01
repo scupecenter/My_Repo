@@ -516,6 +516,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/report-contacts'],
   ['get', '/reports/company-contacts/options'],
   ['post', '/reports/company-contacts/preview'],
+  ['post', '/reports/company-contacts/preview-file'],
   ['post', '/reports/company-contacts/send'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],

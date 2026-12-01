@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -39,5 +39,15 @@ export class ReportContactsController {
   @HttpCode(200)
   send(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.send(auth, body);
+  }
+
+  @Post('reports/company-contacts/preview-file')
+  @HttpCode(200)
+  async previewFile(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const f = await this.svc.previewFile(auth, body);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(f.buffer);
   }
 }

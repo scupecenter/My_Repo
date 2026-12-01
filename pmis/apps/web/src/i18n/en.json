@@ -694,6 +694,10 @@
   },
   "errors": {
     "cancelled": "Not saved.",
+    "format_off": "This form of sending is switched off in Settings.",
+    "attachment_too_large": "The PDF is larger than the limit in Settings.",
+    "pdf_unavailable": "The PDF engine is not installed on the server.",
+    "not_a_pdf": "The attachment is not a PDF file.",
     "feature_off": "This is switched off in Settings.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
@@ -11040,6 +11044,15 @@
     "save_failed": "The changes could not be saved, so you are still here."
   },
   "reportContacts": {
+    "text_enabled": "Allow the text form (the report summary in the mail)",
+    "pdf_enabled": "Allow the PDF form (the report as an attached PDF file)",
+    "max_kb": "Largest attachment (KB, 100 to 10240)",
+    "format_required": "Switch on at least one form while sending is on.",
+    "form_text": "Text in the mail",
+    "form_pdf": "PDF attachment",
+    "no_form": "No form of sending is available: ask a System Admin to check Settings.",
+    "attached": "Attached: {{name}} ({{kb}} KB)",
+    "pdf_preview": "PDF preview",
     "title": "Reports to company contacts",
     "note": "Let users with the right send the text of a report to a company's own contacts by mail. Off by default. The mail policy still decides whether outside addresses are mailed.",
     "enabled": "Allow sending reports to company contacts",

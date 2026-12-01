@@ -114,4 +114,38 @@ describe('reports to company contacts', () => {
     const r = await db.query(`SELECT k ->> 'kind' AS kind FROM jsonb_array_elements(mail_kind_catalogue()) k`);
     expect(r.rows.map((x) => x.kind)).toContain('report_company_contact');
   });
+
+  // ---- migration 1114: the PDF form and its options
+  it('the PDF form is off by default and the options are validated (range, at least one form, unknown key)', async () => {
+    await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
+    const cur = await admin.api.call('get', '/settings/report-contacts');
+    expect(cur.body).toMatchObject({ text_enabled: true, pdf_enabled: false, max_attachment_kb: 5120 });
+    const put = (b: object) => admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score'], ...b }, { 'If-Match': cur.headers.etag });
+    expect((await put({ max_attachment_kb: 50 })).status).toBe(422);
+    expect((await put({ max_attachment_kb: 20000 })).status).toBe(422);
+    expect((await put({ text_enabled: false, pdf_enabled: false })).status).toBe(422);
+    const ok = await put({ pdf_enabled: true, max_attachment_kb: 2048 });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ text_enabled: true, pdf_enabled: true, max_attachment_kb: 2048 });
+    await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
+    const p = await party();
+    const c = await contact(p, 'Pdf Off', 'pdf.off@contractor.example');
+    const r = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'company_score', contact_ids: [c], format: 'pdf' });
+    expect(r.status).toBe(422);
+  });
+
+  it('mail_attachments takes only a real PDF of the stated size and the application role has no direct access', async () => {
+    const m = await db.query(`INSERT INTO mail_outbox (kind, to_address, subject, body_text, status) VALUES ('report_company_contact', 'x@contractor.example', 's', 'b', 'suppressed') RETURNING id`);
+    const id = m.rows[0].id as string;
+    const pdf = Buffer.from('%PDF-1.4\nhello\n%%EOF');
+    const ins = (name: string, buf: Buffer, size = buf.length) => db.query(`INSERT INTO mail_attachments (outbox_id, filename, mime_type, size_bytes, sha256, content) VALUES ($1, $2, 'application/pdf', $3, repeat('a', 64), $4)`, [id, name, size, buf]);
+    await expect(ins('x.pdf', Buffer.from('not a pdf at all'))).rejects.toThrow();
+    await expect(ins('x.pdf', pdf, pdf.length + 1)).rejects.toThrow();
+    await expect(ins('../x.pdf', pdf)).rejects.toThrow();
+    await ins('x.pdf', pdf);
+    const got = await db.query(`SELECT filename, mime_type, content FROM mail_attachment_of($1::uuid)`, [id]);
+    expect(got.rows[0]).toMatchObject({ filename: 'x.pdf', mime_type: 'application/pdf' });
+    const priv = await db.query(`SELECT has_table_privilege('pmis_app', 'mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'mail_attachments', 'INSERT') AS i`);
+    expect(priv.rows[0]).toEqual({ s: false, i: false });
+  });
 });

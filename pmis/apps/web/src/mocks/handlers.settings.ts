@@ -115,7 +115,7 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
-const RC = { enabled: false, reports: ['company_score'] as string[], version: 0 };
+const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, pdf_enabled: false, max_attachment_kb: 5120, version: 0 };
 const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
@@ -1984,28 +1984,42 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, RC.version); if (p) return p;
-    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[] }>(request);
+    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; pdf_enabled?: boolean; max_attachment_kb?: number }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score')) return fields({ path: '/reports', code: 'invalid' });
-    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], version: RC.version + 1 });
+    const kb = b.max_attachment_kb ?? RC.max_attachment_kb;
+    if (!Number.isInteger(kb) || kb < 100 || kb > 10240) return fields({ path: '/max_attachment_kb', code: 'invalid' });
+    const te = b.text_enabled ?? RC.text_enabled, pe = b.pdf_enabled ?? RC.pdf_enabled;
+    if (b.enabled && !te && !pe) return fields({ path: '/text_enabled', code: 'format_required' });
+    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], text_enabled: te, pdf_enabled: pe, max_attachment_kb: kb, version: RC.version + 1 });
     return HttpResponse.json({ ...RC, catalogue: ['company_score'] }, tag(RC.version));
   }),
   http.get(`${B}/reports/company-contacts/options`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ enabled: RC.enabled, reports: RC.enabled ? RC.reports : [], contacts: RC.enabled ? RC_CONTACTS : [] });
+    return HttpResponse.json({ enabled: RC.enabled, reports: RC.enabled ? RC.reports : [], text_enabled: RC.text_enabled, pdf_enabled: RC.enabled && RC.pdf_enabled, pdf_available: true, max_attachment_kb: RC.max_attachment_kb, contacts: RC.enabled ? RC_CONTACTS : [] });
   }),
   http.post(`${B}/reports/company-contacts/preview`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
-    const b = await body<{ contact_ids?: string[] }>(request);
+    const b = await body<{ contact_ids?: string[]; format?: string }>(request);
     const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
     if (rec.length === 0 || rec.length !== (b.contact_ids ?? []).length) return fields({ path: '/contact_ids', code: 'invalid' });
-    return HttpResponse.json({ subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+    const pdf = b.format === 'pdf';
+    if (pdf ? !RC.pdf_enabled : !RC.text_enabled) return fields({ path: '/format', code: 'format_off' });
+    return HttpResponse.json({ format: pdf ? 'pdf' : 'text', attachment: pdf ? { filename: 'performance-report.pdf', size_bytes: 20480 } : null, subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+  }),
+  http.post(`${B}/reports/company-contacts/preview-file`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ format?: string }>(request);
+    if (b.format !== 'pdf' || !RC.pdf_enabled) return fields({ path: '/format', code: 'format_off' });
+    return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf' } });
   }),
   http.post(`${B}/reports/company-contacts/send`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
-    const b = await body<{ contact_ids?: string[]; confirm?: boolean }>(request);
+    const b = await body<{ contact_ids?: string[]; confirm?: boolean; format?: string }>(request);
+    if (b.format === 'pdf' ? !RC.pdf_enabled : !RC.text_enabled) return fields({ path: '/format', code: 'format_off' });
     const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
     if (b.confirm !== true || rec.length === 0) return fields({ path: '/confirm', code: 'required' });
     return HttpResponse.json({ sent: rec.length, results: rec.map((c) => ({ contact_id: c.id, name: c.name, email: c.email, result: 'queued', reason: null })) });
