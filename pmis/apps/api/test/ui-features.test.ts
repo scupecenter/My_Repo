@@ -43,7 +43,7 @@ const DASH_EMPTY_STATE_SEED = { na_label: false, empty_actions: false };
 const DASH_DEFAULT_FILTER_SEED = { enabled: false, banner: true };
 const DASH_COMPARE_ALL_SEED = { all_cards: false, remember: false };
 const DASH_KEYBOARD_SEED = { card_keys: false, still: false };
-const SLA_ALERTS_SEED = { start_alert: false, start_after_pct: 50, to_assignee: true, to_leads: true };
+const SLA_ALERTS_SEED = { start_alert: false, start_after_pct: 50, to_assignee: true, to_leads: true, missing_attachment: false, missing_after_pct: 80, warn_before_breach: false, warn_at_pct: 80, overdue_escalate: false, overdue_after_days: 1, clocks: [] };
 const DASH_PRINT_SEED = { filter_header: false, card_csv: false };
 const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
@@ -215,11 +215,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
   it('the sla_alerts section (1461): seeded off, checked, closed, saved on its own and put back; the not-started function does nothing while it is off', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.sla_alerts).toEqual(SLA_ALERTS_SEED);
-    const bad = await putUiFeatures(admin, { sections: { sla_alerts: { start_alert: 'yes', start_after_pct: 0, to_leads: 1, extra: 1 } }, reason: 'Bad values' });
+    const bad = await putUiFeatures(admin, { sections: { sla_alerts: { start_alert: 'yes', start_after_pct: 0, to_leads: 1, clocks: [{ register_key: 'X' }], extra: 1 } }, reason: 'Bad values' });
     expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/sla_alerts/start_alert:invalid', '/sections/sla_alerts/start_after_pct:out_of_range', '/sections/sla_alerts/to_leads:invalid', '/sections/sla_alerts/extra:unknown_key']));
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/sla_alerts/start_alert:invalid', '/sections/sla_alerts/start_after_pct:out_of_range', '/sections/sla_alerts/to_leads:invalid', '/sections/sla_alerts/clocks:invalid', '/sections/sla_alerts/extra:unknown_key']));
     expect((await db.query('SELECT sla_start_alerts() AS n')).rows[0].n).toBe(0);
-    const ON = { ...SLA_ALERTS_SEED, start_alert: true, start_after_pct: 80 };
+    const ON = { ...SLA_ALERTS_SEED, start_alert: true, start_after_pct: 80, clocks: [{ register_key: 'issues', from_field: 'raised_on', to_field: 'closed_on', days: 5 }] };
     const ok = await putUiFeatures(admin, { sections: { sla_alerts: ON }, reason: 'Turn on the not-started alert' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.sla_alerts).toEqual(ON);

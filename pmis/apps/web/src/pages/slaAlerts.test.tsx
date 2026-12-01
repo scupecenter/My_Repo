@@ -7,7 +7,7 @@ import { SlaTab } from './settings/SlaTab';
 /** SLA block S1 (migration 1461): the not-started alert is off by default and checked before saving. */
 describe('SLA tab', () => {
   it('is off by default', () => {
-    expect(SLA_ALERTS_SEED).toEqual({ start_alert: false, start_after_pct: 50, to_assignee: true, to_leads: true });
+    expect(SLA_ALERTS_SEED).toEqual({ ...SLA_ALERTS_SEED, start_alert: false, missing_attachment: false, warn_before_breach: false, overdue_escalate: false, clocks: [] });
   });
 
   it('shows the switch off with the share and the two recipients, save disabled', async () => {

@@ -22115,12 +22115,25 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
-        /** @description 0.15.1461: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert` alerts the assignee and the Team Leads when a step is still not started after `start_after_pct` percent of its SLA duration (working days of the SLA rule). `to_assignee` and `to_leads` choose who receives it. */
+        /** @description 0.15.1461: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert`: a step still not started after `start_after_pct` percent of its SLA duration alerts the assignee (`to_assignee`) and the Team Leads (`to_leads`). `missing_attachment` (after `missing_after_pct`), `warn_before_breach` (at `warn_at_pct`), `overdue_escalate` (after `overdue_after_days`) and `clocks` (per-register SLA clocks, up to 20) are the keys of the following parts of the block. */
         UiSlaAlerts: {
             start_alert?: boolean;
             start_after_pct?: number;
             to_assignee?: boolean;
             to_leads?: boolean;
+            missing_attachment?: boolean;
+            missing_after_pct?: number;
+            warn_before_breach?: boolean;
+            warn_at_pct?: number;
+            overdue_escalate?: boolean;
+            overdue_after_days?: number;
+            clocks?: {
+                register_key: string;
+                from_field: string;
+                to_field: string;
+                days: number;
+                enabled?: boolean;
+            }[];
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {

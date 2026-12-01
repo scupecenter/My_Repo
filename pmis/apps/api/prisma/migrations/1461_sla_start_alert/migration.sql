@@ -1,6 +1,7 @@
--- 1461_sla_start_alert: S1 of the SLA block (Ahmed approved 2026-12-01 16:38 "نعم. نفذ بالكامل"; design = Instinct as tech lead).
+-- 1461_sla_start_alert: the SLA block foundation and S1. The section keys of the whole block (S1, S2, S3, R10) are defined here once; the behaviours of S2, S3 and R10 follow in 1462 to 1464
+--   (the block ships as a unit: a key whose behaviour is not in the build yet is simply inert, and Settings shows only the rows that work). S1 of the SLA block (Ahmed approved 2026-12-01 16:38 "نعم. نفذ بالكامل"; design = Instinct as tech lead).
 -- A step that has been open (unlocked, nobody has started it) for a share of its SLA duration alerts the assignee and the Team Leads. Off by default.
---   1. ui.features gains the section `sla_alerts`: {start_alert, start_after_pct, to_assignee, to_leads}. Patched IN PLACE and idempotently, like 1076 and 1421.
+--   1. ui.features gains the section `sla_alerts`: {start_alert, start_after_pct, to_assignee, to_leads, missing_attachment, missing_after_pct, warn_before_breach, warn_at_pct, overdue_escalate, overdue_after_days, clocks[]}. Patched IN PLACE and idempotently, like 1076 and 1421.
 --   2. sla_open_steps(integer) and sla_start_alerts(timestamptz): called by the hourly notif_policy_tick (patched in place, only while the notification policy is on). It reads the step's SLA rule
 --      (sla_rules.max_working_days, working days of the rule's calendar), fires once per step opening (no repeat after the opening time), and sends the in-app notice
 --      kind 'sla_not_started' to: the person holding the step (ball_in_court_user_id, else the people eligible at the entry level), only when they are active and in
@@ -14,7 +15,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"field_pwa": {';
-  seed_add text := '"sla_alerts": {"start_alert": false, "start_after_pct": 50, "to_assignee": true, "to_leads": true}, ';
+  seed_add text := '"sla_alerts": {"start_alert": false, "start_after_pct": 50, "to_assignee": true, "to_leads": true, "missing_attachment": false, "missing_after_pct": 80, "warn_before_breach": false, "warn_at_pct": 80, "overdue_escalate": false, "overdue_after_days": 1, "clocks": []}, ';
   list_marker text := '''field_pwa'', ';
   list_add text := '''field_pwa'', ''sla_alerts'', ';
   block_marker text := '  s := p_sections -> ''field_pwa'';';
@@ -24,11 +25,25 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/sla_alerts', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('start_alert', 'start_after_pct', 'to_assignee', 'to_leads') THEN
+        IF kk NOT IN ('start_alert', 'start_after_pct', 'to_assignee', 'to_leads', 'missing_attachment', 'missing_after_pct', 'warn_before_breach', 'warn_at_pct', 'overdue_escalate', 'overdue_after_days', 'clocks') THEN
           errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'unknown_key', 'Unknown key.');
-        ELSIF kk = 'start_after_pct' THEN
+        ELSIF kk IN ('start_after_pct', 'missing_after_pct', 'warn_at_pct') THEN
           IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'number' OR (s ->> kk) !~ '^[0-9]{1,3}$' THEN errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'invalid', 'A whole number from 1 to 100.');
           ELSIF (s ->> kk)::integer NOT BETWEEN 1 AND 100 THEN errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'out_of_range', 'From 1 to 100.'); END IF;
+        ELSIF kk = 'overdue_after_days' THEN
+          IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'number' OR (s ->> kk) !~ '^[0-9]{1,2}$' THEN errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'invalid', 'A whole number from 1 to 30.');
+          ELSIF (s ->> kk)::integer NOT BETWEEN 1 AND 30 THEN errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'out_of_range', 'From 1 to 30.'); END IF;
+        ELSIF kk = 'clocks' THEN
+          IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'array' THEN errs := errs || public.reg_err_item('/sections/sla_alerts/clocks', 'invalid', 'A list of up to 20 clocks.');
+          ELSIF jsonb_array_length(s -> kk) > 20 OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(s -> kk) c
+            WHERE jsonb_typeof(c) IS DISTINCT FROM 'object'
+               OR EXISTS (SELECT 1 FROM jsonb_object_keys(c) ck WHERE ck NOT IN ('register_key', 'from_field', 'to_field', 'days', 'enabled'))
+               OR coalesce(c ->> 'register_key', '') !~ '^[a-z0-9_]{1,60}$' OR coalesce(c ->> 'from_field', '') !~ '^[a-z0-9_]{1,60}$' OR coalesce(c ->> 'to_field', '') !~ '^[a-z0-9_]{1,60}$'
+               OR coalesce(c ->> 'days', '') !~ '^[0-9]{1,3}$' OR (CASE WHEN coalesce(c ->> 'days', '') ~ '^[0-9]{1,3}$' THEN (c ->> 'days')::integer NOT BETWEEN 1 AND 365 ELSE true END)
+               OR (c ? 'enabled' AND jsonb_typeof(c -> 'enabled') IS DISTINCT FROM 'boolean')) THEN
+            errs := errs || public.reg_err_item('/sections/sla_alerts/clocks', 'invalid', 'Up to 20 clocks, each with register_key, from_field, to_field and days (1 to 365).');
+          END IF;
         ELSE
           IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/sections/sla_alerts/' || kk, 'invalid', 'true or false.'); END IF;
         END IF;
@@ -117,6 +132,17 @@ BEGIN
   IF position('sla_start_alerts' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the no_holder anchor (0529) was not found'; END IF;
     EXECUTE replace(def, anchor, E'  IF enabled THEN PERFORM public.sla_start_alerts(p_now); END IF;\n' || anchor);
+  END IF;
+END $$;
+
+-- the notice kind joins the notification catalogue (patched in place, idempotent), so each person gets a preference row for it
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('sla_not_started' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (60, ''sla_not_started'', ''sla'', ''Step not started'', ''خطوة لم تبدأ'', ''sla_not_started'', ARRAY[''holder'', ''team_lead''], false, false, false, false)' || anchor);
   END IF;
 END $$;
 
