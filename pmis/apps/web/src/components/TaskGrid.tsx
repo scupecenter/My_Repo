@@ -227,7 +227,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       </button>
     );
     // R3-37: the history popover of the date, when the person switched it on (Settings > On this device)
-    return histOn ? <span className="flex items-center gap-1">{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
+    // The history button stops click and key propagation like the register cells do, so Enter on it does not start a date edit.
+    return histOn ? <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
   };
 
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
