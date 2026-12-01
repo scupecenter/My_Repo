@@ -46,6 +46,8 @@ export function SiteHub() {
   const master = menus.find((m) => m.key === 'master');
   const hidden = new Set(hub?.hidden_cols ?? []);
   const pinned = Math.max(0, Math.min(6, hub?.pinned ?? 2));
+  const chosenKey = chosen.join(',');
+  const hiddenKey = (hub?.hidden_cols ?? []).join(',');
   const columns = useMemo(() => {
     const seen = new Set<number>();
     const out: NonNullable<typeof master>['columns'] = [];
@@ -53,7 +55,7 @@ export function SiteHub() {
     if (!chosen.length) add(master?.columns ?? []);
     else for (const k of chosen) add(menus.find((m) => m.key === k)?.columns ?? []);
     return out;
-  }, [menus, master, chosen.join(','), (hub?.hidden_cols ?? []).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menus, master, chosenKey, hiddenKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols: StdCol<HubRow>[] = columns.map((c, i) => {
     const text = (r: HubRow) => { const v = r.values[String(c.ord)] ?? ''; return c.value_type === 'date' && v ? fmtDate(v.slice(0, 10), i18n.language) : v; };
     return {
