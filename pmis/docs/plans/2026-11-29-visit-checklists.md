@@ -17,7 +17,7 @@ No change to permissions, snags or the Quality photos. Old forms are unchanged (
 ## Tests
 Web (FieldChecklist.test.tsx), API (field-forms.test.ts, visit checklists), Playwright field-checklist.spec.ts (EN, AR, 390px).
 
-## Checked against the approved proposal (B-179) and added
+## Checked against the proposal line (B-179) and added
 The proposal text: "Site visit and field checklist templates (tick-list per visit type: tower climb, power-on, handover) with photo per item, auto-fills evidence dots."
 - Tick-list per visit type: a form kind of the field forms is one visit type (code, names, items); the admin adds one kind per visit type. Covered by migration 1506 and 1507.
 - Photo per item: covered (setting none, optional, required when ticked).
