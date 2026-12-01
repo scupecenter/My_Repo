@@ -39,3 +39,33 @@ BEGIN
     GRANT EXECUTE ON FUNCTION register_link_warnings(text, jsonb, uuid) TO pmis_app;
   END IF;
 END $$;
+
+-- The data upload (register sheets) reports the same warning on the staged row. Two in-place patches from the stored text (asserted, idempotent), as 0642 did:
+--   1. imp_stage_register_row returns `warnings` = register_link_warnings(register, cleaned values, site) for a row that has no error; a warning never turns a row into
+--      an error and never changes what is staged.
+--   2. imp_stage_register_batch stores that list in import_batch_rows.warnings (an existing column; an empty list stays NULL as before).
+-- Nothing is blocked, no table, no grant, no permission change; the `enforce` switch of register_links is not touched.
+DO $$
+DECLARE def text; n text; cnt int;
+BEGIN
+  def := pg_get_functiondef('public.imp_stage_register_row(text,jsonb,jsonb,jsonb,uuid,text,integer[],integer[],integer[],integer[])'::regprocedure);
+  IF position('register_link_warnings' IN def) = 0 THEN
+    n := E'\'sig\', sig);';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_row: the return line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, E'\'sig\', sig,\n    \'warnings\', CASE WHEN jsonb_array_length(errs) = 0 THEN public.register_link_warnings(p_key, clean, s.id) ELSE \'[]\'::jsonb END);');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.imp_stage_register_batch(text,integer,text,text,text,uuid,jsonb)'::regprocedure);
+  IF position('warnings' IN def) = 0 THEN
+    n := 'base_record_id, hold_reason)';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_batch: the column line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, 'base_record_id, hold_reason, warnings)');
+    n := E'(t -> \'res\' ->> \'base_record_id\')::uuid, t -> \'res\' ->> \'hold_reason\'';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_batch: the select line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, n || E', CASE WHEN jsonb_typeof(t -> \'res\' -> \'warnings\') = \'array\' AND jsonb_array_length(t -> \'res\' -> \'warnings\') > 0 THEN t -> \'res\' -> \'warnings\' END');
+    EXECUTE def;
+  END IF;
+END $$;

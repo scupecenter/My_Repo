@@ -10,7 +10,7 @@ Source: user decision of 29 Nov 2026, round 3, decision 19 of 40: validate links
 
 ## What it does not do
 - No blocking: a blocking rule needs its own decision before it is switched on.
-- Import: the import path does not read this list. Using the same function in import is the open part of decision 19 and is not in this change.
+- Import: the staging of a register sheet calls the same function and stores the list in the existing `import_batch_rows.warnings` of the row. It is a warning only: a row with an error carries none, and nothing about the row changes.
 - List screens: the warning shows in the drawer, as for every other warning.
 
 ## Rights
