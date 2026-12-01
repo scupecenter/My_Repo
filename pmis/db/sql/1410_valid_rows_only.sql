@@ -1,6 +1,6 @@
--- 1405_valid_rows_only: the third upload policy of the imports, valid rows only (m005, spec pmis/docs/plans/specs/m005-upload-policy-valid-rows-only.md;
+-- 1410_valid_rows_only: the third upload policy of the imports, valid rows only (m005, spec pmis/docs/plans/specs/m005-upload-policy-valid-rows-only.md;
 -- spec-gap decisions by Instinct as tech lead 2026-12-01, no permission, security or access change). Additive.
--- Mirror: db/sql/1405_valid_rows_only.sql (kept identical to prisma/migrations/1405_valid_rows_only/migration.sql).
+-- Mirror: db/sql/1410_valid_rows_only.sql (kept identical to prisma/migrations/1410_valid_rows_only/migration.sql).
 --
 -- WHY. The owner asked for three upload modes (docs/spec/technical-decisions-2026-11-04.md, D49 part 3); 0492 built enforce and accept_incomplete. The
 -- third mode loads only the rows that pass validation and leaves the rest out with a report, for the normal Master upload only.
@@ -14,7 +14,7 @@
 --   3. The Reconciliation run view marks each skipped row with its reason code, and the comparison report download gains a Skipped rows sheet (API side).
 -- No new table.
 
-UPDATE settings SET description = 'D49 part 3 (0492) and m005 (1405): what the Master import apply does with incomplete or invalid data: enforce (keep the sequencing locks), accept_incomplete (open the sites first) or valid_rows_only (apply the valid rows, report the rest). Changed only through admin_set_imports_upload_policy.'
+UPDATE settings SET description = 'D49 part 3 (0492) and m005 (1410): what the Master import apply does with incomplete or invalid data: enforce (keep the sequencing locks), accept_incomplete (open the sites first) or valid_rows_only (apply the valid rows, report the rest). Changed only through admin_set_imports_upload_policy.'
   WHERE key = 'imports.upload_policy';
 
 -- The policy in force; a missing or unknown value reads as enforce.
@@ -84,7 +84,7 @@ DECLARE
   hrfn jsonb;                                        -- 0125: the rows of the direct approval noted after the staging
   hnsr jsonb; hnsp jsonb;                            -- 0126: the no-source N/A restored by a dated row of the file, and the rule at the end
   cs boolean := coalesce(p_create_sites, false); ncreate int := 0; cb uuid; csr jsonb; ndetail text;   -- 0155: create the sites of the file first
-  vro jsonb := '[]'::jsonb;   -- 1405 (m005): the invalid rows left out under the upload policy valid_rows_only, with their reason code
+  vro jsonb := '[]'::jsonb;   -- 1410 (m005): the invalid rows left out under the upload policy valid_rows_only, with their reason code
 BEGIN
   IF NOT public.mi_can_use() THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The legacy Master import is for a System Admin or a delegate of templates administer.'));
@@ -288,7 +288,7 @@ BEGIN
   END IF;
   DELETE FROM public.hrf_stage_marks WHERE xid = txid_current();   -- 0125: the staging ends here
   IF hw IS NULL AND public.imports_upload_policy_cfg() = 'valid_rows_only' THEN
-    -- 1405 (m005, upload policy valid_rows_only): rows the comparison and the staging already mark invalid (a formula cell, a missing Site ID, a value
+    -- 1410 (m005, upload policy valid_rows_only): rows the comparison and the staging already mark invalid (a formula cell, a missing Site ID, a value
     -- of the wrong type, ...: the row sits in its batch as an error row) are left out of the batch and listed with their reason code in the run's stored
     -- result, so only the valid rows are sent, through the same path as enforce (every rule, trigger, lock and audit of the send is unchanged). The
     -- historical load is out of scope (the owner decision of 2026-12-01: the normal Master upload only), and a row a trigger refuses at send time keeps
@@ -346,7 +346,7 @@ BEGIN
     'registers', hrg, 'register_notes', rnotes,   -- 0093
     'reapply', rap, 'discarded', disc)   -- 0122
     || CASE WHEN cs THEN jsonb_build_object('create_sites', csr) ELSE '{}'::jsonb END;   -- 0155: the created sites and the refused rows with their reasons
-    || CASE WHEN jsonb_array_length(vro) > 0 THEN jsonb_build_object('valid_rows_only', true, 'skipped_rows', vro) ELSE '{}'::jsonb END;   -- 1405
+    || CASE WHEN jsonb_array_length(vro) > 0 THEN jsonb_build_object('valid_rows_only', true, 'skipped_rows', vro) ELSE '{}'::jsonb END;   -- 1410
   UPDATE public.master_reconciliation_runs SET status = 'applied', applied_by = actor, applied_at = now(), apply_reason = left(btrim(p_reason), 2000), apply_mode = p_mode,
     group_id = gid, outcome = v_outcome, version = version + 1 WHERE id = p_run;
   PERFORM public.log_audit_write('master_import.apply', 'master_reconciliation_run', p_run::text, jsonb_build_object('status', 'previewed'),

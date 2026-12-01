@@ -92,7 +92,7 @@ export class MasterImportService {
     private readonly locks: SiteLocksService,
   ) {}
 
-  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1405): enforce, accept_incomplete or valid_rows_only; anything else reads as enforce. */
+  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1410): enforce, accept_incomplete or valid_rows_only; anything else reads as enforce. */
   private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete' | 'valid_rows_only'> {
     const r = await this.db.tx.$queryRaw<{ p: string }[]>(Prisma.sql`SELECT imports_upload_policy_json() ->> 'policy' AS p`);
     const p = r[0]?.p;
@@ -512,7 +512,7 @@ export class MasterImportService {
     }
     for (let r = 2; r <= ws.rowCount; r++) ws.getRow(r).eachCell((c) => { if (typeof c.value === 'string') c.value = { richText: [{ text: c.value }] }; });
     ws.autoFilter = { from: 'A1', to: 'O1' };
-    // m005 (1405): under the upload policy valid_rows_only the invalid rows the apply left out, each with its reason code (the run's stored result).
+    // m005 (1410): under the upload policy valid_rows_only the invalid rows the apply left out, each with its reason code (the run's stored result).
     const skippedRows = ((run.outcome as { skipped_rows?: { row_no?: number; key?: string; code?: string; message?: string }[] } | null)?.skipped_rows) ?? [];
     if (skippedRows.length > 0) {
       const sk = wb.addWorksheet('Skipped rows');
