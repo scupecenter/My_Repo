@@ -187,6 +187,7 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
+<<<<<<< HEAD
   rls-coverage:
     name: RLS coverage
     runs-on: ubuntu-24.04
@@ -202,6 +203,10 @@ jobs:
       - name: Every table has RLS or an allow-list entry
         working-directory: pmis
         run: node tools/check-rls.mjs
+=======
+      - name: Migration mirrors (number and bytes, migrations 1291 and up)
+        run: bash pmis/tools/check-mirrors.sh
+>>>>>>> origin/main
 
   installer:
     name: Installer scripts (syntax and shellcheck)
