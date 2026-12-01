@@ -16,6 +16,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
+import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -68,7 +69,7 @@ const noteSchema = z
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
   .strict();
-const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional() }).strict();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -161,6 +162,7 @@ interface DefRow {
 
 interface FieldRow {
   default_value?: unknown;
+  prefill_from_last?: boolean;
   register_key: string;
   code: string;
   label_en: string;
@@ -305,7 +307,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -349,6 +351,7 @@ export class RegistersService {
         ...(f.section ? { section: f.section } : {}),
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
+        ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -619,6 +622,27 @@ export class RegistersService {
       WHERE ds.register_entity_id = ANY(${entityIds}::uuid[]) AND dt.is_mandatory
       GROUP BY ds.register_entity_id`);
     const docsOf = new Map(docRows.map((d) => [d.entity_id, d]));
+    // L10: the invoiced total of an order (derived, read only, never stored). Only a caller who already has Invoices view sees it, and only over the invoices of the regions that
+    // view covers (the same visibility rule as the Invoices register); anyone else gets no field. No permission is added or changed.
+    const orderRows = rows.filter((r) => r.register_key === 'procurement');
+    const invoiced = new Map<string, number>();
+    if (orderRows.length) {
+      const invRegs = await this.access.regions('invoices', 'view');
+      if (invRegs === null || invRegs.length > 0) {
+        const keys = orderRows.flatMap((r) => [r.id, r.entity_id]);
+        const sums = await this.db.tx.$queryRaw<{ k: string; total: string }[]>(Prisma.sql`
+          SELECT r.data ->> 'procurement_record_id' AS k, sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> 'amount')::numeric END)::text AS total
+          FROM register_records r
+          WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+            AND r.data ->> 'procurement_record_id' = ANY(${keys}::text[]) AND ${this.visibility(invRegs)}
+          GROUP BY 1`);
+        const byKey = new Map(sums.map((x) => [x.k, Number(x.total)]));
+        for (const r of orderRows) {
+          const t = invoicedTotalFor(byKey, r.id, r.entity_id);
+          if (t !== null) invoiced.set(r.id, t);
+        }
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -639,7 +663,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -728,13 +752,61 @@ export class RegistersService {
   }
 
   /**
+   * B2: a warning (never an error) on a record whose PR No. or PO / WO No. is also held by another current record of the same register that the caller may see.
+   * One set-based query for the whole page. The message names the count only; the screens read the record list for the rest.
+   */
+  private async attachDuplicateWarnings(out: Record<string, unknown>[]): Promise<void> {
+    const checks: { entity: string; register: string; field: string; value: string }[] = [];
+    for (const d of out) {
+      const fields = DUPLICATE_WARNED_FIELDS[d.register_key as string];
+      if (!fields || typeof d.entity_id !== 'string') continue;
+      const data = (d.data ?? {}) as Record<string, unknown>;
+      for (const field of fields) {
+        const value = normaliseNumber(data[field]);
+        if (value) checks.push({ entity: d.entity_id, register: d.register_key as string, field, value });
+      }
+    }
+    if (!checks.length) return;
+    const rows = await this.db.tx.$queryRaw<{ entity: string; field: string; n: number }[]>(Prisma.sql`
+      SELECT c.entity::text AS entity, c.field, count(DISTINCT x.entity_id)::int AS n
+      FROM unnest(${checks.map((c) => c.entity)}::uuid[], ${checks.map((c) => c.register)}::text[], ${checks.map((c) => c.field)}::text[], ${checks.map((c) => c.value)}::text[]) AS c(entity, register, field, value)
+      JOIN register_records x ON x.register_key = c.register AND x.is_current AND x.state <> 'voided' AND x.entity_id <> c.entity
+        AND lower(btrim(x.data ->> c.field)) = c.value AND app_region_read(x.is_global, x.region_id)
+      GROUP BY c.entity, c.field`);
+    for (const r of rows) {
+      const d = out.find((x) => x.entity_id === r.entity);
+      if (!d) continue;
+      ((d.warnings ??= []) as unknown[]).push({ path: `/data/${r.field}`, code: 'duplicate_number', count: r.n, message: `Another record already has this number (${r.n}).` });
+    }
+  }
+
+  /** GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only). */
+  async duplicateCheck(_auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
+    const fields = DUPLICATE_WARNED_FIELDS[key];
+    const field = oneParam(q, 'field');
+    if (!fields || !field || !fields.includes(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'This register and field are not checked for duplicate numbers.' }]);
+    await this.access.requireRegions(key, 'view');
+    const value = normaliseNumber(oneParam(q, 'value'));
+    const entity = oneParam(q, 'entity_id');
+    if (entity && !uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    if (!value) return { field, count: 0, sites: [] };
+    const rows = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null }[]>(Prisma.sql`
+      SELECT DISTINCT ON (x.entity_id) x.entity_id::text AS entity_id, s.site_code
+      FROM register_records x LEFT JOIN sites s ON s.id = x.site_id
+      WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
+        AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
+      ORDER BY x.entity_id LIMIT 50`);
+    return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
+  }
+
+  /**
    * 0057: the display data of the ids a record holds (people, sites, Warehouse items, files, tasks) and the `list_other` warning of a value that is not in its
    * list (accepted while the list allows another value, Q104).
    */
   private async attachRefs(out: Record<string, unknown>[]): Promise<void> {
     const meta = new Map<string, { rows: FieldRow[]; cats: Map<string, CatalogueInfo> }>();
     for (const d of out) if (!meta.has(d.register_key as string)) meta.set(d.register_key as string, await this.fieldRows(d.register_key as string));
-    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>() };
+    const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>(), issues: new Set<string>(), risks: new Set<string>() };
     const add = (set: Set<string>, v: unknown) => { if (isUuid(v)) set.add(v.toLowerCase()); };
     for (const d of out) {
       const data = (d.data ?? {}) as Record<string, unknown>;
@@ -752,6 +824,8 @@ export class RegistersService {
           for (const row of v as Record<string, unknown>[]) for (const c of childColumns(f)) {
             if (c.type === 'user') add(ids.users, row[c.code]);
             if (c.type === 'task') add(ids.tasks, row[c.code]);
+            if (c.type === 'issue') add(ids.issues, row[c.code]);
+            if (c.type === 'risk') add(ids.risks, row[c.code]);
           }
         }
         const cat = f.list_catalogue ? m.cats.get(f.list_catalogue) : undefined;
@@ -765,6 +839,7 @@ export class RegistersService {
       }
       d.warnings = warnings;
     }
+    await this.attachDuplicateWarnings(out);
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),
       sites: ids.sites.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...ids.sites]}::uuid[])`) : [],
@@ -779,6 +854,10 @@ export class RegistersService {
         WHERE f.id = ANY(${[...ids.files]}::uuid[]) AND s.register_entity_id IS NOT NULL`) : [],
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
+      issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
+        SELECT i.id::text AS id, i.title FROM issues i WHERE i.id = ANY(${[...ids.issues]}::uuid[])`) : [],
+      risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
+        SELECT r.id::text AS id, r.risk_code FROM risks r WHERE r.id = ANY(${[...ids.risks]}::uuid[])`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();
@@ -798,6 +877,10 @@ export class RegistersService {
       }
       const tasks = refs.tasks.filter((x) => has(x.id));
       if (tasks.length) r.tasks = Object.fromEntries(tasks.map((x) => [x.id, x.code]));
+      const issues = refs.issues.filter((x) => has(x.id));
+      if (issues.length) r.issues = Object.fromEntries(issues.map((x) => [x.id, x.title]));
+      const risks = refs.risks.filter((x) => has(x.id));
+      if (risks.length) r.risks = Object.fromEntries(risks.map((x) => [x.id, x.risk_code]));
       if (Object.keys(r).length) d.refs = r;
     }
   }
@@ -1023,7 +1106,7 @@ export class RegistersService {
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
     const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; ts: string }[]>(Prisma.sql`
-      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
       FROM comments c JOIN register_records r ON r.id = ${row.id}::uuid
       WHERE c.entity_type = 'register_record' AND c.entity_id = r.entity_id ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
@@ -1036,8 +1119,10 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id);
     const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
     const cid = await this.call<string>(auth, Prisma.sql`SELECT reg_add_comment(${key}::text, ${row.id}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS r`);
-    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null }[]>(
-      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text FROM comments WHERE id = ${cid}::uuid`);
+    // N-062 (0833): a reply and/or a field; the same transaction, so a refused reply writes no comment
+    if (body.parent_id || body.cell_key) await this.call<string>(auth, Prisma.sql`SELECT comment_thread_attach(${cid}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)::text AS r`);
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${cid}::uuid`);
     const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
     return dto;
   }
@@ -1050,4 +1135,12 @@ export function withRiskScore(data: Record<string, unknown>): Record<string, unk
   if (score === null) return data;
   const band = riskBand(score);
   return { ...data, risk_score: score, ...(band ? { risk_level: band } : {}) };
+}
+
+/** L10 (0889): the invoiced total of one order from the per-key sums of its invoices (an invoice names the order by record id or entity id); null when no invoice names it. */
+export function invoicedTotalFor(byKey: Map<string, number>, id: string, entityId: string): number | null {
+  const a = byKey.get(id);
+  const b = entityId !== id ? byKey.get(entityId) : undefined;
+  if (a === undefined && b === undefined) return null;
+  return (a ?? 0) + (b ?? 0);
 }
