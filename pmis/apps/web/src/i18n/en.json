@@ -423,6 +423,7 @@
     "icons_only": "Icons only",
     "pin_menu": "Pin the menu (always visible)",
     "waiting_count": "{{count}} waiting",
+    "new_count": "{{count}} changed since your last visit",
     "autohide_menu": "Hide the menu automatically",
     "full_menu": "Full menu",
     "sidebar_label": "Main menu",
@@ -9787,6 +9788,9 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "nc_title": "Register counters in the menu",
+    "nc_note": "Each register in the side menu shows how many of its records changed since you last opened it, and a folded group shows the sum. Opening the register clears it. Everyone sees only the records they can already read. Off by default.",
+    "nc_enabled": "Show the new-since-last-visit counters on register menu items",
     "behaviour_title": "Refresh and display",
     "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
     "poll_menu_seconds": "Menu counts and threads (seconds)",

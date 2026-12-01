@@ -68,6 +68,7 @@ import { NewDeviceCode } from './NewDeviceCode';
 import { ApiTokens } from './ApiTokens';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
+import { NavCountsSettings } from './NavCountsSettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
 import { MotionSettings } from './MotionSettings';
@@ -301,7 +302,7 @@ export function SettingsRoutes() {
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />
           <Route path="motion" element={<MotionSettings />} />
           <Route path="login" element={<LoginPageSettings />} />
-          <Route path="interface" element={<InterfaceSettings />} />
+          <Route path="interface" element={<><InterfaceSettings /><NavCountsSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="map" element={<MapSettings />} />

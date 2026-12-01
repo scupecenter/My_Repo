@@ -20,6 +20,17 @@ export class RegistersController {
     return this.registers.list(auth);
   }
 
+  @Get('new-counts')
+  newCounts(@Auth() auth: AuthContext) {
+    return this.registers.newCounts(auth);
+  }
+
+  @Post(':key/seen')
+  @HttpCode(200)
+  markSeen(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.registers.markSeen(auth, key);
+  }
+
   @Get('contractor-companies')
   contractorCompanies(@Auth() auth: AuthContext) {
     return this.registers.contractorCompanies(auth);

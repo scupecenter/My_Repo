@@ -10,6 +10,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useRegisterNewCounts } from '@/api/navCounts';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
@@ -151,13 +152,16 @@ function ShellFrame() {
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
   const waiting = useMenuCounts(allowed.has('approvals'), allowed.has('my_work'));
-  const counts = { approvals: waiting.approvals, my_work: waiting.my_work };
+  const regNew = useRegisterNewCounts();
+  const counts: Record<string, number> = { approvals: waiting.approvals, my_work: waiting.my_work };
   const alerts = useOpenAlertCount(isAdmin(me.data)).data ?? 0;
   // Users, Online now, Roles, Groups, Delegation and the Matrix are tabs of one screen: one sidebar entry, opening the first allowed tab.
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
   const sideItems = visibleNavItems(me.data).filter((n) => n.key !== 'field' || fieldOn);
+  // ENG-17: a register item shows how many of its records changed since the user last opened it (the register key is the last part of its path)
+  for (const n of sideItems) { if (n.to.startsWith('/registers/')) { const c = regNew[n.to.slice('/registers/'.length)]; if (c) counts[n.key] = c; } }
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
   const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => n.key !== 'field' || fieldOn);

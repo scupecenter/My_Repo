@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1459 (2026-12-01): ENG-17, register menu counters (migration 1459, mirror `db/sql/1459_register_seen.sql`). Additive. New `GET /registers/new-counts` (`listRegisterNewCounts`) and `POST /registers/{register_key}/seen` (`markRegisterSeen`); personal table `register_seen` (RLS, SELECT only for the app role) written by `reg_mark_seen(text)`. The interface features setting gains the section `nav_counts` (`enabled`, default off). No permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -16980,6 +16981,52 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/new-counts:
+    get:
+      tags: [registers]
+      operationId: listRegisterNewCounts
+      summary: Records changed since the caller last opened each register (menu counters)
+      description: 0.15.1459 (ENG-17). Per register the caller may view, the number of current, non-voided records the caller may read whose `updated_at` is later than the moment the caller last opened that register. A register never opened counts 0. Read under the caller's own rights; changes nothing.
+      responses:
+        '200':
+          description: One entry per visible register.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, count]
+                      properties:
+                        register_key: { type: string }
+                        count: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /registers/{register_key}/seen:
+    parameters:
+      - {$ref: '#/components/parameters/RegisterKeyPath'}
+    post:
+      tags: [registers]
+      operationId: markRegisterSeen
+      summary: The caller opened this register (clears its menu counter)
+      description: 0.15.1459 (ENG-17). Sets the caller's own marker for the register to now. Needs the view right of the register; 404 for a register the caller cannot see. Writes only the caller's own row of `register_seen` through `reg_mark_seen`.
+      responses:
+        '200':
+          description: Marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, seen]
+                properties:
+                  register_key: { type: string }
+                  seen: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /registers/contractor-companies:
     get:
       tags: [registers]

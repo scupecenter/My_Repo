@@ -32,6 +32,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { useMarkRegisterSeen } from "@/api/navCounts";
 import {
   downloadTemplate,
   useColumnLock,
@@ -1607,7 +1608,13 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
     ) : (
       <Navigate to="/my-work" replace />
     );
-  return <RegisterList key={key} def={def} />;
+  return <><RegisterSeen k={key} /><RegisterList key={key} def={def} /></>;
+}
+
+/** ENG-17: opening a register clears its menu counter (nothing while the setting is off). */
+function RegisterSeen({ k }: { k: string }) {
+  useMarkRegisterSeen(k);
+  return null;
 }
 
 /**
