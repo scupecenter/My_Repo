@@ -408,6 +408,7 @@ info:
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (Ahmed's approved follow-up of dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -16289,6 +16290,70 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/job-registry:
+    get:
+      tags: [settings]
+      operationId: getJobRegistry
+      summary: The scheduler registry (0.15.1097)
+      description: |
+        0.15.1097. Every signed-in user reads the named ticks of the one scheduler loop (code, labels, cadence, is_active). `can_edit` is true for a System Admin or an
+        all-regions delegate of admin.settings. A missing registry row means the tick is ON. ETag of the registry version.
+      responses:
+        '200':
+          description: The registry.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setJobRegistry
+      summary: Switch a scheduled job on or off (System Admin, reason, If-Match, audited)
+      description: |
+        0.15.1097. Only `is_active` of an existing `code` changes; a tick is never added or deleted (422 `validation_failed` on an unknown code: `/jobs[/i]/code`).
+        Audited as `job_registry_update`.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/JobRegistryInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/registry:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegistry
+      summary: The settings registry (0.15.1097, read only)
+      description: |
+        0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
+        admin.settings view (403 `action_forbidden` otherwise).
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/structure-policy:
     get:
       tags: [settings]
@@ -32837,6 +32902,56 @@ components:
               uniqueItems: true
               items: { type: string, minLength: 2, maxLength: 60, pattern: '^[a-z][a-z0-9_]*$' }
               description: 'Notification kinds that are also mailed to the person. An empty list keeps every notification in-app.'
+    JobRegistryRow:
+      description: '0.15.1097. One named tick of the scheduler loop.'
+      type: object
+      required: [code, label_en, label_ar, cadence, is_active, updated_at, updated_by_name]
+      properties:
+        code: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        cadence: { type: string, description: 'A note on when the tick runs, information only.' }
+        is_active: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by_name: { type: [string, 'null'] }
+    JobRegistry:
+      description: '0.15.1097. The scheduler registry door.'
+      type: object
+      required: [version, can_edit, items]
+      properties:
+        version: { type: integer, minimum: 0 }
+        can_edit: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/JobRegistryRow' } }
+    JobRegistryInput:
+      description: '0.15.1097. The switches to save; a code not listed keeps its state.'
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [code, is_active]
+            properties:
+              code: { type: string, pattern: '^[a-z][a-z0-9_]{1,60}$' }
+              is_active: { type: boolean }
+    SettingsRegistry:
+      description: '0.15.1097. The read-only catalogue of the settings keys.'
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, value, description, updated_at, updated_by_name]
+            properties:
+              key: { type: string }
+              value: { type: string, description: 'The stored JSON value as text.' }
+              description: { type: [string, 'null'] }
+              updated_at: { type: [string, 'null'], format: date-time }
+              updated_by_name: { type: [string, 'null'] }
     MailPolicyInput:
       type: object
       required: [enabled, mode, internal_domains, kinds]
