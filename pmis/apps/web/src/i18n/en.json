@@ -1532,6 +1532,8 @@
     "stars_empty": "Star a section from its page and it appears here.",
     "star": "Star this section",
     "unstar": "Remove star",
+    "pin_nav": "Pin to the menu",
+    "unpin_nav": "Unpin from the menu",
     "attention_title": "Changed by others this week",
     "attention_empty": "Nobody else changed a setting in the last 7 days.",
     "recent_title": "Recently changed",

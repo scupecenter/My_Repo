@@ -95,7 +95,9 @@ import { useDirtyKey } from '@/lib/unsavedGuard';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { useSettingsStars } from '@/lib/settingsStars';
-import { Star } from 'lucide-react';
+import { Star, PanelLeft } from 'lucide-react';
+import { usePinList } from '@/api/pins';
+import { setPinKey } from '@/lib/pinKeys';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -230,10 +232,20 @@ function StarSection({ id }: { id: string }) {
   const { t } = useTranslation();
   const [stars, toggle] = useSettingsStars();
   const on = stars.includes(id);
+  // pin item 5: a Settings page pinned into the menu is a set.<slug> key of the profile pin list (the same 20-pin list the favourites use)
+  const navPins = usePinList();
+  const pinKey = setPinKey(`/admin/settings/${id}`);
+  const pinned = navPins.pins.includes(pinKey);
   return (
-    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
-      <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
-    </button>
+    <div className="mb-3 flex items-center gap-1">
+      <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
+        <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
+      </button>
+      <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={pinned} data-testid="settings-navpin" disabled={!navPins.ready || (!pinned && navPins.full)}
+        onClick={() => navPins.setPins(pinned ? navPins.pins.filter((k) => k !== pinKey) : [...navPins.pins, pinKey])}>
+        <PanelLeft size={12} aria-hidden className={`me-1 inline ${pinned ? 'text-accentText' : ''}`} />{t(pinned ? 'settings.unpin_nav' : 'settings.pin_nav')}
+      </button>
+    </div>
   );
 }
 
