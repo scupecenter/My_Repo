@@ -18,9 +18,9 @@ Status: draft for the owner's review. This PR changes only this doc. Decision re
 ## Not covered
 No change to permissions, RLS or workflow transitions. No change to what a state means, only how it is shown and edited. No new page states.
 
-## Open questions for the owner
-1. The final set of kinds (the seven above, or others).
-2. May a customer change the colour of a kind globally only, or per list?
-3. Do record `state` values (entry, review, approved...) become Lists values, or stay a fixed table mapped to kinds?
+## Open questions for the owner - answered 2026-12-01
+1. The final set of kinds (the seven above, or others). **Answer: the seven above** (`open`, `progress`, `waiting`, `done`, `late`, `rejected`, `neutral`).
+2. May a customer change the colour of a kind globally only, or per list? **Answer: globally only**, one Settings table.
+3. Do record `state` values (entry, review, approved...) become Lists values, or stay a fixed table mapped to kinds? **Answer: stay a fixed table mapped to kinds.**
 
 Connections to update when built: openapi Versions line, relations map, HANDOVER, EN/AR keys, db/sql mirror, a changelog fragment.
