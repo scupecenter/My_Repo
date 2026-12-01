@@ -77,3 +77,12 @@ Takeaways used here: group header always shows the count; numeric subtotals on t
 3. **g3** Saved views `columns.group` + sv_strip drop + customer doc + docs.
 
 Migration range 1411-1414 and contract numbers 0.15.1411+ re-scanned across all remote tips before each push. Collides with nothing in `feat/calc-columns-e2` (#1514) or `feat/grid-excel-c3` (#1477): g1 touches `registers.service.ts`/controller (new methods only), g2 the Layout panel and Register.tsx grid body; rebase onto the chain when it merges.
+
+## 6. As built (g1 #1517, g2 #1521, g3 #1523) and where it differs from the sections above
+
+- **Rows**: the grouped list is the existing list, sorted by the group keys first (server sort), with a header drawn where the group changes. Group rows are not loaded through a per-group equality filter (section 3.1); selection, bulk actions, inline edit and export keep working on the same rows. Groups the loaded rows have not reached yet show as folded headers (count and subtotals come from `records/groups`); unfolding one loads pages until its rows appear.
+- **Keys**: `grp` in the URL (up to 2 keys), list layout. UI group columns are text, list and date fields and site, type and state (numbers and timestamps are left out because their cell text can differ from the server's group value); the endpoint still accepts number fields.
+- **Settings**: `ui.features.grid_groups` {`enabled`}, default off (migration 1411, contract 0.15.1413; 0.15.1411 is the endpoint; 0.15.1412 is used on `feat/calc-columns-contract`). The migration issues no owner, revoke or grant statement.
+- **`GroupSummary` / `display.groupbar`** is not used: its status bar counts the loaded rows only, which section 3.2 rules out.
+- **Range selection** is off while rows are grouped (a range cannot cross a group header).
+- **Saved views**: the view carries `grp` like the other layout keys (the server stores view filters as an opaque object, so no migration or contract change). A column the reader cannot see is not in their field list, so the grouping falls away on their side; the endpoint answers 422 for such a column.
