@@ -429,6 +429,7 @@ info:
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1371 (2026-12-01): L-Tree batch 1c (migration 1371, mirror `db/sql/1371_ui_tree.sql`). Additive. The interface features setting gains the section `tree` (`UiTree`: `archive`, `media`, `forms`, `site_documents`, all boolean, default on) - the per-screen switch of the Library side tree (Settings > Screens > Interface). No other operation changes.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -30459,6 +30460,15 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiTree:
+      type: object
+      description: '0.15.1371: L-Tree batch 1c: the per-screen switch of the Library side tree (Settings > Screens > Interface).'
+      additionalProperties: false
+      properties:
+        archive: { type: boolean }
+        media: { type: boolean }
+        forms: { type: boolean }
+        site_documents: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30514,6 +30524,7 @@ components:
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
+        tree: { $ref: '#/components/schemas/UiTree' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30536,6 +30547,7 @@ components:
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
+        tree: { $ref: '#/components/schemas/UiTree' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }

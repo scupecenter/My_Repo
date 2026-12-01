@@ -5,6 +5,8 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import type { MediaItem, MediaSettings } from '@/api/media';
+import { UI_FEATURES_SEED } from '@/api/uiFeatures';
+import { UI_TREE_SEED } from '@/api/uiTree';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { LibraryMedia } from './Media';
@@ -60,6 +62,13 @@ describe('the Media side tree', () => {
     await waitFor(() => expect(seen.some((s) => s.includes('uploaded_from=2026-11-01') && s.includes('uploaded_to=2026-11-30'))).toBe(true));
     await userEvent.click(screen.getByTestId('media-tree-all'));
     await waitFor(() => expect(seen.some((s) => !s.includes('site_id') && !s.includes('uploaded_from'))).toBe(true));
+  });
+  it('stays hidden when the screen switch of Settings > Screens is off (batch 1c)', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/settings/ui-features`, () => HttpResponse.json({ sections: { ...UI_FEATURES_SEED, tree: { ...UI_TREE_SEED, media: false } }, version: 0 })));
+    page();
+    await screen.findByTestId('media-card-a1');
+    await waitFor(() => expect(screen.queryByTestId('media-tree')).toBeNull());
   });
   it('stays hidden in the map mode', async () => {
     await signIn('pm'); page(undefined, '/library/media?layout=map');

@@ -23,6 +23,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
+  // 0.15.1371 (L-Tree batch 1c): the per-screen switch of the Library side tree; on everywhere it exists.
+  tree: { archive: true, media: true, forms: true, site_documents: true },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
