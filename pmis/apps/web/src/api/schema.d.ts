@@ -7455,7 +7455,7 @@ export interface paths {
          *     menu entry is hidden for everyone else). The plan is the one list of the operator script and of this page (`data_reset_plan`): every table with its decision and the
          *     rows that would be deleted and kept now. `backup` is the latest successful database backup recorded in the System Log (source `backup`, level `info`, written by
          *     `infra/backup/db-backup.sh`); a run is refused unless it is younger than `settings.backup_max_age_hours`. `single_admin` is true while fewer than two System Admins
-         *     are active: then no request can be made and the reset is done on the server with `infra/scripts/reset-project-data.sh`. `request` is the open request, `last_request`
+         *     are active: then no request can be made and the reset is done on the server with `tools/data-reset/reset-project-data.sh`. `request` is the open request, `last_request`
          *     the latest closed one (with its result and the restore instructions on the page). `storage` tells whether the documents are on local disk (the only store the file move
          *     supports) or in S3/MinIO (a run is then refused, 409 `storage_not_supported`).
          */
