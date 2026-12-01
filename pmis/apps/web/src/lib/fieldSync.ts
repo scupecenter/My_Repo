@@ -1,5 +1,5 @@
 import { ApiError, api } from '@/api/client';
-import type { FieldAction, FieldStore } from './fieldOutbox';
+import { groupOf, SNAG_KINDS, type FieldAction, type FieldStore } from './fieldOutbox';
 
 /**
  * Sends the queue of Field mode in order (contract 0.15.340). The rules, in one place:
@@ -32,10 +32,10 @@ export async function requeue(store: FieldStore, a: FieldAction): Promise<void> 
 export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncResult> {
   const res: SyncResult = { sent: 0, attention: 0, stopped: null };
   const all = await store.list();
-  const blocked = new Set<string>(all.filter((a) => a.state === 'attention').map((a) => a.snagId));
+  const blocked = new Set<string>(all.filter((a) => a.state === 'attention').map(groupOf));
   for (const a of all) {
     if (a.state !== 'waiting') continue;
-    if (blocked.has(a.snagId)) {
+    if (blocked.has(groupOf(a))) {
       await store.put({ ...a, state: 'attention', reason: 'earlier_failed', message: undefined });
       res.attention++;
       continue;
@@ -46,7 +46,7 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
       res.sent++;
     } else if (out.kind === 'refused') {
       await store.put({ ...a, state: 'attention', reason: out.reason, message: out.message });
-      blocked.add(a.snagId);
+      blocked.add(groupOf(a));
       res.attention++;
     } else if (out.kind === 'auth') {
       res.stopped = 'auth';
@@ -55,7 +55,7 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
       const tries = a.tries + 1;
       if (tries >= MAX_TRIES) {
         await store.put({ ...a, tries, state: 'attention', reason: 'retries_exhausted' });
-        blocked.add(a.snagId);
+        blocked.add(groupOf(a));
         res.attention++;
       } else {
         await store.put({ ...a, tries });
@@ -70,13 +70,28 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
 const REFUSED = new Set([403, 404, 409, 412, 413, 422]);
 
 /** The real sender: the same endpoints the Quality screen uses, with the action id as Idempotency-Key. */
+const SENDERS = new Map<string, Sender>();
+/** WH-5: a screen module registers how its kind of action is sent (same outcomes as the snag kinds). One sender per kind; a later registration replaces it. */
+export const registerFieldSender = (kind: string, send: Sender): void => { SENDERS.set(kind, send); };
+export const clearFieldSenders = (): void => { SENDERS.clear(); };
+
+/** The shared error mapping of a sender: 401 stops the run, the refusal codes need attention with the server's words, anything else is tried again later. */
+export function outcomeOfError(e: unknown): SendOutcome {
+  if (e instanceof ApiError) {
+    if (e.status === 401) return { kind: 'auth' };
+    if (REFUSED.has(e.status)) return { kind: 'refused', reason: String(e.problem.code ?? e.status), message: e.problem.detail ?? e.problem.title ?? '' };
+  }
+  return { kind: 'retry' };
+}
+
 export const apiSender: Sender = async (a) => {
+  if (!SNAG_KINDS.includes(a.kind)) {
+    const send = SENDERS.get(a.kind);
+    // a kind nobody can send any more (an older app version wrote it): the person decides
+    if (!send) return { kind: 'refused', reason: 'unknown_kind', message: a.kind };
+    try { return await send(a); } catch (e) { return outcomeOfError(e); }
+  }
   try {
-    if (a.kind === 'form_submit') {
-      if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
-      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}) }, idempotencyKey: a.id });
-      return { kind: 'ok' };
-    }
     if (a.kind === 'snag_photo') {
       if (!a.blob) return { kind: 'skip', note: 'no file' };
       const f = new FormData();

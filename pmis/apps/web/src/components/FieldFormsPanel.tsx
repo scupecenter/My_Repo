@@ -3,8 +3,17 @@ import { checklistEvidence } from '@/lib/checklistEvidence';
 import { Camera, FileSignature, Send, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api } from '@/api/client';
 import { useFieldForms, useSiteFieldForms } from '@/api/fieldForms';
 import type { FieldFormKind } from '@/api/types';
+import { registerFieldSender } from '@/lib/fieldSync';
+
+// WH-5: the forms screen registers how a queued form_submit is sent (the action id is the idempotency key, so a replay returns the first row)
+registerFieldSender('form_submit', async (a) => {
+  if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
+  await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}) }, idempotencyKey: a.id });
+  return { kind: 'ok' };
+});
 import { SignaturePad } from '@/components/SignaturePad';
 import { shrinkPhoto } from '@/lib/photoShrink';
 
