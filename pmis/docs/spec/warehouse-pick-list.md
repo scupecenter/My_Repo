@@ -7,3 +7,6 @@ Design: a read-only list of what to take out for one delivery document (kind iss
 - Web: a Pick list button on delivery documents in Warehouse > Movements opens the list in the table; a Print button uses the browser print. Nothing is saved and no state changes.
 - No migration and no grant: it reads existing tables only.
 - Not built: a bin per `wh_stores` store. Bins are keyed per item and site (migration 1491), so the bins shown are those of every site the caller may see, each with its site code. A bin per store needs a column on `warehouse_item_bins` and a changed writer (a grant); it is a separate step.
+
+## Bin per store (migration 1602)
+Design: table `warehouse_item_store_bins` (item, store, bin text) and writer `warehouse_item_store_bin_save`; the site bin table and its writer are unchanged. The pick list takes the bin of the document's store first (shown with the store code in the place label), then the site bins. The EXECUTE grant on the writer is in a marked GRANT BLOCK of the migration, held from merge. No screen to edit a store bin yet.
