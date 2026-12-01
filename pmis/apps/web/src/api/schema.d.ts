@@ -5062,6 +5062,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/link-fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fill rules of the register links, with the declared links and the fields to pick from
+         * @description 0.15.648 (migration 0772, automation item 9). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+         */
+        get: operations["getLinkFills"];
+        /**
+         * Save link fill rules (reason, If-Match, audited)
+         * @description 0.15.648. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+         *     "when a record of this register gets its final approval, copy this field of it into that field of the record it links to". Only a linked record still in entry is filled,
+         *     only an empty field, never over a value a person typed, and each fill is audited (`register_link_fill`). Seeded empty.
+         *     Field errors: `unknown_link`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+         */
+        put: operations["setLinkFills"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/site-merge/preview": {
         parameters: {
             query?: never;
@@ -10558,6 +10585,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/job-registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheduler registry (0.15.1097)
+         * @description 0.15.1097. Every signed-in user reads the named ticks of the one scheduler loop (code, labels, cadence, is_active). `can_edit` is true for a System Admin or an
+         *     all-regions delegate of admin.settings. A missing registry row means the tick is ON. ETag of the registry version.
+         */
+        get: operations["getJobRegistry"];
+        /**
+         * Switch a scheduled job on or off (System Admin, reason, If-Match, audited)
+         * @description 0.15.1097. Only `is_active` of an existing `code` changes; a tick is never added or deleted (422 `validation_failed` on an unknown code: `/jobs[/i]/code`).
+         *     Audited as `job_registry_update`.
+         */
+        put: operations["setJobRegistry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings registry (0.15.1097, read only)
+         * @description 0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
+         *     admin.settings view (403 `action_forbidden` otherwise).
+         */
+        get: operations["getSettingsRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/structure-policy": {
         parameters: {
             query?: never;
@@ -11687,7 +11761,12 @@ export interface paths {
         put?: never;
         /**
          * Undo an applied batch (admin override, reversible)
-         * @description Not built yet (0.7.0). With records entering through the register flow, an undo is a new version of each record that restores its before values, reviewed like any other.
+         * @description 0.15.1098 (FR-9, migration 1098). The loop of the one import pipeline closes: parse, validate, preview, apply (the batch id), undo. An applied register batch
+         *     (`register_key` set) is undone by its uploader or a System Admin (403 `not_eligible_holder` otherwise), with a reason (422) and a step-up (401 `step_up_required`).
+         *     Every row goes back through the existing per-record doors with the caller's own rights: a created record still in the open flow is voided (`reg_void_record`; it hides,
+         *     the recycle bin rules apply), an updated record is re-saved with the old cell values of the row's `diff` (`reg_save_record`: a new version in the normal flow, reviewed
+         *     like any other); a created record already approved, or a row a door refuses, is listed in `outcome.held` (row_no, reason) and the batch still closes `undone`
+         *     (audited `import_batch_undo`). A batch of another kind (New sites, stream, Master) is refused (409 `invalid_transition`). Additive; nothing is deleted.
          */
         post: operations["undoImportBatch"];
         delete?: never;
@@ -15590,6 +15669,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LinkFillField: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            field_type: string;
+        };
+        LinkFill: {
+            register_key: string;
+            link_field: string;
+            target_field: string;
+            source_field: string;
+            sort_order: number;
+            is_active: boolean;
+        };
+        LinkFills: {
+            rows: components["schemas"]["LinkFill"][];
+            links: {
+                register_key: string;
+                link_field: string;
+                target_register: string;
+                source_fields: components["schemas"]["LinkFillField"][];
+                target_fields: components["schemas"]["LinkFillField"][];
+            }[];
+            version: number;
+            can_edit: boolean;
+        };
+        LinkFillsInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                link_field: string;
+                target_field: string;
+                source_field: string;
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -21657,6 +21773,11 @@ export interface components {
             enabled?: boolean;
             banner?: boolean;
         };
+        /** @description 0.15.1074: DB-P10: one Compare with period for all dashboard cards (Settings > Screens > Dashboard). */
+        UiDashCompareAll: {
+            all_cards?: boolean;
+            remember?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21704,6 +21825,7 @@ export interface components {
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -21722,6 +21844,7 @@ export interface components {
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -24463,6 +24586,43 @@ export interface components {
         MailNotificationKindsInput: components["schemas"]["WithReason"] & {
             /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
             kinds: string[];
+        };
+        /** @description 0.15.1097. One named tick of the scheduler loop. */
+        JobRegistryRow: {
+            code: string;
+            label_en: string;
+            label_ar: string;
+            /** @description A note on when the tick runs, information only. */
+            cadence: string;
+            is_active: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by_name: string | null;
+        };
+        /** @description 0.15.1097. The scheduler registry door. */
+        JobRegistry: {
+            version: number;
+            can_edit: boolean;
+            items: components["schemas"]["JobRegistryRow"][];
+        };
+        /** @description 0.15.1097. The switches to save; a code not listed keeps its state. */
+        JobRegistryInput: {
+            jobs: {
+                code: string;
+                is_active: boolean;
+            }[];
+        };
+        /** @description 0.15.1097. The read-only catalogue of the settings keys. */
+        SettingsRegistry: {
+            items: {
+                key: string;
+                /** @description The stored JSON value as text. */
+                value: string;
+                description: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+                updated_by_name: string | null;
+            }[];
         };
         MailPolicyInput: {
             enabled: boolean;
@@ -37830,6 +37990,7 @@ export interface operations {
                     "application/json": components["schemas"]["FinanceBudgetReport"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getFinanceHubOutstanding: {
@@ -38117,6 +38278,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getLinkFills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLinkFills: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkFillsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSiteMergePreview: {
         parameters: {
             query: {
@@ -38176,7 +38392,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
@@ -47948,6 +48163,84 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getJobRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setJobRegistry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobRegistryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getStructurePolicy: {
         parameters: {
             query?: never;
@@ -50064,7 +50357,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Undone from the stored before values. */
+            /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
