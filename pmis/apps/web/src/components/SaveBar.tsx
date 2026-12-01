@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RequiredMark } from './RequiredMark';
 
-export interface PendingChange { id: string; label: string; from: string; to: string }
+export interface PendingChange { id: string; label: string; from?: string; to?: string }
 
 /**
  * Sticky save bar (Settings redesign): visible only while something is changed. Shows the count, Review changes, Discard and Save.
@@ -34,7 +34,7 @@ export function SaveBar({ changes, onSave, onDiscard, busy, needsReason = false,
             {changes.map((c) => (
               <li key={c.id} data-testid={`${testid}-change`} className="flex flex-wrap items-baseline gap-2">
                 <span className="font-semibold">{c.label}</span>
-                <span className="text-mute line-through">{c.from}</span><span aria-hidden>→</span><span className="sr-only">{t('sui.to')}</span><span>{c.to}</span>
+                {c.from !== undefined && c.to !== undefined && <><span className="text-mute line-through">{c.from}</span><span aria-hidden>→</span><span className="sr-only">{t('sui.to')}</span><span>{c.to}</span></>}
               </li>
             ))}
           </ul>
