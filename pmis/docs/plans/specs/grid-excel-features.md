@@ -61,7 +61,7 @@ validation, audit and edit right, so they add no permission either.
 
 - `lib/condFormat.ts` gains two rule kinds beside the discrete ops: `scale` (a two-tone gradient across the column's value range) and
   `databar` (an in-cell bar with a chosen tone). Per-person rules in the Layout panel Formatting section, saved with views, display
-  only, `MAX_RULES` unchanged. No server change, no migration, no contract change.
+  only, `MAX_RULES` unchanged. No migration and no permission change; one additive contract widening (0.15.1653): the saved-view rules enum whitelists the ops and the server validates it, so "saved with views" required the two new kinds there, plus the optional `tone2` of a scale rule. (Written as "no contract change" first; corrected when the whitelist surfaced in b4.)
 
 ## S5 - Range copy, paste and fill-down on register grids (XL-4)
 
@@ -101,8 +101,8 @@ to the register grid, on the register save path.
   sort menu. API tests (order, nulls last, whitelist 422, tie-break) + web vitest + Playwright EN/AR.
 - **b2** (S2): the values endpoint + checklist in the menu, contract 0.15.1374. Scope test: a region-limited user sees only values of
   rows they may read.
-- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1375.
-- **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
+- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1652.
+- **b4** (S4): scale + databar rule kinds in `condFormat`; the saved-view rules enum widened for them (contract 0.15.1653, additive, no migration).
 - **c1** (S5): the range selection and the copy of a register grid (read-side), the Display option on register screens (the
   0832 org switch reused; no migration, no contract change). Web vitest + Playwright EN/AR.
 - **c2** (S5): paste through the register one-cell save: the block, the single-value fill, the displayed-format parsing, the
