@@ -1,8 +1,8 @@
-# Workspace web (phase 1)
+# Workspace web
 
 React 18, TypeScript, Vite, Tailwind (tokens from `design/tokens.css`), TanStack Query, react-router, react-i18next (EN + AR, RTL by `dir` + logical CSS only). Auth is the backend-for-frontend session cookie (ADR 0002): no MSAL and no tokens in the browser. Sign-in is a local Workspace account now (ADR 0012); Microsoft 365 stays in the code behind `VITE_M365_ENABLED`.
 
-Phase 1 screens: app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
+Built so far: app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
 
 ## Run
 
@@ -51,7 +51,7 @@ These are synthetic and exist only in the mock layer (a normal production build 
 ## Layout
 
 - `src/api/client.ts` typed fetch: problem+json to `ApiError`, `If-Match`, `X-CSRF-Token`, `Idempotency-Key`, and 401 `step_up_required` handling (one shared step-up, then one retry). `src/api/schema.d.ts` is generated.
-- `src/mocks/` handlers for the endpoints phase 1 uses, data from `design/prototype-v2/data.js` style sites and `db/seed/staff-registry.draft.csv`. `POST /auth/local/login` answers the same 401 for every failure (`src/mocks/handlers.auth.ts`); the Microsoft path `GET /auth/login` answers the same shape for any identifier and only echoes `login_hint` when the user typed an email.
+- `src/mocks/` handlers for the endpoints the app uses, data from `design/prototype-v2/data.js` style sites and `db/seed/staff-registry.draft.csv`. `POST /auth/local/login` answers the same 401 for every failure (`src/mocks/handlers.auth.ts`); the Microsoft path `GET /auth/login` answers the same shape for any identifier and only echoes `login_hint` when the user typed an email.
 - `src/i18n/{en,ar}.json` all strings. Lint bans physical direction classes (`ml-`, `pr-`, `left-`, `text-right` and so on).
 - `e2e/` Playwright: login errors, My Work, approve with step-up by password, create user + first sign-in change, in EN and AR. `e2e/helpers.ts` has `login(page, account)` and `stepUp(page)`.
 
