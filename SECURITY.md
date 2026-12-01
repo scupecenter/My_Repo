@@ -10,6 +10,9 @@ Please include what you found, the steps to reproduce it, and the version (the c
 
 ## What to expect
 
+The repository settings that support this policy (private reporting, secret scanning, push protection, code scanning, code owners) are listed in `pmis/docs/ops/github-security-settings.md`.
+
+
 The repository owner reads every report and keeps it private until a fix is merged.
 
 ## Scope
