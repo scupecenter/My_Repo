@@ -696,7 +696,8 @@ export class FilterCatalogService {
         }[]
       >`
         SELECT code, label_en, label_ar, data_type::text AS data_type FROM field_definitions
-        WHERE entity_type::text = ${entity} AND is_active AND task_code IS NULL ORDER BY sort_order, code`;
+        WHERE entity_type::text = ${entity} AND is_active AND task_code IS NULL
+          AND (site_master_col_can_admin() OR coalesce(app_resolve_field_access(app_actor(), id)::text, 'edit') <> 'hidden') ORDER BY sort_order, code`;
       const ownCodes = new Set(own.map((f) => f.code));
       for (const c of custom) {
         const t = typeOf(c.data_type);

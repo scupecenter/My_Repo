@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1076-hf (2026-12-01): no endpoint or field change (no migration). A register record (read, list, versions) answers `custom` without the custom fields that the caller's field rules mark hidden (FieldPermission, migration 006); read and edit fields and System Admin see everything. The filter catalog of a register no longer lists a hidden custom field, and a prefilled template leaves it empty. Spec `docs/plans/specs/register-hidden-custom.md`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
