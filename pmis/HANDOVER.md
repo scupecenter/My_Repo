@@ -239,4 +239,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 
-- DB-M Flow facts: migration 1379, same dashboard fact path; weekly On-Air sites/tasks, stage cycle and RFI to On-Air working-day durations. Execution setup pending; no execute grant added.
+- DB-M Flow facts: migration 1379, same dashboard fact path; weekly On-Air sites/tasks, stage cycle and RFI to On-Air working-day durations. Execution limited to the three Flow routines for pmis_app; existing Settings and dashboard guards retained.
