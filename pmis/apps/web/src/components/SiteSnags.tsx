@@ -13,6 +13,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -223,7 +224,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
         primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
         exporter={<ExportCsvButton testid="site-snags-export" name="site-snags" head={[t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')]}
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
-      <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
+      <p className="text-sm text-mute" data-testid="snag-open-count"><AnimatedMsg i18nKey="snags.open_count" k="snag-open-count" values={{ count: q.data?.open_count ?? 0 }} /></p>
       {raising && <RaiseForm siteId={siteId} onDone={() => setRaising(false)} />}
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>

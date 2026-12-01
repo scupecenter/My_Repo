@@ -20,7 +20,7 @@ import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilte
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
-import { setDashFormat, na } from "@/lib/dashFormat";
+import { na, setDashFormat } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -421,7 +421,7 @@ function F13Panel({
                   {t("dash.f13.dq_checked")}
                 </dt>
                 <dd className="text-2xl font-bold tnum">
-                  <Link to={sitesLink()}><AnimatedText text={String(dq.sites_checked)} k="dash-dq-checked" /></Link>
+                  <Link to={sitesLink()}><AnimatedText text={num(dq.sites_checked)} k="dash-dq-checked" /></Link>
                 </dd>
               </div>
               <div>
@@ -432,7 +432,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-with-gaps"
                 >
-                  <AnimatedText text={String(dq.sites_with_gaps)} k="dash-dq-with-gaps" />
+                  <AnimatedText text={num(dq.sites_with_gaps)} k="dash-dq-with-gaps" />
                 </dd>
               </div>
               <div>
@@ -441,7 +441,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-gaps"
                 >
-                  <AnimatedText text={String(dq.gaps_total)} k="dash-dq-gaps" />
+                  <AnimatedText text={num(dq.gaps_total)} k="dash-dq-gaps" />
                 </dd>
               </div>
             </dl>

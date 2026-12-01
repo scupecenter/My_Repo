@@ -31,6 +31,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -158,7 +159,7 @@ export function DailyPlan() {
             value={filters.q} onChange={(e) => setParams({ q: e.target.value })} />
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
-          <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
+          <span className="text-sm text-mute" data-testid="daily-plan-count"><AnimatedMsg i18nKey="dailyPlan.count" k="daily-plan-count" values={{ count: rows.length }} /></span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn" data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</button>}
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
           <LayoutPanel testid="daily-plan-layout" table={table} />

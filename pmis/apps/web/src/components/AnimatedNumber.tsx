@@ -10,25 +10,27 @@ interface Anim { v: number | null; raf: number; prev: number | null }
  * on open only. The last frame is always the real value; screen readers get the final value only. Reduced motion, the Settings switch off, or a missing value:
  * no movement. `fmt` is the one number format of the screen (the dashboard passes fmtNum so the digit setting applies).
  */
-export function AnimatedNumber({ value, fmt, decimals = 0, k, money = false, className, testid, title }: {
+export function AnimatedNumber({ value, fmt, decimals = 0, k, money = false, open = true, className, testid, title }: {
   value: number | null | undefined;
   fmt?: (n: number) => string;
   decimals?: number;
   k?: string;
   money?: boolean;
+  /** false: no count-up on open (a badge): only a change the user caused moves it. */
+  open?: boolean;
   className?: string;
   testid?: string;
   title?: string;
 }) {
   const f = fmt ?? ((n: number) => String(n));
   const ok = value !== null && value !== undefined && Number.isFinite(value);
-  const [a] = useState<Anim>(() => ({ v: ok && value !== 0 && countUpAllowed() && !(k && COUNTED.has(k)) ? 0 : null, raf: 0, prev: null }));
+  const [a] = useState<Anim>(() => ({ v: open && ok && value !== 0 && countUpAllowed() && !(k && COUNTED.has(k)) ? 0 : null, raf: 0, prev: null }));
   const [, setTick] = useState(0);
   useEffect(() => {
     if (value === null || value === undefined || !Number.isFinite(value)) return;
     const first = a.prev === null;
     const from = first ? 0 : (a.v ?? a.prev ?? value);
-    const go = countUpAllowed() && value !== from && (first ? !(k && COUNTED.has(k)) && value !== 0 : !money && userActionActive());
+    const go = countUpAllowed() && value !== from && (first ? open && !(k && COUNTED.has(k)) && value !== 0 : !money && userActionActive());
     a.prev = value;
     if (first && k) COUNTED.add(k);
     cancelAnimationFrame(a.raf);
@@ -46,7 +48,7 @@ export function AnimatedNumber({ value, fmt, decimals = 0, k, money = false, cla
     };
     a.raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(a.raf);
-  }, [value, a, k, money]);
+  }, [value, a, k, money, open]);
   if (!ok) return <span className={className} data-testid={testid} title={title}>–</span>;
   const r = (n: number) => { const m = Math.pow(10, decimals); return Math.round(n * m) / m; };
   const moving = a.v !== null;
@@ -68,7 +70,7 @@ const toLatin = (s: string): string => s.replace(/[٠-٩]/g, (d) => String(AR_DI
  * style (Western or Arabic-Indic), the grouping and the decimals of the text are kept, so the screen's own number format still decides how it looks. Text
  * with no number (a dash, "n/a") is shown as it is.
  */
-export function AnimatedText({ text, k, money, className, testid, title }: { text: string; k?: string; money?: boolean; className?: string; testid?: string; title?: string }) {
+export function AnimatedText({ text, k, money, open, className, testid, title }: { text: string; k?: string; money?: boolean; open?: boolean; className?: string; testid?: string; title?: string }) {
   const m = NUM_RE.exec(text);
   if (!m) return <span className={className} data-testid={testid} title={title}>{text}</span>;
   const raw = m[0].replace(/[.٫,٬]+$/, '');
@@ -83,7 +85,7 @@ export function AnimatedText({ text, k, money, className, testid, title }: { tex
   const nf = new Intl.NumberFormat(arabic ? 'ar-LY-u-nu-arab' : 'en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: grouped });
   return (
     <span className={className} data-testid={testid} title={title}>
-      {pre}<AnimatedNumber value={value} decimals={decimals} k={k} money={money} fmt={(n) => nf.format(n)} />{post}
+      {pre}<AnimatedNumber value={value} decimals={decimals} k={k} money={money} open={open} fmt={(n) => nf.format(n)} />{post}
     </span>
   );
 }
@@ -97,10 +99,13 @@ export function AnimatedMsg({ i18nKey, values, k, money, boldTestid }: { i18nKey
   const { t } = useTranslation();
   const nums: number[] = [];
   const marked: Record<string, string | number> = {};
+  let countAt = -1;
   for (const [name, v] of Object.entries(values)) {
-    if (typeof v === 'number' && Number.isFinite(v)) { marked[name] = `${MARK}${nums.length}${MARK}`; nums.push(v); } else marked[name] = v;
+    if (name === 'count' && typeof v === 'number' && Number.isFinite(v)) { marked[name] = v; countAt = nums.length; nums.push(v); }   // `count` stays a real number: the language picks its plural form from it
+    else if (typeof v === 'number' && Number.isFinite(v)) { marked[name] = `${MARK}${nums.length}${MARK}`; nums.push(v); } else marked[name] = v;
   }
-  const text = t(i18nKey, { ...marked, interpolation: { escapeValue: false } }) as string;
+  let text = t(i18nKey, { ...marked, interpolation: { escapeValue: false } }) as string;
+  if (countAt >= 0) text = text.replace(String(nums[countAt]), `${MARK}${countAt}${MARK}`);
   const out: ReactNode[] = [];
   const piece = (s: string, n: number): ReactNode[] => s.split(new RegExp(`${MARK}(\\d+)${MARK}`)).map((part, i) => (i % 2 === 1
     ? <AnimatedNumber key={`${n}-${i}`} value={nums[Number(part)]} k={`${k}:${part}`} money={money} />

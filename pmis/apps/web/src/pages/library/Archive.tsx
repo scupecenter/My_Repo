@@ -19,6 +19,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
+import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -54,11 +55,11 @@ export function LibraryArchive() {
                         <div className="flex items-start gap-2"><FolderOpen size={18} className="mt-0.5 text-accentText" aria-hidden /><b className="flex-1">{name}</b><span className="mono text-xs text-mute">{c.doc_code}</span></div>
                         {c.hidden && <span className="chip mt-1 bg-lockBg text-lockInk">{t('lib.hidden')}</span>}
                         <dl className="mt-2 grid grid-cols-3 gap-1 text-center text-xs">
-                          <div className="rounded bg-doneBg p-1 text-doneInk"><dt>{t('lib.cnt_approved')}</dt><dd className="text-base font-bold" data-testid={`lib-card-approved-${c.doc_code}`}>{c.counts.approved}</dd></div>
-                          <div className="rounded bg-openBg p-1 text-openInk"><dt>{t('lib.cnt_waiting')}</dt><dd className="text-base font-bold" data-testid={`lib-card-waiting-${c.doc_code}`}>{c.counts.waiting_review}</dd></div>
-                          <div className="rounded bg-waitBg p-1 text-waitInk"><dt>{t('lib.cnt_missing')}</dt><dd className="text-base font-bold" data-testid={`lib-card-missing-${c.doc_code}`}>{c.counts.missing}</dd></div>
+                          <div className="rounded bg-doneBg p-1 text-doneInk"><dt>{t('lib.cnt_approved')}</dt><dd className="text-base font-bold" data-testid={`lib-card-approved-${c.doc_code}`}><AnimatedText text={String(c.counts.approved)} k={`lib-card-approved-${c.doc_code}`} /></dd></div>
+                          <div className="rounded bg-openBg p-1 text-openInk"><dt>{t('lib.cnt_waiting')}</dt><dd className="text-base font-bold" data-testid={`lib-card-waiting-${c.doc_code}`}><AnimatedText text={String(c.counts.waiting_review)} k={`lib-card-waiting-${c.doc_code}`} /></dd></div>
+                          <div className="rounded bg-waitBg p-1 text-waitInk"><dt>{t('lib.cnt_missing')}</dt><dd className="text-base font-bold" data-testid={`lib-card-missing-${c.doc_code}`}><AnimatedText text={String(c.counts.missing)} k={`lib-card-missing-${c.doc_code}`} /></dd></div>
                         </dl>
-                        <p className="mt-1 text-xs text-mute">{t('lib.cnt_files', { count: c.counts.files })}</p>
+                        <p className="mt-1 text-xs text-mute"><AnimatedMsg i18nKey="lib.cnt_files" k={`lib-card-files-${c.doc_code}`} values={{ count: c.counts.files }} /></p>
                       </Link>
                     </li>
                   );
@@ -277,7 +278,7 @@ export function SiteLifecycle({ siteId }: { siteId: string }) {
       <h3 id="site-doc-lifecycle-h" className="font-bold">{t('lib.lifecycle')}</h3>
       <p className="text-xs text-mute">{t('lib.lifecycle_note')}</p>
       <div className="mt-2 flex flex-wrap gap-1" data-testid="site-doc-lifecycle-counts">
-        {DOC_STATUSES.filter((s) => by.get(s)).map((s) => <span key={s} className={`chip ${STATUS_TONE[s]}`} data-testid={`site-doc-lifecycle-${s}`}>{t(`lib.status.${s}`)} · {by.get(s)}</span>)}
+        {DOC_STATUSES.filter((s) => by.get(s)).map((s) => <span key={s} className={`chip ${STATUS_TONE[s]}`} data-testid={`site-doc-lifecycle-${s}`}>{t(`lib.status.${s}`)} · <AnimatedText text={String(by.get(s))} k={`site-doc-lifecycle-${s}`} /></span>)}
       </div>
       <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
         {items.map((r) => (
