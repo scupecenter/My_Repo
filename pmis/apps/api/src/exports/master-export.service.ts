@@ -21,7 +21,7 @@ import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
-import { ExpiryPackService } from './expiry-pack.service';
+import { EXTRA_PACKS, ExpiryPackService, type ExtraPack, type ExtraPackKind } from './expiry-pack.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
@@ -43,7 +43,7 @@ const bodySchema = z.object({
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
   // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
-  pack: z.enum(['weekly', 'expiry']).optional(),
+  pack: z.enum(['weekly', ...EXTRA_PACKS]).optional(),
   format: z.enum(['xlsx', 'pdf']).optional(),
 }).strict();
 type Body = z.infer<typeof bodySchema>;
@@ -81,7 +81,7 @@ interface Scope {
   /** export_kind pack: the file form. */
   pack_format?: PackFormat;
   /** export_kind pack: `expiry` is the Expiry list (REN-1, 1536); absent = the weekly pack. */
-  pack_kind?: 'expiry';
+  pack_kind?: ExtraPackKind;
 }
 
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
@@ -281,7 +281,7 @@ export class MasterExportService {
     }
     if (body.site_pack?.parts && new Set(body.site_pack.parts).size !== body.site_pack.parts.length) throw problems.validation([{ path: '/site_pack/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
     if (body.format && !body.pack) throw problems.validation([{ path: '/format', code: 'pack_required', message: 'format belongs to the weekly pack: send pack too.' }]);
-    if (body.pack === 'expiry' && body.format && body.format !== 'xlsx') throw problems.validation([{ path: '/format', code: 'xlsx_only', message: 'The Expiry list is an xlsx file.' }]);
+    if (body.pack && body.pack !== 'weekly' && body.format && body.format !== 'xlsx') throw problems.validation([{ path: '/format', code: 'xlsx_only', message: 'This list is an xlsx file.' }]);
     if (body.pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/pack', code: 'pack_exclusive', message: 'The weekly pack is sent alone: no parts, view or regions.' }]);
     }
@@ -299,9 +299,9 @@ export class MasterExportService {
 
     if (body.pack) {
       const format: PackFormat = body.format ?? 'xlsx';
-      const kind = body.pack === 'expiry' ? 'expiry' : 'weekly';
+      const kind = body.pack;
       if (kind === 'weekly') await this.pack.precheck(auth, format);
-      const packScope: Scope = { kind: 'master_export', export_kind: 'pack', parts: [], view: null, regions: null, as_of: today, pack_format: format, ...(kind === 'expiry' ? { pack_kind: 'expiry' as const } : {}) };
+      const packScope: Scope = { kind: 'master_export', export_kind: 'pack', parts: [], view: null, regions: null, as_of: today, pack_format: format, ...(kind !== 'weekly' ? { pack_kind: kind } : {}) };
       return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
         const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(packScope)}::jsonb)::text AS id`);
         const id = (r[0] as { id: string }).id;
@@ -413,9 +413,16 @@ export class MasterExportService {
   }
 
   /** The file name: the full Master, one part, or several parts. */
+  /** The one-file lists beside the weekly pack: add a kind here (see ExtraPack). */
+  private extra(kind: ExtraPackKind): ExtraPack {
+    switch (kind) {
+      case 'expiry': return this.expiryPack;
+    }
+  }
+
   private fileName(s: Scope, at: Date): string {
     if (s.export_kind === 'site_pack') return `GSDN_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
-    if (s.export_kind === 'pack' && s.pack_kind === 'expiry') return `GSDN_Expiry_List_${ymd(at)}.xlsx`;
+    if (s.export_kind === 'pack' && s.pack_kind) return `${this.extra(s.pack_kind).file}_${ymd(at)}.xlsx`;
     if (s.export_kind === 'pack') return `GSDN_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
     if (s.export_kind === 'full') return `GSDN_Site_Master_${ymd(at)}.xlsx`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
@@ -478,9 +485,10 @@ export class MasterExportService {
         let counts: SheetCount[];
         if (scope.export_kind === 'pack') {
           // dashboard item 7: the weekly pack is built in memory by WeeklyPackService (the dashboard figures with the caller's own rights) and stored like any export
-          const pk = scope.pack_kind === 'expiry' ? await this.expiryPack.build() : await this.pack.build(auth, scope.pack_format ?? 'xlsx');
+          const extra = scope.pack_kind ? this.extra(scope.pack_kind) : null;
+          const pk = extra ? await extra.build() : await this.pack.build(auth, scope.pack_format ?? 'xlsx');
           await fs.writeFile(tmp, pk.buffer);
-          counts = [{ sheet: pk.sheets.join(', '), part: scope.pack_kind === 'expiry' ? 'expiry_list' : 'weekly_pack', rows: pk.rows }];
+          counts = [{ sheet: pk.sheets.join(', '), part: extra ? extra.part : 'weekly_pack', rows: pk.rows }];
         } else if (pack) {
           counts = await this.writePack(tmp, id, auth, scope);
         } else {
