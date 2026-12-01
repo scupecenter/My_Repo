@@ -243,6 +243,23 @@ BEGIN
   RETURN mid;
 END $$;
 
+-- 1497 (warehouse valuation, unit cost per receipt line) patches the line insert of wh_create_movement in place. This migration rewrites that function, so when
+-- wh_line_cost() exists the same patch is applied again to the new text (idempotent; skipped on a database without 1497).
+DO $$
+DECLARE
+  def text;
+  old_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order)\n    VALUES (mid, iid, q, qa, ln ->> \'condition\', sers, i) RETURNING id INTO lid;';
+  new_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order, unit_cost)\n    VALUES (mid, iid, q, qa, ln ->> \'condition\', sers, i, public.wh_line_cost(kind_, ln)) RETURNING id INTO lid;';
+BEGIN
+  IF to_regprocedure('public.wh_line_cost(text,jsonb)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.wh_create_movement(text,uuid,jsonb,jsonb)'::regprocedure);
+    IF position('wh_line_cost' IN def) = 0 THEN
+      IF position(old_ IN def) = 0 THEN RAISE EXCEPTION 'wh_create_movement() has no line insert to patch'; END IF;
+      EXECUTE replace(def, old_, new_);
+    END IF;
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION expiry_radar_notify(p_day date DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
