@@ -35,16 +35,18 @@ describe("GR-4 default warranty months (contract 0.15.1366)", () => {
     const etag = String(cur.headers.etag);
     const put = (rows: unknown, reason = "GR-4 test", tag = etag) => admin.api.call("put", "/settings/warranty-default-months", { reason, rows }, { "If-Match": tag });
 
-    // refused: months out of range, an empty row, an unknown scope, a repeated pair, a bad contractor
+    // refused by the contract layer: months out of range
+    expect((await put([{ contractor: c1, scope: null, months: 0 }])).status).toBe(422);
+    expect((await put([{ contractor: c1, scope: null, months: 241 }])).status).toBe(422);
+    // refused by the database: an empty row, an unknown scope, a repeated pair
     const bad = await put([
-      { contractor: c1, scope: null, months: 0 },
       { contractor: null, scope: null, months: 12 },
       { contractor: null, scope: "no_such_flag", months: 12 },
       { contractor: c2, scope: null, months: 12 },
       { contractor: c2, scope: null, months: 18 },
     ]);
     expect(bad.status).toBe(422);
-    expect(codesOf(bad.body)).toEqual(expect.arrayContaining(["/rows/0/months:invalid", "/rows/1:invalid", "/rows/2/scope:unknown_scope", "/rows/4:duplicate"]));
+    expect(codesOf(bad.body)).toEqual(expect.arrayContaining(["/rows/0:invalid", "/rows/1/scope:unknown_scope", "/rows/3:duplicate"]));
     expect((await put([{ contractor: c1, scope: null, months: 12 }], "")).status).toBe(422);
     expect((await put([{ contractor: c1, scope: null, months: 12 }], "Stale", "\"999999\"")).status).toBe(412);
 

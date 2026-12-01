@@ -216,15 +216,16 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
   const wdmMonths = wdm.data?.months ?? null;
-  useEffect(() => {
-    if (wdmMonths === null) return;
+  const [wdmSeen, setWdmSeen] = useState<number | null>(null);
+  if (wdmMonths !== null && wdmMonths !== wdmSeen) {
+    // adjusted while rendering (no effect): applied once per looked-up value, and never over a value the person typed
+    setWdmSeen(wdmMonths);
     const empty = data.months === undefined || data.months === null || data.months === '';
-    if (!empty && !prefilled.has('months')) return;
-    if (data.months === wdmMonths) return;
-    setPrefilled((p) => new Set(p).add('months'));
-    setData((d) => ({ ...d, months: wdmMonths }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wdmMonths]);
+    if ((empty || prefilled.has('months')) && data.months !== wdmMonths) {
+      setPrefilled((p) => new Set(p).add('months'));
+      setData((d) => ({ ...d, months: wdmMonths }));
+    }
+  }
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {
