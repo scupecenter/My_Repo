@@ -12,6 +12,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 
@@ -48,7 +49,7 @@ export type DeviceGate =
  * The new-device email code (migration 0292, setting security.new_device_code). OFF by default. When it is on, a password-only sign-in from a browser the account has
  * not signed in from needs a 6-digit code mailed to the account's own address. The database enforces it in auth_session_create (a one-minute pass is needed).
  * Never applies to: two-factor accounts, break-glass, System Admins (unless included), accounts without email. If the mail cannot be queued, the sign-in goes
- * through so nobody is locked out, the System Log says so, an audit row is written and the System Admins are notified (migration 1360). A System Admin can also let one account in once (bypass) or turn the feature off.
+ * through so nobody is locked out, the System Log says so, an audit row is written and the System Admins are notified (migration 1512). A System Admin can also let one account in once (bypass) or turn the feature off.
  */
 @Injectable()
 export class NewDeviceService {
@@ -57,13 +58,16 @@ export class NewDeviceService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly limiter: RateLimiter,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   // ------------------------------------------------------------------ admin side
+  /** GET /settings/new-device-code (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<NewDeviceSettingDto> {
+    await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: Omit<NewDeviceSettingDto, 'mail_ready'> }[]>(Prisma.sql`SELECT new_device_code_state() AS r`);
     return { ...rows[0]!.r, mail_ready: this.mail.enabled };
   }
@@ -146,7 +150,7 @@ export class NewDeviceService {
   }
 
   /**
-   * Fail-open alert (migration 1360): the sign-in was allowed without the code because the mail could not be queued. Writes the audit row and notifies the
+   * Fail-open alert (migration 1512): the sign-in was allowed without the code because the mail could not be queued. Writes the audit row and notifies the
    * System Admins. Inside the sign-in transaction, behind its own savepoint: a failure here is logged and never blocks the sign-in.
    */
   async alertMailFailed(userId: string): Promise<void> {

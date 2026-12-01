@@ -4,7 +4,7 @@ The new-device email code (Settings > Security, off by default) asks a password-
 
 If the code mail cannot be queued (the mail server is down, the account has no valid address, a queue error), the sign-in still succeeds. Nobody is locked out. This is deliberate, and it is the only case where the code is skipped.
 
-Since migration 1360 the skip is no longer silent:
+Since migration 1512 the skip is no longer silent:
 
 1. The System Log keeps its warning (`local_sign_in_device_code_skipped`).
 2. One audit row is written: action `new_device_mail_failed`, entity type `user`, entity id = the account that signed in.

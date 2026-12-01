@@ -1,4 +1,4 @@
--- 1360: when the new-device code mail cannot be queued, the sign-in still goes through (0292, unchanged), and now an audit row is written and every active
+-- 1512: when the new-device code mail cannot be queued, the sign-in still goes through (0292, unchanged), and now an audit row is written and every active
 -- System Admin gets an in-app notice. Additive: one new function, no table, no setting, no permission and no default changes.
 --
 -- auth_device_mail_alert(p_user) runs inside the sign-in transaction, whose signed context names the signing-in user (as me_notify_admins of 0143 does), so a

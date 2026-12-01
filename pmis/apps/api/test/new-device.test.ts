@@ -180,7 +180,7 @@ describe('turned on', () => {
       expect(await mailCount(u.id)).toBe(0);
       const p = await q<{ via: string }>(db, `SELECT via FROM auth_device_pass WHERE user_id = $1`, [u.id]);
       expect(p[0]!.via).toBe('no_mail');
-      // 1360: the fail-open is audited and the System Admins are told (once per hour for the same account)
+      // 1512: the fail-open is audited and the System Admins are told (once per hour for the same account)
       const a = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'new_device_mail_failed' AND entity_id = $1`, [u.id]);
       expect(a[0]!.n).toBe(1);
       const note = async (): Promise<number> => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'assignment_request' AND link = $2`,
