@@ -3,7 +3,7 @@
 # Live docs only: CHANGELOG, migrations, owner-answer logs, the reference and plans folders are the record and are not scanned.
 # Region names and the register key are product data and are not scanned. Real file names (GSDN_*.html, gsdn-pmis) are ignored.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 words='Libya|Libyan|ليبيا|الليبي|GSDN|Africa/Tripoli|ClickUp|Smartsheet|Asana|Procore|Primavera|Airtable|Jira'
 files=$(ls CLAUDE.md HANDOVER.md ORCHESTRATION.md ../SECURITY.md ../CONTRIBUTING.md README_AR.md ../.github/PULL_REQUEST_TEMPLATE.md infra/*.md apps/api/README.md apps/api/.env.example apps/web/README.md 2>/dev/null; find docs/customer docs/ops docs/spec docs/test-plans -name '*.md' ! -name 'owner-answers-*' ! -name 'technical-decisions-*' | sort)
 bad=0
