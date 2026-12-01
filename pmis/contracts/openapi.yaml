@@ -429,6 +429,7 @@ info:
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1372 (2026-12-01): Who is working, batch 1 (spec `docs/plans/specs/who-is-working.md`; migration 1372, mirror `db/sql/1372_who_working.sql`). Additive and advisory only. New `GET /presence/editing/register` (query `key`; the editors are `EditPresenceRegisterEditor`: the fresh editors of one register's records, each with the record they have open, its label, since when, and `away` when they have been idle inside the presence window; only records the caller may already read, the caller never listed). `UiFeatures` and `UiFeaturesPatch` gain the section `presence` (`UiPresence`: `registers`, `record`; booleans, default on) - the per-surface switch of Settings > Screens > Interface. No grant, role, permission, visibility or audit change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -23233,6 +23234,29 @@ paths:
         '200': {description: Noted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /presence/editing/register:
+    get:
+      tags: [presence]
+      operationId: listRegisterEditPresence
+      summary: The current editors of one register's records (Who is working, 0.15.1372)
+      description: >-
+        0.15.1372 (migration 1372). Advisory "who is working" roster: the fresh editors (heartbeat of 0.15.246, stale after 2 minutes)
+        of the records of one register, each with the record they have open and an away flag. Only records the caller may already read
+        are listed, and never the caller themself. The screen polls this with `X-PMIS-Live: 1`, so polling never extends the idle timeout.
+      parameters:
+        - {name: key, in: query, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_]{1,64}$', description: The register key.}}
+      responses:
+        '200':
+          description: The other current editors of the register's records, oldest heartbeat first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [editors]
+                properties:
+                  editors: {type: array, items: {$ref: '#/components/schemas/EditPresenceRegisterEditor'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /presence/editing/stop:
     post:
       tags: [presence]
@@ -30459,6 +30483,13 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiPresence:
+      type: object
+      description: '0.15.1372: Who is working: the per-surface switch of the co-editing presence (Settings > Screens > Interface). `registers` the avatar stack on register lists, `record` the notice in the record drawer.'
+      additionalProperties: false
+      properties:
+        registers: { type: boolean }
+        record: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30514,6 +30545,7 @@ components:
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
+        presence: { $ref: '#/components/schemas/UiPresence' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30536,6 +30568,7 @@ components:
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
+        presence: { $ref: '#/components/schemas/UiPresence' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -36194,6 +36227,19 @@ components:
         display_name: {type: string}
         employee_id: {type: [string, 'null']}
         since: {type: string, format: date-time, description: When this editing spell began.}
+    EditPresenceRegisterEditor:
+      type: object
+      description: '0.15.1372: a current editor of one register''s records (migration 1372): who, on which record, since when, and away when idle. Only records the caller may already read.'
+      required: [id, display_name, employee_id, record_id, record_label, since, away]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        display_name: {type: string}
+        employee_id: {type: [string, 'null']}
+        record_id: {type: string, format: uuid, description: The record they have open for editing.}
+        record_label: {type: string, description: The label of that record (the register list''s own label).}
+        since: {type: string, format: date-time, description: When this editing spell began.}
+        away: {type: boolean, description: No real activity inside the presence window (the same window as Online now).}
     HomeViewPin:
       type: object
       description: '0.15.245: one pinned home view (migration 0344). The card''s counter is computed by the screen''s own list endpoint for the caller.'
