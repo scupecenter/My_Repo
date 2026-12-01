@@ -926,6 +926,7 @@ export class RegistersService {
     );
     void def;
     await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
   }
 
@@ -939,6 +940,7 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
     await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
   }
 
@@ -962,6 +964,19 @@ export class RegistersService {
       ${t.title}::text, ${t.description}::text, ${s.snag_severity}::text, NULL::uuid)::text AS r`);
     await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('acceptance_tests'::text, ${id}::uuid, ${r.version}::int, NULL::uuid, NULL::text,
       ${JSON.stringify({ snag_record_id: sid })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
+  }
+
+  /**
+   * G-2 follow-up (migration 1422): after an acceptance test is created, updated or moved through approval, the site is recalculated through acc_refresh_site (checks the
+   * caller's rights, then the existing calc_refresh_site) so a task held by an acceptance gate opens at once. Only when the acceptance gate setting is on.
+   */
+  private async acceptanceRefresh(auth: AuthContext, key: string, id: string): Promise<void> {
+    if (key !== 'acceptance_tests') return;
+    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    if (!acceptanceSettings(cfg[0]?.j?.sections?.acceptance).gate_requires_pass) return;
+    const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests'`);
+    const site = rows[0]?.site_id;
+    if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
   }
 
   async newVersion(auth: AuthContext, key: string, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
@@ -991,6 +1006,7 @@ export class RegistersService {
         ? Prisma.sql`SELECT doc_record_reject(${id}::uuid, ${version}::int, ${body.note ?? null}::text, ${JSON.stringify(body.rejected_slots)}::jsonb) AS r`
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
+    await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id, info);
   }
 

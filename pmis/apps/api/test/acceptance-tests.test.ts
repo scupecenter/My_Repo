@@ -50,4 +50,11 @@ describe('acceptance_tests register', () => {
     const a = await actor(app, db, { grants: G('sites', 'view'), regions: [5], modules: null });
     expect((await a.api.call('get', recPath('acceptance_tests'))).status).toBe(403);
   });
+  it('migration 1422: acc_refresh_site is the only new grant, and it refuses a call with no signed-in actor', async () => {
+    const g = await db.query(`SELECT has_function_privilege('pmis_app', 'acc_refresh_site(uuid)', 'EXECUTE') AS wrapper,
+      has_function_privilege('pmis_app', 'calc_refresh_site(uuid)', 'EXECUTE') AS core,
+      has_function_privilege('public', 'acc_refresh_site(uuid)', 'EXECUTE') AS pub`);
+    expect(g.rows[0]).toEqual({ wrapper: true, core: false, pub: false });
+    await expect(db.query(`SELECT acc_refresh_site('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/no signed-in actor/);
+  });
 });
