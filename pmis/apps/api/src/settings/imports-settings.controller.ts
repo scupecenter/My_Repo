@@ -58,7 +58,7 @@ export class ImportsSettingsController {
     return this.svc.testMatch(body);
   }
 
-  /** DI-5 (migration 1634): who may merge duplicate sites. */
+  /** DI-5 (migration 1635): who may merge duplicate sites. */
   @Get('imports/merge')
   async getMerge(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getMerge();

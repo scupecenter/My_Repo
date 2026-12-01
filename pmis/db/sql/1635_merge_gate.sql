@@ -1,4 +1,4 @@
--- 1634 (data intake DI-5, merge step, contract 0.15.1634): who may merge duplicate sites, and a log of the merges. Depends on 0823 (admin_merge_sites) and 0931 (settings pattern).
+-- 1635 (data intake DI-5, merge step, contract 0.15.1635): who may merge duplicate sites, and a log of the merges. Depends on 0823 (admin_merge_sites) and 0931 (settings pattern).
 --
 -- The merge itself is the one of 0823 and stays as it is: nothing is deleted, the duplicate is hidden and points at the site that stays, a reason is required and the audit
 -- row holds the counts. What this adds is the door. Before, only a System Admin (or a delegate of admin.settings for all regions) could call it. Now merge_allowed() is true
@@ -11,7 +11,7 @@
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (1634): whether a holder of templates edit may merge duplicate sites, besides the System Admin. Changed only through admin_set_imports_merge.', now())
+VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (1635): whether a holder of templates edit may merge duplicate sites, besides the System Admin. Changed only through admin_set_imports_merge.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_imports_merge ON settings;
@@ -65,7 +65,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/templates_owner', 'required', 'true or false.'))));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (1634): whether a holder of templates edit may merge duplicate sites.', now())
+  VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (1635): whether a holder of templates edit may merge duplicate sites.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'imports.merge' FOR UPDATE;
   cur := public.imports_merge_json();
