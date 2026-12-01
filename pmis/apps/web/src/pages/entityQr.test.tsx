@@ -3,17 +3,33 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import { EntityQrButton, SerialLabelsButton, entityLink } from '@/components/EntityQr';
+import { EntityQrButton, SerialLabelsButton, entityLink, recordLabel } from '@/components/EntityQr';
 import { server } from '@/mocks/server';
 import { renderApp } from '@/test/utils';
 
 /** Item 4 (ENG-5): one label sheet for any record, and a grid for many. */
 afterEach(() => cleanup());
 describe('entity QR labels', () => {
+  it('the tool label carries the equipment number, the tool name, the serial, the due line (i18n), the custodian, the site and the region', () => {
+    const f = (code: string, in_list = false) => ({ code, type: 'text', in_list, label_en: code, label_ar: code });
+    const def = { register_key: 'tools_equipment', name_en: 'Tools', name_ar: 'الأدوات', fields: [f('equipment_no', true), f('name'), f('serial_no'), f('next_due_date'), f('custodian')] } as never;
+    const rec = { id: 'abcdef12-0000-4000-8000-000000000000', site_code: 'S-1', state: 'active', data: { equipment_no: 'T-100', name: 'Torque wrench', serial_no: 'SN-77', next_due_date: '2027-01-15', custodian: 'Ali' } } as never;
+    const t = ((k: string, o?: { date?: string }) => (k === 'entity_qr.due' ? `Due: ${o?.date}` : k)) as never;
+    const l = recordLabel(def, rec, 'en', t, 'Tripoli');
+    expect(l.code).toBe('T-100');
+    expect(l.name).toBe('Torque wrench');
+    expect(l.lines).toEqual(['SN-77', 'Due: 2027-01-15', 'Ali', 'S-1', 'Tripoli', 'active']);
+    expect(l.url).toMatch(/\/registers\/tools_equipment\/records\/abcdef12-0000-4000-8000-000000000000$/);
+    // another register keeps the plain label
+    expect(recordLabel({ ...(def as object), register_key: 'snags' } as never, rec, 'en', t).lines).toEqual(['S-1', 'active']);
+  });
+
   it('builds the address per kind from existing pages', () => {
     expect(entityLink('company', { id: 'c1' }, 'http://x')).toBe('http://x/companies/c1');
     expect(entityLink('register_record', { key: 'snags', id: 'r1' }, 'http://x')).toBe('http://x/registers/snags/records/r1');
     expect(entityLink('warehouse_item', { code: 'A B' }, 'http://x')).toBe('http://x/warehouse?q=A%20B');
+    expect(entityLink('document', { id: 'sl1', site_id: 's1', doc_code: 'A 2' }, 'http://x')).toBe('http://x/library/archive/A%202?site_id=s1&slot=sl1');
+    expect(entityLink('task', { id: 't1', site_id: 's1' }, 'http://x')).toBe('http://x/sites/s1?task=t1&row=t1');
   });
   it('one label shows the code, names and extra lines', async () => {
     renderApp(<EntityQrButton labels={[{ url: 'http://x/a', code: 'ITM-1', name: 'Cabinet', name_ar: 'خزانة', lines: ['Bin A-3'] }]} />);
