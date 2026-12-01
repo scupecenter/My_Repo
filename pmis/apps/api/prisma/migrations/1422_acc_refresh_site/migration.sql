@@ -1,5 +1,5 @@
 -- G-2 follow-up (migration 1422): acc_refresh_site(site), the one door the API uses to recalculate a site after an acceptance test is saved,
--- so a task held by an acceptance gate opens at once. Approved by Ahmed (WhatsApp, 2026-12-01 15:13) as a SECURITY DEFINER wrapper with EXECUTE for
+-- so a task held by an acceptance gate opens at once. Built as a SECURITY DEFINER wrapper with EXECUTE for
 -- pmis_app on this function only. calc_refresh_site itself stays granted to pmis_definer only.
 -- It checks the signed-in actor, that the site is visible in the actor's Quality regions, that the actor has Quality create or edit in the site's
 -- region, and that the site has an acceptance test; then it calls calc_refresh_site. It changes no data of its own.
