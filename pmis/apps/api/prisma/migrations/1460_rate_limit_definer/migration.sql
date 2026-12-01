@@ -4,7 +4,7 @@
 -- Depends on 1380 (the table) and 0145 (data_reset_plan()).
 --
 --   1. rate_limit_events: row security on and forced, one policy for pmis_definer (the owner of the functions below); pmis_app keeps no right on the table.
---   2. Five functions, SECURITY DEFINER, owned by pmis_definer, EXECUTE revoked from PUBLIC and granted to pmis_app (owner decision 2026-12-01):
+--   2. Five functions, SECURITY DEFINER, owned by pmis_definer, EXECUTE revoked from PUBLIC and granted to pmis_app:
 --        rl_hit(key, limit, window_ms, now_ms)    one window check and the counted attempt under one advisory lock per key; 0, or the seconds to wait
 --        rl_fail_wait(key, window_ms, now_ms)     {n, last}: the failures of the key inside the window (the progressive sign-in wait reads it)
 --        rl_fail(key, window_ms, now_ms)          records a failure under the same lock; keeps only the newest 999 failures of the key
