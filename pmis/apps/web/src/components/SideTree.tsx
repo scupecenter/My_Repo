@@ -28,11 +28,14 @@ function flatten(nodes: SideTreeNode[], open: Set<string>, depth = 0, parent: st
 
 /** Nodes whose label (or a descendant's) matches the search; matching keeps its ancestors so the path stays visible. */
 function filterNodes(nodes: SideTreeNode[], q: string): SideTreeNode[] {
-  const go = (ns: SideTreeNode[]): SideTreeNode[] =>
-    ns.map((n) => {
+  const go = (ns: SideTreeNode[]): SideTreeNode[] => {
+    const out: SideTreeNode[] = [];
+    for (const n of ns) {
       const kids = n.children ? go(n.children) : [];
-      return n.label.toLowerCase().includes(q) || kids.length ? { ...n, children: kids.length ? kids : n.children } : null;
-    }).filter((n): n is SideTreeNode => !!n);
+      if (n.label.toLowerCase().includes(q) || kids.length) out.push(kids.length ? { ...n, children: kids } : n);
+    }
+    return out;
+  };
   return go(nodes);
 }
 
