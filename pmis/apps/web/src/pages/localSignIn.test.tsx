@@ -270,7 +270,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
       'GET /master-import/runs', 'POST /master-import/runs', 'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
       'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id',
-      'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-intake', 'GET /import-intake/duplicates', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-intake', 'GET /import-intake/duplicates', 'POST /import-intake/stage', 'POST /import-intake/inbox', 'POST /import-intake/decide',
       // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read', 'POST /notifications/:id/unread', 'POST /notifications/:id/snooze',
       'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
@@ -375,7 +375,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       'GET /dashboard/alerts-strip',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
-      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge', 'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge', 'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/imports/inbox', 'PUT /settings/imports/inbox', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.41: Settings, Identity & themes

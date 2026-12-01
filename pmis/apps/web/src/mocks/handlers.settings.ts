@@ -431,6 +431,8 @@ const importsView = () => {
 /** D49 part 3 (0.15.322): imports.upload_policy. */
 const MERGE = { templates_owner: true, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: true, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
+const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
+const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
@@ -1211,6 +1213,19 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     Object.assign(MERGE, { templates_owner: b.templates_owner!, version: MERGE.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(mergeView(), tag(MERGE.version));
+  }),
+  http.get(`${B}/settings/imports/inbox`, () => { const g = guard(); if (g) return g; return HttpResponse.json(inboxView(), tag(INBOX.version)); }),
+  http.put(`${B}/settings/imports/inbox`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, INBOX.version); if (p) return p;
+    const b = await body<{ enabled?: boolean; min_score?: number; rules?: { kind: string; words: string[] }[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!b.rules?.length) errs.push({ path: '/rules', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    Object.assign(INBOX, { enabled: !!b.enabled, min_score: b.min_score ?? 2, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(inboxView(), tag(INBOX.version));
   }),
   http.get(`${B}/settings/site-merge/log`, () => {
     const g = needAdmin(); if (g) return g;
