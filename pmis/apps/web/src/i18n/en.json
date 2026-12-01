@@ -8723,6 +8723,9 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "copy_prev": "Copy previous day",
+    "copy_prev_hint": "Adds the sites of the previous working day's plan to this day as a draft, with their Reason and Remark. Sites already here are skipped. You review, change or remove each row.",
+    "copy_prev_done": "Copied from the previous working day. Review the rows.",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -8813,6 +8816,11 @@
     "open_problems": "Open problems",
     "no_candidates": "No site needs action today.",
     "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
+  },
+  "dailyPlanCopy": {
+    "title": "Copy the previous day's plan",
+    "note": "Shows a Copy previous day button on the Daily Plan. It adds the sites of the previous working day to the day as a draft (with Reason and Remark), never locks and never sends anything. Off by default. Own save, reason and audit row.",
+    "hint": "When on, the people who can add sites to a plan get a button that copies the previous working day's sites into the day for review."
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",
