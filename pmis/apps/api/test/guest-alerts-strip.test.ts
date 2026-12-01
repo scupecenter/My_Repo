@@ -16,8 +16,8 @@ let admin: Actor;
 let client: Actor;
 let outsider: Actor;
 let savedRadar: unknown;
-const R_IN = 71;
-const R_OUT = 72;
+const R_IN = 5;
+const R_OUT = 7;
 const REASON = 'The client reviews permits ahead of the visit';
 
 beforeAll(async () => {

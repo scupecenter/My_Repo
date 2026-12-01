@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useGuestAlertsStrip, useSetGuestAlertsStrip } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /**
  * Settings, Security, Guest access, the alerts strip on the client view (contract 0.15.1377, FINAL-D3). Off by default. When on, the read-only client portal draws the expiry
@@ -28,6 +29,20 @@ export function GuestAlertsStripOption() {
           <span className="block text-xs text-mute">{t("guestStrip.note")}</span>
         </span>
       </label>
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && changed}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate(
+              { version: s.version, body: { enabled: cur, reason } },
+              { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) },
+            ),
+          )
+        }
+      />
       <p className="mono text-xs text-mute" data-testid="guest-strip-version">{t("scopeMatch.version", { version: s.version })}</p>
       <button className="btn btn-accent" data-testid="guest-strip-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
