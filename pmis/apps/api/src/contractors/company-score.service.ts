@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { Tx } from '../db/db.service';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -156,29 +155,6 @@ export class CompanyScoreService {
     items.sort((x, y) => (y.total ?? -1) - (x.total ?? -1) || x.name.localeCompare(y.name));
     const ranked = items.filter((i) => i.total !== null).length;
     return items.map((i, n) => ({ party_id: i.party_id, total: i.total, base: i.base, rank: i.total === null ? null : n + 1, rank_of: ranked, factors: i.factors, adjustment: i.adjustment }));
-  }
-
-  /**
-   * The month-end freeze of the daily job (K7). `tx` is the job transaction (context via job, name company_score_freeze). Does nothing when the month is already frozen.
-   * The job context has no person and no region scope, so before it freezes it counts the rows of the tables the score reads and compares them with the real counts
-   * (company_score_probe, definer); if any count differs the score would be built from rows the job could not see, so it throws and nothing is written (the job run is
-   * recorded as failed and raises the job_failed alert). Returns the rows written.
-   */
-  async freezeMonthForJob(tx: Tx, period: string): Promise<number> {
-    const done = await tx.$queryRaw<{ f: boolean }[]>(Prisma.sql`SELECT company_score_period_frozen(${period}::date) AS f`);
-    if (done[0]!.f) return 0;
-    return this.db.runIn(tx, async () => {
-      const probe = (await tx.$queryRaw<{ j: Record<string, number> }[]>(Prisma.sql`SELECT company_score_probe() AS j`))[0]!.j;
-      const seen = (await tx.$queryRaw<{ task_instances: bigint; issues: bigint; register_records: bigint; permit_records: bigint }[]>(Prisma.sql`
-        SELECT (SELECT count(*) FROM task_instances) AS task_instances, (SELECT count(*) FROM issues) AS issues,
-               (SELECT count(*) FROM register_records) AS register_records, (SELECT count(*) FROM permit_records) AS permit_records`))[0]!;
-      for (const k of Object.keys(probe)) {
-        if (Number((seen as unknown as Record<string, bigint>)[k]) !== Number(probe[k])) throw new Error(`company score freeze skipped: the job sees ${String((seen as unknown as Record<string, bigint>)[k])} of ${probe[k]} rows of ${k}`);
-      }
-      const rows = await this.frozenRows();
-      const r = await tx.$queryRaw<{ j: { written: number } }[]>(Prisma.sql`SELECT company_score_freeze_job(${period}::date, ${JSON.stringify(rows)}::jsonb) AS j`);
-      return Number(r[0]!.j.written);
-    });
   }
 
   /** K7: the frozen months of one company, newest first, each with its change against the month before. */

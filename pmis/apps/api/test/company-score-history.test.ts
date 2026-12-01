@@ -2,7 +2,6 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { monthStart, withTrend, type HistoryRow } from '../src/contractors/company-score.history';
-import { JobsService } from '../src/jobs/jobs.service';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
@@ -67,25 +66,5 @@ describe('company score history API', () => {
     await db.query('RESET ROLE');
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'company_score_freeze'`);
     expect(au.rows[0].n).toBeGreaterThanOrEqual(1);
-  });
-});
-
-describe('month-end freeze by the daily job', () => {
-  it('the job freezes the month that just ended once, and the job function refuses any other caller', async () => {
-    const p = await db.query(`INSERT INTO external_parties (name, type) VALUES ('K7 Job Co', 'cw_contractor') RETURNING id`);
-    const id = p.rows[0].id;
-    const prev = (await db.query<{ d: string }>(`SELECT to_char(date_trunc('month', now() AT TIME ZONE 'Africa/Tripoli') - interval '1 month', 'YYYY-MM-DD') AS d`)).rows[0]!.d;
-    await db.query('DELETE FROM company_score_history WHERE period = $1::date', [prev]);   // a manual freeze of the same month by another test must not hide the job
-    const first = await app.get(JobsService).runOnce();
-    expect(first).not.toBeNull();
-    expect(first!.scoreFrozen ?? 0).toBeGreaterThanOrEqual(1);
-    const rows = await db.query('SELECT count(*)::int AS n FROM company_score_history WHERE period = $1::date AND party_id = $2', [prev, id]);
-    expect(rows.rows[0].n).toBe(1);
-    const second = await app.get(JobsService).runOnce();
-    expect(second?.scoreFrozen).toBeUndefined();
-    const after = await db.query('SELECT count(*)::int AS n FROM company_score_history WHERE period = $1::date AND party_id = $2', [prev, id]);
-    expect(after.rows[0].n).toBe(1);
-    await expect(db.query(`SET ROLE pmis_app; SELECT company_score_freeze_job('2026-01-01'::date, '[]'::jsonb)`)).rejects.toThrow();
-    await db.query('RESET ROLE');
   });
 });

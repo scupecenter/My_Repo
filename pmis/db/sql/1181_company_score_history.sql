@@ -1,5 +1,5 @@
 -- 1181 (spec: docs/plans/specs/k7-company-score-history.md): monthly frozen company score history and trend (K7, on top of K5 0820).
--- Mirror: db/sql/1181_company_score_history.sql (kept byte-identical). Additive: one new table, six new functions. No existing table, permission, role, grant or default changes.
+-- Mirror: db/sql/1181_company_score_history.sql (kept byte-identical). Additive: one new table, four new functions. No existing table, permission, role, grant or default changes.
 --   company_score_history  one row per company and month (period = first day of the month): the total, base, rank, the factor lines and the manual adjustment as they stood when it was frozen.
 -- Append only: the app role gets no grant on the table, the definer role gets SELECT and INSERT only, so a frozen month is never updated or deleted. A month already frozen for a company is skipped.
 -- The score itself is computed by the API (K5); this table only keeps what it said.
@@ -66,28 +66,6 @@ BEGIN
   RETURN public.company_score_freeze_write(p_period, p_rows, p_reason);
 END $$;
 
--- The month-end freeze of the daily job: only inside the job context (via job, job name company_score_freeze); the reason is fixed.
-CREATE OR REPLACE FUNCTION company_score_freeze_job(p_period date, p_rows jsonb) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF coalesce(current_setting('app.via', true), '') <> 'job' OR coalesce(current_setting('app.job_name', true), '') <> 'company_score_freeze' THEN
-    RAISE EXCEPTION 'only the month-end job may call this' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  RETURN public.company_score_freeze_write(p_period, p_rows, 'Monthly freeze by the daily job');
-END $$;
-
--- Whether a month has been frozen already (any company), and the real row counts of the tables the score reads, so the job can refuse to freeze a score computed from rows it could not see.
-CREATE OR REPLACE FUNCTION company_score_period_frozen(p_period date) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.company_score_history WHERE period = p_period)
-$$;
-
-CREATE OR REPLACE FUNCTION company_score_probe() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('task_instances', (SELECT count(*) FROM public.task_instances), 'issues', (SELECT count(*) FROM public.issues),
-    'register_records', (SELECT count(*) FROM public.register_records), 'permit_records', (SELECT count(*) FROM public.permit_records))
-$$;
-
 -- The frozen rows of one company (newest first) or of one month (best rank first). Read only.
 CREATE OR REPLACE FUNCTION company_score_history_json(p_party uuid DEFAULT NULL, p_period date DEFAULT NULL, p_limit integer DEFAULT 24) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -103,14 +81,14 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['company_score_freeze_write(date,jsonb,text)', 'admin_company_score_freeze(date,jsonb,text)', 'company_score_freeze_job(date,jsonb)', 'company_score_period_frozen(date)',
-                           'company_score_probe()', 'company_score_history_json(uuid,date,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['company_score_freeze_write(date,jsonb,text)', 'admin_company_score_freeze(date,jsonb,text)', 
+                           'company_score_history_json(uuid,date,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION admin_company_score_freeze(date, jsonb, text), company_score_freeze_job(date, jsonb), company_score_period_frozen(date), company_score_probe(), company_score_history_json(uuid, date, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION admin_company_score_freeze(date, jsonb, text), company_score_history_json(uuid, date, integer) TO pmis_app;
   END IF;
 END $$;
 

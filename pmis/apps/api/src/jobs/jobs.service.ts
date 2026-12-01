@@ -4,7 +4,6 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
-import { CompanyScoreService } from '../contractors/company-score.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -42,8 +41,6 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
-  /** 1181 (K7): company score rows frozen for the month just ended by this run */
-  scoreFrozen?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -95,7 +92,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
-    private readonly companyScore: CompanyScoreService,
   ) {}
 
   get enabled(): boolean {
@@ -161,8 +157,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
-        const frozen = await this.companyScoreFreeze();
-        if (frozen > 0) result.scoreFrozen = frozen;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
       }
@@ -286,18 +280,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.syslog.write('error', 'contractor alerts failed', { error: message });
       return 0;
     }
-  }
-
-  /** 1181 (K7): freezes the company scores of the month that just ended, once (a month already frozen is left alone); its own job run, transaction and lock, so a failure leaves the other steps alone. */
-  private async companyScoreFreeze(): Promise<number> {
-    const z = zoneParts(new Date(), JOB_TIME_ZONE);
-    const prev = z.m === 1 ? `${z.y - 1}-12-01` : `${z.y}-${String(z.m - 1).padStart(2, '0')}-01`;
-    const n = await this.runs.run('company_score_freeze', async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.company_score_freeze')) AS ok`;
-      if (!lock[0]?.ok) return 0;
-      return this.companyScore.freezeMonthForJob(tx, prev);
-    });
-    return n ?? 0;
   }
 
   /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
