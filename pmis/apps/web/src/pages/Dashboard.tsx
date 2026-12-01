@@ -1665,7 +1665,7 @@ export function Dashboard() {
               site_health: (
                 <>
                   {/* 0.15.591: one health score and colour per site */}
-                  <SiteHealthCard />
+                  <SiteHealthCard regionId={q.region_id} />
                 </>
               ),
 

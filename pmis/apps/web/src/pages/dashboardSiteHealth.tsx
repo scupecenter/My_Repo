@@ -18,12 +18,13 @@ const FACTORS = ["tasks", "docs", "snags", "delay"] as const;
  * The bands are Settings > Dashboard > health bands, the weights are Settings > Dashboard > site health weights. Read only. Click a site to see the
  * factors behind its score.
  */
-export function SiteHealthCard() {
+/** DB-B2: `regionId` is the dashboard region filter; the server only narrows the caller's own regions. */
+export function SiteHealthCard({ regionId = "" }: { regionId?: string }) {
   const { t } = useTranslation();
   const [band, setBand] = useState<SiteHealthBand | "">("");
   const [q, setQ] = useState("");
   const [site, setSite] = useState<string | null>(null);
-  const list = useSiteHealth(band, q);
+  const list = useSiteHealth(band, q, regionId);
   const detail = useSiteHealthDetail(site);
   return (
     <Card title={t("dash.siteHealth.title")} testid="dash-site-health" className="print:break-inside-avoid">

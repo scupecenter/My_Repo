@@ -266,7 +266,8 @@ export const dashboardHandlers = [
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const u = new URL(request.url);
     const band = u.searchParams.get('band'), q = (u.searchParams.get('q') ?? '').toLowerCase();
-    const all = SITE_HEALTH.filter((s) => !q || s.site_code.toLowerCase().includes(q) || s.site_name.toLowerCase().includes(q));
+    const rg = u.searchParams.get('region_id');
+    const all = SITE_HEALTH.filter((s) => (!rg || String(s.region_id) === rg) && (!q || s.site_code.toLowerCase().includes(q) || s.site_name.toLowerCase().includes(q)));
     const items = all.filter((s) => !band || s.band === band).slice(0, Number(u.searchParams.get('limit') ?? 50));
     const n = (b: string | null) => all.filter((s) => s.band === b).length;
     return HttpResponse.json({
