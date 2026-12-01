@@ -15,4 +15,8 @@ The dependencies job writes an SPDX SBOM of the production dependency tree of ea
 
 ## Images
 
-The product uses no Node or postgres container images (the installer sets both up natively), so there is nothing to pin by digest there. The one container CI uses, `semgrep/semgrep`, is pinned to an exact version tag (1.95.0).
+The product uses no Node or postgres container images (the installer sets both up natively), so there is nothing to pin by digest there. The one container CI uses, `semgrep/semgrep`, is pinned by digest (`1.95.0@sha256:...`), so the exact image bits cannot change under the tag.
+
+## Two vulnerability sources
+
+`npm audit` (production trees, `--audit-level=high`) is cross-checked by `osv-scanner` (pinned binary, checksum-verified at install) run against the same production SBOMs. The job fails on HIGH or CRITICAL findings from either source.
