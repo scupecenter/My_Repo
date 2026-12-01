@@ -12,3 +12,14 @@ describe('item 13: calendar feed door on My Work', () => {
     expect(door.textContent).toMatch(/Calendar feed: off/);
   });
 });
+
+describe('item 13: timeline on My Work', () => {
+  it('lists my dated lines of the next 30 days', async () => {
+    await signIn('engineer');
+    renderApp(<MyWork />, { route: '/my-work' });
+    const box = await screen.findByTestId('my-work-timeline');
+    expect(await screen.findByTestId('my-work-timeline-line')).toBeInTheDocument();
+    expect(box.textContent).toMatch(/Planned task/);
+    expect(box.textContent).toMatch(/TR101/);
+  });
+});

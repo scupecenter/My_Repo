@@ -94,6 +94,32 @@ BEGIN
 END $$;
 GRANT SELECT ON register_definitions TO pmis_definer;
 
+-- In-app timeline (WH-13): the same dated lines as the feed, read by the signed-in person with no secret link. A new definer read, calendar_feed_events_me(),
+-- is made from the current text of calendar_feed_events(text) (every kind and switch above included): only the token lookup is replaced by the signed-in
+-- person (app_actor()), and it does not touch last_read_at. Own rows only, the same predicates as the feed. No table, no write. EXECUTE is granted to the app role.
+DO $$
+DECLARE
+  def text;
+  s1 int; e1 int;
+BEGIN
+  def := pg_get_functiondef('public.calendar_feed_events(text)'::regprocedure);
+  s1 := position('  IF p_hash IS NULL' IN def);
+  e1 := position('read_count = read_count + 1 WHERE user_id = v_user;' IN def);
+  IF s1 = 0 OR e1 = 0 THEN RAISE EXCEPTION 'calendar_feed_events() has no token block to replace'; END IF;
+  e1 := e1 + length('read_count = read_count + 1 WHERE user_id = v_user;');
+  def := substr(def, 1, s1 - 1)
+      || E'  v_user := public.app_actor();\n  IF v_user IS NULL THEN RETURN NULL; END IF;'
+      || substr(def, e1 + 1);
+  def := replace(def, 'public.calendar_feed_events(p_hash text)', 'public.calendar_feed_events_me()');
+  EXECUTE def;
+END $$;
+ALTER FUNCTION calendar_feed_events_me() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION calendar_feed_events_me() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION calendar_feed_events_me() TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION calendar_feed_events_me() TO pmis_app; END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_feed_radar_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'calendar_feed.expiry_radar added, off', 'feed', 'radar registers as one generic kind, own rows only'),

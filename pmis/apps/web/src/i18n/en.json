@@ -570,6 +570,24 @@
     "failed": "The admins could not be notified. Try again later.",
     "id": "Employee ID"
   },
+  "myWorkTimeline": {
+    "title": "My dates, next 30 days ({{n}})",
+    "hint": "The dated lines of your own calendar feed, shown here. Settings decides which kinds appear.",
+    "empty": "No dated lines in the next 30 days.",
+    "kind": {
+      "planned": "Planned task",
+      "permit_expiry": "Permit expires",
+      "dlp_end": "Warranty / DLP ends",
+      "tool_calibration": "Calibration or inspection",
+      "meeting": "Meeting",
+      "field_trip": "Field trip",
+      "vehicle_due": "Vehicle due",
+      "pm_due": "Preventive maintenance",
+      "issue_due": "Issue due",
+      "invoice_due": "Invoice due",
+      "deliverable_due": "Deliverable due"
+    }
+  },
   "myWork": {
     "title": "My Work",
     "hello": "Hello {{name}}. Your tasks, newest first.",

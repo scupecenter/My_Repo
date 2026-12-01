@@ -292,6 +292,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/document-search-index'],
   ['get', '/me/push'],
   ['get', '/me/calendar-feed'],
+  ['get', '/me/calendar-timeline'],
   ['post', '/me/calendar-feed'],
   ['delete', '/me/calendar-feed'],
   ['get', '/me/calendar-feed/:file'],

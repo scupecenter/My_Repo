@@ -827,6 +827,34 @@ paths:
                   enabled: { type: boolean }
                   removed: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-timeline:
+    get:
+      tags: [notifications]
+      operationId: getMyCalendarTimeline
+      summary: The caller's own dated lines for the My Work timeline
+      description: 'Migration 1530 (item 13, WH-13). The same dated lines the personal calendar feed carries (planned dates, permit expiries and the kinds Settings turned on), read in the app with no secret link. Own rows only; reading it is not a feed read. No write.'
+      responses:
+        '200':
+          description: The lines, oldest date first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uid, kind, date, site_code, title, code]
+                      properties:
+                        uid: { type: string }
+                        kind: { type: string }
+                        date: { type: string, description: 'YYYY-MM-DD' }
+                        site_code: { type: string }
+                        title: { type: string }
+                        code: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /me/calendar-feed/{file}:
     get:
       tags: [notifications]

@@ -189,6 +189,13 @@ export class MeService {
     return r[0]?.r ?? { enabled: false };
   }
 
+  /** WH-13: my own dated lines (the same ones my feed carries) for the in-app timeline. Own rows only; it does not count as a feed read. */
+  async feedTimeline(auth: AuthContext): Promise<{ items: FeedEvent[] }> {
+    void auth;
+    const r = await this.db.tx.$queryRaw<{ r: FeedEvent[] | null }[]>(Prisma.sql`SELECT calendar_feed_events_me() AS r`);
+    return { items: r[0]?.r ?? [] };
+  }
+
   /** The public read of a feed link (no session): the body, or null when the link is wrong, turned off or rotated. */
   async feedIcs(token: string): Promise<string | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
