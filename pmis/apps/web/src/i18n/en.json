@@ -648,7 +648,20 @@
     "loading": "Loading…",
     "unavailable": "Card unavailable"
   },
+  "changePreview": {
+    "title": "Review the change",
+    "note": "{{count}} value(s) will change. The change applies at once and is written to the audit log.",
+    "setting": "Setting",
+    "before": "Now",
+    "after": "After saving",
+    "back": "Back",
+    "confirm": "Save the change",
+    "more": "and {{count}} more",
+    "switch": "Preview changes before saving",
+    "switch_hint": "Shows what changes before each settings save. Personal, kept on this device."
+  },
   "errors": {
+    "cancelled": "Not saved.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
     "system_field": "This column is protected: only its name, section, order and visibility can change.",
