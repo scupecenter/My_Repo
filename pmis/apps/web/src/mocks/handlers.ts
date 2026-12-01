@@ -95,7 +95,7 @@ export const handlers = [
     if (!a) return problem(422, 'validation_failed', 'Unknown mock account');
     const matched = state ? pending.get(state) : null;
     if (matched && matched !== a.email) return problem(401, 'unauthenticated', 'Signed in account does not match the registry row');
-    db().session = { account, linked: a.employee_id !== null, stepupAt: null, method: 'm365' };
+    db().session = { account, linked: a.employee_id !== null || account === 'guest', stepupAt: null, method: 'm365' }; // a guest has no employee ID and never links one (0872)
     save();
     return HttpResponse.json(sessionBody());
   }),
