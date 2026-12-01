@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
+import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ApiToken, ApiTokenSetting, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
 } from './types';
 
-import type { DuplicateRowsSettings } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -137,6 +137,15 @@ export const useSetSecurityLocks = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
   });
 };
+/** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */
+export const useSecurityPagesAccess = () => useQuery({ queryKey: ['security-pages-access'], queryFn: () => api.get<SecurityPagesAccess>('/settings/security-pages-access') });
+export const useSecurityRoleAccess = () => useQuery({ queryKey: ['security-role-access'], queryFn: () => api.get<SecurityRoleAccess>('/settings/security-role-access') });
+export const useSetSecurityRoleAccess = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityRoleAccess, ApiError, { version: number; allowed_role_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-role-access', { version, body }), onSettled: () => refresh(qc, 'security-role-access', 'security-pages-access'),
+  });
+};
 /** 0.15.193 (migration 0293): the download lock categories (setting security.download_locks): templates, uploaded files, generated documents. */
 export const useDownloadLocks = () => useQuery({ queryKey: ['download-locks'], queryFn: () => api.get<DownloadLocks>('/settings/download-locks') });
 export const useSetDownloadLocks = () => {
@@ -145,6 +154,34 @@ export const useSetDownloadLocks = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/download-locks', { version, body }), onSettled: () => refresh(qc, 'download-locks'),
   });
 };
+/** Guest access (migration 0872, setting security.guest_access): view-only accounts with an end date. System Admin only; every action asks a reason and a fresh step-up. */
+export const useGuestAccess = () => useQuery({ queryKey: ['guest-access-setting'], queryFn: () => api.get<GuestAccessSetting>('/settings/guest-access') });
+export const useSetGuestAccess = () => {
+  const qc = useQueryClient();
+  return useMutation<GuestAccessSetting, ApiError, { version: number; enabled: boolean; max_days: number; default_days: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/guest-access', { version, body }), onSettled: () => refresh(qc, 'guest-access-setting'),
+  });
+};
+export const useGuests = (enabled = true) => useQuery({ queryKey: ['guests'], enabled, queryFn: () => api.get<{ items: Guest[] }>('/guests').then((r) => r.items) });
+export const useCreateGuest = () => {
+  const qc = useQueryClient();
+  return useMutation<{ guest: Guest; temporary_password: string }, ApiError, { email: string; display_name: string; regions: number[]; modules: string[]; days: number; note?: string; reason: string }>({
+    mutationFn: (body) => api.post('/guests', { body }), onSettled: () => refresh(qc, 'guests'),
+  });
+};
+export const useExtendGuest = () => {
+  const qc = useQueryClient();
+  return useMutation<Guest, ApiError, { user_id: string; expires_at: string; reason: string }>({
+    mutationFn: ({ user_id, ...body }) => api.post(`/guests/${user_id}/expiry`, { body }), onSettled: () => refresh(qc, 'guests'),
+  });
+};
+export const useEndGuest = () => {
+  const qc = useQueryClient();
+  return useMutation<Guest, ApiError, { user_id: string; reason: string }>({
+    mutationFn: ({ user_id, reason }) => api.post(`/guests/${user_id}/end`, { body: { reason } }), onSettled: () => refresh(qc, 'guests'),
+  });
+};
+
 /** 0.15.191 (migration 0291): support access (setting security.support_access) and the support grants. System Admin only; a grant is a time-limited delegation. */
 export const useSupportAccess = () => useQuery({ queryKey: ['support-access-setting'], queryFn: () => api.get<SupportAccessSetting>('/settings/support-access') });
 export const useSetSupportAccess = () => {
@@ -689,6 +726,27 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
+/** Personal API tokens (migration 0890, setting security.api_tokens): read-only tokens on chosen scopes with an end date. The setting is System Admin only; making and ending a token asks a reason and a fresh step-up. */
+export const useApiTokenSetting = () => useQuery({ queryKey: ['api-token-setting'], retry: false, queryFn: () => api.get<ApiTokenSetting>('/settings/api-tokens') });
+export const useSetApiTokenSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<ApiTokenSetting, ApiError, { version: number; enabled: boolean; max_days: number; max_per_user: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/api-tokens', { version, body }), onSettled: () => { void refresh(qc, 'api-token-setting'); void refresh(qc, 'api-tokens'); },
+  });
+};
+export const useApiTokens = (all = false) => useQuery({ queryKey: ['api-tokens', all], queryFn: () => api.get<{ enabled: boolean; max_days: number; scopes: string[]; items: ApiToken[] }>(`/me/api-tokens${all ? '?all=1' : ''}`) });
+export const useCreateApiToken = () => {
+  const qc = useQueryClient();
+  return useMutation<{ token: ApiToken; secret: string }, ApiError, { name: string; scopes: string[]; days: number; reason: string }>({
+    mutationFn: (body) => api.post('/me/api-tokens', { body }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
+export const useRevokeApiToken = () => {
+  const qc = useQueryClient();
+  return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
