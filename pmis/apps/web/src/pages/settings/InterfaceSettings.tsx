@@ -133,6 +133,25 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
+        <div>
+          <h2 className="font-bold">{t('ui.dd_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.dd_note')}</p>
+        </div>
+        {(['warranty_end', 'equipment_next_due', 'template_tokens'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />
+            <span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
+          <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
+            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('ui.dd_interval_hint')}</span>
+          <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
+        </label>
+        <FieldErr errs={errs} path="/sections/derived_dates" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
