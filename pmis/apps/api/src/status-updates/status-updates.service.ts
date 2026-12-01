@@ -17,7 +17,7 @@ const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
     region_id: z.number().int().min(1).max(7).optional(),
-    // audit B7 (migration 1424): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post
+    // audit B7 (migration 1501): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post
     team: z.string().min(1).max(50).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
@@ -108,7 +108,7 @@ export class StatusUpdatesService {
     }
     const team = oneParam(q, 'team');
     if (team) {
-      // audit B7 (migration 1424): the team filter accepts any code of the StatusUpdateTeam list (active or not: a deactivated team keeps its updates)
+      // audit B7 (migration 1501): the team filter accepts any code of the StatusUpdateTeam list (active or not: a deactivated team keeps its updates)
       const known = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = 'StatusUpdateTeam' AND code = ${team}`);
       if (!known[0]?.n) throw problems.validation([{ path: '/team', code: 'not_in_list', message: 'Not a team of the Status update teams list.' }]);
       conds.push(Prisma.sql`u.team = ${team}`);

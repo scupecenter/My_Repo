@@ -1,4 +1,4 @@
--- 1424_status_update_teams_list (audit B7): the team of a weekly status update was fixed in code (the CHECK
+-- 1501_status_update_teams_list (audit B7): the team of a weekly status update was fixed in code (the CHECK
 -- ('cw', 'te'), the API enum, the web select). It becomes the critical list StatusUpdateTeam in Settings >
 -- Registers > Lists: the teams are managed there (codes, labels, order, colour) and a new team needs no deploy.
 -- Health, the calendar kinds and the label colours stay fixed (system meaning). One additive migration, no table,
@@ -9,7 +9,7 @@
 --      like a register list field (0056); the column CHECK is dropped (the table is written only by x_status_post /
 --      x_status_edit, SECURITY DEFINER; RLS refuses every direct write). Existing rows keep their codes and stay
 --      valid; a deactivated team keeps its updates, readable and filterable.
--- Mirror: db/sql/1423_status_update_teams_list.sql (kept byte-identical).
+-- Mirror: db/sql/1500_status_update_teams_list.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -33,7 +33,7 @@ BEGIN
   IF p_scope = 'region' AND p_region IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/region_id', 'code', 'required', 'message', 'A region update needs region_id.')); END IF;
   IF p_scope = 'region' AND p_team IS NOT NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'invalid', 'message', 'A region update has no team.')); END IF;
   IF p_scope = 'team' AND p_team IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'required', 'message', 'A team update needs team.')); END IF;
-  -- 1424 (audit B7): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), resolved like a register list field
+  -- 1501 (audit B7): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), resolved like a register list field
   IF p_scope = 'team' AND p_team IS NOT NULL THEN
     v_team := public.reg_list_value('StatusUpdateTeam', p_team);
     IF v_team IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'not_in_list', 'message', 'Not a team of the Status update teams list.')); END IF;
