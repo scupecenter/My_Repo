@@ -8,7 +8,7 @@
 --      mark records an error (a skipped run: the disable_export lock, or a failed or empty start), the schedule owner
 --      and every active System Admin are notified (kind export_skipped). A failure to notify never fails the run.
 -- notifications.kind is free text: no kind list to widen. No new table, column, RLS or role. Grants: EXECUTE to pmis_app
--- on admin_save_export_skip_notify only (settings-door rule, Ahmed 2026-12-01 17:06:09).
+-- on admin_save_export_skip_notify only (settings-door rule).
 
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('export.skip_notify', '{"version":0,"enabled":false}'::jsonb, 'Whether a skipped scheduled export notifies the schedule owner and the System Admins (migration 1514).', NULL, now())
