@@ -9100,6 +9100,21 @@
     "last": "Last alert sent: {{at}}",
     "never": "No alert sent yet."
   },
+  "lret": {
+    "title": "Retention",
+    "note": "How long each document type is kept, counted from the upload or the approval date. No rule means nothing is due. Nothing is withdrawn or deleted from here.",
+    "months": "Keep (months)",
+    "basis": "Counted from",
+    "basis_uploaded": "Upload date",
+    "basis_approved": "Approval date",
+    "reason": "Reason",
+    "save": "Save retention",
+    "saved": "Retention saved",
+    "due_title": "Past retention: {{count}}",
+    "due_note": "Read only. Files whose type has a retention rule and whose time is over, in your regions.",
+    "due_none": "No file is past its retention.",
+    "due_since": "since {{date}}"
+  },
   "marks": {
     "title": "Signed and stamped copies",
     "note": "Mark the document types that need a signed copy and a stamped copy. The upload then asks if the file is that copy and the slot shows it is awaited. Nothing is blocked.",

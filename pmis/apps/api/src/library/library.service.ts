@@ -22,6 +22,7 @@ const MAX_LIMIT = 200;
 
 const siteBody = z.object({ site_id: uuidSchema }).strict();
 const generateBody = z.object({ site_id: uuidSchema, remarks: z.string().max(1000).nullable().optional() }).strict();
+const retentionBody = z.object({ retain_months: z.number().int().min(1).max(1200).nullable(), basis: z.enum(['uploaded', 'approved']).optional(), reason: z.string().max(2000) }).strict();
 const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const zipBody = z.object({
   doc_code: z.string().trim().min(1).max(40).optional(),
@@ -497,5 +498,33 @@ export class LibraryMenuService {
       throw problems.validation([{ path: '/', code: 'too_many_files', message: `More than ${setting.zip_limit} files match: narrow the filter (Settings > Documents > Archive sets the limit).` }]);
     }
     return ids.map((r) => r.id);
+  }
+
+  // ----------------------------------------------------------------------------------------------------------------- Retention, disposal list, checksum (1385)
+
+  /** GET /settings/library-retention: every document type with its optional retention rule (months from the upload or approval date). */
+  async retention() {
+    return this.one<{ can_edit: boolean; items: unknown[] }>(Prisma.sql`SELECT library_retention_json() AS j`);
+  }
+
+  /** PUT /settings/library-retention/{doc_type_id}: set or switch off (retain_months null) the rule of one type; reason, If-Match = the rule's version (0 = none yet). */
+  async saveRetention(docTypeId: string, ifMatch: string | undefined, raw: unknown) {
+    if (!uuidSchema.safeParse(docTypeId).success) throw problems.notFound();
+    const version = parseIfMatch(ifMatch);
+    const b = parse(retentionBody, raw);
+    return this.one<{ version: number }>(Prisma.sql`SELECT admin_save_library_retention(${docTypeId}::uuid, ${b.retain_months}::int, ${b.basis ?? 'uploaded'}::text, ${b.reason}::text, ${version}::int) AS j`);
+  }
+
+  /** GET /library/disposal-due: the files past the retention of their type, read only, under the caller's own region scope. Nothing is withdrawn by it. */
+  async disposalDue(limit: string | undefined) {
+    const n = limit === undefined ? 200 : Number(limit);
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw problems.validation([{ path: '/limit', code: 'out_of_range', message: '1 to 500.' }]);
+    return this.one(Prisma.sql`SELECT library_disposal_due_json(${n}::int) AS j`);
+  }
+
+  /** GET /library/files/{file_id}/sha256: the checksum stored at upload, for a file the caller can read. */
+  async fileSha256(fileId: string) {
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    return this.one(Prisma.sql`SELECT library_file_sha256(${fileId}::uuid) AS j`);
   }
 }

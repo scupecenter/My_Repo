@@ -206,7 +206,7 @@ export class SearchService {
       const contentReach = docRegions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${docRegions}::int[])`;
       const norm = pattern.slice(1, -1).replace(/\\([\\%_])/g, '$1');
       // Item 12: a file matches by its name or by its extracted text (document_texts, row level security like document_files). The same region reach applies.
-      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT f.id::text AS id, f.original_name AS title, s.site_code AS subtitle, s.region_id,
+      const files = await tx.$queryRaw<Row[]>(Prisma.sql`SELECT f.id::text AS id, f.original_name AS title, s.site_code AS subtitle, s.region_id,
           concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total,
           CASE WHEN search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NULL THEN NULL
             ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END AS snippet
@@ -214,6 +214,16 @@ export class SearchService {
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
         WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach}
         ORDER BY f.original_name LIMIT ${limit}`);
+      // 1385 (item 21): a generated form also matches by its number or its text (library_generated_docs.text_norm); same content right and region reach, row level security beneath.
+      if (!contentOk) return files;
+      const gen = await tx.$queryRaw<{ id: string; title: string; site_id: string; region_id: number; snippet: string | null; total: number }[]>(Prisma.sql`
+        SELECT g.id::text AS id, g.number AS title, g.site_id::text AS site_id, g.region_id, g.snippet, g.total
+        FROM library_generated_search(${pattern}, ${norm}, ${limit}::int) g
+        WHERE true ${docRegions === null ? Prisma.empty : Prisma.sql`AND g.region_id = ANY(${docRegions}::int[])`}`);
+      if (gen.length === 0) return files;
+      const extra: Row[] = gen.slice(0, Math.max(0, limit - files.length)).map((g) => ({ id: g.id, title: g.title, subtitle: null, region_id: g.region_id, href: `/sites/${g.site_id}`, total: g.total, snippet: g.snippet }));
+      const total = (files[0]?.total ?? 0) + (gen[0]?.total ?? 0);
+      return [...files, ...extra].map((r) => ({ ...r, total }));
     }
     if (type === 'meetings') {
       const regions = await this.access.regions('meetings', 'view');

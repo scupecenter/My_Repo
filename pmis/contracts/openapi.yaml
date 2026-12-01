@@ -435,6 +435,7 @@ info:
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1385 (2026-12-01): Library retention and search (consolidated list items 18 and 21; migrations 1385 and 1386, mirrors `db/sql/1385_library_retention_text.sql`, `db/sql/1386_library_read_functions.sql`). Additive; nothing is withdrawn, hidden or deleted. (1) `GET /settings/library-retention` and `PUT /settings/library-retention/{doc_type_id}` (`LibraryRetention`, `LibraryRetentionItem`): the optional keep-for rule of a document type, months counted from the upload or the approval date; no rule means nothing is due; reason, If-Match, audited as `library_retention_update`. (2) `GET /library/disposal-due`: the files past their retention, read only, caller's own region scope. (3) `GET /library/files/{file_id}/sha256`: the checksum stored at upload. (4) The global search group `documents` also finds a generated form by its number or its text (`library_generated_docs.text_norm`, filled by a trigger from the stored HTML). No new permission: the writes are an admin path of `document_types`.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     ## Changes since 0.1
@@ -19314,6 +19315,89 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/library-retention:
+    get:
+      tags: [settings]
+      operationId: getLibraryRetention
+      summary: Settings > Documents > Archive, retention (the optional keep-for rule of each document type)
+      description: '0.15.1385 (migration 1385). Every signed-in user. `items` lists every document type with `retain_months` (null = no rule) and `basis` (`uploaded` or `approved`); `can_edit` says whether the caller may save.'
+      responses:
+        '200':
+          description: Rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/library-retention/{doc_type_id}:
+    put:
+      tags: [settings]
+      operationId: setLibraryRetention
+      summary: Set or switch off the retention rule of one document type
+      description: '0.15.1385: System Admin or an all-regions delegate of `document_types` edit, a reason and If-Match (the rule version, 0 when the type has none yet). `retain_months` 1 to 1200, or null to switch the rule off (the row is kept). Saving the same values is 409 `invalid_transition`. Audited as `library_retention_update`. Nothing is withdrawn or deleted.'
+      x-db-path: admin_save_library_retention
+      parameters:
+      - {name: doc_type_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/LibraryRetentionInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryRetentionItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /library/disposal-due:
+    get:
+      tags: [library]
+      operationId: getLibraryDisposalDue
+      summary: The files past the retention of their document type (read only)
+      description: '0.15.1386 (migration 1386). System Admin or a delegate of `document_types` edit. The caller''s own region scope applies. Nothing is withdrawn, hidden or deleted by this call.'
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        '200':
+          description: Files past retention, oldest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryDisposalDue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /library/files/{file_id}/sha256:
+    get:
+      tags: [library]
+      operationId: getLibraryFileSha256
+      summary: The checksum stored at upload for a file the caller can read
+      description: '0.15.1386. Read only; the stored value, not a new hash of the stored bytes.'
+      parameters:
+      - {name: file_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Checksum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file_id, sha256]
+                properties:
+                  file_id: {type: string, format: uuid}
+                  sha256: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/document-marks:
     get:
       tags: [settings]
@@ -25366,6 +25450,62 @@ components:
           minItems: 1
           items: {type: string, enum: [site, site_name, region, cluster, doc_type, doc_number, version, status, task, uploaded_by, uploaded_at, approved_by, approved_at, signed, stamped]}
         zip_limit: {type: integer, minimum: 1, maximum: 5000}
+    LibraryRetentionInput:
+      type: object
+      additionalProperties: false
+      required: [retain_months]
+      properties:
+        retain_months: {type: [integer, 'null'], minimum: 1, maximum: 1200}
+        basis: {type: string, enum: [uploaded, approved], default: uploaded}
+    LibraryRetentionItem:
+      type: object
+      required: [doc_type_id, code, name_en, is_active, retain_months, basis, version]
+      properties:
+        doc_type_id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        is_active: {type: boolean}
+        retain_months: {type: [integer, 'null']}
+        basis: {type: string, enum: [uploaded, approved]}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    LibraryRetention:
+      type: object
+      required: [can_edit, items]
+      properties:
+        can_edit: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/LibraryRetentionItem'}
+    LibraryDisposalDue:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [file_id, original_name, version, is_current, doc_type_id, doc_code, doc_name_en, retain_months, basis, due_at]
+            properties:
+              file_id: {type: string, format: uuid}
+              original_name: {type: string}
+              version: {type: integer}
+              is_current: {type: boolean}
+              uploaded_at: {type: string, format: date-time}
+              approved_date: {type: [string, 'null'], format: date}
+              site_id: {type: [string, 'null'], format: uuid}
+              site_code: {type: [string, 'null']}
+              region_id: {type: [integer, 'null']}
+              doc_type_id: {type: string, format: uuid}
+              doc_code: {type: string}
+              doc_name_en: {type: string}
+              doc_name_ar: {type: [string, 'null']}
+              retain_months: {type: integer}
+              basis: {type: string, enum: [uploaded, approved]}
+              due_at: {type: string, format: date-time}
     LibraryArchiveSetting:
       allOf:
       - {$ref: '#/components/schemas/LibraryArchiveConfig'}
