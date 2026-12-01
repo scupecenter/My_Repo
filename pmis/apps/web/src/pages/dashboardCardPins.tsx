@@ -6,7 +6,7 @@ import { cardPinKey } from "@/lib/pinKeys";
 import { Card } from "./dashboardBits";
 
 /**
- * Pinned dashboard cards (pin proposal item 6, owner approval 2026-12-01): a star on every dashboard card pins it into the nav pins
+ * Pinned dashboard cards (pin proposal item 6 of 2026-12-01): a star on every dashboard card pins it into the nav pins
  * (card.<code> keys in the profile's sidebar pins, the same store as the site / view / settings pins); the pinned cards are listed in this
  * strip on the dashboard home, where they can be ordered and unpinned. Personal: the pins are the caller's own profile, no server change.
  */
@@ -71,10 +71,10 @@ export function PinnedCardsCard() {
               <li key={key} data-testid={`dash-card-pin-row-${code}`} className="flex items-center gap-1 rounded px-1 py-1 text-sm">
                 <Star size={12} aria-hidden className="shrink-0 text-accent" fill="currentColor" />
                 <span className="flex-1 truncate" data-testid={`dash-card-pin-label-${code}`}>{labels.get(code) ?? code}</span>
-                <button type="button" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t("common.move_up")} data-testid={`dash-card-pin-up-${code}`} className="rounded p-1 text-mute hover:bg-hover disabled:opacity-40">
+                <button type="button" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t("nav.move_up")} data-testid={`dash-card-pin-up-${code}`} className="rounded p-1 text-mute hover:bg-hover disabled:opacity-40">
                   <ArrowUp size={12} aria-hidden />
                 </button>
-                <button type="button" onClick={() => move(key, 1)} disabled={i === keys.length - 1} aria-label={t("common.move_down")} data-testid={`dash-card-pin-down-${code}`} className="rounded p-1 text-mute hover:bg-hover disabled:opacity-40">
+                <button type="button" onClick={() => move(key, 1)} disabled={i === keys.length - 1} aria-label={t("nav.move_down")} data-testid={`dash-card-pin-down-${code}`} className="rounded p-1 text-mute hover:bg-hover disabled:opacity-40">
                   <ArrowDown size={12} aria-hidden />
                 </button>
                 <button type="button" onClick={() => unpin(key)} aria-label={t("dash.pins.unpin_card")} data-testid={`dash-card-pin-unpin-${code}`} className="rounded p-1 text-mute hover:bg-hover">
