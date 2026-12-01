@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1514 (2026-12-01): WH-29, skipped-export notices and the Automation overview (migration 1514, mirror `db/sql/1514_export_skip_notify.sql`). Additive, off by default. Setting `export.skip_notify`; `PUT /exports/skip-notify` (`setExportSkipNotify`, db function `admin_save_export_skip_notify`); `ExportUnattended` gains `notify` and `notify_version`. While ON, a scheduled export whose run is skipped (the `disable_export` lock, or a failed or empty start) notifies the schedule owner and the System Admins (notification kind `export_skipped`). New `GET /settings/automation-overview` (`getAutomationOverview`): the read-only, derived list of every automatic switch with its state, last run and the link to the owning screen. No new table.
     - 0.15.1472 (2026-12-01): ENG-4 follow-up, timer notices (migration 1472, mirror `db/sql/1472_pm_auto_notify.sql`). Additive, off by default. Setting `pm.auto_notify`; `PUT /settings/pm-schedules/auto-notify` (`setPmAutoNotify`, db function `admin_save_pm_auto_notify`); `PmAuto` gains `notify` and `notify_version`. When on, a skipped timer run notifies the owner and the System Admins and a created draft notifies the owner (notifications, kinds `pm_skipped`, `pm_draft`). No new table.
     - 0.15.1474 (2026-12-01): ENG-4 follow-up, optional `after_close_days` per schedule (migration 1474, mirror `db/sql/1474_pm_after_close.sql`). Additive, empty by default. A schedule with it is due that many days after its previous draft was closed; the list gains `waiting`, `due_from`, `due_now` for it. Settings reader `pm_schedule_gates_json` (db). No new table or column.
     - 0.15.1455 (2026-12-01): ENG-4, optional hourly timer for recurring schedules (migration 1455, mirror `db/sql/1455_pm_auto_generate.sql`). Additive, off by default. Setting `pm.auto`; `GET` and `PUT /settings/pm-schedules/auto` (`getPmAuto`, `setPmAuto`, db function `admin_save_pm_auto`). A schedule gains an optional `owner_id`; the timer creates its draft as that person through the register's own save path, or skips and records `last_skipped_at`. Drafts only. No change to roles, grants or row level security.
@@ -7766,6 +7767,33 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/skip-notify:
+    put:
+      tags: [exports]
+      operationId: setExportSkipNotify
+      summary: Switch skipped-export notices on or off (reason, If-Match, audited)
+      description: 0.15.1514 (migration 1514). A System Admin, or a delegate of `admin.settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is the `notify_version` of `GET /exports/unattended` and is checked when sent. Audited as `export_skip_notify_update`. While ON, a skipped scheduled export notifies the schedule owner and the System Admins (notification kind `export_skipped`). Default OFF.
+      x-db-path: admin_save_export_skip_notify
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportUnattendedInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportUnattended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /exports/unattended:
     get:
       tags: [exports]
@@ -12348,6 +12376,20 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-overview:
+    get:
+      tags: [settings]
+      operationId: getAutomationOverview
+      summary: Every automatic switch with its state, last run and owning screen (read only, derived)
+      description: 0.15.1514 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). Derived from the scheduler registry and its runs log, the export schedule doors, the snapshot schedule, the pm schedule timer and the daily-plan copy option; it changes nothing.
+      responses:
+        '200':
+          description: The switches.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/pm-schedules/auto:
     get:
       tags: [settings]
@@ -25160,6 +25202,25 @@ components:
         last_error: { type: [string, 'null'] }
         next_due_at: { type: string, format: date-time }
         due: { type: boolean }
+    AutomationOverview:
+      type: object
+      description: '0.15.1514. The derived list of every automatic switch.'
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, state, detail, link]
+            properties:
+              key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              state: { type: string, enum: [on, off] }
+              detail: { type: string }
+              last_run_at: { type: [string, 'null'] }
+              last_result: { type: [string, 'null'] }
+              link: { type: string, description: 'The settings or logs path that owns the switch.' }
     ExportUnattended:
       type: object
       description: '0.15.584. The system switch `export.unattended`.'
@@ -25170,6 +25231,8 @@ components:
         updated_by: { type: [string, 'null'], format: uuid }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+        notify: { type: boolean, description: '0.15.1514. The setting export.skip_notify (default off).' }
+        notify_version: { type: integer, minimum: 0, description: '0.15.1514. Version of export.skip_notify (the If-Match of PUT /exports/skip-notify).' }
     ExportUnattendedInput:
       type: object
       additionalProperties: false

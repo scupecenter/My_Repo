@@ -94,6 +94,14 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     return this.one(Prisma.sql`SELECT export_schedule_save(${JSON.stringify(b)}::jsonb) AS r`);
   }
 
+  /** PUT /exports/skip-notify (1514): the database checks the System Admin right, the reason and the version, and audits the change. */
+  async setSkipNotify(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number; notify_version: number }> {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const b = parse(z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; notify_version: number } }[]>(Prisma.sql`SELECT admin_save_export_skip_notify(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
   async remove(id: string): Promise<{ items: unknown[] }> {
     const u = parse(z.string().uuid(), id);
     return this.one(Prisma.sql`SELECT export_schedule_delete(${u}::uuid) AS r`);
@@ -153,7 +161,12 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
           await applyContext(tx, { ...jobContext('export_schedules'), userId: s.owner_id });
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
-            if (lock[0]?.on) return false;
+            if (lock[0]?.on) {
+              // WH-29 (1514): a locked run is a skipped run — record the reason on the schedule (which moves its next due) and, while the
+              // export.skip_notify switch is on, notify the owner and the System Admins. Before 1514 the schedule silently stayed due.
+              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${'skipped: exports are locked by the disable_export lock'}::text)`);
+              return false;
+            }
             // no session: the worker and the start path read only the user id of the actor
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;

@@ -4927,6 +4927,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/skip-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch skipped-export notices on or off (reason, If-Match, audited)
+         * @description 0.15.1514 (migration 1514). A System Admin, or a delegate of `admin.settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is the `notify_version` of `GET /exports/unattended` and is checked when sent. Audited as `export_skip_notify_update`. While ON, a skipped scheduled export notifies the schedule owner and the System Admins (notification kind `export_skipped`). Default OFF.
+         */
+        put: operations["setExportSkipNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/unattended": {
         parameters: {
             query?: never;
@@ -7870,6 +7890,26 @@ export interface paths {
          * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
          */
         post: operations["testImportsMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every automatic switch with its state, last run and owning screen (read only, derived)
+         * @description 0.15.1514 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). Derived from the scheduler registry and its runs log, the export schedule doors, the snapshot schedule, the pm schedule timer and the daily-plan copy option; it changes nothing.
+         */
+        get: operations["getAutomationOverview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16362,6 +16402,21 @@ export interface components {
             next_due_at: string;
             due: boolean;
         };
+        /** @description 0.15.1514. The derived list of every automatic switch. */
+        AutomationOverview: {
+            items: {
+                key: string;
+                name_en: string;
+                name_ar?: string | null;
+                /** @enum {string} */
+                state: "on" | "off";
+                detail: string;
+                last_run_at?: string | null;
+                last_result?: string | null;
+                /** @description The settings or logs path that owns the switch. */
+                link: string;
+            }[];
+        };
         /** @description 0.15.584. The system switch `export.unattended`. */
         ExportUnattended: {
             enabled: boolean;
@@ -16372,6 +16427,10 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+            /** @description 0.15.1514. The setting export.skip_notify (default off). */
+            notify?: boolean;
+            /** @description 0.15.1514. Version of export.skip_notify (the If-Match of PUT /exports/skip-notify). */
+            notify_version?: number;
         };
         ExportUnattendedInput: {
             enabled: boolean;
@@ -38636,6 +38695,39 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    setExportSkipNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportUnattendedInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportUnattended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getExportUnattended: {
         parameters: {
             query?: never;
@@ -44154,6 +44246,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getPmAuto: {
