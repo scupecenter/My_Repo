@@ -11,7 +11,7 @@
 --      pending issues and negative adjustments reserve, a faulty or damaged return is not stock, a repaired quarantine exit is). Movements without a store are one
 --      row with store_id NULL. Stores outside the caller's regions are left out.
 --   No setting: the store choice shows only once an admin has created a store (Warehouse > Stores), so nothing changes before that.
--- GRANT BLOCK (held for the owner's approval, nothing else is granted): EXECUTE on wh_store_stock_levels(uuid, uuid) for pmis_app, a read function like
+-- GRANT BLOCK (nothing else is granted): EXECUTE on wh_store_stock_levels(uuid, uuid) for pmis_app, a read function like
 -- wh_stock_levels. wh_movement_store() and wh_line_store_check() are internal (definer only).
 
 ALTER TABLE wh_movements ADD COLUMN IF NOT EXISTS store_id uuid REFERENCES wh_stores (id) ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -97,7 +97,7 @@ BEGIN
   GRANT SELECT ON wh_stores TO pmis_definer;
 END $$;
 
--- GRANT BLOCK (held for the owner's approval): the read function for the app role.
+-- GRANT BLOCK: the read function for the app role.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION wh_store_stock_levels(uuid, uuid) TO pmis_app; END IF;
 END $$;

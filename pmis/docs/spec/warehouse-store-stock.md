@@ -10,7 +10,7 @@ Migration 1594 (mirror `db/sql/1594_wh_store_stock.sql`), API 0.15.1594. Additiv
 - Web: Warehouse > Stores shows "Stock per store" with a store filter; the receipt dialog shows a store choice only once a store exists. `StockMovement` gains `store_id` and `store_code`.
 - No setting is needed: nothing changes until an admin creates a store.
 
-## Grant block (held for the owner's approval)
+## Grant block
 One read function: `wh_store_stock_levels(uuid,uuid)`, EXECUTE for pmis_app. The two internal functions (`wh_movement_store`, `wh_line_store_check`) are definer only. No table grant, no permission change.
 
 ## Not in this step
