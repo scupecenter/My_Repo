@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { BI_DATASET_SOURCE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
+import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -13,10 +13,11 @@ const rowsQuery = z.object({
   region_id: z.coerce.number().int().min(1).max(99).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  since: z.string().regex(BI_SINCE_RE).optional(),
 }).strict();
 
 export interface BiRows {
-  dataset: string; as_of: string; page: number; page_size: number; row_cap: number; total_rows: number; truncated: boolean; has_more: boolean;
+  dataset: string; as_of: string; watermark: string; page: number; page_size: number; row_cap: number; total_rows: number; truncated: boolean; has_more: boolean;
   columns: BiColumn[]; rows: Record<string, unknown>[];
 }
 
@@ -49,13 +50,13 @@ export class BiFeedService {
     const cap = await this.gate();
     const q = parse(rowsQuery, rawQuery ?? {});
     const size = Math.min(q.page_size ?? cap, cap);
-    const run = await this.source.read(auth, key, { ...(q.region_id !== undefined ? { region_id: q.region_id } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) });
+    const run = await this.source.read(auth, key, { ...(q.region_id !== undefined ? { region_id: q.region_id } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(q.since ? { since: q.since } : {}) });
     if (!run) throw problems.notFound('Dataset');
     const start = (q.page - 1) * size;
     const slice = run.rows.slice(start, start + size);
     await this.audit(key, slice.length, q.page);
     return {
-      dataset: key, as_of: run.as_of, page: q.page, page_size: size, row_cap: cap, total_rows: run.rows.length, truncated: run.truncated, has_more: start + size < run.rows.length,
+      dataset: key, as_of: run.as_of, watermark: run.as_of, page: q.page, page_size: size, row_cap: cap, total_rows: run.rows.length, truncated: run.truncated, has_more: start + size < run.rows.length,
       columns: run.columns, rows: slice,
     };
   }

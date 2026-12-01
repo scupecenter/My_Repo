@@ -145,6 +145,22 @@ describe('BI OData entity set', () => {
     await expect(s.entitySet(auth, 'my_sites', { $format: 'json' }, BASE)).resolves.toBeDefined();
   });
 
+  it('carries the since watermark through and answers it back', async () => {
+    const { s, src } = svc(1000);
+    const r = (await s.entitySet(auth, 'my_sites', { since: '2026-01-31T00:00:00Z' }, BASE)) as Record<string, unknown>;
+    expect(r['@gsdn.watermark']).toBe('2026-12-02T00:00:00Z');
+    expect(src.reads[0]).toEqual({ key: 'my-sites', params: { since: '2026-01-31T00:00:00Z' } });
+  });
+
+  it('keeps since across the nextLink and refuses a bad one', async () => {
+    const { s } = svc(2);
+    const r = (await s.entitySet(auth, 'my_sites', { since: '2026-01-31T00:00:00Z' }, BASE)) as Record<string, unknown>;
+    const next = new URL(r['@odata.nextLink'] as string);
+    expect(next.searchParams.get('since')).toBe('2026-01-31T00:00:00Z');
+    await expect(s.entitySet(auth, 'my_sites', { since: '2026-01-31' }, BASE)).rejects.toThrow(/ISO 8601/);
+    expect(await s.count(auth, 'my_sites', { since: '2026-01-31T00:00:00Z' })).toBe('3');
+  });
+
   it('answers 404 for an unknown set', async () => {
     const { s } = svc(1000);
     const e = await s.entitySet(auth, 'nope', {}, BASE).catch((x: unknown) => x);

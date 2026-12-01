@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
-import { BI_DATASET_SOURCE, type BiColumn, type BiDatasetRead, type BiDatasetSource } from './bi-dataset-source';
+import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetRead, type BiDatasetSource } from './bi-dataset-source';
 import { applyQuery, metadataXml, ODataError, parseQuery, serviceDocument as serviceDocJson } from './odata';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,8 +20,8 @@ function odName(raw: string, taken: Set<string>): string {
 }
 
 /** The custom (non-$) query parameters of the feed, validated; any other non-$ parameter is refused, never silently ignored. */
-function readParams(raw: Record<string, unknown>): { region_id?: number; from?: string; to?: string } {
-  const out: { region_id?: number; from?: string; to?: string } = {};
+function readParams(raw: Record<string, unknown>): { region_id?: number; from?: string; to?: string; since?: string } {
+  const out: { region_id?: number; from?: string; to?: string; since?: string } = {};
   for (const [k, v] of Object.entries(raw)) {
     if (k.startsWith('$')) continue;
     const s = typeof v === 'string' ? v : undefined;
@@ -31,6 +31,9 @@ function readParams(raw: Record<string, unknown>): { region_id?: number; from?: 
     } else if (k === 'from' || k === 'to') {
       if (s === undefined || !DATE_RE.test(s)) throw new ODataError(k, `${k} is a date YYYY-MM-DD.`);
       out[k] = s;
+    } else if (k === 'since') {
+      if (s === undefined || !BI_SINCE_RE.test(s)) throw new ODataError(k, 'since is an ISO 8601 datetime with seconds and a zone, like 2026-01-31T00:00:00Z.');
+      out.since = s;
     } else {
       throw new ODataError(k, `The query parameter ${k} is not supported.`);
     }
@@ -46,7 +49,7 @@ function checkFormat(raw: Record<string, unknown>): void {
 /** The next page link: the same query with $skip advanced by one page and $top reduced to what remains of the client's $top. */
 function nextLink(base: string, setName: string, raw: Record<string, unknown>, skip: number, top: number | undefined): string {
   const p = new URLSearchParams();
-  for (const k of ['$filter', '$select', '$orderby', '$count', 'region_id', 'from', 'to']) {
+  for (const k of ['$filter', '$select', '$orderby', '$count', 'region_id', 'from', 'to', 'since']) {
     const v = raw[k];
     if (typeof v === 'string') p.set(k, v);
   }
@@ -132,7 +135,7 @@ export class BiODataService {
     const clientTop = typeof raw.$top === 'string' ? Number(raw.$top) : undefined;
     const pageSize = Math.min(clientTop ?? cap, cap);
     const page = applyQuery(rows, { ...q, top: pageSize });
-    const body: Record<string, unknown> = { '@odata.context': `${base}/$metadata#${setName}`, value: page.rows };
+    const body: Record<string, unknown> = { '@odata.context': `${base}/$metadata#${setName}`, '@gsdn.watermark': run.as_of, value: page.rows };
     if (q.count) body['@odata.count'] = page.total;
     const remaining = clientTop === undefined ? undefined : clientTop - pageSize;
     if (page.more && (remaining === undefined || remaining > 0)) body['@odata.nextLink'] = nextLink(base, setName, raw, q.skip + pageSize, remaining);
