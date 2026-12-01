@@ -214,6 +214,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
+      // 1009 (FINAL-T5 c): the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
+      const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
+      if (quiet > 0) counts = { ...counts, quietSummary: Number(quiet) };
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
     if (tick === null) {

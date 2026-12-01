@@ -38,6 +38,10 @@ const orgSchema = z
   })
   .strict();
 
+const quietSchema = z
+  .object({ quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(), reason: z.string().min(3).max(500) })
+  .strict();
+
 /** Personal notification choices, snooze, test notice and decisions (contract 0.15.531, migration 0583). The database decides; every door works on the caller's own row. */
 @Injectable()
 export class NotificationPersonalService {
@@ -98,5 +102,16 @@ export class NotificationPersonalService {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const { reason, ...cfg } = parse(orgSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_personal_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  quietSummary(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_get() AS r`);
+  }
+
+  saveQuietSummary(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const { reason, ...cfg } = parse(quietSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 }

@@ -138,6 +138,7 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+let qsState = { version: 0, quiet_summary: false, channel_digest: false };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
@@ -181,6 +182,14 @@ const npHandlers = [
     delete b.reason;
     npState.org = { ...npState.org, ...b, version: npState.org.version + 1 } as typeof npState.org;
     return HttpResponse.json(npState.org);
+  }),
+  http.get(`${B}/admin/notification-quiet-summary`, () => { const g = guard(); if (g) return g; return HttpResponse.json(qsState); }),
+  http.put(`${B}/admin/notification-quiet-summary`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${qsState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { quiet_summary?: boolean; channel_digest?: boolean };
+    qsState = { version: qsState.version + 1, quiet_summary: b.quiet_summary ?? qsState.quiet_summary, channel_digest: b.channel_digest ?? qsState.channel_digest };
+    return HttpResponse.json(qsState);
   }),
 ];
 /** D4: the mock feed of the signed-in person (one link at a time, like the real one). */

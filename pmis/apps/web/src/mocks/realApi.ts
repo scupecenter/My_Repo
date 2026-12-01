@@ -305,6 +305,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/notification-prefs/decisions'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
+  ['get', '/admin/notification-quiet-summary'],
+  ['put', '/admin/notification-quiet-summary'],
   ['get', '/admin/web-push'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],

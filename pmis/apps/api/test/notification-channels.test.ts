@@ -331,3 +331,75 @@ describe("send to the recipient (contract 0.15.1008)", () => {
     }
   });
 });
+
+describe("quiet-time summary and channel digest (contract 0.15.1011)", () => {
+  const WA = { secret: "T".repeat(30), sender: "1234567890" };
+  const qs = async (over: Record<string, unknown>) => {
+    const g = await admin.call("get", "/admin/notification-quiet-summary");
+    return admin.call("put", "/admin/notification-quiet-summary", { reason: "test switch", ...over }, { "If-Match": `"${g.body.version}"` });
+  };
+  const tick = async () => (await db.query("SELECT notif_quiet_tick() AS n")).rows[0].n as number;
+  const mineRows = async (uid: string) => (await db.query(`SELECT n.kind, n.title, n.body, n.link FROM notifications n WHERE n.user_id = $1 AND n.kind = 'quiet_summary'`, [uid])).rows as Record<string, any>[];
+  const dRows = async (uid: string) => (await db.query(`SELECT status, event, last_error FROM outbound_deliveries WHERE recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
+
+  it("is off by default, System Admin only, audited; then merges 2 or more held messages into one summary once quiet time has ended, never a mandatory kind", async () => {
+    const user = await loggedIn(app, await makeUser(db, { status: "active" }));
+    expect((await user.call("get", "/admin/notification-quiet-summary")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-quiet-summary")).body;
+    expect([g.quiet_summary, g.channel_digest]).toEqual([false, false]);
+    expect((await admin.call("put", "/admin/notification-quiet-summary", { quiet_summary: true }, { "If-Match": `"${g.version}"` })).status).toBe(422);   // a reason is required
+    const u = await makeUser(db, { status: "active" });
+    const single = await makeUser(db, { status: "active" });
+    try {
+      expect((await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: true })).status).toBe(200);
+      const m = await admin.call("get", B);
+      if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
+      await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() + interval '1 hour'), ($2, now() + interval '1 hour')`, [u.id, single.id]);
+      await notify(u.id, "one"); await notify(u.id, "two"); await notify(u.id, "three", "mention");
+      await notify(single.id, "alone");
+      await app.get(OutboundService).processQueue();                                               // quiet: all held
+      expect((await dRows(u.id)).length).toBe(3);
+      expect(await tick()).toBe(0);                                                                  // switch off: nothing
+      await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id IN ($1, $2)`, [u.id, single.id]);
+      expect((await qs({ quiet_summary: true })).status).toBe(200);
+      expect(await tick()).toBe(1);                                                                  // u only: one held notice is not merged
+      const s = await mineRows(u.id);
+      expect(s).toHaveLength(1);
+      expect(s[0]).toMatchObject({ link: "/notifications" });
+      expect(s[0]!.title).toBe("While you were away: 3");
+      const d = await dRows(u.id);
+      expect(d.filter((x) => x.status === "blocked").map((x) => x.event).sort()).toEqual(["mention", "task_assigned", "task_assigned"]);
+      expect(d.filter((x) => x.event === "quiet_summary" && x.status === "queued")).toHaveLength(1);   // the summary goes out once on the channel
+      expect(await mineRows(single.id)).toHaveLength(0);
+      expect(await tick()).toBe(0);                                                                  // once
+      expect((await qs({ quiet_summary: false })).status).toBe(200);
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_quiet_summary_update'`)).rowCount).toBeGreaterThan(0);
+    } finally {
+      await putChannel("whatsapp", { enabled: false, to_recipient: false });
+      const m2 = await admin.call("get", B);
+      if (m2.body.enabled === true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: false }, { "If-Match": `"${m2.body.version}"` });
+    }
+  });
+
+  it("the channel digest sends the daily digest notice to the person's own channel once, only when switched on", async () => {
+    const u = await makeUser(db, { status: "active" });
+    try {
+      expect((await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: true })).status).toBe(200);
+      const m = await admin.call("get", B);
+      if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
+      const n = await notify(u.id, "Daily digest for 2031-01-01", "daily_digest");
+      expect((await dRows(u.id)).length).toBe(0);                                                    // digest kinds are not sent by the trigger
+      expect(await tick()).toBe(0);                                                                  // switch off
+      expect((await qs({ channel_digest: true })).status).toBe(200);
+      expect(await tick()).toBe(1);
+      expect(await tick()).toBe(0);                                                                  // once
+      expect((await dRows(u.id))[0]).toMatchObject({ event: "daily_digest", status: "queued" });
+      void n;
+    } finally {
+      await qs({ channel_digest: false });
+      await putChannel("whatsapp", { enabled: false, to_recipient: false });
+      const m2 = await admin.call("get", B);
+      if (m2.body.enabled === true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: false }, { "If-Match": `"${m2.body.version}"` });
+    }
+  });
+});

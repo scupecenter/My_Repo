@@ -3765,6 +3765,7 @@
     "t_task_idle": "Task idle",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
+    "p_quiet_summary": "While you were away: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}"
@@ -9051,6 +9052,10 @@
     "org_personal": "People may choose their own types, do-not-disturb and snooze",
     "org_dnd": "People may use a scheduled do-not-disturb",
     "org_dedupe": "Dedupe window (minutes, 0 = off)",
+    "qs_title": "Quiet-time summary and channel digest",
+    "qs_note": "Both are off by default. They apply to a person's own channels (WhatsApp, SMS) and the bell. Mandatory notices are never held or merged, and email is not affected.",
+    "qs_summary": "When quiet time ends, replace the held channel messages (2 or more) with one summary",
+    "qs_digest": "Also send the daily and weekly digest to the person's own channels",
     "org_keep": "Keep held-notice history (days)",
     "org_dedupe_note": "The dedupe window drops the same unread notice (same person, type, title and link) sent again inside it."
   },

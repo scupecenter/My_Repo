@@ -52,3 +52,14 @@ export const useSetNotificationPersonalSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 };
+
+/** Contract 0.15.1011: the quiet-time summary and the channel digest (System Admin, audited, both off by default). */
+export interface NotificationQuietSummary { version: number; quiet_summary: boolean; channel_digest: boolean }
+export const useNotificationQuietSummary = () => useQuery({ queryKey: ['notificationQuietSummary'], queryFn: () => api.get<NotificationQuietSummary>('/admin/notification-quiet-summary') });
+export const useSetNotificationQuietSummary = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationQuietSummary, ApiError, { version: number; body: { quiet_summary: boolean; channel_digest: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/notification-quiet-summary', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationQuietSummary'] }); },
+  });
+};
