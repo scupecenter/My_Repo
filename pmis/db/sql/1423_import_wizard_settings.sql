@@ -28,6 +28,11 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/import_wizard/' || kk, 'invalid', 'True or false.');
         END IF;
       END LOOP;
+      FOR kk IN SELECT unnest(ARRAY['auto_map', 'cleanup', 'match_lists']) LOOP
+        IF NOT jsonb_exists(s, kk) THEN
+          errs := errs || public.reg_err_item('/sections/import_wizard/' || kk, 'required', 'Required.');
+        END IF;
+      END LOOP;
     END IF;
   END IF;
 $blk$;

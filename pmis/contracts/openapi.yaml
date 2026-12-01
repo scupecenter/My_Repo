@@ -31115,9 +31115,9 @@ components:
             properties:
               code: {type: string}
               header: {type: string}
-              source: {type: integer, nullable: true}
-              source_header: {type: string, nullable: true}
-              how: {type: string, nullable: true, enum: [exact, alias, similar, null]}
+              source: {type: [integer, 'null']}
+              source_header: {type: [string, 'null']}
+              how: {type: [string, 'null'], enum: [exact, alias, similar, null]}
               score: {type: number}
         unmapped_source:
           type: array
