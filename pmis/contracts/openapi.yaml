@@ -7689,6 +7689,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceBudgetReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /finance-hub/outstanding:
     get:
       tags: [templates]
