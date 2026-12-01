@@ -1337,6 +1337,29 @@ export const settingsHandlers = [
     aiCalls().push(rec);
     return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
   }),
+  // ------------------------------------------------------------------ POST /ai/search (natural-language search: the mock maps a few word shapes, the rest is a text search)
+  http.post(`${B}/ai/search`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.nl_search) return problem(403, 'forbidden', 'The search feature is off.');
+    const b = await body<{ question?: unknown }>(request);
+    const q0 = typeof b.question === 'string' ? b.question.trim() : '';
+    if (!q0) return problem(422, 'validation_failed', 'The question is empty.');
+    const lower = q0.toLowerCase();
+    const filter = {
+      overall_status: (/hold/.test(lower) ? 'on_hold' : /complete|done/.test(lower) ? 'completed' : /not started/.test(lower) ? 'not_started' : /progress/.test(lower) ? 'in_progress' : null) as string | null,
+      region_id: null as number | null,
+      overdue: /overdue|late/.test(lower) ? (true as const) : null,
+      q: null as string | null,
+    };
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => siteMeta(i)).filter((m) => !filter.overall_status || m.status === filter.overall_status);
+    const sample = all.slice(0, 6);
+    const text = `Filter: ${filter.overall_status ? 'status = ' + filter.overall_status.replace(/_/g, ' ') : 'all sites'}${filter.overdue ? ', with overdue open tasks' : ''}. ${all.length} sites match.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'nl_search', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: q0.length + 40, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, filter, total: all.length, sources: sample.map((m) => ({ entity: 'site', id: m.id, display: `${m.code} ${m.name}` })) });
+  }),
 
   // ------------------------------------------------------------------ POST /ai/summarize (the summarize feature: the task status of one site, cited)
   http.post(`${B}/ai/summarize`, async ({ request }) => {

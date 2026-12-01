@@ -31,7 +31,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
   site = rows[0]!;
@@ -83,5 +83,22 @@ describe('POST /ai/summarize', () => {
     expect(missing.status).toBe(404);
     const noRight = await viewer.api.call('post', '/ai/summarize', { site_id: site.id });
     expect(noRight.status).toBe(403);
+  });
+});
+
+describe('POST /ai/search', () => {
+  it('maps the question to the closed filter, counts and cites matches as the caller; a user without the ai right is refused', async () => {
+    const r = await aiUser.api.call('post', '/ai/search', { question: 'sites on hold in region 5' });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; filter: { overall_status: string | null }; total: number; sources: { entity: string }[] };
+    // the fake model answers plain text, so the fallback applies: the question itself as the search text
+    expect(b.filter.overall_status).toBeNull();
+    expect(typeof b.total).toBe('number');
+    expect(b.text).toContain('match');
+    for (const src of b.sources) expect(src.entity).toBe('site');
+    const noRight = await viewer.api.call('post', '/ai/search', { question: 'anything' });
+    expect(noRight.status).toBe(403);
+    const empty = await aiUser.api.call('post', '/ai/search', { question: '  ' });
+    expect(empty.status).toBe(400);
   });
 });

@@ -12665,6 +12665,17 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/search:
+    post:
+      summary: Natural-language site search (0.15.1661+, citations spec)
+      description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: The answer with the filter, the total and the sources., content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiAnswer' }, { type: object, required: [filter, total], properties: { filter: { type: object, properties: { overall_status: { type: [string, 'null'], enum: [not_started, in_progress, on_hold, completed, cancelled, null] }, region_id: { type: [integer, 'null'] }, overdue: { type: [boolean, 'null'] }, q: { type: [string, 'null'] } } }, total: { type: integer } } }] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/identity:
     get:
       tags: [settings]
