@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
 
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
@@ -61,6 +62,7 @@ info:
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.480 (2026-11-28): frozen plans and variance against them (migration 0621, mirror `db/sql/620_plan_freezes.sql`). Additive. `GET`/`POST /plan-freezes`, `DELETE /plan-freezes/{freeze_id}` and `GET /plan-freezes/{freeze_id}/report`. A System Admin freezes the plan: the approved baseline date of each milestone of every active site is copied under a name; the official baselines are not changed. The report (view on the dashboard module, rows limited to the caller's regions, optional `region_id`) gives per stage, per region and for the 50 worst rows the rows, how many are done, done late, open past their frozen date, the average variance and the worst, in calendar days (actual minus the frozen date). Hide, never delete. Audit `plan_freeze_create`, `plan_freeze_hide`.
     - 0.15.874 (2026-11-29): the plan-freeze variance report also splits by contractor (N-102; migration 0874, mirror `db/sql/874_plan_accuracy_contractor.sql`). Additive. The report response gains `contractors` (per-contractor `PlanFreezeCounts` plus `worst_days`) and `contractor_source` (which field the contractor comes from): the contractor is the Site Master column AJ "Contractor Name" (the civil-works procurement party per site); no new data field is added. No endpoint, permission or setting change.
+    - 0.15.825 (2026-11-28): the weekly site status draft (item B5 of the A/B review). Additive. New `GET /sites/{site_id}/weekly-status-draft` (`getSiteWeeklyStatusDraft`): a weekly status DRAFT for one site, assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open issues and the computed stopped-at row of 0.15.87, with the assembled text in English and Arabic. Read only; the regions of the `sites` view right, as for `GET /status-updates`. A draft only: nothing is stored and nothing is sent; the engineer edits the text before any use. No table, no permission change.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
@@ -241,6 +243,7 @@ info:
     - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.959 (2026-11-30): one Pipeline card and the treemap inside Region health (DB-M; migration 0959, mirror `db/sql/958_dash_pipeline_merge.sql`). The dashboard cards `sites_treemap` and `pipeline_funnel` (0802) leave the Settings > Dashboard catalogue: the funnel is a style of the Pipeline card (Rings, Track, Flow, List, Funnel; Rings by default, List on a phone; the existing pipeline-variant setting A or B still picks the default) and the treemap is a style of the Region health card. No endpoint, field or permission changes. A saved layout that names a removed card is ignored by the screen.
     - 0.15.958 (2026-11-30): a dashboard card per discipline (DB-K, DB-X; migration 0958, mirror `db/sql/957_dash_kpi_disciplines.sql`). Additive. The card code `kpi_disciplines` joins the dashboard settings catalogue (Settings > Dashboard shows, hides and orders it like the other cards). No endpoint, field or permission changes: the card reads GET /dashboard (streams) and GET /dashboard/ops (procurement, power and fiber). A tile counts the sites that reached the last stage of the stream, out of the sites the stream applies to, never summed weights.
     - 0.15.956 (2026-11-29): a currency code per currency column (decision 5 item 2; migration 0956, mirror `db/sql/955_register_currency_code.sql`; builds on 0.15.955). Additive. Register column create and patch take `currency` (three capitals or null), `RegisterColumn.currency` returns it. A label the API returns for screens and exports; values stay plain numbers. No new table, no permission change.
     - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
@@ -404,6 +407,7 @@ info:
     - 0.15.1085 (2026-11-29): more audit entity types get a module in the setting `logs.audit.entity_modules` (migration 1085, mirror `db/sql/1085_audit_entity_modules.sql`). No route and no schema change; the scoped History and Audit Log readers now see the rows of those types. Additive.
     - 0.15.1290 (2026-11-30): DB-R card width and DB-N no-access line on the dashboard (migration 1290, mirror `db/sql/1290_dash_card_widths.sql`). Additive. `UserDashboardTab`, `UserDashboardLayoutSave` and `UserDashboardLayoutSaved` gain optional `half` (cards shown at half width; default none = all full width) and `sections` (card code to heading, at most 20). The database function `dash_my_layout_save` gets a form with `half` and `sections`; the 4 argument form stays. No-access is display only (no schema change).
     - 0.15.1087 (2026-11-29): Owner company links, risk owner user and affected sites picker (LS-1 item 1, migration 1087, mirror `db/sql/1087_owner_company_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.1093 (2026-11-30): Settings fix B5 (LS-6, migration 1093, mirror `db/sql/1093_scope_flags.sql`). Additive. The workflow scope flags were a fixed list in the code (the CHECK of `scenario_task_rules`, the CASE of `site_flag`): a new flag needed a migration. New table `scope_flags` (KEEP in the data reset plan) and `GET/PUT /settings/scope-flags` (`admin.settings` view / `task_definitions` edit for all regions, reason, If-Match, audited `scope_flags_update`). The eight engine flags keep their code and definition; only labels are editable. A new flag is an OR over the six site scope columns and evaluates through the same `site_flag` door; the flag rule of the Scenario rules accepts every active flag of the list. A flag is hidden, never deleted. No RLS or team_scope_match change.
     - 0.15.1092 (2026-11-30): Settings fix B4 (LS-5, migration 1092, mirror `db/sql/1092_party_type_map.sql`). Additive. The conversion of a Company Type (the editable Settings list of the Contractors register) to the type of the external party was a fixed table only a migration could change (Q110). New `GET/PUT /settings/party-type-map` (`admin.settings` view / edit for all regions, reason, If-Match, audited `party_type_map_update`): every active Company Type value is shown with its party type, and a new list value gets its mapping here. The seven engine types stay code; a mapping is never deleted, a mapping that should not apply is pointed at `other` (the same fallback an unmapped type gets, with the review alert of 0061). No grant, role or permission change; no RLS or matching change.
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
@@ -9967,6 +9971,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/scope-flags:
+    get:
+      tags: [settings]
+      operationId: getScopeFlags
+      summary: The workflow scope flags (Settings-managed, LS-6)
+      description: 0.15.1093 (migration 1093). Needs the Settings screen (`admin.settings` view). The flags with the six site scope columns a new flag can read. The ETag is the version of the whole list.
+      responses:
+        '200':
+          description: The flags.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeFlags'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setScopeFlags
+      summary: Save the scope flags (reason, If-Match, audited)
+      description: |
+        0.15.1093. System Admin, or a delegation of `task_definitions` edit for all regions. The eight engine flags take new labels only (`system_flag`); a new flag names one to six site scope columns (`unknown_column`) and is hidden with `is_active` false, never deleted.
+        Field errors: `invalid`, `duplicate`, `system_flag`, `unknown_column`. Audited as `scope_flags_update`.
+      x-db-path: admin_save_scope_flags
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopeFlagsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeFlags'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/scenario-rules:
     get:
       tags: [settings]
@@ -15543,6 +15591,55 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SnapshotSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/tab-activities:
+    get:
+      tags: [settings]
+      operationId: getTabActivities
+      summary: The Project Status activities of the CW and TE dashboard tabs (0.15.1220)
+      description: |
+        0.15.1220. The setting `dashboard.tab_activities`: the activity codes the CW tab and the TE tab count (default CW = A2, A4 and TE = A5, A6, A7). The PMO tab counts every activity.
+        `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The two lists.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TabActivities'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setTabActivities
+      summary: Save the activities of the CW and TE dashboard tabs (reason, If-Match, audited)
+      description: |
+        0.15.1220. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+        on `/cw` or `/te` (one to 30 different codes such as A2). One audit row with before and after values and the reason. The tab figures follow from the next read.
+      x-db-path: admin_save_dash_tab_activities
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/TabActivitiesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TabActivities'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -21673,6 +21770,23 @@ paths:
               schema: {$ref: '#/components/schemas/RegionHealthBoard'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /sites/{site_id}/weekly-status-draft:
+    get:
+      tags: [status-updates]
+      operationId: getSiteWeeklyStatusDraft
+      summary: Weekly status draft of one site, assembled from current data (0.15.825, B5)
+      description: 'Assembles the draft from the current and next milestone, the task progress, the open issues and the computed stopped-at row (0.15.87), with the text in English and Arabic. Read only: nothing is stored and nothing is sent; the engineer edits the text before any use. Needs `view` on `sites` in the region of the site; 404 for a site the caller may not see (B3).'
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The assembled draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteWeeklyStatusDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /status-updates/{update_id}:
     parameters:
     - {name: update_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -27988,7 +28102,7 @@ components:
         task_code: { type: string, maxLength: 40 }
         scenario: { oneOf: [{ $ref: '#/components/schemas/DeliveryScenario' }, { type: 'null' }], description: 'Null = every scenario. A rule for the site''s scenario wins over the rule for every scenario.' }
         rule: { type: string, enum: [applies, na, sla_not_measured, flag], description: '`na` makes the task N/A unless a scope exception enables it; `sla_not_measured` keeps the task but measures no SLA; `flag` follows a scope flag expression.' }
-        flag_expr: { type: [string, 'null'], enum: [cw, tower, adaption_only, gecol, hlc, rfi, te, hub_terminal, null], description: 'Only with `flag` (Master AA:AF). 0.15.37: `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type.' }
+        flag_expr: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,40}$', description: 'Only with `flag` (Master AA:AF). One of the Settings scope flag list (0.15.1093, LS-6); the eight engine flags (`cw`, `tower`, `adaption_only`, `gecol`, `hlc`, `rfi`, `te`, `hub_terminal`) keep their meaning, and `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type.' }
         reason: { type: string, minLength: 3, maxLength: 500 }
         version: { type: integer }
         created_at: { type: string, format: date-time }
@@ -29554,6 +29668,41 @@ components:
         party_types: {type: array, items: {type: string}}
         version: {type: integer}
         can_edit: {type: boolean}
+    ScopeFlags:
+      type: object
+      properties:
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: [string, 'null']}
+              is_system: {type: boolean, description: 'Engine flag: code and definition fixed, labels editable'}
+              expr_cols: {type: array, items: {type: string}}
+              is_active: {type: boolean}
+            required: [code, label_en, is_system, expr_cols, is_active]
+        site_columns: {type: array, items: {type: string}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+      required: [flags, site_columns, version, can_edit]
+    ScopeFlagsInput:
+      type: object
+      properties:
+        reason: {type: string}
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: [string, 'null']}
+              expr_cols: {type: array, items: {type: string}}
+              is_active: {type: boolean}
+            required: [code, label_en]
+      required: [reason, flags]
     PartyTypeMap:
       type: object
       properties:
@@ -33917,6 +34066,23 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+    TabActivitiesInput:
+      type: object
+      required: [cw, te]
+      additionalProperties: false
+      properties:
+        cw: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the CW tab counts.' }
+        te: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the TE tab counts.' }
+    TabActivities:
+      description: '0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7).'
+      allOf:
+      - $ref: '#/components/schemas/TabActivitiesInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
       allOf:
@@ -36522,6 +36688,66 @@ components:
       properties:
         week_start: {type: string, format: date, description: 'The Sunday that opens the current working week.'}
         items: {type: array, items: {$ref: '#/components/schemas/RegionHealth'}}
+    SiteWeeklyStatusDraft:
+      description: '0.15.825 (B5): the assembled weekly status draft of one site. A draft only: nothing is stored or sent.'
+      type: object
+      required: [site, week_start, week_end, milestone_current, milestone_next, progress, open_issues, stopped_at, text_en, text_ar]
+      properties:
+        site:
+          type: object
+          required: [id, site_code, name, name_ar, region_id]
+          properties:
+            id: {type: string, format: uuid}
+            site_code: {type: string}
+            name: {type: string}
+            name_ar: {type: [string, 'null']}
+            region_id: {type: integer, minimum: 1, maximum: 7}
+        week_start: {type: string, format: date, description: 'The Sunday that opens the current working week.'}
+        week_end: {type: string, format: date}
+        milestone_current: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftMilestone'}, {type: 'null'}]}
+        milestone_next: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftMilestone'}, {type: 'null'}]}
+        progress:
+          type: object
+          required: [done_tasks, total_tasks, progress_pct]
+          properties:
+            done_tasks: {type: integer, description: 'Approved tasks that count toward the milestones.'}
+            total_tasks: {type: integer, description: 'Applicable tasks that count toward the milestones.'}
+            progress_pct: {type: [number, 'null'], description: 'done over total, one decimal; null while nothing is applicable.'}
+        open_issues: {type: array, items: {$ref: '#/components/schemas/SiteWeeklyDraftIssue'}}
+        stopped_at: {oneOf: [{$ref: '#/components/schemas/SiteWeeklyDraftStopped'}, {type: 'null'}], description: 'The computed stopped-at row of the site (0.15.87), null when the site is not stopped.'}
+        text_en: {type: string, description: 'The assembled draft text in English, marked DRAFT; the engineer edits it before any use.'}
+        text_ar: {type: string, description: 'The assembled draft text in Arabic, marked as a draft.'}
+    SiteWeeklyDraftMilestone:
+      type: object
+      required: [code, name_en, name_ar, stream_code]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        stream_code: {type: [string, 'null']}
+    SiteWeeklyDraftIssue:
+      type: object
+      required: [id, title, status, raised_date, age_days, owner]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [open, in_progress]}
+        raised_date: {type: string, format: date}
+        age_days: {type: integer, description: 'Calendar days since the issue was raised.'}
+        owner: {type: [string, 'null'], description: 'The owner name or free-text owner.'}
+    SiteWeeklyDraftStopped:
+      type: object
+      required: [task_code, task_name_en, task_name_ar, stage_name, why, working_days_elapsed, category, blocker_reason, open_blocking_tasks]
+      properties:
+        task_code: {type: string}
+        task_name_en: {type: string}
+        task_name_ar: {type: [string, 'null']}
+        stage_name: {type: [string, 'null']}
+        why: {type: string, enum: [late, rejected, suspended]}
+        working_days_elapsed: {type: [integer, 'null']}
+        category: {type: string}
+        blocker_reason: {type: [string, 'null']}
+        open_blocking_tasks: {type: integer}
     NotificationPreference:
       type: object
       required: [kind, in_app, email]
