@@ -10031,6 +10031,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/tab-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Project Status activities of the CW and TE dashboard tabs (0.15.1220)
+         * @description 0.15.1220. The setting `dashboard.tab_activities`: the activity codes the CW tab and the TE tab count (default CW = A2, A4 and TE = A5, A6, A7). The PMO tab counts every activity.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getTabActivities"];
+        /**
+         * Save the activities of the CW and TE dashboard tabs (reason, If-Match, audited)
+         * @description 0.15.1220. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+         *     on `/cw` or `/te` (one to 30 different codes such as A2). One audit row with before and after values and the reason. The tab figures follow from the next read.
+         */
+        put: operations["setTabActivities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -25360,6 +25386,19 @@ export interface components {
                 state: string;
                 count: number;
             }[];
+        };
+        TabActivitiesInput: {
+            /** @description Activity codes the CW tab counts. */
+            cw: string[];
+            /** @description Activity codes the TE tab counts. */
+            te: string[];
+        };
+        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
+        TabActivities: components["schemas"]["TabActivitiesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -47183,6 +47222,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTabActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two lists. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TabActivities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setTabActivities: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TabActivitiesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TabActivities"];
                 };
             };
             401: components["responses"]["Unauthorized"];
