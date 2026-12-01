@@ -174,3 +174,23 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(screen.getByTestId('settings-section-alerts-mail')).toHaveTextContent('أنواع البريد');
   });
 });
+
+describe('FR-6 step 3: locks on records of the catalogue kinds (draft, off by default)', () => {
+  it('is off until an admin switches it on with step-up; then a record is locked and unlocked with a reason', async () => {
+    await signIn('pm');
+    const site = '5a3d0c10-0000-4000-8000-0000000000bb';
+    const cur = await api.get<{ enabled: boolean; version: number; kinds: string[] }>('/settings/record-locks');
+    expect(cur).toMatchObject({ enabled: false, kinds: ['site', 'company', 'task', 'snag', 'document'] });
+    expect(await api.get(`/entities/site/${site}/lock`)).toMatchObject({ locked: false, enabled: false });
+    expect(await errCode(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Freeze for audit' } }))).toBe('409:feature_off');
+    expect(await errCode(api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: [], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    expect(await errBody(api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: ['user'], reason: 'Unknown kind' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/excluded_kinds', code: 'unknown_kind' })]));
+    await api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: ['company'], reason: 'Draft check of the locks' } });
+    expect(await errCode(api.put(`/entities/company/${site}/lock`, { body: { locked: true, reason: 'Excluded kind' } }))).toBe('409:feature_off');
+    expect(await errBody(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'x' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/reason' })]));
+    expect(await api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Freeze for audit' } })).toMatchObject({ locked: true, enabled: true });
+    expect(await errCode(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Again please' } }))).toBe('409:invalid_transition');
+    expect(await api.put(`/entities/site/${site}/lock`, { body: { locked: false, reason: 'Audit finished' } })).toMatchObject({ locked: false });
+  });
+});

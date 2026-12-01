@@ -1504,6 +1504,7 @@
     "fs_name_en": "Name (English)",
     "fs_name_ar": "Name (Arabic)",
     "fs_order": "Order",
+    "section_registers_record-locks": "Record locks",
     "section_registers_entity-features": "Entity features",
     "ef_title": "Entity features",
     "ef_note": "Which features (comments, follows, labels) each kind of record has. Edit the names, hide a row or change the order; the kind, the feature and the storage table are fixed in code. A row is hidden, never deleted.",
@@ -10091,5 +10092,24 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "recordLocks": {
+    "title": "Locks on records",
+    "note": "Lets a System Admin lock a site, company, task, snag or document so that nobody else can change it until it is unlocked. Off by default: nothing is refused while the switch is off. Register records and warehouse items keep their own locks.",
+    "enabled": "Record locks are on",
+    "kinds": "Kinds that can be locked",
+    "kind_site": "Site",
+    "kind_company": "Company",
+    "kind_task": "Task",
+    "kind_snag": "Snag",
+    "kind_document": "Document",
+    "confirm_note": "Saving needs a reason and a step-up. It is recorded in the audit log.",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "locked_badge": "Locked",
+    "lock_title": "Lock this record",
+    "unlock_title": "Unlock this record",
+    "lock_note": "Only a System Admin can change a locked record. Give the reason.",
+    "unlock_note": "The record can be changed again. Give the reason."
+  }
 }

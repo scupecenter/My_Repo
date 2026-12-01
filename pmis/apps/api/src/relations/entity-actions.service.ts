@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { problems } from "../common/problem";
 import { oneParam } from "../common/query";
 import { uuidSchema } from "../common/zod";
+import { RecordLocksService } from "./record-locks.service";
 import { DbService } from "../db/db.service";
 import { FollowService } from "../follow/follow.service";
 import { LabelsService } from "../labels/labels.service";
@@ -27,6 +28,7 @@ export class EntityActionsService {
     private readonly labels: LabelsService,
     private readonly workflow: WorkflowService,
     private readonly registers: RegistersService,
+    private readonly locks: RecordLocksService,
   ) {}
 
   private check(kind: string, id: string): void {
@@ -82,7 +84,7 @@ export class EntityActionsService {
     const history = (qq: Record<string, unknown>) => (reg ? this.registers.history(auth, reg.register_key, reg.id, qq) : this.workflow.history(auth, id, qq));
     // Default: the history alone, exactly as before. `include=comments,links` merges those sources into one feed (FR-6 step 2).
     const inc = new Set((oneParam(q, "include") ?? "").split(",").filter(Boolean));
-    if ([...inc].some((x) => x !== "comments" && x !== "links")) throw problems.validation([{ path: "/include", code: "invalid", message: "include is comments, links or both." }]);
+    if ([...inc].some((x) => x !== "comments" && x !== "links" && x !== "locks")) throw problems.validation([{ path: "/include", code: "invalid", message: "include is comments, links, locks or a list of them." }]);
     if (inc.size === 0) return history(q);
     const commentsOn = inc.has("comments") && (await this.db.tx.$queryRaw<{ code: string }[]>`SELECT code FROM entity_features WHERE kind = ${kind} AND feature = 'comments' AND is_active`).length > 0;
     const limit = parseLimit(oneParam(q, "limit"));
@@ -94,16 +96,19 @@ export class EntityActionsService {
     const c = commentsOn ? (reg ? await this.registers.comments(auth, reg.register_key, reg.id, sub) : await this.workflow.comments(auth, id, sub)) : { items: [] as unknown[], page: { limit, next_cursor: null as string | null } };
     // Links: the rows of record_links that touch this record. The table is read with its own row-level rule (both ends must be readable), so a link to a record the caller cannot read is not listed.
     const links = inc.has("links") ? await this.links(kind, id, limit, cursor) : [];
-    type Row = { kind: "history" | "comment" | "link"; at: string; id: string; item: unknown };
+    // Lock changes: locked and unlocked events of the record (record_locks; register records and warehouse items keep their own locks and are not listed here).
+    const lockEv = inc.has("locks") ? await this.locks.events(kind, id, limit, decodeCursor(cursor, 2) as [string, string] | null) : [];
+    type Row = { kind: "history" | "comment" | "link" | "lock"; at: string; id: string; item: unknown };
     const at = (x: unknown): string => new Date((x as { created_at: string | Date }).created_at).toISOString();
     const rows: Row[] = [
       ...h.items.map((x): Row => ({ kind: "history", at: at(x), id: String((x as { id: string }).id), item: x })),
       ...(c.items as unknown[]).map((x): Row => ({ kind: "comment", at: at(x), id: String((x as { id: string }).id), item: x })),
       ...links.map((x): Row => ({ kind: "link", at: x.created_at.toISOString(), id: x.id, item: { id: x.id, link_type: x.link_type, direction: x.direction, other_kind: x.other_kind, other_id: x.other_id, created_at: x.created_at } })),
+      ...lockEv.map((x): Row => ({ kind: "lock", at: x.at.toISOString(), id: x.id, item: { id: x.id, action: x.action, reason: x.reason, by: x.by_name, created_at: x.at } })),
     ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    const more = rows.length > limit || !!h.page.next_cursor || !!c.page.next_cursor || links.length > limit;
+    const more = rows.length > limit || !!h.page.next_cursor || !!c.page.next_cursor || links.length > limit || lockEv.length > limit;
     return { items: page.map((r) => ({ kind: r.kind, at: r.at, ...(r.item as object) })), page: { limit, next_cursor: more && last ? encodeCursor([last.at, last.id]) : null } };
   }
 

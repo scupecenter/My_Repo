@@ -82,6 +82,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const RL = { enabled: false, excluded_kinds: [] as string[], version: 0 };
+const RL_LOCKED = new Map<string, { reason: string; locked_at: string }>();
+const rlJson = () => ({ ...RL, kinds: ['site', 'company', 'task', 'snag', 'document'], updated_at: null, updated_by: null });
+const rlState = (kind: string, id: string) => ({ locked: RL_LOCKED.has(`${kind}:${id}`), ...(RL_LOCKED.get(`${kind}:${id}`) ?? {}), enabled: RL.enabled && !RL.excluded_kinds.includes(kind) });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -713,6 +717,37 @@ export const settingsHandlers = [
   http.get(`${B}/entities/:kind/:id/labels`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'labels' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/entities/:kind/:id/activity`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
   http.get(`${B}/entities/:kind/:id/comments`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'comments' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
+  http.get(`${B}/settings/record-locks`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(rlJson(), tag(RL.version));
+  }),
+  http.put(`${B}/settings/record-locks`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RL.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; excluded_kinds?: string[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || (b.excluded_kinds ?? []).some((x) => !['site', 'company', 'task', 'snag', 'document'].includes(x))) return fields({ path: '/excluded_kinds', code: 'unknown_kind' });
+    Object.assign(RL, { enabled: b.enabled, excluded_kinds: b.excluded_kinds ?? [], version: RL.version + 1 });
+    return HttpResponse.json(rlJson(), tag(RL.version));
+  }),
+  http.get(`${B}/entities/:kind/:id/lock`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!['site', 'company', 'task', 'snag', 'document'].includes(String(params.kind))) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json(rlState(String(params.kind), String(params.id)));
+  }),
+  http.put(`${B}/entities/:kind/:id/lock`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const kind = String(params.kind), id = String(params.id);
+    const b = await body<{ locked?: boolean; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!RL.enabled || RL.excluded_kinds.includes(kind)) return problem(409, 'feature_off', 'Switched off');
+    if (!stepUpValid()) return stepUp();
+    if (b.locked === RL_LOCKED.has(`${kind}:${id}`)) return problem(409, 'invalid_transition', b.locked ? 'Already locked' : 'Not locked');
+    if (b.locked) RL_LOCKED.set(`${kind}:${id}`, { reason: b.reason!.trim(), locked_at: new Date().toISOString() }); else RL_LOCKED.delete(`${kind}:${id}`);
+    return HttpResponse.json(rlState(kind, id));
+  }),
   http.get(`${B}/entity-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityFeatures }); }),
   http.patch(`${B}/settings/entity-features/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
