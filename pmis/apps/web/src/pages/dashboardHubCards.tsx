@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAlertsStrip, type DashboardOps } from "@/api/dashboard";
+import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -13,7 +13,6 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
-  const strip = useAlertsStrip(!!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
@@ -33,9 +32,6 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   }
   if (ops.finance.available && ops.finance.advances)
     tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
-  const w = strip.data?.expiries.find((e) => e.register_key === "warranty_dlp");
-  if (w)
-    tiles.push({ key: "warranty", label: t("dash.hub.warranty"), value: String(w.expired + w.soon), sub: t("dash.hub.warranty_sub", { expired: w.expired, soon: w.soon, days: w.lead_days }), to: "/registers/warranty_dlp", hint: t("dash.hub.warranty_hint") });
   return (
     <Card title={t("dash.hub.title")} testid="dash-hub-cards" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute" title={t("dash.hub.hint")}>{t("dash.hub.hint")}</p>
