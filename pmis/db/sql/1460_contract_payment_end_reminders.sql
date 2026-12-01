@@ -164,15 +164,16 @@ BEGIN
     SELECT coalesce(array_agg(x::integer ORDER BY x::integer), ARRAY[]::integer[]) INTO leads FROM jsonb_array_elements_text(c -> 'lead_days') x WHERE x ~ '^[0-9]{1,3}$';
     IF coalesce(array_length(leads, 1), 0) > 0 THEN
       FOR rec IN
-        SELECT 'delegation'::text AS src, dg.id AS ref, coalesce(dg.target_user_id, dg.from_user_id) AS person, (dg.valid_to AT TIME ZONE 'Africa/Tripoli')::date AS dt, 'A delegation'::text AS what
+        SELECT 'delegation'::text AS src, dg.id AS ref, coalesce(dg.target_user_id, dg.from_user_id) AS person, (dg.valid_to AT TIME ZONE 'Africa/Tripoli')::date AS dt, 'A delegation'::text AS what,
+               'Acting for: ' || coalesce((SELECT uf.display_name FROM public.users uf WHERE uf.id = dg.from_user_id), '?') || '.' AS extra
           FROM public.delegations dg
          WHERE coalesce((c ->> 'delegations')::boolean, true) IS TRUE AND NOT dg.revoked AND dg.valid_to IS NOT NULL AND dg.valid_to > now()
         UNION ALL
-        SELECT 'role'::text, a.id, a.user_id, (a.valid_to AT TIME ZONE 'Africa/Tripoli')::date, 'A role assignment'::text
+        SELECT 'role'::text, a.id, a.user_id, (a.valid_to AT TIME ZONE 'Africa/Tripoli')::date, 'A role assignment'::text, NULL::text
           FROM public.user_role_assignments a
          WHERE coalesce((c ->> 'roles')::boolean, true) IS TRUE AND a.valid_to IS NOT NULL AND a.valid_to > now()
         UNION ALL
-        SELECT 'group'::text, md5(gm2.group_id::text || gm2.user_id::text)::uuid, gm2.user_id, gm2.ends_on, 'A group membership'::text
+        SELECT 'group'::text, md5(gm2.group_id::text || gm2.user_id::text)::uuid, gm2.user_id, gm2.ends_on, 'A group membership'::text, NULL::text
           FROM public.group_members gm2 JOIN public.groups g2 ON g2.id = gm2.group_id AND g2.is_active
          WHERE coalesce((c ->> 'groups')::boolean, true) IS TRUE AND gm2.ends_on IS NOT NULL AND gm2.ends_on >= d
       LOOP
@@ -194,7 +195,7 @@ BEGIN
                                  WHERE public.ren_user_ok(gm.user_id)), ARRAY[]::uuid[]);
         END IF;
         v_title := rec.what || ' ends in ' || tier::text || ' days or less (' || to_char(rec.dt, 'YYYY-MM-DD') || ')';
-        v_body := days_left::text || ' day(s) left. ' || rec.what || ' ends on ' || to_char(rec.dt, 'YYYY-MM-DD') || '. This is a reminder only: nothing is extended or removed.';
+        v_body := days_left::text || ' day(s) left. ' || rec.what || ' ends on ' || to_char(rec.dt, 'YYYY-MM-DD') || '. This is a reminder only: nothing is extended or removed.' || coalesce(' ' || rec.extra, '');
         FOREACH u IN ARRAY targets LOOP
           INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
           VALUES (u, 'in_app', 'expiry_radar', v_title, v_body, CASE WHEN rec.src IN ('role', 'group') THEN '/admin/users/' || rec.person::text ELSE '/absence' END);
@@ -206,14 +207,35 @@ BEGIN
   RETURN n;
 END $$;
 
+-- Item 15 writer: the date of a membership. Same checks as idm_group_remove_member. EXECUTE for the app role is granted below, same shape as idm_group_remove_member.
+CREATE OR REPLACE FUNCTION idm_group_set_member_end(p_group uuid, p_user uuid, p_ends date, p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.idm_actor('groups', 'edit');
+  PERFORM public.idm_need_reason(p_reason);
+  PERFORM public.idm_need_global('groups', 'edit');
+  IF NOT EXISTS (SELECT 1 FROM public.groups WHERE id = p_group) THEN RAISE EXCEPTION 'group not found'; END IF;
+  IF EXISTS (SELECT 1 FROM public.groups WHERE id = p_group AND is_system_admins) AND NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'a delegate cannot change an admin' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.idm_assert_group_within_actor(p_group);
+  IF p_ends IS NOT NULL AND p_ends < public.cal_today() THEN RAISE EXCEPTION 'the end date is in the past' USING ERRCODE = 'check_violation'; END IF;
+  UPDATE public.group_members SET ends_on = p_ends WHERE group_id = p_group AND user_id = p_user;
+  IF NOT FOUND THEN RAISE EXCEPTION 'not a member' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.idm_audit('group_member_end_set', 'group', p_group::text, jsonb_build_object('user', p_user, 'ends_on', p_ends), NULL, p_reason);
+END $$;
+
 DO $$
 DECLARE f text; def text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['ren_user_ok(uuid)', 'ren_manager_covers(uuid,uuid)', 'contract_and_end_reminders(date)'] LOOP
+  FOREACH f IN ARRAY ARRAY['ren_user_ok(uuid)', 'ren_manager_covers(uuid,uuid)', 'contract_and_end_reminders(date)', 'idm_group_set_member_end(uuid,uuid,date,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION idm_group_set_member_end(uuid, uuid, date, text) TO pmis_app;
+  END IF;
   -- No grant to pmis_app: the daily job calls expiry_radar_notify(), which already has it and now calls contract_and_end_reminders() itself.
   def := pg_get_functiondef('public.expiry_radar_notify(date)'::regprocedure);
   IF position('contract_and_end_reminders' IN def) = 0 THEN

@@ -3969,6 +3969,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+    patch:
+      tags: [groups]
+      operationId: setGroupMemberEnd
+      summary: Set or clear the end date of a membership
+      description: The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+      x-step-up: true
+      x-db-path: idm_group_set_member_end
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ends_on, reason]
+              properties:
+                ends_on: { type: [string, 'null'], format: date }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: 'Saved.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ delegations
   /delegations:
@@ -26911,6 +26934,7 @@ components:
                   user: { $ref: '#/components/schemas/UserRef' }
                   status: { $ref: '#/components/schemas/UserStatus' }
                   added_at: { type: string, format: date-time }
+                  ends_on: { type: [string, 'null'], format: date, description: 'Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.' }
     Delegation:
       type: object
       required: [id, from_user, target_kind, scope, valid_from, state]
