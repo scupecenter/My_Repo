@@ -23,4 +23,6 @@ The `sshd` jail is enabled on the SSH port: an address that fails sign-in 5 time
 
 ## SSH
 
-The installer does not change sshd (a wrong edit locks everyone out). It prints the recommendation at the end: once key sign-in works, set `PasswordAuthentication no` and reload ssh.
+Password sign-in over SSH is the most common way into a server like this. By default the installer does not change sshd (a wrong edit locks everyone out) and prints the recommendation instead.
+
+`SSHD_ENFORCE_KEYS=on` turns password sign-in off, guarded against lockout: the installer first checks that at least one account has a working key (`~/.ssh/authorized_keys`, otherwise it refuses and leaves sshd alone), backs up `sshd_config`, writes the change as a drop-in (`/etc/ssh/sshd_config.d/gsdn-keys-only.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`), tests it with `sshd -t` before applying, and removes the drop-in again if the test fails. Rollback: delete the drop-in and reload ssh.

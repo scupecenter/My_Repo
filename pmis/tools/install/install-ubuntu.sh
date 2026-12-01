@@ -971,6 +971,32 @@ bantime = 1h
 EOF
   systemctl enable -q fail2ban
   systemctl restart fail2ban
+  # S-4: optional SSH key-only enforcement (SSHD_ENFORCE_KEYS=on). Off by default: a wrong sshd edit locks everyone out.
+  # Guards: a key must already work, the config is backed up, the new config is tested before it is applied, and the
+  # rollback is a single file removal.
+  if [[ ${SSHD_ENFORCE_KEYS:-off} == on ]]; then
+    key_found=""
+    for d in /root /home/*; do
+      [[ -s "$d/.ssh/authorized_keys" ]] && key_found=1
+    done
+    if [[ -z $key_found ]]; then
+      warn "SSHD_ENFORCE_KEYS=on but no ~/.ssh/authorized_keys found anywhere; leaving sshd unchanged."
+    else
+      cp -a /etc/ssh/sshd_config "/etc/ssh/sshd_config.gsdn-backup-$(date +%Y%m%d%H%M%S)"
+      cat > /etc/ssh/sshd_config.d/gsdn-keys-only.conf <<EOF2
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+EOF2
+      if sshd -t; then
+        systemctl reload ssh 2>/dev/null || systemctl reload sshd
+        say "SSH password sign-in disabled (keys only). Rollback: rm /etc/ssh/sshd_config.d/gsdn-keys-only.conf && systemctl reload ssh"
+      else
+        rm -f /etc/ssh/sshd_config.d/gsdn-keys-only.conf
+        warn "sshd rejected the new config (sshd -t failed); left unchanged. Backup kept at /etc/ssh/sshd_config.gsdn-backup-*"
+      fi
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------- done
