@@ -48,7 +48,7 @@ export class EntityLocksService {
     return r[0]!.j;
   }
 
-  /** Item 22 (migration 1446): every open lock of the register, entity and site-workflow systems in one list. System Admin only (the database decides). */
+  /** Item 22 (migration 1490): every open lock of the register, entity and site-workflow systems in one list. System Admin only (the database decides). */
   async overview(): Promise<{ items: unknown[] }> {
     const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT locks_overview() AS j`);
     return r[0]!.j;
