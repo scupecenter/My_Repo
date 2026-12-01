@@ -1,6 +1,6 @@
 # Field masking for AI and feeds
 
-Status: **implemented on the AI side** (this PR); the setting, its SQL doors and the feed side are migration 1843 (#1803). Decisions of 2026-12-02 relayed from the owner through the coordinating agent: one shared list with an ai/feed/both flag per field, kept in Settings, managed by a System Admin with no new permission key, sensitive fields seeded masked ON, masked means omitted (no placeholder).
+Status: **implemented on the AI side** (this PR); the setting, its SQL doors and the feed side are migration 1843 (#1803). Design: one shared list with an ai/feed/both flag per field, kept in Settings, managed by a System Admin with no new permission key, sensitive fields seeded masked ON, masked means omitted (no placeholder). This file records the design; it grants and proves no approval.
 
 ## The problem
 Row security decides which rows a person, the AI prompt builder or the BI feed may read. It says nothing about which fields of those rows may leave the workspace in a prompt or a dataset. A masked field must not leave even when the row may.
