@@ -251,6 +251,7 @@
   },
   "nav": {
     "saved_views": "Saved views",
+    "pinned_views": "Pinned views",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -6403,6 +6404,8 @@
     "pin_home": "Pin to home",
     "unpin_home": "Unpin from home",
     "pinned_home": "Pinned to the home dashboard",
+    "pin_nav": "Pin to the menu",
+    "unpin_nav": "Unpin from the menu",
     "unpinned_home": "Unpinned from the home dashboard"
   },
   "draft": {

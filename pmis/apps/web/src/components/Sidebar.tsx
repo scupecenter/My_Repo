@@ -1,5 +1,6 @@
 import { badgeCount } from '@/lib/badgeCount';
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Star, X } from 'lucide-react';
+import { usePinnedViewList } from '@/api/viewPins';
+import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Pin, Star, X } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -176,12 +177,37 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
 
   /** A screen of a heading. The Site Register entry "Site Master" carries the six Site Master sub-menus (no Dismantle); every other screen, Dismantle included, is a plain row (under Registers & Logs). */
+  // pin item 3: the saved views pinned into the menu open under their screen's row, in the pin order; the pin lives in the profile pin list (view.<id>).
+  const { views: pinnedViews } = usePinnedViewList();
+  const viewsByPath = useMemo(() => {
+    const m = new Map<string, typeof pinnedViews>();
+    for (const v of pinnedViews) m.set(v.path, [...(m.get(v.path) ?? []), v]);
+    return m;
+  }, [pinnedViews]);
+  const withViews = (n: NavItem, node: ReactNode): ReactNode => {
+    if (compact) return node;
+    const vs = viewsByPath.get(n.to);
+    if (!vs?.length) return node;
+    return (
+      <div key={`wv-${n.key}`}>
+        {node}
+        <div className="ms-6 border-s border-line ps-1" role="group" aria-label={t('nav.pinned_views')} data-testid={`nav-viewpins-${n.key}`}>
+          {vs.map((v) => (
+            <Link key={v.id} to={`${v.path}?view_id=${v.id}`} onClick={onNavigate} data-testid={`nav-viewpin-${v.id}`}
+              className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-mute hover:bg-hover">
+              <Pin size={12} aria-hidden className="shrink-0" /><span className="flex-1 truncate">{v.name}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    );
+  };
   const itemNode = (k: string) => {
     const n = byKey(k);
     if (!n) return null;
     if (n.key === 'sites' && compact) return <SubmenuFlyout key={n.key} enabled onNavigate={onNavigate}>{row(n, { testid: `nav-${n.key}`, extra: pin(n) })}</SubmenuFlyout>;
-    if (n.key !== 'sites' || compact) return row(n, { testid: `nav-${n.key}`, extra: pin(n) });
-    return (
+    if (n.key !== 'sites' || compact) return withViews(n, row(n, { testid: `nav-${n.key}`, extra: pin(n) }));
+    return withViews(n, (
       <div key={n.key}>
         <SubmenuFlyout enabled={!sitesOpen} onNavigate={onNavigate}>{row(n, {
           testid: `nav-${n.key}`,
@@ -197,7 +223,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
         })}</SubmenuFlyout>
         {sitesOpen && <SiteSubmenus onNavigate={onNavigate} />}
       </div>
-    );
+    ));
   };
   /** A main heading or a sub-heading of the shared layout, hidden when none of its screens is open to the caller (the filter applies after the layout). */
   const renderHeading = (h: NavHead | NavSub, sub: boolean): ReactNode => {

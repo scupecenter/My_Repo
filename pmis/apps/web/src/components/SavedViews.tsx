@@ -1,4 +1,4 @@
-import { Bookmark, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Bookmark, PanelLeft, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,8 @@ import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { usePinList } from '@/api/pins';
+import { viewPinKey } from '@/lib/pinKeys';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
@@ -52,6 +54,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
   const pinOps = useHomePinOps();
+  const navPins = usePinList();
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
   const defApplied = useRef(false);
@@ -71,6 +74,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const items = q.data?.items ?? [];
   const mine = items.filter((v) => v.is_owner), shared = items.filter((v) => !v.is_owner);
   const view = items.find((v) => v.id === cur);
+  // pin item 3: a view pinned into the menu is a view.<id> key of the profile pin list (the same 20-pin list the menu favourites use)
+  const navPinOf = view ? viewPinKey(view.id) : '';
+  const inMenu = !!view && navPins.pins.includes(navPinOf);
   const fail = (e: unknown) => toast(errText(e, t), 'err');
 
   // First use: the views this browser kept locally move to the server once (the server skips what it already imported).
@@ -159,6 +165,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home')), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {view && <button type="button" className="btn px-2" data-testid="views-pin-nav" aria-pressed={inMenu} aria-label={t(inMenu ? 'savedViews.unpin_nav' : 'savedViews.pin_nav')} title={t(inMenu ? 'savedViews.unpin_nav' : 'savedViews.pin_nav')} disabled={!navPins.ready || (!inMenu && navPins.full)}
+        onClick={() => navPins.setPins(inMenu ? navPins.pins.filter((k) => k !== navPinOf) : [...navPins.pins, navPinOf])}>
+        <PanelLeft size={14} aria-hidden className={inMenu ? 'text-accentText' : ''} /></button>}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
