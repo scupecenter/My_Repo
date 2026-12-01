@@ -50,6 +50,9 @@ interface RuleRow {
  * The closed list lives here (no table); `params` and `audience` are exactly what admin_alert_rule_save accepts.
  */
 const TEMPLATES = [
+  { id: 'links-conflict', kind: 'link_conflict', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
+    title_en: 'Closed records with open links: {{register}}', title_ar: 'سجلات مغلقة مرتبطة بسجلات مفتوحة: {{register}}',
+    body_en: '{{count}} approved row(s) of {{register}} point to a record that is still open ({{field}}).', body_ar: '{{count}} صف معتمد في {{register}} يشير إلى سجل لا يزال مفتوحاً ({{field}}).' },
   { id: 'data-completeness', kind: 'data_gaps', params: { min_sites: 1 }, audience: { type: 'module', module: 'sites' }, link: '/sites?data_gaps=with',
     title_en: 'Data to complete: {{region}}', title_ar: 'بيانات تحتاج استكمالاً: {{region}}',
     body_en: '{{count}} site(s) in {{region}} have missing data for the week of {{week}}. Open the sites with data gaps and complete them.', body_ar: '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.' },
@@ -84,6 +87,9 @@ export class AlertRulesService {
     const rules = (await this.db.tx.$queryRaw<{ j: RuleRow[] }[]>(Prisma.sql`SELECT alert_rules_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+    const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
+       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
     const kpis = (await this.db.tx.$queryRaw<{ k: { code: string; label_en: string; label_ar: string; unit: string; direction: string }[] }[]>(Prisma.sql`
       SELECT dashboard_settings_catalogue() -> 'kpis' AS k`))[0]!.k;
     return {
@@ -96,12 +102,23 @@ export class AlertRulesService {
           { kind: 'advance_unsettled', params: ['days'] },
           { kind: 'invoice_due_soon', params: ['days'] },
           { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] },
+          { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'dlp_ending', params: ['days_before'] },
+          { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
+          { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
+          { kind: 'stock_below_reorder', params: ['draft_pr'] },
+          { kind: 'region_progress_drop', params: ['points', 'days'] },
+          { kind: 'stuck_site', params: ['days'] },
+          { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
+          { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'data_gaps', params: ['min_sites'] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
         templates: TEMPLATES,
         registers,
+        date_fields,
         modules: [...MODULES, ...(await customModuleDefs(this.db, true))].map((m) => ({ key: m.key, name_en: m.name_en })),
       },
     };
@@ -111,6 +128,20 @@ export class AlertRulesService {
   async runs() {
     await this.requireAdmin();
     return { runs: (await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT alert_rule_runs_json(50) AS j`))[0]!.j };
+  }
+
+  /** GET /settings/alert-rules/{id}/dry-run (0.15.1478, migration 1478): what the rule would send now, evaluated in a sub-transaction that is rolled back. System Admin. */
+  async dryRun(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT alert_rule_dry_run_json(${id}::uuid) AS j`))[0]!.j;
+  }
+
+  /** GET /settings/alert-rules/{id}/log (0.15.1478, migration 1478): the last runs and firings of one rule. System Admin. */
+  async log(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT alert_rule_log_json(${id}::uuid, 50) AS j`))[0]!.j;
   }
 
   /** GET /settings/alert-rules/link-orphans (0.15.510, migration 0650): the dangling-link report with example ids, System Admin. */

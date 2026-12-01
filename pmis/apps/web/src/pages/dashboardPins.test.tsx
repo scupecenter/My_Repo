@@ -29,7 +29,7 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     expect(card).toHaveTextContent('Pinned views');
     const row = await screen.findByTestId(`pin-row-${id}`);
     expect(row).toHaveTextContent('Late issues');
-    expect(screen.getByTestId(`pin-count-${id}`)).toHaveTextContent(/[0-9]/);
+    await waitFor(() => expect(screen.getByTestId(`pin-count-${id}`)).toHaveTextContent(/[0-9]/));
     expect(screen.getByTestId(`pin-link-${id}`).getAttribute('href')).toBe(`/registers/issues?view_id=${id}`);
   }, 30_000);
 

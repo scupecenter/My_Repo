@@ -1,6 +1,6 @@
 # Alert defaults and data-completeness reminder
 
-Migration 0625 (mirror `db/sql/624_alert_defaults.sql`), API 0.15.484. Additive.
+Migration 1593 (mirror `db/sql/1593_alert_defaults.sql`), API 0.15.1593. Additive.
 
 ## What
 - New alert rule kind `data_gaps` with `min_sites` (1..100000, default 1). Weekly, per region: counts active sites with a null delivery scenario or a missing actual date where a later task is done; notifies the module audience of the rule through `alert_rule_notify`, once per week and region.
