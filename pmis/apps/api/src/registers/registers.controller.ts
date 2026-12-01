@@ -41,6 +41,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** m124: copy one record to other sites; partial success, 200 with the list of copied and skipped sites. */
+  @Post(':key/records/:id/copy-to-sites')
+  @HttpCode(200)
+  copyToSites(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.registers.copyToSites(auth, key, id, body);
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

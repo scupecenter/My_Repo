@@ -53,6 +53,14 @@ const createSchema = z
     external_party_id: z.guid().nullable().optional(),
   })
   .strict();
+const copyToSitesSchema = z
+  .object({
+    site_ids: z.array(z.guid()).min(1).max(100),
+    fields: z.array(z.string().min(1).max(80)).max(300).optional(),
+    reason: z.string().trim().min(3).max(1000),
+    request_id: z.guid().optional(),
+  })
+  .strict();
 const patchSchema = z
   .object({
     data: z.record(z.string(), z.unknown()).optional(),
@@ -925,6 +933,80 @@ export class RegistersService {
     );
     void def;
     return this.get(auth, key, id);
+  }
+
+  /**
+   * m124 (migrations 1415, 1416; spec PR 1471): copy one record to other sites. Each target goes through the register's own create path (reg_save_record, as the
+   * caller), so rights, entry-holder rule, locks, scope, duplicate checks and the create audit apply per copy. A target that refuses is reported as skipped, never
+   * copied; the others are kept (partial success). The copy starts in `entry`, with `copied_from` in its data. Fields: the active, non-derived ones, without the
+   * duplicate-warned numbers (PR No., PO / WO No.) unless the caller lists them; the caller may narrow the list. Document slots are not copied; non-site dates are.
+   * Idempotent per (source, target site) within one `request_id`. One audit row per copy (create + register_record_copy) and one for the request.
+   */
+  async copyToSites(auth: AuthContext, key: string, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    const body = parse(copyToSitesSchema, rawBody);
+    if (!def.site_scoped) throw problems.validation([{ path: '/site_ids', code: 'not_site_scoped', message: 'This register has no site, so it cannot be copied to sites.' }]);
+    const cap = (await this.db.tx.$queryRaw<{ j: { max_sites: number } }[]>(Prisma.sql`SELECT registers_copy_cap_json() AS j`))[0]!.j.max_sites;
+    const siteIds = [...new Set(body.site_ids.map((x) => x.toLowerCase()))];
+    if (siteIds.length > cap) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${cap} sites per request (Settings).` }]);
+    const { row } = await this.rowFor(auth, key, id);
+    // a copy is made from the version in front of the caller; the source is never changed
+    const { rows: fieldRows } = await this.fieldRows(key);
+    const copyable = new Set(fieldRows.filter((f) => !f.derived).map((f) => f.code));
+    const numbers = new Set(DUPLICATE_WARNED_FIELDS[key] ?? []);
+    let codes: string[];
+    if (body.fields) {
+      const bad = body.fields.filter((c) => !copyable.has(c));
+      if (bad.length > 0) throw problems.validation(bad.map((c) => ({ path: '/fields', code: 'not_copyable', message: `${c} is not a field that can be copied.` })));
+      codes = [...new Set(body.fields)];
+    } else {
+      codes = [...copyable].filter((c) => !numbers.has(c));
+    }
+    const data: Record<string, unknown> = {};
+    for (const c of codes) {
+      const v = (row.data as Record<string, unknown>)[c];
+      if (v !== undefined && v !== null) data[c] = v;
+    }
+    const requestId = body.request_id ?? (await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT gen_random_uuid()::text AS r`))[0]!.r;
+    const sites = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${siteIds}::uuid[])`);
+    const codeOf = new Map(sites.map((x) => [x.id, x.site_code]));
+    type Item = { site_id: string; site_code: string | null; status: 'copied' | 'skipped'; record_id?: string; already?: boolean; reason?: string; message?: string; warnings?: unknown[] };
+    const results: Item[] = [];
+    for (const site of siteIds) {
+      const base = { site_id: site, site_code: codeOf.get(site) ?? null };
+      if (site === row.site_id) {
+        results.push({ ...base, status: 'skipped', reason: 'same_site', message: 'This is the site of the source record.' });
+        continue;
+      }
+      const prior = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT id::text AS id FROM register_records WHERE register_key = ${key} AND site_id = ${site}::uuid AND data -> 'copied_from' ->> 'source_id' = ${row.id}
+          AND data -> 'copied_from' ->> 'request_id' = ${requestId} LIMIT 1`);
+      if (prior[0]) {
+        results.push({ ...base, status: 'copied', record_id: prior[0].id, already: true });
+        continue;
+      }
+      await this.db.tx.$executeRaw`SAVEPOINT m124_copy`;
+      try {
+        const newId = await this.call<string>(
+          auth,
+          Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${site}::uuid, ${row.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
+            ${row.custom && Object.keys(row.custom).length > 0 && !body.fields ? JSON.stringify(row.custom) : null}::jsonb, ${row.external_party_id ?? null}::uuid, false)::text AS r`,
+        );
+        await this.call(auth, Prisma.sql`SELECT reg_mark_copied(${newId}::uuid, ${row.id}::uuid, ${requestId}::uuid, ${body.reason}::text) AS r`);
+        const created = await this.get(auth, key, newId);
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT m124_copy`;
+        results.push({ ...base, status: 'copied', record_id: newId, ...(Array.isArray(created.warnings) && created.warnings.length > 0 ? { warnings: created.warnings } : {}) });
+      } catch (e) {
+        if (!(e instanceof ProblemException) || e.code === 'step_up_required') throw e;
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT m124_copy`;
+        const detail = (e.opts as { detail?: string }).detail;
+        results.push({ ...base, status: 'skipped', reason: e.code, ...(detail ? { message: detail } : {}) });
+      }
+    }
+    const copied = results.filter((r) => r.status === 'copied').length;
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('register_record_copy_request', 'register_record', ${row.id}::text, NULL,
+      ${JSON.stringify({ register: key, request_id: requestId, requested: siteIds.length, copied, skipped: results.length - copied, fields: codes })}::jsonb, ${body.reason}::text)`);
+    return { source_id: row.id, request_id: requestId, requested: siteIds.length, copied, skipped: results.length - copied, items: results };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

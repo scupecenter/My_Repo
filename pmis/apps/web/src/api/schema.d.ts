@@ -11020,6 +11020,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/copy-to-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a record to other sites (partial success)
+         * @description m124 (migrations 1415, 1416; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
+         *     (`reg_save_record`): rights per site, the entry-holder rule, locks, scope, duplicate checks and the create audit all apply per copy. A site that refuses
+         *     is listed as `skipped` with the error code as `reason` (never copied); the others are kept, so the answer is 200 with both lists. The copy starts in
+         *     `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the duplicate-warned numbers (PR No., PO / WO No.)
+         *     unless listed in `fields`; `fields` narrows the list (422 `not_copyable` for an unknown code). Document slots are not copied; non-site dates are.
+         *     `site_ids` at most the Settings limit `registers.copy_max_sites` (default 25; 422 `too_many`). Registers without a site: 422 `not_site_scoped`.
+         *     The same `request_id` again returns the copies already made (`already: true`). The source is never changed. No sync after creation.
+         *     Audit: `register_record_create` and `register_record_copy` per copy, `register_record_copy_request` for the request. Needs `view` on the source.
+         */
+        post: operations["copyRegisterRecordToSites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -23845,6 +23877,47 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        RegisterCopyToSitesInput: {
+            /** @description Duplicates are ignored; at most the Settings limit. */
+            site_ids: string[];
+            /** @description Narrow the copied fields (codes of the register). */
+            fields?: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Optional: repeat it to retry without copying twice.
+             */
+            request_id?: string;
+        };
+        RegisterCopyToSitesResult: {
+            /** Format: uuid */
+            source_id: string;
+            /** Format: uuid */
+            request_id: string;
+            requested: number;
+            copied: number;
+            skipped: number;
+            items: {
+                /** Format: uuid */
+                site_id: string;
+                site_code?: string | null;
+                /** @enum {string} */
+                status: "copied" | "skipped";
+                /**
+                 * Format: uuid
+                 * @description The new record (copied).
+                 */
+                record_id?: string;
+                /** @description The same request id had copied it before. */
+                already?: boolean;
+                /** @description The error code of the refusal (skipped), or same_site. */
+                reason?: string;
+                message?: string;
+                warnings?: {
+                    [key: string]: unknown;
+                }[];
+            }[];
         };
         /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
         ImportsUploadPolicy: {
@@ -49378,6 +49451,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    copyRegisterRecordToSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterCopyToSitesInput"];
+            };
+        };
+        responses: {
+            /** @description The result per site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterCopyToSitesResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
