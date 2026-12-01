@@ -187,8 +187,22 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
+  rls-coverage:
+    name: RLS coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
+      - name: Every table has RLS or an allow-list entry
+        working-directory: pmis
+        run: node tools/check-rls.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
-        run: bash pmis/tools/check-mirrors.sh
+        run: bash pmis/tools/checks/check-mirrors.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
@@ -214,7 +228,7 @@ jobs:
 
       - name: Neutral names in live docs
         working-directory: pmis
-        run: bash tools/check-neutral-docs.sh
+        run: bash tools/checks/check-neutral-docs.sh
 
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
