@@ -1,6 +1,6 @@
 # Legal hold on a document file or a site (item 19)
 
-Owner-approved 2026-12-01 (the consolidated proposals, item 19). Migration 1370, mirror `db/sql/1370_legal_hold.sql`. Off by default: nothing is held until a System Admin places a hold.
+Source: the consolidated proposals of 2026-12-01, item 19. Migration 1370, mirror `db/sql/1370_legal_hold.sql`. Off by default: nothing is held until a System Admin places a hold.
 
 ## What it does
 A hold freezes the removal of stored documents while a dispute, audit or investigation is open. It is placed on one **file** (all versions of its file group) or on a whole **site** (every file in the slots of that site), always with a written reason.
@@ -23,7 +23,7 @@ A hold freezes the removal of stored documents while a dispute, audit or investi
 Place and release also require a fresh step-up (`StepUpService.require`), like the other admin routes (401 `step_up_required`). In the Archive, an admin-only lock button on each row opens a dialog to place a hold on the file or the site, or release the existing one (hover hint, EN/AR). No new setting: holds exist only once an admin places one.
 
 ## Data reset
-A real reset (not the dry run) is refused while any active hold exists (`object_in_use`, message names Settings > Documents > Legal holds). Owner decision 2026-12-01 (option: block). `data_reset_core` is patched in place by migration 1370; the check sits before the single-reset lock.
+A real reset (not the dry run) is refused while any active hold exists (`object_in_use`, message names Settings > Documents > Legal holds). Option chosen: block. `data_reset_core` is patched in place by migration 1370; the check sits before the single-reset lock.
 
 ## Data
 `legal_holds`: scope, file_id, site_id, region_id, reason, placed_by/at, released_by/at, release_reason. RLS enabled and forced, region read policy, no grant to the app role, written only by the definer doors (EXECUTE for the three doors only, to the app role).
