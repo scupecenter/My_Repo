@@ -6,7 +6,11 @@ Status: draft for the owner's review. This PR changes only this doc. Sequence re
 - Phase 1 (#1225, open, migration 1167): `level_engine_overview()` reads the fixed two levels and the Responsibility Matrix cells of workflow stages and registers, and Settings > Workflow > Approval levels shows how many cells use each rule (any one, all members). Read only; stores nothing; the functions that decide who may act (`wf_task_levels`, `wf_cell`, `wf_rule`, `wf_eligible`, the `reg_*` functions) are not touched. The migration header lists what phase 1 leaves out: one engine behind the task, register and snag paths, and editing the rule, claim, delegate and cover from the screen.
 - Today three paths each ask the Matrix in their own way: workflow tasks (`wf_*`), registers (`reg_*`, `approval_levels`, `current_level`) and snags (register rules).
 
+## Standing condition of the row
+Original wording: "one approval/level engine". The build is staged behind the full db-security suite. Any real change to permission logic (who may approve) goes back to the owner before activation. So phase 2 (a read function and a parity test) may be built now; phases that touch approval or permission behaviour are built only as non-active drafts (default off, db-security suite green) and are activated only after the owner's decision.
+
 ## Phase plan
+The phase numbers below are the author's reading of the phase 1 migration header, not wording from the row.
 Each phase is one small PR, stacked on the one before, with parity tests and the same EN/AR, openapi, relations map and HANDOVER updates.
 - Phase 2: one read function `level_engine_resolve(kind, ref, level)` that returns, for any task, register record or snag, the rule and the eligible people, built only by calling the existing `wf_*` and `reg_*` functions. Nothing that decides is changed. A parity test walks every Matrix cell and compares the new answer with each path's own answer; any difference fails the test. The overview of phase 1 is rebuilt on it. API: `GET /matrix/levels/resolve?kind=&ref=&level=` (admin or Matrix delegate, as the overview), plus the "who can act on this" panel on the record and task drawers (read only).
 - Phase 3: the snag path is shown in the same read model and screen (same function, a `snag` kind), still read only.
