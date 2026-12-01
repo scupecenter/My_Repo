@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, NoResults } from '@/components/States';
 import { displayAttrs } from '@/components/TableStandard';
-import { pin } from '@/components/TableKit';
+import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 import { applicable, norm, parseClipboard, planFillDown, planPaste, toClipboard, type PasteItem, type Pos, type Range } from '@/lib/tablePaste';
@@ -208,7 +208,7 @@ export function WideTable<R extends WideTableRow>({
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} data-range={inRange(i, ci) || undefined} onMouseDown={(e) => mark(i, ci, e.shiftKey)} title={x.reason} className={`border-b border-e border-line px-2 ${inRange(i, ci) ? 'bg-accentSoft' : ''} ${display?.density === 'compact' ? 'py-0.5' : display?.density === 'normal' ? 'py-1' : 'py-1.5'} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} data-range={inRange(i, ci) || undefined} onMouseDown={(e) => mark(i, ci, e.shiftKey)} title={x.reason} className={`border-b border-e border-line px-2 ${inRange(i, ci) ? 'bg-accentSoft' : ''} ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
