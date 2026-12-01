@@ -1,3 +1,4 @@
+import { SettingsEmpty } from "@/components/ui";
 import * as Dialog from '@radix-ui/react-dialog';
 import { CheckCircle2, Copy, Eye, Upload, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { ApiError } from '@/api/client';
 import { useArchive, useFormTemplates, usePreviewForm, useTemplateOps, type LibraryFormTemplate } from '@/api/library';
 import { FormDialog } from '@/components/FormDialog';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
@@ -121,7 +122,7 @@ export function FormTemplates() {
   return (
     <div className="space-y-4" data-testid="settings-form-templates">
       <div><h2 className="font-bold">{t('ft.title')}</h2><p className="text-sm text-mute">{t('ft.note')}</p></div>
-      {!q.data.length ? <EmptyState testid="ft-empty" title={t('ft.none')} /> : (
+      {!q.data.length ? <SettingsEmpty testid="ft-empty" title={t('ft.none')} /> : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[880px] text-sm" data-testid="ft-table">
             <thead className="bg-card2 text-mute"><tr>{['col_code', 'col_name', 'col_version', 'col_doc', 'col_trigger', 'col_numbering', 'col_updated'].map((c) => <th key={c} className="p-2 text-start">{t(`lib.${c}`)}</th>)}<th className="p-2" /></tr></thead>

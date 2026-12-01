@@ -1,3 +1,4 @@
+import { SettingsEmpty } from "@/components/ui";
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -103,7 +104,7 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
     <>
       <div className="card space-y-2 p-4" data-testid="struct-proposals">
         <h3 className="font-bold">{t('struct.proposals')}</h3>
-        {items.length === 0 ? <p className="text-sm text-mute" data-testid="struct-none">{t('struct.no_proposals')}</p> : (
+        {items.length === 0 ? <SettingsEmpty testid="struct-none" title={t('struct.no_proposals')} /> : (
           <table className="w-full text-sm">
             <thead><tr className="text-mute"><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_status')}</th><th className="text-start">{t('struct.col_by')}</th><th className="text-start">{t('struct.col_at')}</th><th className="text-start">{t('struct.col_items')}</th><th /></tr></thead>
             <tbody>

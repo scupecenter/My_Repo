@@ -1,3 +1,4 @@
+import { Field } from "@/components/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -45,10 +46,8 @@ export function SnapshotSchedule() {
       <p className="mono text-xs text-mute" data-testid="snapshot-schedule-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      <label className="block text-sm">
-        {t("snapshotSchedule.weekday")}
-        <select
-          className="input mt-1 w-48"
+      <Field label={t("snapshotSchedule.weekday")}><select
+          className="input w-48"
           data-testid="snapshot-schedule-weekday"
           value={cur}
           onChange={(e) => setDraft(Number(e.target.value))}
@@ -58,8 +57,7 @@ export function SnapshotSchedule() {
               {t(`weekday.${d}`)}
             </option>
           ))}
-        </select>
-      </label>
+        </select></Field>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}

@@ -1,3 +1,4 @@
+import { SettingsEmpty } from "@/components/ui";
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
@@ -67,7 +68,7 @@ export function SystemHealth() {
 
       <div>
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>
-        {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
+        {last.size === 0 ? <SettingsEmpty testid="health-jobs-empty" title={t('health.jobs_empty')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="health-jobs">
               <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('health.job')}</th><th className="p-1 text-start">{t('health.outcome')}</th><th className="p-1 text-start">{t('health.started')}</th></tr></thead>
