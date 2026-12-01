@@ -1,7 +1,7 @@
 -- 1450 (REN-1, step 1): the visibility check and per-source options of the expiry radar, and the new sources (all OFF).
 -- Mirror: db/sql/1450_expiry_radar_sources.sql (kept identical to prisma/migrations/1450_expiry_radar_sources/migration.sql).
 --
---   1. reminder_recipients_checked(register, region, creator, rule): the owner-approved check (2026-12-01 16:23). A person gets a reminder only if they already have access to the record
+--   1. reminder_recipients_checked(register, region, creator, rule): the visibility check. A person gets a reminder only if they already have access to the record
 --      (active, not break-glass, in scope of the record's region and the register's module: reg_user_in_scope); otherwise the Matrix holders of the register row; otherwise the System
 --      Admins. No right is created. rule: matrix (the Matrix holders, the behaviour before this migration), responsible (the record creator, falling back to the Matrix holders), both.
 --   2. expiry_radar_notify (1367 text plus four entry options): `enabled` (default true), `recipients` (default matrix), `repeat_days` (default 0 = off), `overdue_days` (default 0 = off: one notice per record and date, up to N days after it). A register can have more than one date field: the entry key is `<register>` or `<register>#<field>`. Entries that exist keep their
