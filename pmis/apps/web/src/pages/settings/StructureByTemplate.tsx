@@ -141,19 +141,16 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
       </div>
       <p className="text-sm"><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi> · <bdi>{fmtDateTime(p.submitted_at, i18n.language)}</bdi> · <bdi>{p.reason}</bdi></p>
       {p.needs_two_people && <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="struct-two">{t('struct.two_people')}</p>}
-      <table className="w-full text-sm" data-testid="struct-items">
-        <thead><tr className="text-mute"><th className="text-start">{t('struct.col_code')}</th><th className="text-start">{t('struct.col_change')}</th><th className="text-start">{t('struct.col_diff')}</th><th className="text-start">{t('struct.col_effect')}</th></tr></thead>
-        <tbody>
-          {p.items.map((i) => (
-            <tr key={i.code} data-testid={`struct-item-${i.code}`} className={i.blocked ? 'bg-lateBg' : ''}>
-              <td><bdi>{i.code}</bdi></td>
-              <td>{i.changes.map((c) => t(`struct.chg_${c}`)).join(', ')}</td>
-              <td><bdi>{fieldOf(i).join('; ')}</bdi></td>
-              <td>{i.blocked ? <span className="font-bold text-bad" data-testid={`struct-blocked-${i.code}`}>{t('struct.blocked')}: {t(`struct.block_${i.blocked}`)}</span> : effectOf(i, t)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable screen="struct-items" testid="struct-items" ariaLabel={t('struct.review_title', { reg: p.register_key })} noun="items" exportName="structure-items"
+        rowClass={(i) => (i.blocked ? 'bg-lateBg' : '')}
+        cols={[
+          { id: 'code', label: t('struct.col_code'), w: 180, pinned: true, text: (i) => i.code, cell: (i) => <bdi>{i.code}</bdi> },
+          { id: 'change', label: t('struct.col_change'), w: 160, text: (i) => i.changes.map((c) => t(`struct.chg_${c}`)).join(', '), cell: (i) => i.changes.map((c) => t(`struct.chg_${c}`)).join(', ') },
+          { id: 'diff', label: t('struct.col_diff'), w: 320, multi: true, text: (i) => fieldOf(i).join('; '), cell: (i) => <bdi>{fieldOf(i).join('; ')}</bdi> },
+          { id: 'effect', label: t('struct.col_effect'), w: 220, multi: true, text: (i) => (i.blocked ? `${t('struct.blocked')}: ${t(`struct.block_${i.blocked}`)}` : effectOf(i, t)),
+            cell: (i) => (i.blocked ? <span className="font-bold text-bad" data-testid={`struct-blocked-${i.code}`}>{t('struct.blocked')}: {t(`struct.block_${i.blocked}`)}</span> : effectOf(i, t)) },
+        ]}
+        rows={p.items} rowId={(i) => i.code} rowTestId={(i) => `struct-item-${i.code}`} />
       {decide.isError && <p className="text-sm text-bad" role="alert" data-testid="struct-error">{errText(decide.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
         {pending && <button type="button" className="btn btn-accent" data-testid="struct-approve" disabled={p.blocked_count > 0 || decide.isPending} title={p.blocked_count > 0 ? t('struct.approve_blocked') : undefined}
