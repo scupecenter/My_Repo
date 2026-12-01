@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
+import { buildFeedIcs, type FeedEvent } from '../workflow/ics';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
@@ -18,8 +20,6 @@ export const NAV_KEYS = [
   'daily_plan',
   // 0592: the hub of the custom registers (the menu entry opens the list of the enabled custom registers the caller may view)
   'registers.custom',
-  // 0666: resource capacity planning (derived like the workload: Site Register and Reports view)
-  'capacity',
 ] as const;
 
 /** Every action of the contract's PermissionAction (a System Admin holds all of them on every module). */
@@ -160,11 +160,41 @@ export class MeService {
     if (nav.has('sites')) nav.add('daily_plan');
     // 0592: view on any custom register opens its hub entry in the menu
     if ([...nav].some((k) => k.startsWith('custom_'))) nav.add('registers.custom');
-    if (nav.has('sites') && nav.has('reports')) { nav.add('workload'); nav.add('capacity'); }
+    if (nav.has('sites') && nav.has('reports')) nav.add('workload');
     if (await this.access.canSendAnnouncements()) nav.add('announcements');
     // 0163: a role can hide Messages and Inbox from the menu (menu only: the pages and the API are unchanged) and limit the Dashboard tabs.
     const access = await this.db.tx.$queryRaw<{ tabs: string[]; hidden: boolean }[]>(Prisma.sql`SELECT app_dashboard_tabs(${auth.user.id}::uuid) AS tabs, app_nav_hidden(${auth.user.id}::uuid) AS hidden`);
     if (access[0]?.hidden) { nav.delete('messages'); nav.delete('inbox'); }
     return { grants: effGrants, nav: [...nav].sort(), dashboard_tabs: access[0]?.tabs ?? ['cw', 'pmo', 'te'], matrix_levels: [...levels.values()] };
+  }
+
+  /** D4 (0.15.460, migration 0600): the caller's own calendar feed. The secret is shown once, when it is made; only its SHA-256 hash is stored. */
+  async feedStatus(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth;
+    const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT calendar_feed_status() AS r`);
+    return r[0]?.r ?? { enabled: false };
+  }
+
+  async feedSet(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth;
+    const token = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(token).digest('hex');
+    const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT calendar_feed_set(${hash}::text) AS r`);
+    return { ...(r[0]?.r ?? {}), path: `/me/calendar-feed/${token}.ics` };
+  }
+
+  async feedRevoke(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth;
+    const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT calendar_feed_revoke() AS r`);
+    return r[0]?.r ?? { enabled: false };
+  }
+
+  /** The public read of a feed link (no session): the body, or null when the link is wrong, turned off or rotated. */
+  async feedIcs(token: string): Promise<string | null> {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const hash = createHash('sha256').update(token).digest('hex');
+    const r = await this.db.tx.$queryRaw<{ r: FeedEvent[] | null }[]>(Prisma.sql`SELECT calendar_feed_events(${hash}::text) AS r`);
+    const events = r[0]?.r;
+    return events ? buildFeedIcs(events, new Date()) : null;
   }
 }

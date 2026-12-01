@@ -16,12 +16,13 @@ export { staffRef, uid };
 
 /** Accounts offered on the fake Microsoft page. `linked=false` = first sign-in (needs employee ID). */
 export const ACCOUNTS: Record<string, { employee_id: string | null; name: string; email: string; status: 'active' | 'pending_assignment'; nav: string[] }> = {
-  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment'] },
+  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] },
   reviewer: { employee_id: '1102', name: 'Demo User 02', email: 'demo.user.02@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'status_updates', 'approvals', 'sites', 'templates', 'absence', 'messages', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'warehouse', 'as_built'] },
   auditor: { employee_id: '1103', name: 'Demo User 03', email: 'demo.user.03@example.com', status: 'active', nav: ['my_work', 'inbox', 'approvals', 'admin.security_log', 'messages'] },
   newbie: { employee_id: null, name: 'New Employee', email: 'new.employee@example.com', status: 'pending_assignment', nav: [] },
   engineer: { employee_id: '1204', name: 'Sami Nuri', email: 'sami.nuri@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'approvals', 'sites', 'status_updates', 'absence', 'messages'] },
   pending: { employee_id: '1211', name: 'Wael Saadi', email: 'wael.saadi@example.com', status: 'pending_assignment', nav: [] },
+  guest: { employee_id: null, name: 'Guest Visitor', email: 'guest.visitor@example.com', status: 'active', nav: ['sites', 'dashboard', 'reports'] },
 };
 
 /** Demo passwords for the synthetic accounts (README). Local sign-in only; never real secrets. */
@@ -109,7 +110,6 @@ const fresh = () => ({
   identity: initIdentity(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
-  capacityPlan: initCapacityPlan(),
   emailChanges: [] as { id: string; account: string; old_email: string; new_email: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null;
     /** 0.12.6 (Q158): the code "mailed" to the new address (the mock has no mail: it is always the demo code), and the check made. */
     code?: string | null; attempts?: number; verify_sent_at?: string | null; verify_expires_at?: string | null; verified_at?: string | null; verified_via?: 'code' | 'admin_check' | null; identity_check?: string | null }[],
@@ -183,23 +183,35 @@ function initLoginPage() {
   return {
     announcement_en: '', announcement_ar: '', announcement_kind: 'info' as 'info' | 'maintenance', animation: true,
     default_locale: null as 'en' | 'ar' | null, support_links: [] as { label_en: string; label_ar: string; url: string }[],
+    ...initLoginCard(),
     version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
   };
 }
-type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; by_person: { enabled: boolean; hours_per_day: number; default_weekly_hours: number }; people: { user_id: string; weekly_hours: number }[]; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
-function initCapacityPlan(): CapacityState {
-  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, by_person: { enabled: false, hours_per_day: 8, default_weekly_hours: 40 }, people: [], version: 1, updated_at: null, updated_by: null };
+/** 0658: the render-only card fields and their defaults. */
+export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
+  // 0828: layout, info panel, background, overlay and the frozen notice
+  'layout', 'panel_side', 'panel_title_en', 'panel_title_ar', 'panel_text_en', 'panel_text_ar', 'panel_bullets_en', 'panel_bullets_ar', 'bg_mode', 'bg_transition', 'bg_interval_s', 'overlay_color', 'overlay_opacity', 'frozen', 'frozen_until', 'frozen_contact_url'] as const;
+export function initLoginCard() {
+  return {
+    show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '',
+    layout: 'split' as 'single' | 'split', panel_side: 'start' as 'start' | 'end', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [] as string[], panel_bullets_ar: [] as string[],
+    bg_mode: 'graphic' as 'graphic' | 'images', bg_transition: 'fade' as 'fade' | 'slide' | 'zoom', bg_interval_s: 8, overlay_color: 'default', overlay_opacity: 40,
+    frozen: false, frozen_until: null as string | null, frozen_contact_url: '',
+  };
 }
-/** 0.15.595: the capacity planning settings (older saved mock states have none). */
-export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
+/** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
+export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
 /** 0.15.97: the login page settings (older saved mock states have none). */
-export const loginPage = () => (db().loginPage ??= initLoginPage());
+export const loginPage = () => { const c = (db().loginPage ??= initLoginPage()); for (const [k, v] of Object.entries(initLoginCard())) if (!(k in c)) (c as Record<string, unknown>)[k] = v; return c; };
 /** 0.15.97: the public door answers only what the signed-out pages render (login_page_public). */
 export const loginPagePublic = () => {
   const c = loginPage();
   return {
     announcement: c.announcement_en === '' && c.announcement_ar === '' ? null : { en: c.announcement_en, ar: c.announcement_ar, kind: c.announcement_kind },
     animation: c.animation, default_locale: c.default_locale, support_links: c.support_links,
+    ...Object.fromEntries(CARD_KEYS.map((k) => [k, c[k]])),
+    frozen: c.frozen && (!c.frozen_until || new Date(c.frozen_until) > new Date()),
+    bg_images: c.bg_mode === 'images' ? loginBgSlots().filter((s) => s.enabled).map(({ slot, version, mime }) => ({ slot, version, mime })) : [],
   };
 };
 /** 0243: the bytes of the identity images (ui_assets); the mock keeps them in memory only. */
@@ -223,7 +235,12 @@ export function meBody(): Me {
     user: { id: uid(v.employee_id ?? '9999'), display_name: db().profiles?.[v.key]?.display_name ?? v.name, employee_id: v.employee_id, email: db().profiles?.[v.key]?.email ?? v.email, status: v.status, locale: db().profiles?.[v.key]?.locale ?? 'en', theme: db().profiles?.[v.key]?.theme ?? 'light',
       ui_brand: db().profiles?.[v.key]?.ui_brand ?? null, brand: effectiveBrand(db().profiles?.[v.key]?.ui_brand),
       ui_prefs: db().profiles?.[v.key]?.ui_prefs ?? {}, appearance: effectivePrefs(db().profiles?.[v.key]?.ui_prefs), version: db().profiles?.[v.key]?.version ?? 1 },
-    assignments: [], is_system_admin: v.key === 'pm',
+    assignments: v.key === 'guest' ? [{
+      id: uid('8801'), user: { id: uid('9999'), display_name: v.name },
+      role: { id: uid('8802'), code: 'GUEST', name_en: 'Guest', name_ar: 'ضيف' },
+      permission_level: 'view' as const, region_ids: [1, 3], module_keys: ['sites', 'dashboard', 'reports'],
+      profile_ids: ['guest_view'], valid_from: '2026-11-28T00:00:00Z', valid_to: '2027-01-15T00:00:00Z', is_active_now: true, version: 1,
+    }] : [], is_system_admin: v.key === 'pm',
     effective: { grants: [...v.nav.map((m) => ({ module_key: m, action: 'view' as const, region_ids: 'all' as const })), ...(v.key === 'engineer' ? [{ module_key: 'sites', action: 'create' as const, region_ids: 'all' as const }] : []), ...(v.key === 'auditor' ? [{ module_key: 'admin.security_log', action: 'view_security_log' as const, region_ids: 'all' as const }, { module_key: 'audit', action: 'view_audit' as const, region_ids: 'all' as const }] : [])], nav: v.nav, dashboard_tabs: ['pmo', 'cw', 'te'] },
   };
 }
