@@ -10937,14 +10937,15 @@
   "ai": {
     "title": "AI",
     "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
-    "tab": { "draft": "Draft text" },
+    "tab": { "draft": "Draft text", "summarize": "Summary" },
     "empty_sites": "No sites match.",
+    "search": "Search a site by code or name",
     "sources": "Sources",
     "draft": {
-      "search": "Search a site by code or name",
       "instruction": "Instruction (optional)",
       "run": "Draft"
-    }
+    },
+    "summarize": { "run": "Summarize" }
   },
   "guide": {
     "title": "Short guide",

@@ -29,3 +29,8 @@ export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 export const useAiDraftText = () => useMutation<AiAnswer, ApiError, { site_id: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/draft-text', { body }),
 });
+
+/** POST /ai/summarize (the summarize feature: the task status of one site, cited). */
+export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: string }>({
+  mutationFn: (body) => api.post('/ai/summarize', { body }),
+});

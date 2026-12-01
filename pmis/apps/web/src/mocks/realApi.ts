@@ -553,6 +553,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
   ['post', '/ai/draft-text'],
+  ['post', '/ai/summarize'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],

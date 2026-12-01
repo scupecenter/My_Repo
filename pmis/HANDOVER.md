@@ -258,3 +258,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 | 2026-12-02 | AI answer citations (spec) | Every AI feature answer carries the records it used, server-assembled, one click to open; binding on all feature PRs | docs/spec/ai-answer-citations.md |
 | 2026-12-02 | Field masking for AI/feed (spec) | Per-field mask list (ai/feed/both), omit not scramble, one list two enforcement points; owner questions open | docs/spec/ai-field-masking.md |
 | 2026-12-02 | AI screen + draft text | `/ai` (nav key ai, module ai view); POST /ai/draft-text drafts from one visible site's fields, answer cites the site (citations spec); door mode/switch/right/caps unchanged; no migration | docs/spec/ai-foundation.md, docs/spec/ai-answer-citations.md |
+| 2026-12-02 | AI summarize tab | POST /ai/summarize: task-status summary of one visible site, sources = site + tasks used; same door; no migration | docs/spec/ai-answer-citations.md |
