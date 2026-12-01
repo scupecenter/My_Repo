@@ -11,6 +11,7 @@ import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
+import { ScopeFlags } from './ScopeFlags';
 import { IssueTaskMap } from './IssueTaskMap';
 import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
@@ -99,7 +100,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
-  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }] },
+  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'recycle', adminOnly: true }] },
@@ -133,6 +134,7 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   ddl: 'registers/lists',
   calendar: 'sla/calendar',
   weights: 'sla/weights',
+  'scope-flags': 'sla/scope-flags',
   dashboard: 'screens/dashboard',
   display: 'screens/tables',
   'my-work': 'screens/daily-plan',
@@ -310,6 +312,7 @@ export function SettingsRoutes() {
           <Route path="rules" element={<SlaRules />} />
           <Route path="calendar" element={<Calendar />} />
           <Route path="weights" element={<WeightSets />} />
+          <Route path="scope-flags" element={<ScopeFlags />} />
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
