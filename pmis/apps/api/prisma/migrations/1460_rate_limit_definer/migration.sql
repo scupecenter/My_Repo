@@ -1,6 +1,6 @@
--- 1459_rate_limit_definer: the rate-limit table is reached only through five definer functions, behind row security, and joins the data-reset coverage
+-- 1460_rate_limit_definer: the rate-limit table is reached only through five definer functions, behind row security, and joins the data-reset coverage
 -- (S-4 of the security review, 2026-12-01; builds on 1380_rate_limit_store).
--- Mirror: db/sql/1459_rate_limit_definer.sql (kept identical to prisma/migrations/1459_rate_limit_definer/migration.sql).
+-- Mirror: db/sql/1460_rate_limit_definer.sql (kept identical to prisma/migrations/1460_rate_limit_definer/migration.sql).
 -- Depends on 1380 (the table) and 0145 (data_reset_plan()).
 --
 --   1. rate_limit_events: row security on and forced, one policy for pmis_definer (the owner of the functions below); pmis_app keeps no right on the table.
@@ -98,4 +98,4 @@ GRANT SELECT, UPDATE ON public.rate_limit_events TO pmis_reset_owner;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('rate_limit_definer_applied', 'workflow', NULL,
         jsonb_build_object('table', 'rate_limit_events', 'doors', jsonb_build_array('rl_hit', 'rl_fail_wait', 'rl_fail', 'rl_sweep', 'rl_reset')),
-        'S-4: the rate-limit table is written only through definer functions, behind row security (migration 1459).');
+        'S-4: the rate-limit table is written only through definer functions, behind row security (migration 1460).');

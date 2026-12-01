@@ -5,7 +5,7 @@ import { RateLimiter, systemClock } from '../src/auth/rate-limiter';
 import { DbService } from '../src/db/db.service';
 import { startApp, superDb } from './helpers';
 
-/** The rate limiter keeps its windows in PostgreSQL (migrations 1380 and 1459): a restart or a second process sees the same state. */
+/** The rate limiter keeps its windows in PostgreSQL (migrations 1380 and 1460): a restart or a second process sees the same state. */
 let app: NestExpressApplication;
 let l: RateLimiter;
 let sdb: PgClient;

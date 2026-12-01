@@ -125,4 +125,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
-REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1459 (S-4): the rate-limit windows only through rl_hit, rl_fail_wait, rl_fail, rl_sweep and rl_reset (owner pmis_definer)
+REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1460 (S-4): the rate-limit windows only through rl_hit, rl_fail_wait, rl_fail, rl_sweep and rl_reset (owner pmis_definer)

@@ -11,7 +11,7 @@ export const systemClock: Clock = { now: () => Date.now() };
 const KEEP_MS = 24 * 60 * 60_000;
 
 /**
- * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migrations 1380 and 1459), so a restart of the API does not forget
+ * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migrations 1380 and 1460), so a restart of the API does not forget
  * them and several API processes share them. The table has row security and no right for the application role: it is reached only through the definer
  * functions rl_hit, rl_fail_wait, rl_fail, rl_sweep and rl_reset, each a single statement outside the request transaction, so a failed or rolled-back
  * request still counts. One advisory lock per key (inside rl_hit and rl_fail) keeps the check and the insert atomic. Only the attempts that are in
