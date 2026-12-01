@@ -6011,6 +6011,11 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "pasteLimit": {
+    "title": "Table paste limit",
+    "note": "The most cells one paste or fill in a table may write at once (50 to 5000, default 500). A larger paste is refused with a message, nothing is partly written. Own save, reason and audit row.",
+    "max_cells": "Most cells per paste"
+  },
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",

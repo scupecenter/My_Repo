@@ -18,6 +18,7 @@ import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
+import { usePasteMaxCells } from '@/api/pasteLimit';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
 import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
 import { measureBreakdown } from '@/lib/viewAnalytics';
@@ -152,9 +153,10 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
     const initial = v === undefined || v === null ? '' : String(v);
     return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })) } };
   };
+  const pasteMax = usePasteMaxCells();
   const rows: WRow[] = records.map((r, i) => ({ id: r.id, key: r.id, code: r.site_code ?? '-', rowNo: i + 1, rec: r }));
   return (
-    <WideTable<WRow> testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
+    <WideTable<WRow> maxPasteCells={pasteMax} testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
       dataMenu={key} depth={2} idHeader={def.site_scoped ? t('sites.code') : t('regviews.record')} columns={cols} rows={rows} cell={cell} display={display} height={height}
       sel={current ?? undefined} errorText={errorText}
       idCell={(row) => (

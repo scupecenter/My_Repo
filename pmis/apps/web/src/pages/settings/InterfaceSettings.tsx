@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PasteLimit } from './PasteLimit';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
@@ -171,6 +172,7 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/charts/tones" />
         </fieldset>
       </section>
+      <PasteLimit />
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />

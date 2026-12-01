@@ -520,6 +520,9 @@ const ragView = () => ({
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
+/** The most cells one table paste may write (contract 0.15.1721): the setting ui.paste_max_cells, default 500, version 0 until the first save. */
+let plState = { version: 0, max_cells: 500, updated_at: null as string | null, updated_by: null as null };
+const plView = () => ({ ...plState });
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
@@ -748,6 +751,20 @@ export const settingsHandlers = [
       items: [{ id: 2, at: '2026-11-27T10:00:00Z', action: scope === 'goals' ? 'goals_update' : 'dashboard_settings_update', setting: scope === 'goals' ? 'dashboard.goals' : 'dashboard.settings',
         reason: 'Quarterly review', actor: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Admin', employee_id: '0001' }, changes: [{ field: 'target', before: 10, after: 12 }] }],
     });
+  }),
+  // ------------------------------------------------------------------ paste limit (contract 0.15.1721, R3-4)
+  http.get(`${B}/settings/paste-limit`, () => HttpResponse.json(plView(), tag(plState.version))),
+  http.put(`${B}/settings/paste-limit`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, plState.version); if (p) return p;
+    const b = (await request.json()) as { max_cells?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!Number.isInteger(b.max_cells) || b.max_cells! < 50 || b.max_cells! > 5000) errs.push({ path: '/max_cells', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    plState = { ...plState, version: plState.version + 1, max_cells: b.max_cells!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(plView(), tag(plState.version));
   }),
   // ------------------------------------------------------------------ forecast window (contract 0.15.431, settings review gap 4)
   http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(fcState.version)); }),
