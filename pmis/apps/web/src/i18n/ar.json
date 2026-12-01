@@ -1993,6 +1993,8 @@
     "verify": "فحص السلامة: {{log}}",
     "export": "تصدير CSV",
     "exported": "تم تنزيل التصدير.",
+    "export_archive": "الأرشيف ‏(CSV)‏",
+    "export_archive_hint": "تنزيل البادئة المؤرشفة من سجل التدقيق بصيغة CSV.",
     "from": "من",
     "to": "إلى",
     "outcome": "النتيجة",

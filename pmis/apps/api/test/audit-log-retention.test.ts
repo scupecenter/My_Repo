@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { LogsService } from '../src/logs/logs.service';
 import { plainAdmin } from './wf-helpers';
 
 /**
@@ -72,5 +73,42 @@ describe('migration 1844: audit_log retention', () => {
     expect(rows.rows.some((r) => Number(r.id) === oldId)).toBe(true);
     await beginAs(db, null);
     await expect(db.query(`SELECT * FROM audit_archive_read('{}'::jsonb, 10)`)).rejects.toThrow(/System Admin/);
+  });
+
+  it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
+    await oldRow(390, 'retention_export_old');
+    await db.query('SELECT log_purge_audit_log() AS n');
+
+    const adm = await plainAdmin(app, db);
+    const start = await adm.api.call('post', '/audit-log/archive/exports', {}, { 'Idempotency-Key': `k-${Date.now()}` });
+    expect(start.status).toBe(202);
+    expect(start.body.kind).toBe('audit_archive_export');
+
+    let job: Record<string, any> = start.body;
+    for (let i = 0; i < 100 && job.status !== 'done' && job.status !== 'failed'; i++) {
+      await app.get(LogsService).idle();
+      job = (await adm.api.call('get', `/jobs/${start.body.id}`)).body;
+      if (job.status !== 'done' && job.status !== 'failed') await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(job).toMatchObject({ kind: 'audit_archive_export', status: 'done' });
+    expect(job.result.download_path).toBe(`/audit-log/archive/exports/${start.body.id}/download`);
+
+    const file = await adm.api.call('get', `/audit-log/archive/exports/${start.body.id}/download`);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toMatch(/text\/csv/);
+    expect(file.text).toContain('"archived_at"');
+    expect(file.text).toContain('retention_export_old');
+
+    const lastAudit = async (action: string): Promise<Record<string, any>> =>
+      (await db.query('SELECT * FROM audit_log WHERE action = $1 ORDER BY id DESC LIMIT 1', [action])).rows[0];
+    for (const a of ['audit_archive.export_start', 'audit_archive.export_done', 'audit_archive.export_download'])
+      expect((await lastAudit(a)).actor_id).toBe(adm.user.id);
+
+    // the download belongs to the requester alone
+    const other = await plainAdmin(app, db);
+    expect((await other.api.call('get', `/audit-log/archive/exports/${start.body.id}/download`)).status).toBe(404);
+    // and the archive export is System Admin only, no permission key
+    const plain = await loggedIn(app, await makeUser(db, { assigned: true }));
+    expect((await plain.call('post', '/audit-log/archive/exports', {})).status).toBe(403);
   });
 });
