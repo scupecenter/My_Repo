@@ -8190,7 +8190,6 @@
     "title": "Two-factor for administrators",
     "note": "Off by default for everyone, including fresh installs. Set up your own two-factor first in My Profile, then optionally require it for administrators. Existing policy is kept on upgrades.",
     "self_enrol": "Set up two-factor for my account",
-    "hint": "Two-factor sign-in is off for your account. Turn it on to protect the administrator tools.",
     "enabled": "Require two-factor for System Admin accounts",
     "enabled_note": "While on, a System Admin who has not set up two-factor cannot sign in with a password alone. The sign-in stops and asks for two-factor until it is set up. Current sessions are not signed out; the policy binds from the next sign-in.",
     "global_note": "This switch covers System Admin accounts only. The global “require MFA” switch of the identity settings stays as it is; a valid MFA exemption still counts.",

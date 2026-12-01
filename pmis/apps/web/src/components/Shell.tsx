@@ -3,7 +3,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, ShieldCheck, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -26,7 +26,7 @@ import { loadPref, savePref as storePref } from '@/lib/localPref';
 import { applyAppearance } from '@/lib/appearance';
 import { API_BASE } from '@/api/client';
 import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
-import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
+import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
 import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
@@ -262,7 +262,6 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        <MfaAdminHint />
         <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -369,27 +368,6 @@ function TrainingBanner() {
       <span className="inline-flex items-center gap-2 uppercase tracking-wide"><GraduationCap size={18} aria-hidden />{t('training.label')}</span>
       <span>{text}</span>
       {q.data.can_edit && <Link className="text-sm font-semibold underline" data-testid="training-banner-off" to="/admin/settings/data/training">{t('training.turn_off')}</Link>}
-    </div>
-  );
-}
-
-/** The small pill in the sticky top bar: the strip above scrolls away, the pill does not. */
-/** A quiet nudge for a System Admin whose own two-factor is off or not yet finished: a dismissible strip that
- * links the self-enrolment section of My Profile. A suggestion only: no sign-in rule and no permission change. */
-function MfaAdminHint() {
-  const { t } = useTranslation();
-  const me = useMe(true);
-  const prof = useMyProfile();
-  const [gone, setGone] = useState(() => loadPref<boolean>('pmis.mfaadminhint.dismissed', false));
-  if (gone || !me.data || !isAdmin(me.data)) return null;
-  const tf = prof.data?.two_factor;
-  if (!tf || tf.state === 'on') return null;
-  return (
-    <div role="note" data-testid="mfa-admin-hint" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-accentSoft px-4 py-2 text-center text-sm">
-      <ShieldCheck size={16} className="text-accentText" aria-hidden />
-      <span>{t('mfaadmins.hint')}</span>
-      <Link className="font-semibold underline" data-testid="mfa-admin-hint-link" to="/profile#two-factor">{t('mfaadmins.self_enrol')}</Link>
-      <button type="button" className="btn shrink-0" data-testid="mfa-admin-hint-dismiss" onClick={() => { storePref('pmis.mfaadminhint.dismissed', true); setGone(true); }}>{t('whatsnew.dismiss')}</button>
     </div>
   );
 }
