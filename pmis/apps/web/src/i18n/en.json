@@ -10896,5 +10896,6 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "company": {"back": "All companies", "not_found": "This company was not found.", "tabs": "Company sections", "type_hint": "Company type", "scopes": "Scope of work", "no_perf": "No performance data yet for this company.", "perf_forbidden": "You do not have the right to read performance.", "tab_overview": "Overview", "tab_performance": "Performance", "tab_documents": "Contacts and documents", "tab_record": "Record", "tab_overview_hint": "The key numbers of this company", "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records", "tab_documents_hint": "Contacts, documents, onboarding checklist and related records", "tab_record_hint": "The register record: edit, drafts, approval and history", "record_note": "The company data (name, type, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.", "open_record": "Open the register record"}
 }
