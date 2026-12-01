@@ -7,6 +7,7 @@ import type { Problem } from '@/api/types';
 import { Shell } from '@/components/Shell';
 import { applyTheme } from '@/i18n';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { setExtra } from '@/lib/uiExtras';
 import { renderApp, signIn } from '@/test/utils';
 import { AsBuiltItems } from './AsBuiltItems';
 import { RegisterPage } from './Register';
@@ -219,5 +220,42 @@ describe('Registers reachable from the navigation', () => {
     show(`/registers/${key}`);
     expect(await screen.findByTestId(`page-register-${key}`)).toBeInTheDocument();
     if (key === 'as_built') { await userEvent.click(screen.getByTestId('more-menu')); expect(await screen.findByTestId('register-asbuilt-items')).toBeInTheDocument(); }
+  });
+});
+
+describe('Item 30.4: cell history on the warehouse item grid (shared cell_history switch, off by default)', () => {
+  it('shows no cell history buttons until the option is switched on', async () => {
+    localStorage.removeItem('pmis.extra.cell_history');
+    await signIn('pm');
+    show('/warehouse');
+    await screen.findByTestId('wh-item-ANT-900');
+    expect(screen.queryByTestId('field-history-code')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('field-history-name_en')).not.toBeInTheDocument();
+  });
+
+  it('with the option on, an Audit Log reader gets a history button per cell and it opens the popover', async () => {
+    setExtra('cell_history', true);
+    try {
+      await signIn('pm');
+      show('/warehouse');
+      await screen.findByTestId('wh-item-ANT-900');
+      const btns = await screen.findAllByTestId('field-history-uom');
+      await userEvent.setup().click(btns[0]);
+      expect(await screen.findByTestId('field-history-popover')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('pmis.extra.cell_history');
+    }
+  });
+
+  it('a person without the Audit Log read never gets the buttons, even with the option on', async () => {
+    setExtra('cell_history', true);
+    try {
+      await signIn('engineer');
+      show('/warehouse');
+      await screen.findByTestId('wh-item-table');
+      expect(screen.queryByTestId('field-history-uom')).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('pmis.extra.cell_history');
+    }
   });
 });
