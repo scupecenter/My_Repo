@@ -1,4 +1,4 @@
-import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Camera, Check, Download, FileUp, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { DictateButton } from './DictateButton';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
+import { usePrintAction } from './PrintAction';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
 
@@ -215,12 +216,14 @@ export function SiteSnags({ siteId }: { siteId: string }) {
   const all = q.data?.items ?? [];
   const needle = search.trim().toLowerCase();
   const items = needle ? all.filter((s) => [s.title, s.scope, s.state, s.severity ?? '', typeLabel(s)].join(' ').toLowerCase().includes(needle)) : all;
+  const printer = usePrintAction();
   return (
     <div className="space-y-3" data-testid="site-snags">
       <TableToolbar testid="site-snags-toolbar" kind="list"
         search={<SearchBox value={search} onChange={setSearch} testid="site-snags-search" placeholder={t('tstd.search_table')} />}
         count={<TableCount testid="site-snags-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setSearch('')} />}
         primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
+        extra={<button type="button" className="btn" data-testid="site-snags-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('snags.tab'), [search].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>}
         exporter={<ExportCsvButton testid="site-snags-export" name="site-snags" head={[t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')]}
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
