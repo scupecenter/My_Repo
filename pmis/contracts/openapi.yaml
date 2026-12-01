@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1447 (2026-12-01): ENG-9b, shared record templates managed by an administrator (migration 1447, mirror `db/sql/1447_shared_record_templates.sql`). Additive, off by default. New table `shared_record_templates` and three routines (`shared_tpl_list`, `shared_tpl_save`, `shared_tpl_archive`). `GET /record-templates/shared?register_key=` (any signed-in person; empty while off), `POST /record-templates/shared` and `POST /record-templates/shared/{id}/archive` (System Admin or an all-regions delegate of `admin.settings`, reason, audited). The interface features setting gains the section `shared_templates` (`enabled`, false by default). Names unique per register among the active ones (409 `duplicate`), at most 50 active per register (422), values at most 20 KB. The personal templates of 0.15.621 are unchanged.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -23466,6 +23467,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/shared:
+    get:
+      tags: [record-templates]
+      operationId: listSharedRecordTemplates
+      summary: The shared templates of one register (0.15.1447)
+      description: Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable by any signed-in person; a template only fills a form, the normal create still checks every right and rule.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active shared templates by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SharedRecordTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: saveSharedRecordTemplate
+      summary: Create or change a shared template (0.15.1447)
+      description: System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SharedRecordTemplateInput'}
+      responses:
+        '201':
+          description: The shared template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/shared/{id}/archive:
+    post:
+      tags: [record-templates]
+      operationId: archiveSharedRecordTemplate
+      summary: Hide a shared template (0.15.1447)
+      description: Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /record-templates/{id}/archive:
     post:
       tags: [record-templates]
@@ -24782,6 +24852,35 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    SharedRecordTemplate:
+      type: object
+      required: [id, register_key, name, record_type, data, shared, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        shared: {type: boolean, enum: [true]}
+        updated_at: {type: string, format: date-time}
+    SharedRecordTemplateInput:
+      type: object
+      required: [register_key, name, data, reason]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid, description: 'Absent creates; present changes an active shared template.'}
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    UiSharedTemplates:
+      type: object
+      description: '0.15.1447: ENG-9b: shared record templates on or off (Settings > Interface). Off by default.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -30737,6 +30836,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30760,6 +30860,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
