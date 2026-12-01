@@ -104,7 +104,7 @@ export class SessionGuard implements CanActivate {
       session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, dbNow: now },
       user: owner, state, ip: req.ip ?? null, live: false, apiToken: { id: id.id, scopes: id.scopes },
     };
-    await this.apiTokens.markUsed(id.id);
+    await this.apiTokens.markUsed(id.hash);
     return true;
   }
 }

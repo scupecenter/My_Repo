@@ -9,7 +9,7 @@
 --   2. The table api_tokens: the SHA-256 hash and a short prefix only (the secret is never stored and is shown once), the scopes, the end date, revoke data.
 --      Written only by the doors below.
 --   3. api_tokens_state() (System Admin read), admin_set_api_tokens(...), api_token_create(...), api_token_list(p_all), api_token_revoke(...), and
---      api_token_lookup(p_hash) / api_token_used(p_id) for the sign-in of a request (no actor yet). Every write has a reason and an audit row.
+--      api_token_lookup(p_hash) / api_token_used(p_hash) for the sign-in of a request (no actor yet; keyed by the hash, so only the bearer of the secret can mark a use). Every write has a reason and an audit row.
 --   4. The table is a KEEP row in data_reset_plan() (patched in place) with the grants of pmis_reset_owner.
 -- Nothing is deleted, no existing permission or default changes, and existing users and sessions are untouched.
 -- Function rules: SECURITY DEFINER, search_path = pg_catalog, public, pg_temp, EXECUTE revoked from PUBLIC, owned by pmis_definer.
@@ -217,9 +217,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 $$;
 
 -- Marks a use, at most once an hour per token (a read of data is not an audit event; refusals are in the security log).
-CREATE OR REPLACE FUNCTION api_token_used(p_id uuid) RETURNS void
+-- Keyed by the token hash, not the row id: only the bearer of the secret can mark its use, so a session cannot touch
+-- last_used_at for a token id it does not hold (review item on 0890).
+CREATE OR REPLACE FUNCTION api_token_used(p_hash text) RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  UPDATE public.api_tokens SET last_used_at = now() WHERE id = p_id AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')
+  UPDATE public.api_tokens SET last_used_at = now()
+  WHERE token_hash = p_hash AND revoked_at IS NULL AND expires_at > now() AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -241,14 +244,14 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['api_tokens_guarded()', 'api_tokens_cfg()', 'api_token_scopes()', 'api_tokens_require_admin()', 'api_tokens_state()',
       'admin_set_api_tokens(boolean,integer,integer,text,integer)', 'api_token_row(uuid)', 'api_token_list(boolean)',
-      'api_token_create(text,text[],timestamptz,text,text,text)', 'api_token_revoke(uuid,text)', 'api_token_lookup(text)', 'api_token_used(uuid)'] LOOP
+      'api_token_create(text,text[],timestamptz,text,text,text)', 'api_token_revoke(uuid,text)', 'api_token_lookup(text)', 'api_token_used(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION api_tokens_state(), admin_set_api_tokens(boolean, integer, integer, text, integer), api_token_list(boolean),
-      api_token_create(text, text[], timestamptz, text, text, text), api_token_revoke(uuid, text), api_token_lookup(text), api_token_used(uuid) TO pmis_app;
+      api_token_create(text, text[], timestamptz, text, text, text), api_token_revoke(uuid, text), api_token_lookup(text), api_token_used(text) TO pmis_app;
   END IF;
 END $$;
 
