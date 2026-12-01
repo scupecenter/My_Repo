@@ -39,7 +39,7 @@ BEGIN
 END $$;
 
 -- The person's own choice (their row only; the same switch-off by the administrator as the other personal doors). NULL changes nothing.
-CREATE OR REPLACE FUNCTION notif_my_digest_set(p_freq text) RETURNS void
+CREATE OR REPLACE FUNCTION notif_my_digest_set(p_freq text) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor();
 BEGIN
@@ -47,9 +47,10 @@ BEGIN
   IF coalesce((public.notif_personal_cfg() ->> 'allow_personal')::boolean, true) IS NOT TRUE THEN
     RAISE EXCEPTION 'personal notification settings are switched off by the administrator' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF p_freq IS NULL THEN RETURN; END IF;
+  IF p_freq IS NULL THEN RETURN NULL; END IF;
   IF p_freq NOT IN ('default', 'daily', 'weekly', 'off') THEN RAISE EXCEPTION 'unknown digest choice' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.notification_user_prefs (user_id, digest_frequency) VALUES (a, p_freq) ON CONFLICT (user_id) DO UPDATE SET digest_frequency = EXCLUDED.digest_frequency;
+  RETURN p_freq;
 END $$;
 
 -- notif_my_prefs() also returns the choice.
