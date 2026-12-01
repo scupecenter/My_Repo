@@ -6,11 +6,12 @@ Contract 0.15.1067. No migration. Derived, read only.
 `GET /warehouse/materials-flow` returns one row per warehouse item that has a posted movement or a Contract Quantities (BOQ) line:
 
 - boq: sum of `contract_qty` of the current BOQ lines naming the item (null when the caller cannot view that register);
+- ordered: the same lines when they name a Procurement order (the rule of the 3-way match), null when the caller cannot view that register;
 - received, issued, returned: posted movements (`wh_movements` kinds receipt, issue, return);
 - on sites = issued - returned;
 - installed: `installed_qty` of the Site Material Reconciliation register (GR-5), matched by item name or code, null when that register is not installed or not viewable.
 
-Flags (tolerance = Finance hub `match_tolerance_pct`, the same rule as the 3-way match): received above BOQ, issued above received, installed above issued, issued to sites and not installed. Nothing is blocked.
+Flags (received above ordered, received below ordered, tolerance = Finance hub `match_tolerance_pct`, the same rule as the 3-way match): received above BOQ, issued above received, installed above issued, issued to sites and not installed. Nothing is blocked.
 
 ## Where it shows
 The Flow tab of the Warehouse screen. Requires the Warehouse view; each extra column follows the region rule of its own register.

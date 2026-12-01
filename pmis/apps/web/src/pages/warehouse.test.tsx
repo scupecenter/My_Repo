@@ -140,6 +140,7 @@ describe('Warehouse movements and stock', () => {
     await u.click(await screen.findByTestId('wh-tab-flow'));
     expect(await screen.findByTestId('wh-flow-table')).toBeInTheDocument();
     expect(screen.getByTestId('wh-flow-count')).toHaveTextContent('1/2');
+    expect(within(screen.getByTestId('wh-flow-table')).getByText('Ordered')).toBeInTheDocument();
     const row = screen.getByTestId('wh-flow-CBL-01');
     expect(row).toHaveTextContent('1,200');
     expect(row.getAttribute('title')).toContain('received more than the BOQ');
