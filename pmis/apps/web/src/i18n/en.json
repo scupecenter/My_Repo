@@ -5683,11 +5683,7 @@
     "site": "Site",
     "holder": "Holder",
     "last_move": "Last movement",
-    "header_hint": "Where the tool is, who holds it and the day it last changed hands (from the record)",
-    "serial": "Serial",
-    "calibration_due": "Calibration due",
-    "inspection_due": "Inspection due",
-    "owner": "Owner"
+    "header_hint": "Where the tool is, who holds it and the day it last changed hands (from the record)"
   },
   "qrl": {
     "title_record": "Label: {{name}}",

@@ -16,9 +16,8 @@ Migration 1519 (mirror `db/sql/1519_ui_qr_labels.sql`), API 0.15.1519. Additive,
 ## Not run
 The SQL and the DB test (`ui-features.test.ts`) need Postgres and were not run locally.
 
-## Tool label and tool header (this step)
-Design: tools are the records of the existing Tools & Equipment register (`tools_equipment`, migration 0597: site, custodian, custody date, due kind, next due date, serial). No new table, endpoint or grant.
+## Tool record header (this step)
+Design: tools are the records of the existing Tools & Equipment register (`tools_equipment`, migration 0597). No new table, endpoint or grant.
 - Header: under the title of a tool record, site, holder (the custodian) and last movement.
 - Last movement: the register keeps no movement history, so this is the custody date (the day the tool last changed hands). A fuller history needs a separate record of movements and is not built.
-- Label: when the register `tools_equipment` is ticked in Settings > Screens > Records, the label of a tool shows the equipment number as its code, then the name, serial, the next calibration or inspection date (by the due kind), the owner (holder) and the region and site. Same button, same print rules.
-- Still not built: per-serial labels and the bulk serial sheet (the app has no serial list to open from a scan).
+- The printed tool label (calibration or expiry, owner, region) is the `tools_equipment` branch of `recordLabel()` in #1591; it is not duplicated here.

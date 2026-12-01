@@ -3,7 +3,7 @@ import { useRegions } from '@/api/sites';
 
 type Rec = { site_code?: string | null; region_id?: number | null; data?: Record<string, unknown>; refs?: { users?: Record<string, { display_name?: string }> } };
 
-/** What a tool record shows about itself (WH-4): site, region, holder, the last movement (the day it last changed hands) and the next calibration or inspection. Read from the record; nothing new is stored. */
+/** What a tool record shows about itself (WH-4): site, holder and the last movement (the day it last changed hands). Read from the record; nothing new is stored. The printed tool label is the recordLabel() branch of #1591. */
 export function useToolFacts(r: Rec | undefined | null, lang: string) {
   const regions = useRegions().data;
   if (!r) return null;
@@ -29,15 +29,4 @@ export function ToolHeader({ record }: { record: Rec }) {
       {cell('site', f.site)}{cell('holder', f.holder)}{cell('last_move', f.lastMove)}
     </div>
   );
-}
-
-/** The lines of the printed tool label: name, serial, the next calibration or inspection date, the owner (holder) and the region. */
-export function toolLabelLines(f: NonNullable<ReturnType<typeof useToolFacts>>, t: (k: string, o?: Record<string, unknown>) => string): string[] {
-  return [
-    f.name,
-    f.serial ? `${t('toolLabel.serial')}: ${f.serial}` : '',
-    f.nextDue ? `${f.dueKind === 'Inspection' ? t('toolLabel.inspection_due') : t('toolLabel.calibration_due')}: ${f.nextDue}` : '',
-    f.holder ? `${t('toolLabel.owner')}: ${f.holder}` : '',
-    [f.region, f.site].filter(Boolean).join(' · '),
-  ];
 }
