@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Data > Merge duplicate companies (extra item 6, companies part, migration 1084). Pick the company that stays and the duplicate (the global search, contractors
+ * Settings > Data > Merge duplicate companies (extra item 6, companies part, migration 1901). Pick the company that stays and the duplicate (the global search, contractors
  * group); the preview shows what moves, what stays on the hidden duplicate and what makes the merge refuse (same company, different types, a GECOL or HLC party). The merge
  * moves the rows, hides the duplicate and audits the counts. Nothing is deleted. System Admin only.
  */

@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { CompanyMergeService } from './company-merge.service';
 
-/** Extra item 6, companies part (migration 1084): preview and run the merge of a duplicate company into the one that stays (Settings > Data). */
+/** Extra item 6, companies part (migration 1901): preview and run the merge of a duplicate company into the one that stays (Settings > Data). */
 @Controller()
 export class CompanyMergeController {
   constructor(private readonly svc: CompanyMergeService) {}

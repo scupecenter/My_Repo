@@ -1,6 +1,6 @@
 # Extra 6: merge duplicate companies (Telecom Site Delivery Workspace)
 
-Settings > Data > Imports > "Merge duplicate companies" (System Admin only). Migration 1084, contract 0.15.1084. The sites part is 0823 (`extra-6-merge-sites.md`); this is the companies part, on the same approved pattern.
+Settings > Data > Imports > "Merge duplicate companies" (System Admin only). Migration 1901, contract 0.15.1901. The sites part is 0823 (`extra-6-merge-sites.md`); this is the companies part, on the same approved pattern.
 
 Common rules: additive migrations; hide, never delete; no permission widening; nothing public; EN and AR; Settings for every feature; connections checked and listed in the PR body; one push per PR; contract history bullet, no edit of the version line; Arabic changelog entry in the PR body, not in CHANGELOG.md.
 
@@ -21,4 +21,4 @@ Extra item 6 ("merge duplicate companies/sites") was approved in the extras batc
 Not covered on purpose: merging parties of different types; merging GECOL or HLC parties; an undo (the duplicate is only hidden and the audit entry holds the counts); merging the typed fields (name, contract dates) of the company that stays. No AI features.
 
 ## Reserved numbers (re-verify live before building)
-prisma 1084, mirror `db/sql/1084_merge_companies.sql` (byte-identical), label 0.15.1084.
+prisma 1084, mirror `db/sql/1901_merge_companies.sql` (byte-identical), label 0.15.1901.

@@ -1,5 +1,5 @@
--- 1084_merge_companies (contract 0.15.1084): merge a duplicate company (an external party) into the one that stays (extra item 6, companies part; the sites part is 0823).
--- Mirror: db/sql/1084_merge_companies.sql (kept byte-identical).
+-- 1901_merge_companies (contract 0.15.1901): merge a duplicate company (an external party) into the one that stays (extra item 6, companies part; the sites part is 0823).
+-- Mirror: db/sql/1901_merge_companies.sql (kept byte-identical).
 --
 -- A duplicate company (for example entered twice) is merged into the company that stays. Nothing is deleted and nothing is widened:
 --   * external_parties.merged_into_party_id / merged_at / merged_by: the duplicate is hidden (is_active = false) and points at the company that stays; the row and its
@@ -20,7 +20,7 @@
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_into_party_id uuid REFERENCES external_parties (id);
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_at timestamptz;
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_by uuid;
-COMMENT ON COLUMN external_parties.merged_into_party_id IS '1084: the company this duplicate was merged into (the row is hidden, never deleted).';
+COMMENT ON COLUMN external_parties.merged_into_party_id IS '1901: the company this duplicate was merged into (the row is hidden, never deleted).';
 
 DO $$
 DECLARE t text;

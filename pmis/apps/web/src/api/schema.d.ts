@@ -5138,7 +5138,7 @@ export interface paths {
         };
         /**
          * Preview the merge of a duplicate company into the one that stays (read only)
-         * @description 0.15.1084 (migration 1084, extra item 6, companies part). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, the primary-contact clash, and the conflicts (`same_party`, `unknown_party`, `different_type`, `system_party`, `keep_hidden`, `duplicate_already_hidden`).
+         * @description 0.15.1901 (migration 1901, extra item 6, companies part). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, the primary-contact clash, and the conflicts (`same_party`, `unknown_party`, `different_type`, `system_party`, `keep_hidden`, `duplicate_already_hidden`).
          */
         get: operations["getCompanyMergePreview"];
         put?: never;
@@ -5160,7 +5160,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a duplicate company into the one that stays (reason, audited)
-         * @description 0.15.1084. System Admin. Moves the rows of the duplicate (contacts, documents, contracts, teams, onboarding items the one that stays lacks, score adjustments, records, tasks, delay periods and plan rows that name it) to the company that stays in one transaction, hides the duplicate (`merged_into_party_id`), and writes the counts to the audit log (`company_merge`). A team with the same name and an onboarding item both companies have stay on the hidden duplicate. When both companies have an active primary contact the admin picks (default keep); the losing contact is not deleted, it moves as a normal contact. The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+         * @description 0.15.1901. System Admin. Moves the rows of the duplicate (contacts, documents, contracts, teams, onboarding items the one that stays lacks, score adjustments, records, tasks, delay periods and plan rows that name it) to the company that stays in one transaction, hides the duplicate (`merged_into_party_id`), and writes the counts to the audit log (`company_merge`). A team with the same name and an onboarding item both companies have stay on the hidden duplicate. When both companies have an active primary contact the admin picks (default keep); the losing contact is not deleted, it moves as a normal contact. The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
          */
         post: operations["mergeCompanies"];
         delete?: never;

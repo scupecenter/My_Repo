@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Contract 0.15.1084 (migration 1084, extra item 6, companies part): merge a duplicate company into the one that stays (Settings > Data). */
+/** Contract 0.15.1901 (migration 1901, extra item 6, companies part): merge a duplicate company into the one that stays (Settings > Data). */
 export type CompanyMergeParty = { id: string; name: string; type: string };
 export type CompanyMergeCount = { table: string; rows: number };
 export type CompanyMergeClash = {

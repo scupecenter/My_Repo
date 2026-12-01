@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.1084 (migration 1084, extra item 6, companies part): merge a duplicate company into the one that stays. Own parties and own rows only. */
+/** Contract 0.15.1901 (migration 1901, extra item 6, companies part): merge a duplicate company into the one that stays. Own parties and own rows only. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;

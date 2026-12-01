@@ -24,7 +24,7 @@ function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> 
 }
 
 /**
- * Extra item 6, companies part (migration 1084): merge a duplicate company (an external party) into the one that stays. The preview is read only (counts of what moves and
+ * Extra item 6, companies part (migration 1901): merge a duplicate company (an external party) into the one that stays. The preview is read only (counts of what moves and
  * what stays, the primary-contact clash, and the conflicts that make the merge refuse); the merge moves the rows, hides the duplicate with merged_into_party_id and audits
  * the counts. Nothing is deleted. System Admin only.
  */
