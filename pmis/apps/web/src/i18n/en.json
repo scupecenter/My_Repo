@@ -1581,6 +1581,7 @@
     "section_sla_weights": "Weights",
       "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
+    "section_alerts_overview": "Overview",
     "section_alerts_policy": "Notification policy",
     "section_alerts_threads": "Comment threads",
     "section_alerts_push": "Web push",
@@ -5676,6 +5677,7 @@
     "lock_note": "The register stays readable. New records and changes (screen, upload, workflow step) are refused until it is unlocked; System Admins are exempt.",
     "restore_note": "The register is available again with all its records."
   },
+  "alertsOverview": {"note": "Every alert and reminder area in one place. Each card opens the section that holds its settings. New sources start off.", "open": "Open", "expiry": {"title": "Expiry", "desc": "Dates that end something: permits, contracts, insurance, leases, stock.", "count": "{{on}} of {{total}} sources on"}, "due": {"title": "Due dates", "desc": "Due dates of snags, quality checks, issues, risks and meeting actions."}, "sla": {"title": "SLA", "desc": "Warnings and breaches of step and register clocks."}, "rules": {"title": "Rules", "desc": "Alert rules that watch the data and notify people."}, "channels": {"title": "Channels", "desc": "Mail kinds and where each notice is delivered."}, "quiet": {"title": "Quiet time", "desc": "Who is notified, when, and how notices are grouped."}, "jobs": {"title": "Jobs", "desc": "Ready-made automations and the log of each run."}},
   "radar": {
     "on": "On",
     "on_hint": "Switch this source on or off. A new source starts off.",
