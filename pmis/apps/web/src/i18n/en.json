@@ -10417,6 +10417,12 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
+  "upresence": {
+    "title": "Who is working",
+    "note": "The co-editing presence: the avatar stack of a register's current editors beside its title, and the Away mark beside an idle editor in the record's editing notice. It lists only records the reader may already open and never the reader themself; it never changes what anyone can see or do. Saved with a reason and recorded in the settings history.",
+    "registers": "Register lists: the avatar stack of current editors",
+    "record": "Record drawer: Away beside an idle editor"
+  },
   "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",
