@@ -5509,7 +5509,22 @@
     "after": "Alert after",
     "pct_bad": "A whole number from 1 to 100.",
     "to_assignee": "Send to the person holding the step (only if active and in scope of the step's region)",
-    "to_leads": "Send to the Team Leads of the region"
+    "to_leads": "Send to the Team Leads of the region",
+    "warn": "Warning before the SLA ends",
+    "warn_hint": "When this share of the SLA has passed and it has not ended, the person holding the step or record gets one notice. Nothing is blocked.",
+    "overdue": "Escalate when overdue",
+    "overdue_hint": "When the SLA ended and it is still open after this many working days, the Team Leads of the region get one notice. Nothing is blocked.",
+    "overdue_after": "Working days after the end",
+    "days_bad": "A whole number from 1 to 365.",
+    "clocks": "SLA clock per register",
+    "clocks_hint": "A record whose start date field is set and whose required field is still empty after this many working days alerts the person holding it. Up to 20 clocks. Use the field codes of the register.",
+    "clock_register": "Register key",
+    "clock_from": "Start date field",
+    "clock_to": "Required field",
+    "clock_days": "Working days",
+    "clock_on": "On",
+    "clock_add": "Add a clock",
+    "clock_bad": "Each clock needs a register, two fields and 1 to 365 days."
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",

@@ -33,6 +33,10 @@ export function SlaTab() {
   const badPct = (n: number) => !Number.isInteger(n) || n < 1 || n > 100;
   const pctBad = badPct(v.start_after_pct);
   const missBad = badPct(v.missing_after_pct);
+  const overBad = !Number.isInteger(v.overdue_after_days) || v.overdue_after_days < 1 || v.overdue_after_days > 365;
+  const clockBad = v.clocks.some((c) => !c.register_key.trim() || !c.from_field.trim() || !c.to_field.trim() || !Number.isInteger(c.days) || c.days < 1 || c.days > 365);
+  const allBad = pctBad || missBad || badPct(v.warn_at_pct) || overBad || clockBad;
+  const setClock = (i: number, p: Partial<(typeof v.clocks)[number]>) => set({ clocks: v.clocks.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-sla">
       <div><h2 className="font-bold">{t('slaAlerts.title')}</h2><p className="text-sm text-mute">{t('slaAlerts.note')}</p></div>
@@ -74,9 +78,54 @@ export function SlaTab() {
         <FieldErr errs={errs} path="/sections/sla_alerts/missing_after_pct" />
         {missBad && <p role="alert" className="text-sm text-lateInk" data-testid="sla-missing-bad">{t('slaAlerts.pct_bad')}</p>}
       </div>
+      <div className="space-y-2" title={t('slaAlerts.warn_hint')}>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" disabled={!can} data-testid="sla-warn" checked={v.warn_before_breach} onChange={(e) => set({ warn_before_breach: e.target.checked })} />
+          {t('slaAlerts.warn')}
+        </label>
+        <p className="text-xs text-mute">{t('slaAlerts.warn_hint')}</p>
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          {t('slaAlerts.after')}
+          <input type="number" min={1} max={100} className="input w-24" disabled={!can || !v.warn_before_breach} data-testid="sla-warn-pct" value={v.warn_at_pct}
+            onChange={(e) => set({ warn_at_pct: Math.round(Number(e.target.value)) })} />
+          %
+        </label>
+        {badPct(v.warn_at_pct) && <p role="alert" className="text-sm text-lateInk" data-testid="sla-warn-bad">{t('slaAlerts.pct_bad')}</p>}
+      </div>
+      <div className="space-y-2" title={t('slaAlerts.overdue_hint')}>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" disabled={!can} data-testid="sla-overdue" checked={v.overdue_escalate} onChange={(e) => set({ overdue_escalate: e.target.checked })} />
+          {t('slaAlerts.overdue')}
+        </label>
+        <p className="text-xs text-mute">{t('slaAlerts.overdue_hint')}</p>
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          {t('slaAlerts.overdue_after')}
+          <input type="number" min={1} max={365} className="input w-24" disabled={!can || !v.overdue_escalate} data-testid="sla-overdue-days" value={v.overdue_after_days}
+            onChange={(e) => set({ overdue_after_days: Math.round(Number(e.target.value)) })} />
+        </label>
+        {overBad && <p role="alert" className="text-sm text-lateInk" data-testid="sla-overdue-bad">{t('slaAlerts.days_bad')}</p>}
+      </div>
+      <div className="space-y-2" title={t('slaAlerts.clocks_hint')}>
+        <h3 className="text-sm font-semibold">{t('slaAlerts.clocks')}</h3>
+        <p className="text-xs text-mute">{t('slaAlerts.clocks_hint')}</p>
+        {v.clocks.map((c, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2" data-testid={`sla-clock-${i}`}>
+            <input className="input w-40" disabled={!can} aria-label={t('slaAlerts.clock_register')} placeholder={t('slaAlerts.clock_register')} value={c.register_key} onChange={(e) => setClock(i, { register_key: e.target.value })} />
+            <input className="input w-40" disabled={!can} aria-label={t('slaAlerts.clock_from')} placeholder={t('slaAlerts.clock_from')} value={c.from_field} onChange={(e) => setClock(i, { from_field: e.target.value })} />
+            <input className="input w-40" disabled={!can} aria-label={t('slaAlerts.clock_to')} placeholder={t('slaAlerts.clock_to')} value={c.to_field} onChange={(e) => setClock(i, { to_field: e.target.value })} />
+            <input type="number" min={1} max={365} className="input w-20" disabled={!can} aria-label={t('slaAlerts.clock_days')} value={c.days} onChange={(e) => setClock(i, { days: Math.round(Number(e.target.value)) })} />
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" disabled={!can} checked={c.enabled !== false} onChange={(e) => setClock(i, { enabled: e.target.checked })} />{t('slaAlerts.clock_on')}</label>
+            {can && <button type="button" className="btn" data-testid={`sla-clock-del-${i}`} onClick={() => set({ clocks: v.clocks.filter((_, j) => j !== i) })}>{t('common.delete')}</button>}
+          </div>
+        ))}
+        {clockBad && <p role="alert" className="text-sm text-lateInk" data-testid="sla-clock-bad">{t('slaAlerts.clock_bad')}</p>}
+        {can && v.clocks.length < 20 && (
+          <button type="button" className="btn" data-testid="sla-clock-add" onClick={() => set({ clocks: [...v.clocks, { register_key: '', from_field: '', to_field: '', days: 30, enabled: true }] })}>{t('slaAlerts.clock_add')}</button>
+        )}
+      </div>
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="sla-save" disabled={!f || pctBad || missBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="sla-save" disabled={!f || allBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="sla-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="sla-read-only">{t('tstd.settings_read_only')}</p>}
