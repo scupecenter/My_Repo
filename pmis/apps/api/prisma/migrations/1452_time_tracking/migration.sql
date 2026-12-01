@@ -209,6 +209,34 @@ INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('timesheet', 'work', 96, '1452')
 ON CONFLICT (key) DO NOTHING;
 
+-- Data reset coverage (0152): both tables belong to the sites part. time_entries goes with its task (ON DELETE CASCADE); timesheet_weeks is deleted with the part.
+-- data_reset_plan() and data_reset_core() are accumulating functions: patch the stored text idempotently (0361 pattern), never redefine them from an old base.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''time_entries''' IN def) = 0 THEN
+    IF position('(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
+    def := replace(def, '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
+      '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''time_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''timesheet_weeks'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''time_entries''' IN def) = 0 THEN
+    IF position('''library_generated_docs'', ''daily_plan_rows'', ''daily_plans'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the order anchor was not found'; END IF;
+    IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''library_generated_docs'', ''daily_plan_rows'', ''daily_plans'',', '''library_generated_docs'', ''daily_plan_rows'', ''daily_plans'', ''timesheet_weeks'',');
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ', '''team_scope_checks'', ''comment_mentions'', ''time_entries'', ');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.time_entries, public.timesheet_weeks TO pmis_reset_owner;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('time_tracking_applied', 'workflow', NULL, jsonb_build_object('tables', jsonb_build_array('time_entries', 'timesheet_weeks'), 'ui_features', 'section time_tracking added'),
         'ENG-12 (migration 1452): weekly timesheets, default off.');
