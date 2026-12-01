@@ -201,6 +201,7 @@ info:
     - 0.15.435 (2026-11-28): the health index bands are editable (Settings review gap 8, approved by the owner 2026-11-27; migration 0574, mirror `db/sql/573_health_bands.sql`). Additive. (1) `GET /settings/dashboard/health-bands` (`getHealthBands`, needs `dashboard.view`) and `PUT /settings/dashboard/health-bands` (`setHealthBands`, `admin.settings` edit for all regions, reason, If-Match, audited as `health_bands_update` with before and after): the existing setting `dashboard.health_bands` (green from this score, amber from this score, red below; default 85 and 70). Whole numbers: green 1 to 100, amber 0 to 99, green above amber (422 `invalid`, `invalid_order`). The bands colour the live health index from the save on; the stored weekly and month-end snapshots are not rewritten. No new table.
     - 0.15.593 (2026-11-28): the warehouse stock card of the dashboard (migration 0885, mirror `db/sql/885_dash_stock_card.sql`). Additive. `GET /dashboard/warehouse-stock` (`getDashboardWarehouseStock`, `dashboard.view` and `warehouse.view`): per item group the quantities received, issued and returned in a period (`from`, `to`, default the last 30 days) and the stock on hand, reserved and available today, with issued and returned split by region. The card code `warehouse_stock` joins the dashboard settings catalogue. No table or setting.
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
+    - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
@@ -13333,6 +13334,117 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/access-explanation:
+    get:
+      tags: [settings]
+      operationId: getAccessExplanation
+      summary: Why a user holds a (module, action) grant (0.15.899)
+      description: |
+        The sources that grant the action to the user, in plain rows: System Admin membership, each active assignment whose profile grants match (role, profiles,
+        grants, regions), and each effective delegation that covers it (grantor, grants, regions, full). A user asks about themself; asking about someone else needs
+        System Admin (403 `action_forbidden`). N-092, read-only part (migration 0899).
+      x-db-path: access_explain
+      parameters:
+      - { name: user_id, in: query, required: true, schema: { type: string, format: uuid } }
+      - { name: module, in: query, required: true, schema: { type: string } }
+      - { name: action, in: query, required: true, schema: { type: string, description: 'A PermissionAction value, e.g. view, edit, administer.' } }
+      responses:
+        '200':
+          description: The explanation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessExplanation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/access-review:
+    get:
+      tags: [settings]
+      operationId: getAccessReview
+      summary: Who can use a module, with which actions (System Admin only) (0.15.899)
+      description: |
+        Every active user with at least one action in the module (or System Admin membership), with the actions. Read-only; it reports, it changes nothing.
+        N-092, read-only part (migration 0899).
+      x-db-path: access_review
+      parameters:
+      - { name: module, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The review.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessReview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/view-log-settings:
+    get:
+      tags: [settings]
+      operationId: getViewLogSettings
+      summary: Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)
+      description: |
+        The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
+      x-db-path: view_log_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setViewLogSettings
+      summary: Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
+        Audited `security_view_log_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_view_log
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ViewLogSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/view-log:
+    get:
+      tags: [settings]
+      operationId: getViewLog
+      summary: The who-viewed log rows (System Admin only) (0.15.899)
+      description: |
+        The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
+        N-092, read-only part (migration 0899).
+      x-db-path: security_view_log
+      parameters:
+      - { name: entity_type, in: query, required: false, schema: { type: string, enum: [staff, site, audit] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/security-pages-access:
     get:
       tags: [settings]
@@ -33351,6 +33463,71 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    AccessExplanation:
+      type: object
+      description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
+      required: [user, module, action, allowed, sources]
+      properties:
+        user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        module: { type: string }
+        action: { type: string }
+        allowed: { type: boolean, description: The same answer `app_has_permission` gives. }
+        sources:
+          type: array
+          items:
+            type: object
+            description: 'One granting source: `system_admin` (System Admins group), `assignment` (role, profiles, grants, regions) or `delegation` (grantor, grants, regions, full).'
+    AccessReview:
+      type: object
+      description: '0.15.899. The active users with at least one action in a module (migration 0899).'
+      required: [module, users]
+      properties:
+        module: { type: string }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, system_admin, actions]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              system_admin: { type: boolean }
+              actions: { type: array, items: { type: string } }
+    ViewLogSettings:
+      type: object
+      description: '0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899).'
+      required: [entity_types, allowed_types, version, can_edit]
+      properties:
+        entity_types: { type: array, items: { type: string, enum: [staff, site, audit] }, description: 'Empty by default: nothing is recorded.' }
+        allowed_types: { type: array, items: { type: string }, description: The values the setting accepts. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    ViewLogSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [entity_types]
+          properties:
+            entity_types: { type: array, items: { type: string, enum: [staff, site, audit] } }
+    ViewLog:
+      type: object
+      description: '0.15.899. The recent who-viewed rows (migration 0899).'
+      required: [rows, entity_types]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [at, actor, entity_type]
+            properties:
+              at: { type: string, format: date-time }
+              actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              entity_type: { type: string, description: 'staff, site or audit.' }
+              entity_id: { type: [string, 'null'] }
+              site_id: { type: [string, 'null'], format: uuid }
+              region_id: { type: [integer, 'null'] }
+        entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

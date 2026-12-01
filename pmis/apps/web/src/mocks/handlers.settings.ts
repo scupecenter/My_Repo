@@ -318,6 +318,10 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+/** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
+const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { entity_types: [], version: 1, updated_at: null, updated_by: null };
+const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
 let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -1329,6 +1333,49 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
+  http.get(`${B}/settings/access-explanation`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const userId = u.searchParams.get('user_id') ?? ''; const mod = u.searchParams.get('module') ?? ''; const act = u.searchParams.get('action') ?? '';
+    const me = viewer()!;
+    const self = userId === uid(me.employee_id ?? '9999');
+    if (!self && !isAdmin()) return problem(403, 'action_forbidden', 'Only a System Admin explains someone else\'s access.');
+    const allowed = mod === 'sites' && act === 'view';
+    return HttpResponse.json({ user: { id: userId, display_name: self ? me.name : 'Mona Fathi', employee_id: '1001' }, module: mod, action: act, allowed,
+      sources: allowed ? [{ source: 'assignment', role: 'project_manager', role_name: 'Project Manager', profiles: ['Site management'], grants: ['sites'], regions: '*' }] : [] });
+  }),
+  http.get(`${B}/settings/access-review`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const mod = new URL(request.url).searchParams.get('module') ?? '';
+    return HttpResponse.json({ module: mod, users: [
+      { user: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, system_admin: true, actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer'] },
+      { user: { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', display_name: 'Mona Fathi', employee_id: '1001' }, system_admin: false, actions: ['view', 'edit'] },
+    ] });
+  }),
+  http.get(`${B}/settings/view-log-settings`, () => { const g = needAdmin(); if (g) return g; const j = viewLogView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/view-log-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_types?: string[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!Array.isArray(b.entity_types)) errs.push({ path: '/entity_types', code: 'required' });
+    else if (b.entity_types.some((e) => !['staff', 'site', 'audit'].includes(e))) errs.push({ path: '/entity_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, viewLog.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const next = [...new Set(b.entity_types)].sort();
+    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort())) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
+    const v = viewer()!;
+    Object.assign(viewLog, { entity_types: next, version: viewLog.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = viewLogView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/view-log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rows: [], entity_types: viewLog.entity_types });
+  }),
   http.get(`${B}/settings/security-pages-access`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ may_view: true }); }),
   http.get(`${B}/settings/security-role-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(secPagesView(), tag(secPages.version)); }),
   http.put(`${B}/settings/security-role-access`, async ({ request }) => {
