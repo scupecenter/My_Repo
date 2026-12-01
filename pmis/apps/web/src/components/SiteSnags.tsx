@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,10 +179,8 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
           </select>
         </label>
         <label className="text-sm">{t('snags.severity')}
-          <select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
-            <option value="">{t('snags.severity_choose')}</option>
-            {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </select>
+          <div className="mt-1"><ChooserSelect testid="snag-raise-severity" label={t('snags.severity')} value={severity}
+            options={[{ value: '', label: t('snags.severity_choose') }, ...activeSev.map((x) => ({ value: x.code, label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))]} onChange={setSeverity} /></div>
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">
