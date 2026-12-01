@@ -11000,7 +11000,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Totals of the numeric columns of a register (0.15.1375)
+         * Totals of the numeric columns of a register (0.15.1376)
          * @description Grid Excel b3: for each requested number field the count, sum and average of its numeric cells, over the rows the register list would show the caller (same filters and visibility). Non-numeric cells are skipped; sum and avg are null when no row qualifies.
          */
         get: operations["registerRecordTotals"];

@@ -35,7 +35,7 @@ export class RegistersController {
     return this.registers.listRecords(auth, key, q);
   }
 
-  // 0.15.1375 (grid Excel b3): the totals of the numeric columns over the filtered rows (before ':key/records/:id' so 'totals' is not an id)
+  // 0.15.1376 (grid Excel b3): the totals of the numeric columns over the filtered rows (before ':key/records/:id' so 'totals' is not an id)
   @Get(':key/records/totals')
   recordTotals(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     return this.registers.recordTotals(auth, key, q);

@@ -583,7 +583,7 @@ export class RegistersService {
     return { values: top, more: rows.length > 50 };
   }
 
-  // 0.15.1375 (grid Excel b3): per numeric column { count, sum, avg } over the permitted + filtered rows (spec S3).
+  // 0.15.1376 (grid Excel b3): per numeric column { count, sum, avg } over the permitted + filtered rows (spec S3).
   async recordTotals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ cols: Record<string, { count: number; sum: number | null; avg: number | null }> }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');

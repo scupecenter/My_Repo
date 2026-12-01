@@ -221,7 +221,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const sortParam = sp.get("sort") ?? "";
   const sortKeys = parseSort(sortParam);
   const menus = useUiFeatures().grid_menus;
-  // 0.15.1375 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
+  // 0.15.1376 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
   const numFmt = useDashNumberFormatSettings();
   setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
   // 0.15.1374 (batch 2): the filter whitelist gates which columns offer the value checklist (a condition on a field the
@@ -425,7 +425,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     );
   };
 
-  // 0.15.1375 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
+  // 0.15.1376 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
   // table are totaled on the server over the permitted + filtered rows; the first cell carries the filtered row count.
   const totalsOn = menus?.totals !== false && tbl.display.totals;
   const totalCols = tbl.cols

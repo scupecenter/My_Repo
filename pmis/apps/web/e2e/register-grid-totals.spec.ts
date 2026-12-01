@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// Grid Excel features, batch 3 (0.15.1375; spec docs/plans/specs/grid-excel-features.md): the opt-in totals row of a
+// Grid Excel features, batch 3 (0.15.1376; spec docs/plans/specs/grid-excel-features.md): the opt-in totals row of a
 // register grid (Layout panel > Display, per device, off by default). The visible number columns are totaled on the
 // server over the permitted + filtered rows; the first cell carries the filtered row count. EN/light and AR/dark.
 // The seed below shows every column: the only mock register field with numbers (receipt_pct: 80, 45, 10 over three of

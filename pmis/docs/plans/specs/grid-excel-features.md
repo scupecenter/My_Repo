@@ -74,7 +74,7 @@ server-side inside the read scope the caller already has.
   sort menu. API tests (order, nulls last, whitelist 422, tie-break) + web vitest + Playwright EN/AR.
 - **b2** (S2): the values endpoint + checklist in the menu, contract 0.15.1374. Scope test: a region-limited user sees only values of
   rows they may read.
-- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1375.
+- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1376.
 - **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
 
 Each batch: HANDOVER row, relations-map entry, plan doc, changelog fragment, vitest + Playwright EN/AR; README bullet with b1, the

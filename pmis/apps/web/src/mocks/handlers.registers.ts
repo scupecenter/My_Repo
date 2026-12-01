@@ -343,7 +343,7 @@ export const registerHandlers = [
     const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
     return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
-  // 0.15.1375 (grid Excel b3): the totals of the numeric columns over the filtered rows
+  // 0.15.1376 (grid Excel b3): the totals of the numeric columns over the filtered rows
   http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);

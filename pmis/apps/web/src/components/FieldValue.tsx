@@ -76,7 +76,7 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
       return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
-  // 0.15.1375 (grid Excel b3, survey item 8): a number shows in the one number format (grouping, Arabic digits)
+  // 0.15.1376 (grid Excel b3, survey item 8): a number shows in the one number format (grouping, Arabic digits)
   if (f.type === 'number' && typeof v === 'number' && Number.isFinite(v))
     return <span className="tabular-nums" data-testid={testid}>{fmtNum(v)}</span>;
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;

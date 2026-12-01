@@ -37,7 +37,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
   grouped?: boolean;
   /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
   ranged?: boolean;
-  /** 0.15.1375 (grid Excel b3): the table can total its numeric columns: the Display section then offers the opt-in totals row */
+  /** 0.15.1376 (grid Excel b3): the table can total its numeric columns: the Display section then offers the opt-in totals row */
   totals?: boolean;
   /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
   cards?: { value: CardSize; onChange: (v: CardSize) => void };

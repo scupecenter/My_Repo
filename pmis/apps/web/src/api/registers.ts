@@ -26,7 +26,7 @@ export const useRegisterColumnValues = (key: string, col: string, f: RecordFilte
       { query: { q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
   });
 
-/** 0.15.1375 (grid Excel b3): the totals of the numeric columns over the permitted + filtered rows, for the opt-in footer row. */
+/** 0.15.1376 (grid Excel b3): the totals of the numeric columns over the permitted + filtered rows, for the opt-in footer row. */
 export const useRegisterTotals = (key: string, cols: string[], f: RecordFilters, enabled: boolean) =>
   useQuery({
     queryKey: ['register-totals', key, cols, f], enabled: enabled && cols.length > 0, staleTime: 30_000,
