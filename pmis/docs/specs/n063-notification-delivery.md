@@ -63,3 +63,12 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 2. Migration 1005, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
 3. Web Channels card, destination kinds, deliveries view, mocks, i18n en and ar, tests.
 4. Docs: HANDOVER, ops page, Arabic changelog fragments.
+
+## Send to the recipient (per-person numbers), scope as assigned on 1 Dec 2026 12:59
+- Number: the phone already on the user profile (`users.phone`). No new phone field, no new screen for it, no change to who may see or edit it.
+- Admin switch per channel (whatsapp, sms): `to_recipient`, off by default. It lives on `outbound_channels` (column `to_recipient boolean NOT NULL DEFAULT false`). Telegram and mock have no per-person number and ignore it.
+- Per-person opt-out in My Notifications: `notification_user_prefs.channel_optout text[] NOT NULL DEFAULT '{}'` (values `whatsapp`, `sms`). Written by the person for themselves through the existing personal-settings door, no one else can set it.
+- Queue: when the channel is on and `to_recipient` is on, one delivery per notice and person is queued for the recipient of the notice (destination kinds `whatsapp` and `sms` with no target, or a built-in recipient route). A person with no phone, an invalid number, or an opt-out gets none. Quiet time, snooze, templates, retry and dead follow the same rules as the destination path.
+- The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
+- Migration 1006 (additive only), contract 0.15.1008, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
+- Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).
