@@ -590,6 +590,8 @@
     "invalid": "Enter exactly 4 digits.",
     "not_in_registry": "This ID is not in the staff registry.",
     "duplicate": "This ID is already linked to another account.",
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}.",
     "unavailable": "Linking an employee ID is part of the Microsoft 365 sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles.",
     "rate_limited": "Too many attempts. Wait a minute and try again."
   },
@@ -7907,6 +7909,14 @@
     "applied": "Site updated",
     "reverted": "Site edit reverted",
     "badge_title": "This site has an active direct admin edit."
+  },
+  "siteChangeCode": {
+    "title": "Change Site ID",
+    "open": "Change Site ID",
+    "new_code": "New Site ID",
+    "apply": "Change",
+    "applied": "The Site ID was changed.",
+    "note": "The Site ID changes at once, with your reason and a password confirmation, and is recorded as an admin override. Records, tasks and documents keep pointing to the site. To reverse it, change it back the same way."
   },
   "docsGrid": {
     "title": "Documents grid",

@@ -27,6 +27,15 @@ export function useCreateTaskOverride(task: { id: string; site_id: string; versi
   });
 }
 
+/** Contract 0.15.1504 (migration 1591): change the Site ID (System Admin + the right sites.edit_site_code, reason and step-up). Reversing it is a second change. */
+export function useChangeSiteCode(siteId: string, version: number) {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { new_code: string; reason: string }>({
+    mutationFn: (body) => api.post(`/sites/${siteId}/change-code`, { version, body }),
+    onSettled: () => settle(qc, siteId),
+  });
+}
+
 export function useRevertOverride(siteId: string, taskId?: string) {
   const qc = useQueryClient();
   return useMutation<AdminOverride, ApiError, { id: string; reason: string }>({
