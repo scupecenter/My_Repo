@@ -118,6 +118,8 @@ import { OutboundService } from './integrations/outbound.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
+import { PasteLimitController } from './settings/paste-limit.controller';
+import { PasteLimitService } from './settings/paste-limit.service';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
@@ -313,6 +315,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      PasteLimitController, // 0.15.1721 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -362,6 +365,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      PasteLimitService, // 0.15.1721 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
