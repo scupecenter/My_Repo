@@ -4883,6 +4883,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/outstanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The outstanding-advances money tile of the Finance hub (0.15.1004, B4)
+         * @description 0.15.1004 (B4). Read only. The open (unsettled) advances of the `financial_advances` register grouped by custodian and site: the count of open advances and the money still in the field (the open balance of each). The counted rows are exactly the rows the register screen would show the caller (same module and region visibility, latest version only); each row's `open_amount` covers only the advances whose amounts `fin_amounts_visible` shows the caller and is null when there is no such advance in the row, so the tile never leaks an amount. `rows` is null when the caller cannot view the register's module. It writes nothing.
+         */
+        get: operations["getFinanceHubOutstanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -21781,9 +21801,32 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
+                outstanding: boolean;
             };
             settle_warn_days: number;
             aging_days: number[];
+        };
+        FinanceHubOutstandingRow: {
+            /**
+             * Format: uuid
+             * @description The custodian of the advances (null when the advance names none).
+             */
+            custodian_user_id: string | null;
+            custodian_name: string | null;
+            /** Format: uuid */
+            site_id: string | null;
+            site_code: string | null;
+            site_name: string | null;
+            site_name_ar: string | null;
+            /** @description Open (unsettled) advances of this custodian on this site that the register screen would show the caller. */
+            open_count: number;
+            /** @description Total open balance of the advances fin_amounts_visible shows the caller amounts of; null when that is none. */
+            open_amount: number | null;
+        };
+        FinanceHubOutstanding: {
+            /** @description One row per custodian and site with open advances; null when the caller cannot view the financial_advances module (0.15.802, B4). */
+            rows: components["schemas"]["FinanceHubOutstandingRow"][] | null;
+            currency: string;
         };
         FinanceHubSummary: {
             /** @description Null when the caller cannot view the financial_advances module. */
@@ -38156,6 +38199,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceBudgetReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFinanceHubOutstanding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceHubOutstanding"];
                 };
             };
             401: components["responses"]["Unauthorized"];
