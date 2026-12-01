@@ -6,15 +6,18 @@
 --   lessons_learned.applied_to      -> LessonAppliedTo (open list: another value is still accepted as typed, with the list_other warning); seeded with the values
 --                                      already typed in records, plus six suggestions.
 --   warehouse.exit_reason           -> WarehouseExitReason (open list, same rule); seeded with the values already typed, plus four suggestions.
---   warehouse.exit_kind             -> WarehouseExitKind (closed list of the three kinds the quarantine exit knows: repaired, written_off, returned_to_supplier). The
---                                      code stays the stored value; Settings can rename the label (EN/AR). The API enum and the stock rules (0066) are unchanged.
+--   warehouse.exit_kind             -> WarehouseExitKind (open list seeded with the three kinds the quarantine exit knows: repaired, written_off, returned_to_supplier).
+--                                      The register record keeps the wording the exit document writes (Q270: "Repaired back to stock" and its two siblings) and the
+--                                      submit guard compares that wording (0066), so the list stays open; the kinds themselves stay closed at the endpoint and in
+--                                      wh_movements.exit_kind (the API enum and the stock rules are unchanged). Settings can rename the labels (EN/AR); a label must
+--                                      not repeat the document's wording, or the picker would rewrite the record's value to the code.
 -- Deliverables task_code and gate_code are already pickers (1089); hlc team (1111), meetings attendees (0056) and the car booking vehicle (1088) are done elsewhere.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
   ('LessonAppliedTo', 'Lesson applied to', 'طُبّق الدرس على', false, 'pending', true, 'Where a lesson was applied (FINAL-S3). Another value can still be typed.'),
   ('WarehouseExitReason', 'Quarantine exit reason', 'سبب الخروج من الحجر', false, 'pending', true, 'Why stock leaves quarantine (FINAL-S3). Another value can still be typed.'),
-  ('WarehouseExitKind', 'Quarantine exit kind', 'نوع الخروج من الحجر', false, 'pending', false, 'The three exits the warehouse knows. The code is fixed by the stock rules; only the label is edited (FINAL-S3).')
+  ('WarehouseExitKind', 'Quarantine exit kind', 'نوع الخروج من الحجر', false, 'pending', true, 'The three exits the warehouse knows, seeded as choices (FINAL-S3). The exit document keeps its own wording in the record, so another value is still accepted as typed.')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
@@ -29,7 +32,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('WarehouseExitReason', 'SupplierWarranty', 'Returned to the supplier (warranty)', 'مرتجع للمورد (ضمان)', 30),
   ('WarehouseExitReason', 'Obsolete', 'Obsolete', 'متقادم', 40),
   ('WarehouseExitKind', 'repaired', 'Repaired', 'تم الإصلاح', 10),
-  ('WarehouseExitKind', 'written_off', 'Written off', 'شطب', 20),
+  ('WarehouseExitKind', 'written_off', 'Written off (gone)', 'شطب', 20),
   ('WarehouseExitKind', 'returned_to_supplier', 'Returned to the supplier', 'إرجاع للمورد', 30)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 

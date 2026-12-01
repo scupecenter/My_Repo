@@ -6,7 +6,9 @@ Migration 1503 (mirror `db/sql/1503_free_text_to_lists.sql`). Additive: three li
 | --- | --- | --- |
 | lessons_learned.applied_to | LessonAppliedTo | open: another value is accepted as typed with the `list_other` warning |
 | warehouse.exit_reason | WarehouseExitReason | open, same rule |
-| warehouse.exit_kind | WarehouseExitKind | closed: repaired, written_off, returned_to_supplier; only the EN/AR label is edited, the API enum and the stock rules (0066) are unchanged |
+| warehouse.exit_kind | WarehouseExitKind | open, seeded with repaired, written_off, returned_to_supplier; the API enum and the stock rules (0066) are unchanged |
+
+WarehouseExitKind is open on purpose: the quarantine exit writes its own wording into the record ("Repaired back to stock" and its two siblings, Q270) and the submit guard compares that wording (0066), so a closed list would refuse the document's own values. The real kinds stay closed at the endpoint and in `wh_movements.exit_kind`. A seeded label must never repeat the document's wording, or the picker would rewrite the record's value to the code.
 
 Values already typed in records are seeded as choices, so no saved value becomes invalid. Suggestions are seeded editable and can be switched off in Settings.
 
