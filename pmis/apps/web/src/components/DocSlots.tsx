@@ -1,12 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
-import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
 import { GenerateDialog } from '@/pages/library/Forms';
-import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
+import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, verifyDocument, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
@@ -92,6 +92,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
   const [label, setLabel] = useState('');
@@ -117,6 +118,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
     <li key={f.id} className={`flex flex-wrap items-center gap-2 ${old ? 'opacity-75' : ''}`} data-testid={`file-${f.id}`}>
       <button type="button" className="mono truncate text-link hover:underline" data-testid={`file-dl-${f.id}`} title={f.download_name} onClick={() => void downloadDocument(f.id)}><Download size={12} className="me-1 inline" />{f.original_name}</button>
       <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`file-verify-${f.id}`} title={t('docs.verify_hint')} onClick={() => void verifyDocument(f.id).then((r) => toast(t(`docs.verify_${r.status}`), r.status === 'match' ? 'ok' : 'err'), () => toast(t('docs.verify_failed'), 'err'))}><ShieldCheck size={12} className="me-1 inline" />{t('docs.verify')}</button>
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}

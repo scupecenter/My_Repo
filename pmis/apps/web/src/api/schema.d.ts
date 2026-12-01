@@ -3385,6 +3385,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/{file_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a stored file against the SHA-256 recorded at upload (0.15.1525, WH-21)
+         * @description Recomputes the SHA-256 of the decrypted stored bytes and compares it with the value recorded at store time (`stored_object_meta.plain_sha256`, which every read already checks).
+         *     Needs the same `download_documents` right and region as the download (404 outside the caller's regions). The verdict is `match`, `mismatch` or `unverifiable` (no envelope row);
+         *     every run writes an audit row (`document_file_verify`) with the verdict and the recorded hash. No new column: the baseline hash already exists.
+         */
+        post: operations["verifyDocumentFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -9483,6 +9505,7 @@ export interface paths {
          * @description 0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
          *     group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
          *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+         *     0.15.1525 (WH-21): the group `generated_document` lists the generated library documents of a site, of a task, or of a document slot's task and document type (a link to the site Documents tab).
          */
         get: operations["listEntityRelated"];
         put?: never;
@@ -35699,6 +35722,38 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    verifyDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "match" | "mismatch" | "unverifiable";
+                        /** @description Why it is not a match (size or hash difference, unreadable object); null on a match. */
+                        detail: string | null;
+                        /** @description The SHA-256 recorded at upload; null when the file row has none. */
+                        recorded_sha256: string | null;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

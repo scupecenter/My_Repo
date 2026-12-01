@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1525 (2026-12-01): WH-21, Library smaller gaps (migration 1525, mirror `db/sql/1525_document_text_generated.sql`). Additive on data; alters `document_texts` (file/slot relax to nullable, `generated_id` and `template_id` sources, surrogate key, one-source and slot-for-files checks, select policy recreation; RLS stays forced, writes stay definer-only). The document-text index also covers generated forms and form templates. New `POST /files/{file_id}/verify` (`verifyDocumentFile`): recomputes the SHA-256 of the stored bytes against the value recorded at upload (no new column; same visibility and audit as a download). `GET /entities/{kind}/{id}/related` gains the group `generated_document` for site, task and document anchors. Web only: the site Documents list and the Library Archive read their shared document columns from one source (`document-columns`). No permission change; the four new index functions receive EXECUTE to pmis_app (marked grants block in the migration).
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -5414,6 +5415,35 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, contentMediaType: application/octet-stream }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /files/{file_id}/verify:
+    post:
+      tags: [tasks]
+      operationId: verifyDocumentFile
+      summary: Verify a stored file against the SHA-256 recorded at upload (0.15.1525, WH-21)
+      description: |
+        Recomputes the SHA-256 of the decrypted stored bytes and compares it with the value recorded at store time (`stored_object_meta.plain_sha256`, which every read already checks).
+        Needs the same `download_documents` right and region as the download (404 outside the caller's regions). The verdict is `match`, `mismatch` or `unverifiable` (no envelope row);
+        every run writes an audit row (`document_file_verify`) with the verdict and the recorded hash. No new column: the baseline hash already exists.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The verdict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, detail, recorded_sha256]
+                properties:
+                  status: { type: string, enum: [match, mismatch, unverifiable] }
+                  detail: { type: [string, 'null'], description: 'Why it is not a match (size or hash difference, unreadable object); null on a match.' }
+                  recorded_sha256: { type: [string, 'null'], description: 'The SHA-256 recorded at upload; null when the file row has none.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -14657,6 +14687,7 @@ paths:
         0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
         group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
         `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+        0.15.1525 (WH-21): the group `generated_document` lists the generated library documents of a site, of a task, or of a document slot's task and document type (a link to the site Documents tab).
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

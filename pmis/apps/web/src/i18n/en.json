@@ -4630,6 +4630,12 @@
   "docs": {
     "open": "Open",
     "open_hint": "Open the file in a new tab (PDF and images; other types download)",
+    "verify": "Verify",
+    "verify_hint": "Recompute the SHA-256 of the stored bytes and compare it with the value recorded at upload",
+    "verify_match": "The stored file matches the SHA-256 recorded at upload.",
+    "verify_mismatch": "The stored file does NOT match the SHA-256 recorded at upload.",
+    "verify_unverifiable": "No recorded SHA-256 for this file; it cannot be verified.",
+    "verify_failed": "The verification could not be run.",
     "replace": "Replace",
     "generated_copy": "Generated copy (unsigned)",
     "replace_hint": "Upload a new version of this file (the old one stays in the history)",
@@ -4707,6 +4713,7 @@
     "c_status": "Status",
     "c_uploaded": "Uploaded",
     "c_approved": "Approved",
+    "col": {"site": "Site ID", "site_name": "Site name", "task": "Task", "doc_type": "Document type", "version": "Version", "status": "Status", "uploaded_by": "Uploaded by", "uploaded_at": "Upload date", "approved_by": "Approved by", "approved_at": "Approval date"},
     "superseded": "superseded",
     "empty": "No documents match.",
     "kind": {
@@ -9884,7 +9891,8 @@
       "task": "Tasks",
       "snag": "Snags",
       "document": "Documents",
-      "warehouse_movement": "Warehouse movements"
+      "warehouse_movement": "Warehouse movements",
+      "generated_document": "Generated documents"
     },
     "change_pending": "Change pending",
     "title": "Related records",
