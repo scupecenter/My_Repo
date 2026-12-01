@@ -1,4 +1,5 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -489,10 +490,11 @@ function GateLog() {
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
+        <>
         <table className="w-full text-sm" data-testid="wh-gate-table">
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
           <tbody>
-            {(list.data?.items ?? []).map((g) => (
+            {(list.data ?? []).map((g) => (
               <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
                 <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
                 <td className="mono">{g.doc_no ?? '—'}</td>
@@ -502,9 +504,11 @@ function GateLog() {
                 <td>{g.driver ?? '—'}</td>
               </tr>
             ))}
-            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
+            {(list.data ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
           </tbody>
         </table>
+        <LoadMore list={list} testid="wh-gate-more" />
+        </>
       )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}

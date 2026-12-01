@@ -1,4 +1,5 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -113,7 +114,7 @@ export function NewSite() {
     </ul>
   );
   const busy = create.isPending || update.isPending;
-  const items = drafts.data?.items ?? [];
+  const items = drafts.data ?? [];
 
   return (
     <div data-testid="page-new-site">
@@ -190,6 +191,7 @@ export function NewSite() {
               })}
             </tbody>
           </table>
+          <LoadMore list={drafts} testid="ns-more" />
           {drafts.isSuccess && !items.length && <p className="p-4 text-center text-mute" data-testid="ns-empty">{t('newSite.empty')}</p>}
         </div>
       </section>

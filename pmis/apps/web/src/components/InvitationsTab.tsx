@@ -1,4 +1,5 @@
 import { Send, X } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/invitations';
@@ -27,7 +28,7 @@ export function InvitationsTab() {
   const [f, setF] = useState({ q: '', status: '' });
   const [act, setAct] = useState<{ kind: 'resend' | 'revoke'; inv: UserInvitation } | null>(null);
   const q = useInvitations(f);
-  const items = q.data?.items ?? [];
+  const items = q.data ?? [];
   return (
     <div data-testid="invitations-tab">
       <div className="mb-3 flex flex-wrap gap-2">
@@ -61,6 +62,7 @@ export function InvitationsTab() {
             {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="invitations-empty">{t('invite.empty')}</td></tr>}
           </tbody>
         </table>
+        <LoadMore list={q} testid="invitations-more" />
       </div>
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
     </div>

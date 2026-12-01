@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
@@ -493,14 +493,19 @@ export function useRevokeSessions() {
 
 // ---------------------------------------------------------------- users: deactivate, delete, restore
 export const useDeletedUsers = (enabled: boolean) => useQuery({ queryKey: ['users-deleted'], enabled, queryFn: () => api.get<Page<DeletedUser>>('/users/deleted').then((r) => r.items) });
+/** Rewrites the users in every cached users list: a flat page ({ items }) or the load-more pages ({ pages: [{ items }] }). */
+type UsersCache = Page<User> | InfiniteData<Page<User>>;
+const mapUsers = (d: UsersCache, f: (items: User[]) => User[]): UsersCache => ('pages' in d
+  ? { ...d, pages: d.pages.map((p) => ({ ...p, items: f(p.items) })) }
+  : { ...d, items: f(d.items) });
 export function useDeactivateUser() {
   const qc = useQueryClient();
   return useMutation<UserDetail, ApiError, { user: User; status: 'suspended' | 'disabled' | 'active'; reason: string }, Snap>({
     mutationFn: ({ user, status, reason }) => api.patch(`/users/${user.id}`, { version: user.version, body: { status, reason } }),
     onMutate: async ({ user, status }) => {
       await qc.cancelQueries({ queryKey: ['users'] });
-      const snaps = qc.getQueriesData<Page<User>>({ queryKey: ['users'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, { ...d, items: d.items.map((x) => (x.id === user.id ? { ...x, status } : x)) }));
+      const snaps = qc.getQueriesData<UsersCache>({ queryKey: ['users'] });
+      snaps.forEach(([k, d]) => d && qc.setQueryData(k, mapUsers(d, (it) => it.map((x) => (x.id === user.id ? { ...x, status } : x)))));
       return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
     },
     onError: (_e, _v, c) => c?.rollback(),
@@ -513,8 +518,8 @@ export function useDeleteUser() {
     mutationFn: ({ user, reason }) => api.post(`/users/${user.id}/delete`, { version: user.version, body: { reason } }),
     onMutate: async ({ user }) => {
       await qc.cancelQueries({ queryKey: ['users'] });
-      const snaps = qc.getQueriesData<Page<User>>({ queryKey: ['users'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, { ...d, items: d.items.filter((x) => x.id !== user.id) }));
+      const snaps = qc.getQueriesData<UsersCache>({ queryKey: ['users'] });
+      snaps.forEach(([k, d]) => d && qc.setQueryData(k, mapUsers(d, (it) => it.filter((x) => x.id !== user.id))));
       return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
     },
     onError: (_e, _v, c) => c?.rollback(),

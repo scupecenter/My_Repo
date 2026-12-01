@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
+import { useCursorList } from './cursorList';
 import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
 
 export type SiteFilters = { q: string; region_id: string; scenario: string; overall_status: string; stage_code: string; stream?: string; view?: string; bucket?: string; coordinates?: string;
@@ -183,7 +184,7 @@ export function usePublishMatrix() {
 // ---- Site creation (contract 0.14.0, Q460): a draft by L1, sent to L2, who approves (step-up) or returns it with a note. A site exists only after L2 approves.
 export type SiteDraftFilters = { status?: string; mine?: boolean; waiting_for_me?: boolean; q?: string };
 export const useSiteDrafts = (f: SiteDraftFilters = {}) =>
-  useQuery({ queryKey: ['site-drafts', f], queryFn: () => api.get<Page<SiteDraft>>('/site-drafts', { query: { ...f, limit: 100 } }) });
+  useCursorList<SiteDraft>(['site-drafts', f], '/site-drafts', { ...f });
 const settleDrafts = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['site-drafts'] }); void qc.invalidateQueries({ queryKey: ['sites'] }); };
 export function useCreateSiteDraft() {
   const qc = useQueryClient();
