@@ -45,8 +45,6 @@ export const CITIES: { key: string; lon: number; lat: number }[] = [
 
 /** Valid coordinates on the map (OV-12): exclusive bounds, the same rule as the API (`has_coordinates`). */
 export const BOUNDS = { latMin: 18, latMax: 34.5, lonMin: 8, lonMax: 26 } as const;
-export const validCoords = (lat: number | null | undefined, lon: number | null | undefined): boolean =>
-  typeof lat === 'number' && typeof lon === 'number' && lat > BOUNDS.latMin && lat < BOUNDS.latMax && lon > BOUNDS.lonMin && lon < BOUNDS.lonMax;
 
 /** The outline as a GeoJSON feature collection, for `echarts.registerMap`. */
 export const LIBYA_GEOJSON = {

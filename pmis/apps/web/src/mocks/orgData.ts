@@ -71,4 +71,3 @@ export function initOrg() {
   }];
   return { departments: DEPARTMENTS.map((d) => ({ ...d })), managers, deptOf, threads, announcements };
 }
-export type OrgDb = ReturnType<typeof initOrg>;

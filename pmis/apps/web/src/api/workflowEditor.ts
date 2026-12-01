@@ -106,29 +106,6 @@ export const useDiscardDraft = (v: number, etag: number) => useWrite<{ reason: s
 
 /** The SLA (target and limit in working days) of each task in force today, read-only here: the SLA rules are a versioned set with its own publishing (Settings, SLA). */
 export type TaskSla = { min: number; max: number };
-export const useTaskSla = () =>
-  useQuery({
-    queryKey: ['wf-task-sla'], retry: false, staleTime: 60_000,
-    queryFn: () => api.get<{ items: { task_code: string; min_working_days: number; max_working_days: number; scenario?: string | null; region_id?: number | null }[] }>('/settings/sla-rules', { query: { limit: 200 } })
-      .then((r) => { const m = new Map<string, TaskSla>(); for (const x of r.items) if (!x.scenario && !x.region_id && !m.has(x.task_code)) m.set(x.task_code, { min: x.min_working_days, max: x.max_working_days }); return m; }),
-  });
-
-/** Bulk edit of tasks (the table view): one write after the other, each with the ETag the previous answer returned, one reason; stops at the first refusal. */
-export function useBulkTaskPatch(version: number, etag: number) {
-  const qc = useQueryClient();
-  return useMutation<{ done: number }, ApiError, { codes: string[]; patch: Omit<TaskPatchInput, 'reason'>; reason: string }>({
-    mutationFn: async ({ codes, patch, reason }) => {
-      let tag = etag, done = 0;
-      for (const code of codes) {
-        const r = await api.patch<{ version_etag?: number }>(`${base(version)}/tasks/${code}`, { body: { ...patch, reason }, version: tag });
-        if (typeof r.version_etag === 'number') tag = r.version_etag;
-        done += 1;
-      }
-      return { done };
-    },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); },
-  });
-}
 
 /** F14 (migration 0109, contract 0.15.20): the base SLA rule of a task, saved as a new effective-dated version. */
 export type SlaRuleInput = {

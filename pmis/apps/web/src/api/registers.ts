@@ -149,10 +149,6 @@ export function useRecordTransfer(key: string) {
 export const useRecordHistory = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-history', key, id], enabled: !!id, retry: false, queryFn: () => api.get<Page<RegisterRecordStep>>(`/registers/${key}/records/${id}/history`) });
 
-/** `GET .../versions`: every version of the logical record, newest first. */
-export const useRecordVersions = (key: string, id: string | null) =>
-  useQuery({ queryKey: ['register-versions', key, id], enabled: !!id, queryFn: () => api.get<{ items: RegisterRecord[] }>(`/registers/${key}/records/${id}/versions`).then((r) => r.items) });
-
 /** `POST .../versions`: a new version (state `entry`) of an approved record; the approved one stays in force until the new one is approved. */
 export function useNewVersion(key: string) {
   const qc = useQueryClient();

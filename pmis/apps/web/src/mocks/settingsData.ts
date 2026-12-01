@@ -146,7 +146,6 @@ export function initCfg() {
     weightSets: initWeights(),
   };
 }
-export type CfgDb = ReturnType<typeof initCfg>;
 
 // ---- workflow catalogue for the SLA start-event picker (milestones, gates, tasks of the version in force)
 const MS: [string, string, string][] = [

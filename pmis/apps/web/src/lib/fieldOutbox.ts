@@ -32,9 +32,6 @@ export interface FieldAction {
   inAppCamera?: boolean;
 }
 
-/** Client side reasons of an action that needs attention. */
-export const CLIENT_REASONS = ['earlier_failed', 'already_changed', 'photos_missing', 'retries_exhausted', 'too_large'] as const;
-
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
 export interface FieldSnapshot { at: string; data: unknown }
 

@@ -153,15 +153,6 @@ export function useSetManualPlan() {
   });
 }
 
-// ---------------------------------------------------------------- Q116: the pipeline style (A rings, B flat track)
-export function useSetPipelineVariant() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { variant: PipelineVariant; reason: string }) => api.put<{ variant: PipelineVariant }>('/dashboard/pipeline-variant', { body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }),
-  });
-}
-
 // ---------------------------------------------------------------- Q122: delay attribution periods of a task
 export const useDelayPeriods = (taskId: string) =>
   useQuery({ queryKey: ['delay-periods', taskId], queryFn: () => api.get<DelayPeriodList>(`/tasks/${taskId}/delay-periods`) });
