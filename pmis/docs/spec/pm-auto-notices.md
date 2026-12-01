@@ -1,6 +1,6 @@
 # Timer notices and "next due after previous closed" (ENG-4 follow-up, item 29)
 
-Status: spec first, not yet built. Approved by Ahmed 2026-12-01 17:58:01 (30-item list, item 29) and 17:59:28 (held parts), relayed by Main. Local branch, no push until ordered. Migration number from 1472 upward, re-scanned at push.
+Status: built locally (notices: migration 1472; after-close field: migration 1474, `pm_schedule_gates_json`, setting `after_close_days`). Approved by Ahmed 2026-12-01 17:58:01 (30-item list, item 29) and 17:59:28 (held parts), relayed by Main. Local branch, no push until ordered. Migration number from 1472 upward, re-scanned at push.
 
 ## 1. Notices (off by default)
 - Setting: `pm.auto.notify` beside the `pm.auto` switch (Settings > Screens > Preventive maintenance), own EN/AR label and hover hint, default OFF. Saved by the existing `admin_save_pm_auto` (patched in place: same signature, same grant, no new EXECUTE).
@@ -20,3 +20,6 @@ Any fallback to another person, any new table, role or RLS, any grant outside th
 
 ## Rollout
 Applies to schedules with an owner once `pm.auto` is on; notices only when `pm.auto.notify` is on; the field only on schedules where it is set. Off by default.
+
+## As built (migration 1474)
+`after_close_days` is validated in `admin_save_pm_schedules` (whole number 1 to 365, patched in place). `pm_schedule_gates_json()` (read only, settings reader, EXECUTE to pmis_app) returns per schedule `waiting`, `due_from`, `due_now`. Closed = no version of the record's entity is open (entry, in_review, in_approval); the day is the latest approved_at or voided_at plus the days. The list, the button (409 "Waiting for the previous draft to be closed.") and the timer all read `due_now`; the first draft of a schedule still follows `next_due`. A deleted record does not hold the schedule back.

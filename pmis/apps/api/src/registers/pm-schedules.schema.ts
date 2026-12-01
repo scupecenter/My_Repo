@@ -15,6 +15,7 @@ const schedule = z
     next_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     active: z.boolean().optional(),
     owner_id: z.guid().nullable().optional(),
+    after_close_days: z.number().int().min(1).max(365).nullable().optional(),
   })
   .strict();
 

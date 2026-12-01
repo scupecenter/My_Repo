@@ -16466,6 +16466,8 @@ export interface components {
              * @description 0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.
              */
             owner_id?: string | null;
+            /** @description 0.15.1474. Optional: the schedule is due this many days after the previous draft was closed (approved or voided), not on a fixed date. While that draft is open the schedule waits. Empty: the fixed interval. */
+            after_close_days?: number | null;
         };
         PmSchedulesInput: {
             schedules: components["schemas"]["PmScheduleInput"][];
@@ -16482,6 +16484,15 @@ export interface components {
             last_skipped_at?: string;
             /** @description 0.15.1455. Display name of owner_id. */
             owner_name?: string | null;
+            /** @description 0.15.1474. With after_close_days: true while the previous draft is open or the wait is not over. */
+            waiting?: boolean;
+            /**
+             * Format: date
+             * @description 0.15.1474. With after_close_days: the first day it is due again; null while the previous draft is open.
+             */
+            due_from?: string | null;
+            /** @description 0.15.1474. With after_close_days: true when due today (replaces next_due for this schedule). */
+            due_now?: boolean;
             /** @description 0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site. */
             site_merged?: boolean;
         };

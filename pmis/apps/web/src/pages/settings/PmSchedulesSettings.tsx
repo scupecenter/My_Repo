@@ -41,7 +41,7 @@ export function PmSchedulesSettings() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
-  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id }));
+  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id, after_close_days }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id, after_close_days }));
   const ar = i18n.language.startsWith("ar");
   const regName = (k: string) => { const r = s.catalogue.registers.find((x) => x.key === k); return r ? ((ar && r.name_ar) || r.name_en) : k; };
   const change = (i: number, patch: Partial<PmScheduleInput>) => setDraft(rows.map((g, j) => (j === i ? { ...g, ...patch } : g)));
@@ -120,6 +120,15 @@ export function PmSchedulesSettings() {
                   <p className="text-xs text-warn" data-testid={`pm-skipped-${g.id}`}>{t("pm.skipped", { at: s.schedules.find((x) => x.id === g.id)?.last_skipped_at?.slice(0, 16).replace("T", " ") })}</p>
                 )}
               </div>
+              <label className="block space-y-1" data-testid={`pm-after-${g.id}`} title={t("pm.after_hint")}>
+                <span className="text-xs font-semibold text-mute">{t("pm.after")}</span>
+                <input type="number" min={1} max={365} className="input w-28" data-testid={`pm-after-input-${g.id}`} value={g.after_close_days ?? ""}
+                  onChange={(e) => change(i, { after_close_days: e.target.value === "" ? null : Math.max(1, Math.min(365, Math.round(Number(e.target.value)))) })} />
+                <span className="block text-xs text-mute">{t("pm.after_hint")}</span>
+                {!draft && s.schedules.find((x) => x.id === g.id)?.waiting && (
+                  <span className="block text-xs text-warn" data-testid={`pm-waiting-${g.id}`}>{t("pm.after_waiting", { date: s.schedules.find((x) => x.id === g.id)?.due_from ?? "" })}</span>
+                )}
+              </label>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
                 <span className="text-mute">{regName(g.register_key)}</span>

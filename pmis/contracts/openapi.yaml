@@ -33,6 +33,7 @@ info:
     ## Versions
 
     - 0.15.1472 (2026-12-01): ENG-4 follow-up, timer notices (migration 1472, mirror `db/sql/1472_pm_auto_notify.sql`). Additive, off by default. Setting `pm.auto_notify`; `PUT /settings/pm-schedules/auto-notify` (`setPmAutoNotify`, db function `admin_save_pm_auto_notify`); `PmAuto` gains `notify` and `notify_version`. When on, a skipped timer run notifies the owner and the System Admins and a created draft notifies the owner (notifications, kinds `pm_skipped`, `pm_draft`). No new table.
+    - 0.15.1474 (2026-12-01): ENG-4 follow-up, optional `after_close_days` per schedule (migration 1474, mirror `db/sql/1474_pm_after_close.sql`). Additive, empty by default. A schedule with it is due that many days after its previous draft was closed; the list gains `waiting`, `due_from`, `due_now` for it. Settings reader `pm_schedule_gates_json` (db). No new table or column.
     - 0.15.1455 (2026-12-01): ENG-4, optional hourly timer for recurring schedules (migration 1455, mirror `db/sql/1455_pm_auto_generate.sql`). Additive, off by default. Setting `pm.auto`; `GET` and `PUT /settings/pm-schedules/auto` (`getPmAuto`, `setPmAuto`, db function `admin_save_pm_auto`). A schedule gains an optional `owner_id`; the timer creates its draft as that person through the register's own save path, or skips and records `last_skipped_at`. Drafts only. No change to roles, grants or row level security.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -25266,6 +25267,7 @@ components:
         next_due: { type: string, format: date }
         active: { type: boolean }
         owner_id: { type: [string, 'null'], format: uuid, description: '0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.' }
+        after_close_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.1474. Optional: the schedule is due this many days after the previous draft was closed (approved or voided), not on a fixed date. While that draft is open the schedule waits. Empty: the fixed interval.' }
     PmSchedulesInput:
       type: object
       required: [schedules]
@@ -25284,6 +25286,9 @@ components:
           last_record_id: { type: string, format: uuid }
           last_skipped_at: { type: string, format: date-time, description: '0.15.1455. The last timer run that created nothing because the owner may not create in the register.' }
           owner_name: { type: [string, 'null'], description: '0.15.1455. Display name of owner_id.' }
+          waiting: { type: boolean, description: '0.15.1474. With after_close_days: true while the previous draft is open or the wait is not over.' }
+          due_from: { type: [string, 'null'], format: date, description: '0.15.1474. With after_close_days: the first day it is due again; null while the previous draft is open.' }
+          due_now: { type: boolean, description: '0.15.1474. With after_close_days: true when due today (replaces next_due for this schedule).' }
           site_merged: { type: boolean, description: '0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site.' }
     PmSchedules:
       type: object

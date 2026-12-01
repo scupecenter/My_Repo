@@ -53,7 +53,7 @@ export function useGeneratePmDraft() {
 
 /** The schedules that are due today and switched on. */
 export const dueSchedules = (s: PmSchedules | undefined, registerKey?: string): PmSchedule[] =>
-  (s?.schedules ?? []).filter((x) => x.active !== false && x.next_due <= s!.today && (!registerKey || x.register_key === registerKey));
+  (s?.schedules ?? []).filter((x) => x.active !== false && (x.due_now ?? x.next_due <= s!.today) && (!registerKey || x.register_key === registerKey));
 
 /** A new id from the English name: lower case, a-z 0-9 and hyphen, unique in the list. */
 export function scheduleId(name: string, taken: string[]): string {

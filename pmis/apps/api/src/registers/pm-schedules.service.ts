@@ -20,6 +20,8 @@ interface Sched {
   next_due: string;
   active?: boolean;
   owner_id?: string | null;
+  after_close_days?: number | null;
+  last_record_id?: string;
   [k: string]: unknown;
 }
 interface PmJson {
@@ -65,6 +67,12 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Schedules with `after_close_days` (migration 1474): waiting while the last draft is open, due from the closing day plus the days. */
+  private async gates(): Promise<Record<string, { waiting: boolean; due_from: string | null; due_now: boolean }>> {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, { waiting: boolean; due_from: string | null; due_now: boolean }> }[]>`SELECT pm_schedule_gates_json() AS j`;
+    return r[0]?.j ?? {};
   }
 
   private async ctxFor(s: Sched, ownerId: string, today: string): Promise<{ site: string; date: string; owner: string }> {
@@ -118,7 +126,8 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
       const on = (await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT pm_auto_json() AS j`)[0]?.j.enabled === true;
       if (!on) return [] as Sched[];
       const cur = (await tx.$queryRaw<{ j: PmJson }[]>`SELECT pm_schedules_json() AS j`)[0]!.j;
-      return cur.schedules.filter((s) => s.active !== false && !!s.owner_id && s.next_due <= cur.today).map((s) => ({ ...s, __today: cur.today }));
+      const gates = (await tx.$queryRaw<{ j: Record<string, { due_now: boolean }> }[]>`SELECT pm_schedule_gates_json() AS j`)[0]?.j ?? {};
+      return cur.schedules.filter((s) => s.active !== false && !!s.owner_id && (gates[s.id] ? gates[s.id]!.due_now : s.next_due <= cur.today)).map((s) => ({ ...s, __today: cur.today }));
     }, { maxWait: 10_000, timeout: 30_000 });
     let made = 0;
     for (const s of due) {
@@ -173,7 +182,8 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
       const m = await this.db.tx.$queryRaw<{ x: boolean }[]>`SELECT (merged_into_site_id IS NOT NULL) AS x FROM sites WHERE id = ${sid}::uuid`;
       if (m[0]?.x) merged.add(sid);
     }
-    const schedules = shown.map((s) => ({ ...s, ...(s.owner_id ? { owner_name: names.get(s.owner_id) ?? "" } : {}), ...(s.site_id && merged.has(s.site_id) ? { site_merged: true } : {}) }));
+    const gate = await this.gates();
+    const schedules = shown.map((s) => ({ ...s, ...(gate[s.id] ?? {}), ...(s.owner_id ? { owner_name: names.get(s.owner_id) ?? "" } : {}), ...(s.site_id && merged.has(s.site_id) ? { site_merged: true } : {}) }));
     return { version: j.version, schedules, today: j.today, catalogue: j.catalogue, updated_at: j.updated_at, updated_by };
   }
 
@@ -211,7 +221,8 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
     const s = cur.schedules.find((x) => x.id === id);
     if (!s || (visible && !visible.has(s.register_key))) throw problems.notFound();
     if (s.active === false) throw new ProblemException(409, "invalid_transition", { detail: "This schedule is switched off." });
-    if (s.next_due > cur.today) throw new ProblemException(409, "invalid_transition", { detail: "This schedule is not due yet." });
+    const gate = (await this.gates())[id];
+    if (gate ? !gate.due_now : s.next_due > cur.today) throw new ProblemException(409, "invalid_transition", { detail: gate?.waiting && !gate.due_from ? "Waiting for the previous draft to be closed." : "This schedule is not due yet." });
     const rec = await this.registers.create(auth, s.register_key, {
       ...(s.site_id ? { site_id: s.site_id } : {}),
       ...(s.record_type ? { record_type: s.record_type } : {}),
