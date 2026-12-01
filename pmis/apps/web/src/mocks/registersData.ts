@@ -209,6 +209,25 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// G-1 (migration 1130): Contract Quantities (BOQ).
+export const contractBoq: RegisterDefinition = {
+  register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('boq_no', 'BOQ Line No.', 'رقم بند الكميات', 'text', 'Line', { required: true, in_list: true }),
+    F('item_desc', 'Item', 'البند', 'text', 'Line', { required: true, in_list: true }),
+    F('package', 'Package', 'الحزمة', 'list', 'Line', { required: true, in_list: true, options: ['Civil', 'Installation', 'Power', 'Fiber', 'Supply', 'Other'] }),
+    F('site_type', 'Site Type', 'نوع الموقع', 'list', 'Line', { in_list: true, options: ['NewTower', 'ExistingTower', 'Rooftop', 'Indoor', 'Any'] }),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Contract', { in_list: true }),
+    F('contract_ref', 'Contract Ref.', 'مرجع العقد', 'text', 'Contract'),
+    F('unit', 'Unit', 'الوحدة', 'list', 'Quantity', { required: true, in_list: true, options: ['pcs', 'set', 'm', 'm2', 'm3', 'kg', 'lot'] }),
+    F('contract_qty', 'Contract Quantity', 'الكمية التعاقدية', 'number', 'Quantity', { required: true, in_list: true }),
+    F('unit_price', 'Unit Price', 'سعر الوحدة', 'number', 'Quantity'),
+    F('warehouse_item_id', 'Warehouse Item', 'صنف المخزن', 'text', 'Links'),
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -287,7 +306,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -303,6 +322,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
 };
 
@@ -344,7 +364,7 @@ export type MockBatch = {
   stream?: 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'; group_id?: string; part_sheet?: string;
   /** `site` = a New sites batch (contract 0.14.0): its rows become site drafts, and sites when L2 approves them. */
   entity?: 'site';
-  id: string; register_key: RegisterKey | null; template_id: string; file_name: string; status: 'validated' | 'sent' | 'discarded'; version: number; created: number;
+  id: string; register_key: RegisterKey | null; template_id: string; file_name: string; status: 'validated' | 'sent' | 'discarded' | 'applied' | 'undone'; version: number; created: number;
   uploaded_by: string; uploaded_at: string; note?: string | null; rows: MockBatchRow[];
   /** Q462 (contract 0.14.3): marked "historical load: accept without documents" by a System Admin under the open waiver. */
   historical?: { cutoff_date: string; reason: string; marked_at: string };
