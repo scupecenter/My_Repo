@@ -13,8 +13,6 @@ import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, s
 
 const gk = grantKey;
 
-type GridMod = { key: string; name: string; allowed: string[]; sub: boolean };
-
 /** Editor: code, names, and the module x action grid from the server catalogue. Field rules are kept as they are (sent back unchanged on save). */
 /** `from`: duplicate (N-046): a new profile prefilled with this one's grants and field rules, saved through the same create path and checks. */
 function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; from?: PermissionProfile; onClose: () => void }) {
@@ -36,7 +34,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
   const actions = cat.data?.actions ?? [];
   const affected = profile?.assignment_count ?? 0;
   const needSeen = !!profile && affected > 0 && profilePreviewOn();
-  const modules: GridMod[] = (cat.data?.modules ?? []).flatMap((mod) => [{ key: mod.key, name: (i18n.language === 'ar' && mod.name_ar) || mod.name_en, allowed: mod.actions ?? [], sub: false }, ...(mod.screens ?? []).map((s) => ({ key: s.key ?? '', name: (i18n.language === 'ar' && s.name_ar) || s.name_en || '', allowed: mod.actions ?? [], sub: true }))]);
+  const modules = (cat.data?.modules ?? []).flatMap((mod) => [{ key: mod.key, name: (i18n.language === 'ar' && mod.name_ar) || mod.name_en, allowed: mod.actions ?? [], sub: false }, ...(mod.screens ?? []).map((s) => ({ key: s.key ?? '', name: (i18n.language === 'ar' && s.name_ar) || s.name_en || '', allowed: mod.actions ?? [], sub: true }))]);
   const gridRows = modules.map((x) => ({ key: x.key, name: x.name, allowed: x.allowed }));
   const shown = filterRows(gridRows, search);
   const diff = grantDiff(startOn, on);
@@ -45,19 +43,6 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
   const diffNow = grantDiff(startOn, on), changed = diffNow.added.length + diffNow.removed.length > 0;
   const bad = bad0 || (needSeen && changed && !seen);
   const done = () => { toast(t('profiles.saved')); onClose(); };
-  // The grant matrix on the shared table: the screen owns the row filter (profile-grid-search), so the table search stays off;
-  // grant columns are exported as yes/no (the search is off, so their text feeds only the CSV).
-  const gridCols: StdCol<GridMod>[] = [
-    { id: 'module', label: t('profiles.module'), w: 260, pinned: true, text: (mod) => `${mod.name} ${mod.key}`,
-      cell: (mod) => <span className={mod.sub ? 'ps-4 text-mute' : 'font-semibold'}>{mod.name} <span className="mono text-mute" dir="ltr">{mod.key}</span></span> },
-    { id: 'row_all', label: t('profiles.row_all'), w: 70, action: true, text: () => '',
-      cell: (mod) => <input type="checkbox" data-testid={`grant-row-${mod.key}`} aria-label={`${mod.name} ${t('profiles.row_all')}`} checked={rowFull(on, { key: mod.key, name: mod.name, allowed: mod.allowed })} onChange={(e) => setOn((p) => setRow(p, { key: mod.key, name: mod.name, allowed: mod.allowed }, e.target.checked))} /> },
-    ...actions.map((a): StdCol<GridMod> => ({
-      id: `act_${a}`, label: t(`profiles.action.${a}`), w: 90, text: (mod) => (mod.allowed.includes(a) ? (on.has(gk(mod.key, a)) ? t('common.yes') : t('common.no')) : ''),
-      head: <span className="inline-flex items-center gap-1">{t(`profiles.action.${a}`)}<input type="checkbox" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></span>,
-      cell: (mod) => (mod.allowed.includes(a) ? <input type="checkbox" data-testid={`grant-${mod.key}-${a}`} aria-label={`${mod.name} ${t(`profiles.action.${a}`)}`} checked={on.has(gk(mod.key, a))} onChange={(e) => toggle(gk(mod.key, a), e.target.checked)} /> : null),
-    })),
-  ];
   return (
     <FormDialog open onClose={onClose} testid="profile-dialog" wide title={profile ? t('profiles.edit') : from ? t('roles.duplicate_title', { name: from.name_en }) : t('profiles.new')} disabled={bad} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
       onSubmit={(reason) => {
@@ -96,8 +81,24 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
           <label className="mt-2 flex items-center gap-2"><input type="checkbox" data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} />{t('profiles.preview_seen')}</label>
         </div>
       )}
-      <StandardTable<GridMod> screen="profile-grants" testid="profile-grid" ariaLabel={t('profiles.grants')} search={false} cols={gridCols} rows={modules.filter((mod) => shown.some((x) => x.key === mod.key))}
-        rowId={(mod) => mod.key || `name:${mod.name}`} exportName="profile-grants" noun="items" />
+      <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<input type="checkbox" className="ms-1" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></th>)}</tr></thead>
+          <tbody>
+            {modules.filter((mod) => shown.some((x) => x.key === mod.key)).map((mod) => (
+              <tr key={mod.key} className="border-t border-line">
+                <td className={`p-1.5 ${mod.sub ? 'ps-5 text-mute' : 'font-semibold'}`}>{mod.name} <span className="mono text-mute" dir="ltr">{mod.key}</span></td>
+                <td className="p-1.5 text-center"><input type="checkbox" data-testid={`grant-row-${mod.key}`} aria-label={`${mod.name} ${t('profiles.row_all')}`} checked={rowFull(on, { key: mod.key, name: mod.name, allowed: mod.allowed })} onChange={(e) => setOn((p) => setRow(p, { key: mod.key, name: mod.name, allowed: mod.allowed }, e.target.checked))} /></td>
+                {actions.map((a) => (
+                  <td key={a} className="p-1.5 text-center">
+                    {mod.allowed.includes(a) && <input type="checkbox" data-testid={`grant-${mod.key}-${a}`} aria-label={`${mod.name} ${t(`profiles.action.${a}`)}`} checked={on.has(gk(mod.key, a))} onChange={(e) => toggle(gk(mod.key, a), e.target.checked)} />}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </FormDialog>
   );
 }
