@@ -555,6 +555,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/draft-text'],
   ['post', '/ai/search'],
   ['post', '/ai/data-quality'],
+  ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],

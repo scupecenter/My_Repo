@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiDataQuality, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
+import { useAiDataQuality, useAiDocReading, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
 import { useSites } from '@/api/sites';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY_FILTERS = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
-const TABS = ['draft', 'summarize', 'search', 'quality'] as const;
+const TABS = ['draft', 'summarize', 'search', 'quality', 'doc'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -33,6 +33,7 @@ export function AiPage() {
       {state.data?.enabled && tab === 'summarize' && <SummarizeTab />}
       {state.data?.enabled && tab === 'search' && <SearchTab />}
       {state.data?.enabled && tab === 'quality' && <QualityTab />}
+      {state.data?.enabled && tab === 'doc' && <DocTab />}
     </main>
   );
 }
@@ -157,6 +158,38 @@ function QualityTab() {
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
         })}>{t('ai.quality.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-quality-answer" />}
+    </section>
+  );
+}
+
+/** Document reading: pick one photo of a note or label; the model reads its fields; the upload is the source. */
+function DocTab() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [file, setFile] = useState<{ filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string } | null>(null);
+  const [instruction, setInstruction] = useState('');
+  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const run = useAiDocReading();
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp') : null;
+    if (!mime) { toast(t('ai.doc.bad_type'), 'error'); return; }
+    const rd = new FileReader();
+    rd.onload = () => setFile({ filename: f.name, mime, content_base64: String(rd.result).split(',')[1] ?? '' });
+    rd.readAsDataURL(f);
+  };
+  return (
+    <section className="card space-y-3 p-3" data-testid="ai-doc">
+      <p className="text-sm text-mute">{t('ai.doc.note')}</p>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="ai-doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
+      {file && <p className="text-sm" data-testid="ai-doc-picked">{file.filename}</p>}
+      <textarea className="input w-full" rows={2} data-testid="ai-doc-instruction" placeholder={t('ai.doc.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+      <button className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}
+        onClick={() => file && run.mutate({ ...file, instruction: instruction || undefined }, {
+          onSuccess: setAnswer,
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+        })}>{t('ai.doc.run')}</button>
+      {answer && <AnswerCard answer={answer} testid="ai-doc-answer" />}
     </section>
   );
 }

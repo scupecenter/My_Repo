@@ -121,12 +121,13 @@ export class AiService {
    * (an external fallback only while external_allowed is on). Throws the door's problem on a refusal. Used by the feature
    * endpoints and the tests.
    */
-  async runFeature(feature: AiFeature, prompt: string): Promise<{ id: string; text: string }> {
+  async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = []): Promise<{ id: string; text: string }> {
     const { cfg, keys } = await this.connection();
     const clean = redactText(prompt, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
-    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${primary}::text, ${providerModel(cfg.providers[primary])}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${primary}::text, ${providerModel(cfg.providers[primary])}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
     for (const kind of order) {
       const p = cfg.providers[kind];
@@ -134,7 +135,7 @@ export class AiService {
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       try {
-        const reply = await callModel(kind, p, model, keys[kind], clean);
+        const reply = await callModel(kind, p, model, keys[kind], clean, images.length ? { images } : {});
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
         return { id: callId, text: reply.text };
       } catch (e) {

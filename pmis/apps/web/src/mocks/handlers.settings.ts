@@ -1337,6 +1337,21 @@ export const settingsHandlers = [
     aiCalls().push(rec);
     return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
   }),
+  // ------------------------------------------------------------------ POST /ai/doc-reading (one image in, fields out; the upload is the source)
+  http.post(`${B}/ai/doc-reading`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.doc_reading) return problem(403, 'forbidden', 'The document reading feature is off.');
+    const b = await body<{ filename?: unknown; mime?: unknown; content_base64?: unknown }>(request);
+    const filename = typeof b.filename === 'string' && b.filename.trim() ? b.filename.trim() : '';
+    if (!filename || !['image/jpeg', 'image/png', 'image/webp'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image is needed.');
+    const text = `number: DN-77\ndate: 2026-11-30\npallets: 4`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'upload', id: filename, display: filename }] });
+  }),
+
   // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
   http.post(`${B}/ai/data-quality`, async ({ request }) => {
     const g = guard(); if (g) return g;

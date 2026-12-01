@@ -87,6 +87,23 @@ describe('AI screen', () => {
     expect(screen.getByTestId('ai-quality-answer-source-0')).toHaveAttribute('href', `/sites/${siteMeta(0).id}`);
   });
 
+  it('the doc tab reads one image and cites the upload', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.doc_reading = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-doc'));
+    const file = new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4])], 'note.png', { type: 'image/png' });
+    await u.upload(await screen.findByTestId('ai-doc-file'), file);
+    expect(await screen.findByTestId('ai-doc-picked')).toHaveTextContent('note.png');
+    await u.click(screen.getByTestId('ai-doc-run'));
+    const answer = await screen.findByTestId('ai-doc-answer');
+    expect(answer).toHaveTextContent('DN-77');
+    expect(screen.getByTestId('ai-doc-answer-source-0')).toHaveTextContent('note.png');
+  });
+
   it('feature switch off: the door refuses', async () => {
     const u = userEvent.setup();
     await signIn('pm');
