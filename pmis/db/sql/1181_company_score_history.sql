@@ -20,6 +20,7 @@ CREATE TABLE company_score_history (
 );
 CREATE INDEX company_score_history_period_idx ON company_score_history (period DESC, rank);
 
+ALTER TABLE company_score_history ENABLE ROW LEVEL SECURITY;   -- no policy: closed to every non-owner role; only the definer functions below (BYPASSRLS owner) read or write it
 GRANT SELECT, INSERT ON company_score_history TO pmis_definer;
 GRANT SELECT ON task_instances, issues, register_records, permit_records TO pmis_definer;
 GRANT SELECT ON external_parties, users TO pmis_definer;
