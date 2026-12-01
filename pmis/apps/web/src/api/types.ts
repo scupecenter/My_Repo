@@ -293,6 +293,8 @@ export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kin
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+export type ApiTokenSetting = S['ApiTokenSetting'];
+export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
