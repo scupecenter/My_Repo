@@ -1,4 +1,4 @@
--- 1585_acceptance_contract_line: item 24 (Instinct as tech lead, approved by Ahmed through main 2026-12-01 19:40). Links an acceptance test to its contract line. A contract line is a record of the Contract Quantities register (contract_boq, 1130).
+-- 1585_acceptance_contract_line: item 24 (Instinct as tech lead). Links an acceptance test to its contract line. A contract line is a record of the Contract Quantities register (contract_boq, 1130).
 --   * register_fields: acceptance_tests.contract_boq_record_id (a record picker, not required, in the Links section). Data only, no column, no table.
 --   * register_links: acceptance_tests.contract_boq_record_id -> contract_boq (enforce false, like the older links; same_site false because the contract lines are global).
 --   * The contractor of the line fills the test's empty contractor field when the test is saved (API, registers.service.ts, reg_save_record: audited, versioned, never over a typed value).
