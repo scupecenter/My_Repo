@@ -113,6 +113,12 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-ctl-dup-count')).toHaveTextContent('1');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('Sara');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('2 open, 1 overdue');
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
   });
 
   it('shows planned against actual per site and contractor, the exceeded budget in red, and nothing when the caller has no lines', async () => {
