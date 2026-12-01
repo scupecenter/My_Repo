@@ -27,7 +27,7 @@ const procurement: RegisterDefinition = {
     F('team_id', 'Team', 'الفريق', 'text', 'Assignment'),
     F('order_status', 'Order Status', 'حالة الطلب', 'list', 'Status and remark', { required: true, in_list: true }),
     { ...F('receipt_pct', 'Received', 'نسبة الاستلام', 'number', 'Status and remark', { in_list: true }), type: 'percentage' as FT, is_custom: true },
-    { ...F('pr_to_po', 'PR to PO Days', 'أيام من الطلب إلى الأمر', 'number', 'Order', { in_list: true }), type: 'computed' as FT, is_custom: true },
+    { ...F('pr_to_po', 'PR to PO Days', 'أيام من الطلب إلى الأمر', 'number', 'Order', { in_list: true }), type: 'computed', is_custom: true },
     F('remark', 'Remark', 'ملاحظات', 'text', 'Status and remark'),
   ],
 };

@@ -22994,8 +22994,11 @@ export interface components {
             code: string;
             label_en: string;
             label_ar?: string | null;
-            /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            /**
+             * @description The effective type (rcol_eff_type): a derived number column (options.formula, 0.15.954) reads back as computed. Stored as number; computed added 0.15.1412 to match the long-standing server behaviour.
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item" | "computed";
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
             locked?: boolean;
             required?: boolean;
