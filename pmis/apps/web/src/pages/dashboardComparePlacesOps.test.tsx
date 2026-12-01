@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api, API_BASE } from '@/api/client';
-import type { DashboardOps } from '@/api/dashboard';
+import type { DashboardOps, SiteMap } from '@/api/dashboard';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
@@ -65,5 +65,26 @@ describe('Compare with on the finance and operations cards (DB-P10b)', () => {
     expect(new Set(e.asked).size).toBe(1);
     if (e.base.invoices_due.available && (e.base.invoices_due.overdue ?? 0) > 0) expect(await screen.findByTestId('dash-cmp-invoices-overdue')).toBeInTheDocument();
     if (e.base.warehouse_pending.available && (e.base.warehouse_pending.pending ?? 0) > 0) expect(await screen.findByTestId('dash-cmp-warehouse-pending')).toBeInTheDocument();
+  }, 30_000);
+
+  it('marks the sites that reached a milestone since the earlier day, only when the option is on and a period is chosen (step 2b)', async () => {
+    await signIn('pm');
+    await setOpt(true);
+    const base = await api.get<SiteMap>('/dashboard/site-map');
+    const asked: string[] = [];
+    server.use(http.get(`${API_BASE}/dashboard/site-map`, ({ request }) => {
+      const ref = new URL(request.url).searchParams.get('ref_date');
+      if (!ref) return HttpResponse.json(base);
+      asked.push(ref);
+      return HttpResponse.json({ ...base, ref_date: ref, items: base.items.map((it, i) => ({ ...it, reached_since: i < 2 ? ['MS6'] : [] })) });
+    }));
+    page();
+    await screen.findByTestId('dash-kpi-progress');
+    expect(asked).toHaveLength(0);
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    expect(await screen.findByTestId('map-legend-since')).toBeInTheDocument();
+    expect(screen.getByTestId('map-since-count')).toHaveTextContent(String(Math.min(2, base.items.length)));
+    expect(new Set(asked).size).toBe(1);
+    await setOpt(false);
   }, 30_000);
 });
