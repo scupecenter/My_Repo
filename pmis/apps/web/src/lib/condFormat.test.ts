@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellRule, cleanRules, colRange, daysFromToday, databarColor, rangeShare, rowRule, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
-
+import { cellRule, cleanRules, colRange, daysFromToday, databarColor, rangeShare, rowRule, ruleKindOf, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
 const rule = (o: Partial<FormatRule>): FormatRule => ({ id: 'r', col: 'f:due', op: 'gt', value: 7, tone: 'red', scope: 'cell', ...o });
 
@@ -77,5 +76,18 @@ describe('conditional formatting rules', () => {
     expect(visualRule([scale], 'f:due', 'scale')?.id).toBe('r');
     expect(visualRule([scale], 'f:other', 'scale')).toBeUndefined();
     expect(visualRule([scale], 'f:due', 'databar')).toBeUndefined();
+  });
+});
+
+// XL-6 e4: a computed column takes the number rules (scales and data bars included) because it stores a number.
+describe('ruleKindOf', () => {
+  it('types a computed column as a number', () => {
+    expect(ruleKindOf('computed')).toBe('number');
+    expect(ruleKindOf('number')).toBe('number');
+    expect(ruleKindOf('percentage')).toBe('number');
+    expect(ruleKindOf('date')).toBe('date');
+    expect(ruleKindOf('list')).toBe('list');
+    expect(ruleKindOf('yes_no')).toBe('list');
+    expect(ruleKindOf('text')).toBe('text');
   });
 });

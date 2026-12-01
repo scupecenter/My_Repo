@@ -41,12 +41,6 @@ export class RegistersController {
     return this.registers.recordTotals(auth, key, q);
   }
 
-  // 0.15.1411 (XL-7 g1): the groups of one or two columns with counts and number subtotals (before ':key/records/:id')
-  @Get(':key/records/groups')
-  recordGroups(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
-    return this.registers.recordGroups(auth, key, q);
-  }
-
   // 0.15.1374 (grid Excel b2): the distinct values of one column for the header checklist
   @Get(':key/columns/:col/values')
   columnValues(@Auth() auth: AuthContext, @Param('key') key: string, @Param('col') col: string, @Query() q: Record<string, unknown>) {

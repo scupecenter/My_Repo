@@ -24,6 +24,7 @@ describe('register grid sort (0.15.1373)', () => {
     expect(sortKeyOf('type')).toBe('record_type');
     expect(sortKeyOf('state')).toBe('state');
     expect(sortKeyOf('f:amount', 'number')).toBe('amount');
+    expect(sortKeyOf('f:wait_days', 'computed')).toBe('wait_days'); // XL-6 e2: a computed column sorts and checklists like the number it stores
     expect(sortKeyOf('f:tags', 'list', true)).toBe('');
     expect(sortKeyOf('f:notes', 'long_text')).toBe('');
     expect(sortKeyOf('rowno')).toBe('');

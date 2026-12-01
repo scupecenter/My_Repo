@@ -226,11 +226,6 @@ function sortKeys(param: string, fields: { code: string; field_type: string; opt
   });
 }
 
-export type RegisterGroup = { value: string | null; count: number; cols: Record<string, { count: number; sum: number | null; avg: number | null }>; children?: RegisterGroup[] };
-export type RegisterGroupsResult = { groups: RegisterGroup[]; more: boolean };
-const GROUPS_TOP_CAP = 200;
-const GROUPS_ROW_CAP = 2000;
-
 const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[] =>
   f.field_type === 'child_list' && f.options && typeof f.options === 'object' && Array.isArray((f.options as { columns?: unknown }).columns)
     ? ((f.options as { columns: ChildColumn[] }).columns)
@@ -619,84 +614,6 @@ export class RegistersService {
     const out: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
     for (const c of cols) out[c] = { count: Number(row?.[`n_${c}`] ?? 0), sum: num(row?.[`s_${c}`]), avg: num(row?.[`a_${c}`]) };
     return { cols: out };
-  }
-
-  // 0.15.1411 (XL-7 g1, spec docs/plans/specs/register-row-grouping.md 3.1): the groups of one or two columns over the permitted + filtered
-  // rows, with the row count and the count/sum/avg of the requested number fields per group. Same scope as the list (listConds), same
-  // column whitelist as sort and the checklist; computed in one GROUP BY, so a group is never cut by the 100-row page.
-  async recordGroups(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<RegisterGroupsResult> {
-    const def = await this.definition(key);
-    const regs = await this.access.requireRegions(def.module_key, 'view');
-    const code = /^[a-z0-9_]{1,60}$/;
-    const by = oneParam(q, 'by') ?? '';
-    const then = oneParam(q, 'then') ?? '';
-    if (!code.test(by)) throw problems.validation([{ path: '/by', code: 'invalid', message: 'by is the code of the column to group by.' }]);
-    if (then && (!code.test(then) || then === by))
-      throw problems.validation([{ path: '/then', code: 'invalid', message: 'then is the code of a second, different column.' }]);
-    const cols = (oneParam(q, 'cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    if (cols.length > 20 || cols.some((c) => !code.test(c)))
-      throw problems.validation([{ path: '/cols', code: 'invalid', message: 'cols is a comma list of up to 20 number fields of the register.' }]);
-    const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string; options: unknown }[]>`
-      SELECT code, field_type, options FROM register_fields WHERE register_key = ${key} AND is_active`;
-    const numeric = new Set(fields.filter((f) => f.field_type === 'number').map((f) => f.code));
-    const bad = cols.filter((c) => !numeric.has(c));
-    if (bad.length)
-      throw problems.validation([{ path: '/cols', code: 'invalid', message: `The subtotals cover the number fields of the register only: ${bad.join(', ')}.` }]);
-    const levels = then ? [by, then] : [by];
-    const keyExprs = levels.map((c, i) => columnValueSql(c, fields, i === 0 ? '/by' : '/then'));
-    const { conds } = await this.listConds(key, regs, q);
-    const inner = [
-      ...keyExprs.flatMap((e, i) => [Prisma.sql`NULLIF((${e})::text, '') AS ${Prisma.raw(`"g${i}"`)}`, Prisma.sql`${e} AS ${Prisma.raw(`"o${i}"`)}`]),
-      ...cols.map((c, i) => Prisma.sql`${columnValueSql(c, fields, '/cols')} AS ${Prisma.raw(`"c${i}"`)}`),
-    ];
-    const outer = [
-      ...levels.map((_, i) => Prisma.raw(`"g${i}"`)),
-      Prisma.sql`count(*) AS n`,
-      ...cols.flatMap((_, i) => [Prisma.raw(`count("c${i}") AS "cn${i}"`), Prisma.raw(`sum("c${i}") AS "cs${i}"`)]),
-    ];
-    const groupBy = Prisma.raw(levels.map((_, i) => `"g${i}"`).join(', '));
-    const orderBy = Prisma.raw(levels.map((_, i) => `("g${i}" IS NULL), min("o${i}") ASC NULLS LAST`).join(', '));
-    const rows = await this.db.tx.$queryRaw<Record<string, string | bigint | null>[]>(Prisma.sql`
-      SELECT ${Prisma.join(outer, ', ')} FROM (
-        SELECT ${Prisma.join(inner, ', ')}
-        FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id
-        WHERE ${Prisma.join(conds, ' AND ')}) t
-      GROUP BY ${groupBy} ORDER BY ${orderBy} LIMIT ${GROUPS_ROW_CAP + 1}`);
-    const truncated = rows.length > GROUPS_ROW_CAP;
-    const subtotals = (row: Record<string, string | bigint | null>): Record<string, { count: number; sum: number | null; avg: number | null }> => {
-      const out: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
-      cols.forEach((c, i) => {
-        const n = Number(row[`cn${i}`] ?? 0);
-        const sum = row[`cs${i}`] === null || row[`cs${i}`] === undefined ? null : Number(row[`cs${i}`]);
-        out[c] = { count: n, sum, avg: sum === null || n === 0 ? null : sum / n };
-      });
-      return out;
-    };
-    const groups: RegisterGroup[] = [];
-    for (const row of rows.slice(0, GROUPS_ROW_CAP)) {
-      const v0 = (row['g0'] as string | null) ?? null;
-      let g = groups.find((x) => x.value === v0);
-      const n = Number(row['n']);
-      if (!then) {
-        groups.push({ value: v0, count: n, cols: subtotals(row) });
-        continue;
-      }
-      if (!g) {
-        g = { value: v0, count: 0, cols: {}, children: [] };
-        groups.push(g);
-      }
-      const child: RegisterGroup = { value: (row['g1'] as string | null) ?? null, count: n, cols: subtotals(row) };
-      g.children!.push(child);
-      g.count += n;
-      for (const c of cols) {
-        const a = g.cols[c];
-        const b = child.cols[c]!;
-        const cnt = (a?.count ?? 0) + b.count;
-        const sum = a?.sum == null && b.sum == null ? null : (a?.sum ?? 0) + (b.sum ?? 0);
-        g.cols[c] = { count: cnt, sum, avg: sum === null || cnt === 0 ? null : sum / cnt };
-      }
-    }
-    return { groups: groups.slice(0, GROUPS_TOP_CAP), more: truncated || groups.length > GROUPS_TOP_CAP };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {

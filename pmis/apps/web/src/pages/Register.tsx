@@ -53,7 +53,8 @@ import { fmtNum, setDashFormat } from "@/lib/dashFormat";
 import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
 import { pastedValue } from "@/lib/rangePaste";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, rangeShare, rowRule, ruleKindOf, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
+import { numCellText } from "@/lib/registerCellText";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -132,6 +133,7 @@ import {
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
+import { totalColCodes } from "@/lib/registerTotals";
 import { useUiFeatures } from "@/api/uiFeatures";
 import type { HeaderMenuItem } from "@/components/TableKit";
 import {
@@ -434,10 +436,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.1376 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
   // table are totaled on the server over the permitted + filtered rows; the first cell carries the filtered row count.
   const totalsOn = menus?.totals !== false && tbl.display.totals;
-  const totalCols = tbl.cols
-    .filter((c) => c.id.startsWith("f:"))
-    .map((c) => c.id.slice(2))
-    .filter((code) => fieldCols.some((x) => x.code === code && ["number", "currency", "percentage"].includes(x.type)));
+  const totalCols = totalColCodes(tbl.cols, fieldCols);
   const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
@@ -775,7 +774,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   useAutoFit(tbl, label, items, fitText, i18n.language);
   // Conditional formatting rules (decision 2026-11-28): the listed fields a rule can look at, and the rule a cell or a row meets
-  const fmtKind = (ty: string): RuleKind => (ty === "number" || (ty as string) === "percentage" ? "number" : ty === "date" ? "date" : ty === "list" || ty === "yes_no" ? "list" : "text");
+  const fmtKind = (ty: string): RuleKind => ruleKindOf(ty);
   const formatCols: FormatCol[] = fieldCols.map((c) => ({
     id: `f:${c.code}`, label: fieldLabel(c, i18n.language), kind: fmtKind(c.type),
     ...(c.type === "list" && c.options?.length ? { options: c.options.map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) } : {}),
@@ -895,8 +894,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       const fc = fieldCols.find((x) => `f:${x.code}` === id);
       if (!fc) return "";
       const v = r.data[fc.code];
-      if (fc.type === "number" && typeof v === "number" && Number.isFinite(v)) return fmtNum(v);
-      if ((fc.type as string) === "percentage" && typeof v === "number" && Number.isFinite(v)) return `${Math.max(0, Math.min(100, v))}%`;
+      const num = numCellText(fc.type, v);
+      if (num !== null) return num;
       const txt = showValue(fc, v, i18n.language, t);
       return txt === "-" ? "" : txt;
     }
