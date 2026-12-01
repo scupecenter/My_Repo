@@ -3811,6 +3811,7 @@
     "title": "Workload",
     "subtitle": "Open and late tasks per person, in the regions you can see.",
     "person": "Person",
+    "all_people": "All people",
     "team": "Team",
     "team_cw": "CW",
     "team_te": "TE",
