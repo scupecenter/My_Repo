@@ -2,7 +2,7 @@
 --
 -- WHAT THIS PART ADDS: the ui.features section site_scope (patched in place like 1076): per role code 'all' (every site of the role's regions) or 'assigned'
 -- (only the sites assigned to the person in the Daily Plan),. The seed makes the two Site Engineer roles 'assigned'.
--- THE RULE (approved by the owner, relayed by main 2026-12-01 19:01): for a person whose roles are ALL set to 'assigned' (and who is not a System Admin) the read and write
+-- THE RULE: for a person whose roles are ALL set to 'assigned' (and who is not a System Admin) the read and write
 -- policies of the site tables also require an active assignment on the site, and the active assignee holds the entry level of the tasks of the assignment's stage:
 --   1. app_user_site_scoped(user), app_site_scoped(): the per-role setting applied to the roles the person holds now.
 --   2. app_assignment_stage(row): the earliest stage of the site that still had unfinished tasks on the row's plan date (derived, nothing stored).
