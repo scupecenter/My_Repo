@@ -22072,7 +22072,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -25378,6 +25377,12 @@ export interface components {
             order: string[];
             /** @description Card codes this tab does not show. */
             hidden: string[];
+            /** @description 0.15.1365 (DB-R): the cards shown at half width by default (absent or empty = every card full width). Catalogue codes, none twice. */
+            half?: string[];
+            /** @description 0.15.1365 (DB-R): a heading shown above a card by default, by card code (at most 20). */
+            sections?: {
+                [key: string]: string;
+            };
         };
         GoalInput: {
             id: string;
