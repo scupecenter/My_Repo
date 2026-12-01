@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Me } from '@/api/types';
+import type { Me, RegisterRecord } from '@/api/types';
 import { isAdmin } from '@/lib/perm';
 import type { RecRef } from '@/lib/recordMemory';
 
@@ -25,4 +25,18 @@ export function quickCreateItems(me: Me | undefined, allowed: Set<string>, t: TF
     allowed.has('messages') ? { key: 'message', to: site ? `/messages?new=1&subject=${encodeURIComponent(`${site.code} ${site.name}`.trim())}` : '/messages', label: site ? `${t('top.qc_message')} · ${site.code}` : t('top.qc_message') } : null,
     allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
   ].filter((x): x is QuickCreateItem => x !== null);
+}
+
+/**
+ * UX-1: which claim commands the command bar may show for the record the person is on. The same rule as the record drawer: Claim only for a person the server
+ * allows to review or approve, on a group level nobody has claimed yet; Release only for the person who holds the claim. No record loaded, none shown.
+ */
+export function recordClaimOps(record: RegisterRecord | undefined, meId: string | undefined): ('claim' | 'release')[] {
+  if (!record) return [];
+  const can = (a: string) => !!record.allowed_actions?.includes(a as never);
+  const by = record.ball_in_court?.claimed_by;
+  const ops: ('claim' | 'release')[] = [];
+  if ((can('review') || can('approve')) && !by && (record.ball_in_court?.holders.length ?? 0) > 1) ops.push('claim');
+  if (by && meId !== undefined && by.id === meId) ops.push('release');
+  return ops;
 }
