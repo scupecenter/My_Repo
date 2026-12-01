@@ -15,6 +15,8 @@ import { WarehouseService } from './warehouse/warehouse.service';
 import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
+import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
+import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -174,6 +176,8 @@ import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
+import { EntityLockSettingsController } from './settings/entity-lock-settings.controller';
+import { EntityLockSettingsService } from './settings/entity-lock-settings.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
 import { StartChecklistService } from './settings/start-checklist.service';
@@ -348,6 +352,8 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
 TrainingModeController, LinkTriggersController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, OpsLimitsController, StartChecklistController, GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
+      EntityLockSettingsController, // 0.15.1470 site and document locks
+      WarehouseBinsController, // 0.15.1491 bin per item per store
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -412,6 +418,8 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
 TrainingModeService, LinkTriggersService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, StartChecklistService,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, OpsLimitsService, StartChecklistService, GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
+      EntityLockSettingsService, // 0.15.1470 site and document locks
+      WarehouseBinsService, // 0.15.1491 bin per item per store
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)

@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { EntityLockButton } from '@/components/EntityLocks';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -88,8 +89,8 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
 
 export interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
 
-function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
-  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
+function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate, lockable }: {
+  slot: DocumentSlot; lockable?: boolean; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
@@ -139,6 +140,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <b>{name}</b>{slot.candidate_label && <span className="chip bg-card2" data-testid={`slot-candidate-${slot.id}`}>{slot.candidate_label}</span>}
         {slot.mandatory && slot.status !== 'not_required' && <RequiredMark />}
         {slot.conditional && <span className="chip bg-card2 text-xs" data-testid={`slot-conditional-${slot.id}`}>{t('docs.conditional')}</span>}
+        {lockable && <EntityLockButton kind="document" id={slot.id} testid={`slot-lock-${slot.id}`} />}
         <span className={`chip ms-auto ${SLOT_TONE[slot.status]}`} data-testid={`slot-status-${slot.id}`}>{t(`slotStatus.${slot.status}`)}</span>
       </div>
       <p className="text-xs text-mute" data-testid={`slot-limits-${slot.id}`}>{t('docs.limits', { formats: (slot.formats ?? []).join(', '), mb: slot.max_size_mb ?? 20 })}{slot.max_files ? ` · ${t('docs.max_files', { n: slot.max_files })}` : ''}</p>
@@ -263,14 +265,15 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
 
 /** The Documents tab of a task: one named slot per required document (CLAUDE.md "Upload UI"). */
 export function DocSlots({ task, edit }: { task: TaskDetail; edit: boolean }) {
-  return <SlotList slots={task.slots as DocumentSlot[]} target={taskTarget(task)} edit={edit} suggestFor={task.id} generate={{ siteId: task.site_id, siteCode: task.site_code, taskCode: task.task_code }} />;
+  return <SlotList slots={task.slots as DocumentSlot[]} target={taskTarget(task)} edit={edit} lockable suggestFor={task.id} generate={{ siteId: task.site_id, siteCode: task.site_code, taskCode: task.task_code }} />;
 }
 
 /**
  * The named slots of a task or of a register record (Q131): drag, click or camera into a slot, versions, withdraw, "this document applies", candidates.
  * `suggestFor`: the task whose multi-file suggestion endpoint is used (records have none: one file per slot).
  */
-export function SlotList({ slots, target, edit, suggestFor, generate }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext }) {
+/** `lockable`: show the lock button of each slot (migration 1470, ENG-10; the button itself shows only while document locks are switched on in Settings). */
+export function SlotList({ slots, target, edit, suggestFor, generate, lockable }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext; lockable?: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   const up = useSlotUpload(target), del = useWithdrawFile(target), add = useAddSlot(target);
@@ -305,7 +308,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
       )}
       <ul className="space-y-2" data-testid="slot-list">
         {active.map((s) => (
-          <SlotCard key={s.id} slot={s} canUpload={slotUploadable(s, edit)} busy={busy}
+          <SlotCard key={s.id} slot={s} lockable={lockable} canUpload={slotUploadable(s, edit)} busy={busy}
             generate={generate}
             onFile={(f, m) => void send(s, f, m)}
             onReplace={(f, group) => void send(s, f, undefined, group)}
@@ -320,7 +323,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
           <summary className="cursor-pointer text-sm text-mute">{t('docs.optional', { count: optional.length })}</summary>
           <ul className="mt-2 space-y-2">
             {optional.map((s) => (
-              <SlotCard key={s.id} slot={s} canUpload={false} busy={busy} onFile={() => undefined} onWithdraw={() => undefined}
+              <SlotCard key={s.id} slot={s} lockable={lockable} canUpload={false} busy={busy} onFile={() => undefined} onWithdraw={() => undefined}
                 onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))} onAddCandidate={() => undefined} />
             ))}
           </ul>
