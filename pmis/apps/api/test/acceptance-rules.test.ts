@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCEPTANCE_SEED, acceptanceSettings, passRateLevel, shouldOpenSnag, snagText } from '../src/acceptance/acceptance-rules';
+import { ACCEPTANCE_SEED, acceptanceSettings, contractFill, passRateLevel, shouldOpenSnag, snagText } from '../src/acceptance/acceptance-rules';
 
 describe('Acceptance tests follow-ups (G-2): rules', () => {
   it('everything is off by default and a bad value stays the seed', () => {
@@ -37,5 +37,18 @@ describe('Acceptance tests follow-ups (G-2): rules', () => {
     expect(passRateLevel(9, 10, 90, 75, 3)).toEqual({ pct: 90, level: 'ok' });
     expect(passRateLevel(8, 10, 90, 75, 3)).toEqual({ pct: 80, level: 'amber' });
     expect(passRateLevel(7, 10, 90, 75, 3)).toEqual({ pct: 70, level: 'red' });
+  });
+});
+
+describe('contractFill (item 24)', () => {
+  const line = { contractor_record_id: 'c-1' };
+  it('fills an empty contractor from the linked contract line', () => {
+    expect(contractFill({ contract_boq_record_id: 'b-1' }, line)).toEqual({ contractor_record_id: 'c-1' });
+  });
+  it('never replaces a typed contractor, and does nothing without a link or a line', () => {
+    expect(contractFill({ contract_boq_record_id: 'b-1', contractor_record_id: 'c-9' }, line)).toEqual({});
+    expect(contractFill({}, line)).toEqual({});
+    expect(contractFill({ contract_boq_record_id: 'b-1' }, null)).toEqual({});
+    expect(contractFill({ contract_boq_record_id: 'b-1' }, { contractor_record_id: '' })).toEqual({});
   });
 });

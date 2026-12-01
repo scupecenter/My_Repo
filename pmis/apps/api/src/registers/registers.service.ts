@@ -12,7 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
+import { acceptanceSettings, contractFill, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
@@ -925,6 +925,7 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
+    await this.acceptanceContractFill(auth, key, id);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
@@ -939,9 +940,29 @@ export class RegistersService {
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
+    await this.acceptanceContractFill(auth, key, id);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * Item 24 (migration 1585): a test linked to a contract line (contract_boq) takes the contractor of the line into its empty contractor field (never over a typed value).
+   * The line is read under the rights of the person who saves; a line they cannot see fills nothing. Written through reg_save_record like any edit, so it is audited and versioned.
+   */
+  private async acceptanceContractFill(auth: AuthContext, key: string, id: string): Promise<void> {
+    if (key !== 'acceptance_tests') return;
+    const t = await this.db.tx.$queryRaw<{ data: Record<string, unknown>; version: number }[]>(Prisma.sql`
+      SELECT data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND is_current`);
+    const test = t[0];
+    const lineId = typeof test?.data?.contract_boq_record_id === 'string' ? test.data.contract_boq_record_id : '';
+    if (!test || !/^[0-9a-f-]{36}$/i.test(lineId)) return;
+    const l = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT data FROM register_records WHERE id = ${lineId}::uuid AND register_key = 'contract_boq' AND is_current`);
+    const fill = contractFill(test.data, l[0]?.data ?? null);
+    if (Object.keys(fill).length === 0) return;
+    await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('acceptance_tests'::text, ${id}::uuid, ${test.version}::int, NULL::uuid, NULL::text,
+      ${JSON.stringify(fill)}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
   }
 
   /**
