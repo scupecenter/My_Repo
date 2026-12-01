@@ -515,3 +515,25 @@ describe('stock_below_reorder draft_pr param (0631)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('stock_below_reorder vendor_line param (1593)', () => {
+  it('accepts vendor_line only as a boolean and names the preferred supplier in the prefilled remark only when it is on', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT s1');
+    await expect(save(rule(`${PREFIX}-vl-bad`, { kind: 'stock_below_reorder', params: { draft_pr: true, vendor_line: 'yes' } }), 'bad param')).rejects.toThrow(/params/);
+    await db.query('ROLLBACK TO s1');
+    await save(rule(`${PREFIX}-vl`, { kind: 'stock_below_reorder', params: { draft_pr: true, vendor_line: true }, title_en: 'Low {{item}}', body_en: '{{available}} of {{level}}' }), 'add the vendor rule');
+    const code = `${PREFIX.toUpperCase()}-VL`;
+    const item = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1) RETURNING id`, [code])).rows[0].id as string;
+    await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level, reorder_qty) VALUES ($1, 5, 20)`, [item]);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'supplier', true) RETURNING id`, [`${PREFIX} Vendor Co`])).rows[0].id as string;
+    await db.query(`SELECT admin_save_item_supplier($1::uuid, $2::uuid, 'preferred', 'Sourcing') AS r`, [item, party]);
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    const link = (await db.query(`SELECT n.link FROM notifications n WHERE n.link LIKE '/registers/procurement?record=new&from=reorder&remark=%' AND n.link LIKE $1 ORDER BY n.created_at DESC LIMIT 1`, [`%${code}%`])).rows[0]?.link as string | undefined;
+    expect(link).toContain('suggested%20quantity%2020');
+    expect(link).toContain('preferred%20supplier%20');
+    expect(decodeURIComponent(link!)).toContain(`${PREFIX} Vendor Co`);
+    await db.query('ROLLBACK');
+  });
+});
