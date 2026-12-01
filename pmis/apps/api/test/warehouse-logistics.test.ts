@@ -48,6 +48,19 @@ describe("Reorder limits", () => {
   });
 });
 
+describe("Reorder maximum level (1518)", () => {
+  it("sets a maximum, refuses one under the level, and the list suggests maximum minus available", async () => {
+    expect((await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, reorder_qty: 5, reason: "Buffer" })).status).toBe(200);
+    const bad = await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 4, reason: "Buffer" });
+    expect(bad.status).toBe(422);
+    expect((await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 100, reason: "Buffer" })).status).toBe(200);
+    const row = (await viewer.api.call("get", "/warehouse/reorder-limits")).body.items.find((x: { item_id: string }) => x.item_id === itemId);
+    expect(row.max_level).toBe(100);
+    expect(row.suggested_qty).toBe(Math.max(100 - row.available, 0));
+    expect((await viewer.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 90, reason: "Buffer" })).status).toBe(403);
+  });
+});
+
 describe("Supplier returns (RMA)", () => {
   it("is created with a number, moves sent to replaced to closed, refuses a wrong step, and is refused without the create right", async () => {
     expect((await viewer.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier: "Vendor A", reason: "Faulty" })).status).toBe(403);
