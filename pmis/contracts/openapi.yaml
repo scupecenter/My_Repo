@@ -31,7 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.876 (2026-11-29): admin default of the comfort switches (migration 0876). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
+    - 0.15.1622 (2026-12-01): admin default of the comfort switches (migration 1622). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -14241,7 +14241,7 @@ paths:
     get:
       tags: [settings]
       operationId: getComfortDefaults
-      summary: The admin default of the comfort switches (0.15.876)
+      summary: The admin default of the comfort switches (0.15.1622)
       description: Every signed-in user may read it (the screens use it when a person has not chosen for their own device). `can_edit` is true for a System Admin only. Every switch is on until an admin turns it off.
       x-db-path: comfort_defaults_state
       responses:
@@ -14256,7 +14256,7 @@ paths:
     put:
       tags: [settings]
       operationId: setComfortDefaults
-      summary: Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.876)
+      summary: Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.1622)
       description: |
         System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
         `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
@@ -33844,7 +33844,7 @@ components:
             text_ar: { type: string, maxLength: 200 }
     ComfortDefaults:
       type: object
-      description: '0.15.876. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 0876).'
+      description: '0.15.1622. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 1622).'
       required: [values, version, can_edit]
       properties:
         values: { $ref: '#/components/schemas/ComfortSwitches' }

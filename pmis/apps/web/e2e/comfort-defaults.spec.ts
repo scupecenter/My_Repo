@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login, stepUp } from './helpers';
 
-// Comfort switches (migration 0876): an admin turns the skip link off for everyone; the device choice still wins. EN, AR and a 390px phone.
+// Comfort switches (migration 1622): an admin turns the skip link off for everyone; the device choice still wins. EN, AR and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
   test(`comfort default follows the admin setting and the own choice wins (${c.locale}, ${c.w}px)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: 800 });

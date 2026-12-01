@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Admin default of the comfort switches (migration 0876): GET / PUT /settings/comfort-defaults. Everything on by default. Only a System Admin changes it, with a reason,
+ * Admin default of the comfort switches (migration 1622): GET / PUT /settings/comfort-defaults. Everything on by default. Only a System Admin changes it, with a reason,
  * a step-up and If-Match; every change is audited. The suite puts the setting back to all on.
  */
 let app: NestExpressApplication;
@@ -39,7 +39,7 @@ const read = (who: Actor) => who.api.call('get', '/settings/comfort-defaults');
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/comfort-defaults', body, tag === undefined ? {} : { 'If-Match': tag });
 const audits = () => q<{ before: any; after: any; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'comfort_defaults_update' AND entity_id = 'ui.comfort_defaults' ORDER BY id`);
 
-describe('comfort defaults (0876)', () => {
+describe('comfort defaults (1622)', () => {
   it('is all on by default; every signed-in user reads it, only a System Admin can edit, and a signed-out caller gets 401', async () => {
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ui.comfort_defaults'`, [JSON.stringify(ALL)]);
     for (const [who, can] of [[plain, false], [delegateAll, false], [admin, true]] as [Actor, boolean][]) {

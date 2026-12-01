@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ComfortDefaultsDto, ComfortDefaultsService } from './comfort-defaults.service';
 
-/** Contract `settings` (migration 0876): GET and PUT /settings/comfort-defaults, the admin default of the comfort switches. */
+/** Contract `settings` (migration 1622): GET and PUT /settings/comfort-defaults, the admin default of the comfort switches. */
 @Controller('settings/comfort-defaults')
 export class ComfortDefaultsController {
   constructor(private readonly svc: ComfortDefaultsService) {}

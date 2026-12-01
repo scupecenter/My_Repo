@@ -1,4 +1,4 @@
--- 0876: Admin default for the comfort switches. The small display features (copy link, skip link, row keys and peek card, table sort and pin options,
+-- 1622: Admin default for the comfort switches. The small display features (copy link, skip link, row keys and peek card, table sort and pin options,
 -- view folders, remembered scroll position) are switched on or off by each person "On this device". This adds the default an admin sets for everyone; a person who has chosen for their own device keeps their choice.
 --
 -- WHAT THIS ADDS. A guarded setting ui.comfort_defaults = {"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true} (like 0829).
@@ -13,7 +13,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true}'::jsonb,
-        '0876: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
+        '1622: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_comfort_defaults ON settings;
@@ -67,7 +67,7 @@ BEGIN
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('ui.comfort_defaults', '{"copy_link": true, "skip_link": true, "peek_keys": true, "filter_folders": true, "table_options": true, "remember_scroll": true}'::jsonb,
-          '0876: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
+          '1622: admin default of the comfort switches. Changed only through admin_set_comfort_defaults.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'ui.comfort_defaults' FOR UPDATE;
   cur := public.comfort_defaults_state();
@@ -99,4 +99,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('comfort_defaults_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ui.comfort_defaults', 'read', 'comfort_defaults_state', 'write', 'admin_set_comfort_defaults', 'audit', jsonb_build_array('comfort_defaults_update')),
-        'Comfort switches: admin default, a person''s own device choice still wins (migration 0876).');
+        'Comfort switches: admin default, a person''s own device choice still wins (migration 1622).');

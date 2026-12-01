@@ -14,7 +14,7 @@ const subscribe = (cb: () => void) => { subs.add(cb); window.addEventListener('s
 const key = (k: UiExtra) => `pmis.extra.${k}`;
 
 /**
- * The admin default (setting ui.comfort_defaults, migration 0876): Settings > Screens > Interface. A System Admin sets it for everyone. It is read once the person is signed in
+ * The admin default (setting ui.comfort_defaults, migration 1622): Settings > Screens > Interface. A System Admin sets it for everyone. It is read once the person is signed in
  * (ComfortDefaultsSync in the shell). Until then, and when the server is not reachable, every switch is on.
  */
 let adminDefaults: Partial<Record<UiExtra, boolean>> = {};

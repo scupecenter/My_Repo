@@ -8,7 +8,7 @@ import { clearExtra, getAdminDefault, getExtra, getOwnExtra, setAdminDefaults, s
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** The comfort switches: the admin default (migration 0876) and the person's own choice for this device. Option 3 of the owner's decision, 2026-11-29. */
+/** The comfort switches: the admin default (migration 1622) and the person's own choice for this device. Option 3 of the owner's decision, 2026-11-29. */
 beforeEach(() => { localStorage.clear(); });
 afterEach(() => { act(() => { UI_EXTRAS.forEach((k) => clearExtra(k)); setAdminDefaults({}); }); });
 

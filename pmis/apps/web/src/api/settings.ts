@@ -789,7 +789,7 @@ export const useSetReminderDays = () => {
   });
 }; 
 
-/** 0.15.876 (migration 0876): the admin default of the comfort switches (setting ui.comfort_defaults). Every signed-in user reads it; a System Admin changes it. */
+/** 0.15.1622 (migration 1622): the admin default of the comfort switches (setting ui.comfort_defaults). Every signed-in user reads it; a System Admin changes it. */
 export const useComfortDefaults = () => useQuery({ queryKey: ['comfort-defaults'], queryFn: () => api.get<ComfortDefaults>('/settings/comfort-defaults'), staleTime: 60_000 });
 export const useSetComfortDefaults = () => {
   const qc = useQueryClient();

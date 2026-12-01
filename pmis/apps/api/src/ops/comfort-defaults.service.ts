@@ -22,7 +22,7 @@ export interface ComfortDefaultsDto {
 }
 
 /**
- * Admin default of the comfort switches (migration 0876, setting ui.comfort_defaults). Everyone signed in reads it; the screens use it when a person has not chosen for their own device.
+ * Admin default of the comfort switches (migration 1622, setting ui.comfort_defaults). Everyone signed in reads it; the screens use it when a person has not chosen for their own device.
  * Only a System Admin changes it, with a reason, a step-up and If-Match, and the database audits it (comfort_defaults_update). No data, mail or permission changes.
  */
 @Injectable()

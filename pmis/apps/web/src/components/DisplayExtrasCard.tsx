@@ -42,7 +42,7 @@ export function DisplayExtrasCard() {
 type Draft = Record<UiExtra, boolean>;
 
 /**
- * Settings > Screens > Interface > "Default for everyone" (migration 0876, setting ui.comfort_defaults). A System Admin sets what each comfort switch is for people who have not chosen for
+ * Settings > Screens > Interface > "Default for everyone" (migration 1622, setting ui.comfort_defaults). A System Admin sets what each comfort switch is for people who have not chosen for
  * their own device. A person's own choice still wins. Saved with a reason and a step-up (audited). Everyone else sees the values, read only.
  */
 export function ComfortDefaultsCard() {

@@ -355,7 +355,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
   );
 }
 
-/** Reads the admin default of the comfort switches (migration 0876) once the person is signed in and hands it to lib/uiExtras. Draws nothing. */
+/** Reads the admin default of the comfort switches (migration 1622) once the person is signed in and hands it to lib/uiExtras. Draws nothing. */
 function ComfortDefaultsSync() {
   const q = useComfortDefaults();
   const v = q.data?.values;

@@ -1,4 +1,4 @@
-# Comfort switches: admin default and own choice (migration 0876)
+# Comfort switches: admin default and own choice (migration 1622)
 
 Scope (2026-11-29): for the six small display features (`copy_link`, `skip_link`, `peek_keys`, `filter_folders`, `table_options`, `remember_scroll`; N-069, N-071, N-083, N-089, the copy-link button and N-114) an admin sets the default in Settings, and each person can still change it for their own device ("On this device").
 
