@@ -580,7 +580,11 @@
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
     "go_approvals": "Approvals",
-    "ics": "Calendar file (.ics)"
+    "ics": "Calendar file (.ics)",
+    "feed_door_hint": "Your private calendar feed. Open Profile to turn it on or off or to get the link.",
+    "feed_off": "Calendar feed: off",
+    "feed_on_unread": "Calendar feed: on, not read yet",
+    "feed_on_read": "Calendar feed: on, last read {{date}}"
   },
   "approvals": {
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
