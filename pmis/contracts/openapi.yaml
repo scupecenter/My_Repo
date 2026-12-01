@@ -33352,8 +33352,8 @@ components:
       properties:
         rows: {type: array, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
         version: {type: integer}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: object, nullable: true, properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
         can_edit: {type: boolean}
     MailPolicy:
       description: '0.15.261. The setting `mail.policy`.'
