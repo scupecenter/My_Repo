@@ -176,10 +176,11 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(pv.recipients.map((r) => r.email)).toEqual(on.contacts.map((c) => c.email));
     expect(await errBody(api.post('/reports/company-contacts/send', { body: req }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/confirm' })]));
     expect(await api.post('/reports/company-contacts/send', { body: { ...req, confirm: true } })).toMatchObject({ sent: 1 });
-    expect(await errBody(api.post('/reports/company-contacts/preview', { body: { ...req, format: 'pdf' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/format', code: 'format_off' })]));
+    expect(await errBody(api.post('/reports/company-contacts/preview', { body: { ...req, format: 'pdf' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/format', code: 'attachments_off' })]));
     const now = await api.get<{ version: number }>('/settings/report-contacts');
     expect(await errBody(api.put('/settings/report-contacts', { version: now.version, body: { enabled: true, reports: ['company_score'], max_attachment_kb: 5, reason: 'Too small a limit' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/max_attachment_kb' })]));
-    await api.put('/settings/report-contacts', { version: now.version, body: { enabled: true, reports: ['company_score'], pdf_enabled: true, max_attachment_kb: 2048, reason: 'Allow the PDF form' } });
+    expect(await errBody(api.put('/settings/report-contacts', { version: now.version, body: { enabled: true, reports: ['company_score'], allowed_types: ['pdf', 'exe'], reason: 'Executables stay off' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/allowed_types/1', code: 'unknown_type' })]));
+    await api.put('/settings/report-contacts', { version: now.version, body: { enabled: true, reports: ['company_score'], attachments_enabled: true, allowed_types: ['pdf'], max_attachment_kb: 2048, reason: 'Allow the PDF form' } });
     const pdf = await api.post<{ format: string; attachment: { filename: string } | null }>('/reports/company-contacts/preview', { body: { ...req, format: 'pdf' } });
     expect(pdf).toMatchObject({ format: 'pdf', attachment: { filename: 'performance-report.pdf' } });
     await signIn('engineer');
