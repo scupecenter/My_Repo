@@ -7934,7 +7934,7 @@
     "guide": "توصيل أداة ذكاء أعمال",
     "guide_common": "تقرأ كل أداة نقطتي الوصول JSON نفسيهما برمز وصول شخصي (الإعدادات > الأمان > رموز API) يحمل النطاق reports:bi_read فقط، ويُرسَل في الترويسة Authorization: Bearer <token>. الجلب GET ‏{base}/bi/datasets يسرد مجموعات البيانات، وGET ‏{base}/bi/datasets/<key> يعيد الصفوف JSON مقسّمة إلى صفحات: page وpage_size ‏(بحد أقصى يساوي حد الصفوف) والمرشّحات الاختيارية region_id وfrom وto ‏(YYYY-MM-DD). تنقّل بين الصفحات حتى يصبح has_more مساويًا false.",
     "guide_powerbi_t": "Power BI",
-    "guide_powerbi": "‏Power BI Desktop: من Get data ثم Web ثم Advanced. الصق عنوان مجموعة البيانات، وأضِف ترويسة HTTP باسم Authorization وقيمتها Bearer <token>. يفتح Power Query ملف JSON كجدول؛ وتنقّل بين الصفحات بزيادة page حتى يصبح has_more مساويًا false.",
+    "guide_powerbi": "Power BI Desktop: Get data > Blank query > Advanced Editor ثم الصق القالب من docs/guides/bi-feed-template.pq. لا يوفر Power BI خيارًا لرمز Bearer ثابت، لذلك يُرسل الرمز كترويسة من Power Query: Web.Contents(url, [Headers = [Authorization = \"Bearer \" & BiToken]])، أو لـ OData: OData.Feed(url, [Authorization = \"Bearer \" & BiToken]). اختر Anonymous للاعتماد واحفظ الرمز في معامل. استخدم https فقط، وتغذية البيانات على الشبكة الداخلية تحتاج بوابة بيانات محلية. يسمح الرمز الواحد بـ 120 طلبًا في الدقيقة، فاستخدم أكبر حجم صفحة يسمح به حد الصفوف. يجب أن تثق الآلة التي تحدّث البيانات بالشهادة. راجع docs/guides/bi-power-bi.md.",
     "guide_excel_t": "‏Excel ‏(Power Query)",
     "guide_excel": "‏Excel: من Data ثم Get Data ثم From Other Sources ثم From Web ثم Advanced. الصق عنوان مجموعة البيانات وأضِف ترويسة Authorization كما في Power BI، ثم وسّع قائمة الصفوف إلى جدول.",
     "guide_tableau_t": "Tableau",
