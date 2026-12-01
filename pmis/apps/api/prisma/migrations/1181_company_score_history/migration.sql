@@ -128,17 +128,20 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
--- The delete order of data_reset_core lists every table once (it stops on a table without a place): the frozen scores go with the KPI snapshots, before progress_snapshots.
+-- The delete order of data_reset_core lists every table once (it stops on a table without a place): the frozen scores go with the baselines, like the plan freezes of 0621.
 -- company_score_history only references external_parties and users, which the reset keeps. The stored text is patched in place, first match only, idempotently (0621 pattern).
 DO $$
-DECLARE r record; def text; marker text := '''progress_snapshots'', ';
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; hit int := 0;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    IF position('company_score_history' IN def) = 0 THEN
-      IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the progress_snapshots entry was not found'; END IF;
-      EXECUTE regexp_replace(def, marker, '''company_score_history'', ' || marker);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('company_score_history' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''company_score_history'', ' || marker);
+      END IF;
     END IF;
   END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries entry was not found'; END IF;
 END $$;
 GRANT SELECT, DELETE ON public.company_score_history TO pmis_reset_owner;
