@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, PackageCheck, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, PackageCheck, Wrench, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -9,11 +9,13 @@ import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
 import { FieldComment } from '@/components/FieldComment';
+import { FieldEquipment, type EquipmentItem } from '@/components/FieldEquipment';
 import { FieldReceive, type ReceiveItem } from '@/components/FieldReceive';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { commentAction } from '@/lib/fieldComments';
+import { custodyAction, type CustodyMode } from '@/lib/fieldEquipment';
 import { receiptAction, type ReceiptPayload } from '@/lib/fieldReceiving';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
@@ -24,7 +26,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'receive' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'receive' | 'equipment' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -167,6 +169,24 @@ export function Field() {
     if (online) void sync();
     return true;
   }
+  // WH-5: the Equipment tab (check-out and check-in found by scan, through the same queue), only while the setting is on
+  const equipOn = cfg.equipment_outbox === true;
+  const equip = useKept<EquipmentItem[]>(store, 'equip-items', cfg.cache_hours, cfg.enabled && equipOn, async () => {
+    const page = await api.get<{ items: { id: string; data: Record<string, unknown> }[] }>('/registers/tools_equipment/records', { query: { limit: 200 } });
+    return page.items.filter((r) => typeof r.data.equipment_no === 'string').map((r) => ({
+      id: r.id, equipment_no: String(r.data.equipment_no), name: String(r.data.name ?? ''), serial_no: typeof r.data.serial_no === 'string' ? r.data.serial_no : null,
+      status: typeof r.data.equipment_status === 'string' ? r.data.equipment_status : null, custodian: typeof r.data.custodian === 'string' ? r.data.custodian : null }));
+  });
+  async function addCustody(item: EquipmentItem, mode: CustodyMode): Promise<boolean> {
+    if (!store || !me) return false;
+    const date = new Date().toISOString().slice(0, 10);
+    const r = await enqueue(store, custodyAction({ recordId: item.id, equipmentNo: item.equipment_no, mode, userId: me.user.id, date }, `${item.name} · ${t(mode === 'out' ? 'fieldEquip.k_out' : 'fieldEquip.k_in')}`), cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -185,6 +205,7 @@ export function Field() {
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     ...(receiveOn ? [{ key: 'receive' as FieldTab, label: t('fieldReceive.tab'), icon: PackageCheck, badge: 0 }] : []),
+    ...(equipOn ? [{ key: 'equipment' as FieldTab, label: t('fieldEquip.tab'), icon: Wrench, badge: 0 }] : []),
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -230,6 +251,8 @@ export function Field() {
       </section>}
 
       {tab === 'receive' && receiveOn && <FieldReceive items={recItems.data?.data ?? []} orders={recOrders.data?.data ?? []} onQueue={addReceipt} />}
+
+      {tab === 'equipment' && equipOn && me && <FieldEquipment items={equip.data?.data ?? []} me={me.user.id} onQueue={addCustody} />}
 
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">

@@ -24,7 +24,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
-  field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', comments_outbox: false, receiving_outbox: false },
+  field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', comments_outbox: false, receiving_outbox: false, equipment_outbox: false },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
   my_day: { enabled: true, change_days: 3 },

@@ -2123,9 +2123,10 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {
-        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit', 'comments_outbox', 'receiving_outbox'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit', 'comments_outbox', 'receiving_outbox', 'equipment_outbox'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.show_distance !== undefined && typeof o.show_distance !== 'boolean') errs.push({ path: `${path}/show_distance`, code: 'invalid' });
+        if (o.equipment_outbox !== undefined && typeof o.equipment_outbox !== 'boolean') errs.push({ path: `${path}/equipment_outbox`, code: 'invalid' });
         if (o.receiving_outbox !== undefined && typeof o.receiving_outbox !== 'boolean') errs.push({ path: `${path}/receiving_outbox`, code: 'invalid' });
         if (o.comments_outbox !== undefined && typeof o.comments_outbox !== 'boolean') errs.push({ path: `${path}/comments_outbox`, code: 'invalid' });
         if (o.distance_unit !== undefined && o.distance_unit !== 'km' && o.distance_unit !== 'mi') errs.push({ path: `${path}/distance_unit`, code: 'invalid' });

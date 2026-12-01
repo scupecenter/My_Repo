@@ -22,3 +22,10 @@ No migration, no API change, web only. The Field queue (0.15.340) was keyed by s
 - Kind `po_receipt`, group `po-{orderId}`. Payload `{ orderId, docNo?, remark?, lines: [{ item_id, qty, item_label? }] }`. Sent as a `pl` document: `POST /warehouse/movements` with `procurement_order_id`, the action id as `Idempotency-Key` (the endpoint accepts it: same key and body returns the first document, same key with another body is 422).
 - The Field screen shows a Receive tab only while `field_pwa.receiving_outbox` is true (default false). Orders come from `GET /registers/warehouse/order-options`, items from `GET /warehouse/items`, both kept on the device like the other lists.
 - The document waits for the normal Warehouse approval; stock posts only then. Serials, quarantine condition and partial approval stay in the Warehouse screen.
+
+## Step 1: equipment check-out and check-in with scan (migration 1597, contract 0.15.1597)
+- Kind `equip_custody`, group `eq-{recordId}`. Payload `{ recordId, equipmentNo, mode: out | in, userId, date }`. Check-out writes `equipment_status` InUse, `custodian` the signed-in user and `custody_date`; check-in writes InStore and clears `custodian`.
+- No check-out endpoint exists, so the sender uses the register's own: `GET .../versions` (the newest version decides), `POST .../versions` when the newest is approved (a record is edited only in entry), `PATCH` with If-Match, `POST .../submit`. The change then waits for the two approval levels like any edit made online.
+- Safe to replay: each run reads the newest version first. Already in the wanted state and submitted: done. In entry and in the wanted state: only submitted. Waiting for approval with another value (in_review, in_approval) or voided: needs attention, the person decides.
+- The Equipment tab shows only while `field_pwa.equipment_outbox` is true (default false). Items come from `GET /registers/tools_equipment/records` (200 newest), kept on the device. Find by equipment number or serial number, typed, scanned with the camera, or from a hardware scanner.
+- Not in this step: handing an item to another named person, calibration dates, creating items.
