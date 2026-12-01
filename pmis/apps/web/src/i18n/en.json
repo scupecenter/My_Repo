@@ -235,6 +235,14 @@
     "view_table": "Table",
     "view_compact": "Compact list"
   },
+  "fbudget": {
+    "title": "Budgets (planned cost)",
+    "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
+    "empty": "No budget set yet.",
+    "planned": "Planned amount",
+    "add_site": "Add a site",
+    "add_party": "Add a contractor"
+  },
   "fhub": {
     "cost_title": "Cost by package",
     "cost_package": "Package",
@@ -249,6 +257,17 @@
     "cost_regions": "Invoiced by region",
     "cost_note": "Derived from the BOQ and invoices registers. Forecast is the largest of baseline, committed and invoiced.",
     "cost_none": "No BOQ lines yet.",
+    "budget_title": "Budget and cost",
+    "budget_hint": "The planned budget (Settings, Finance hub) against the invoices of the Invoices register that are not cancelled.",
+    "budget_for": "Site or contractor",
+    "budget_planned": "Planned",
+    "budget_actual": "Actual",
+    "budget_paid": "Paid",
+    "budget_variance": "Left",
+    "budget_used": "Used",
+    "budget_scope_site": "Site",
+    "budget_scope_party": "Contractor",
+    "budget_note": "Amounts in {{currency}}. Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
     "title": "Finance hub",
     "subtitle": "Advances and invoices in one place",
     "all_hidden": "All cards are hidden. Turn them on in Settings > Screens > Finance hub.",
@@ -1644,6 +1663,7 @@
     "section_workflow_simulate": "Who approves?",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
+    "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
     "section_security_limits": "Limits",
     "index_sla": "Rules, calendar and weights that set due dates and scoring.",
@@ -2924,6 +2944,12 @@
     "remove": "Remove my default",
     "remove_hint": "Stop opening the dashboard with a saved filter"
   },
+  "dca": {
+    "title": "Dashboard Compare with",
+    "note": "The Compare with choice of the dashboard filter bar is one period for the whole page. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
+    "remember": "Remember each person's chosen period for the next visit"
+  },
   "tplChanges": {
     "button": "What changed",
     "button_hint": "Compare v{{version}} with the version before it",
@@ -3689,6 +3715,7 @@
     "t_a_company_document_has_expired": "A company document has expired",
     "t_a_company_document_expires_soon": "A company document expires soon",
     "t_holiday_dates_are_tentative": "Holiday dates are tentative",
+    "t_proposed_update_from_a_linked_record": "Proposed update from a linked record",
     "t_you_are_assigned_to_a_field_visit_the_work_is_in_progress": "You are assigned to a field visit: the work is in progress",
     "t_the_vehicle_for_the_field_trip_is_issued": "The vehicle for the field trip is issued",
     "t_the_field_advance_is_issued_go_collect_it": "The field advance is issued: go collect it",
@@ -3894,6 +3921,7 @@
     "no_access": "No access to this.",
     "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
+    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance."},
     "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -5074,6 +5102,12 @@
     "sev_high": "High",
     "sev_critical": "Critical",
     "jobs_subtitle": "Scheduled and background jobs, newest first.",
+    "job_registry_title": "Scheduled jobs",
+    "job_registry_sub": "Switch a scheduled job on or off. Off jobs skip their tick; everything they wrote stays.",
+    "job_registry_save": "Save switches",
+    "job_registry_reason": "Reason (required)",
+    "job_registry_on": "On",
+    "job_registry_off": "Off",
     "j_name": "Job",
     "j_started": "Started",
     "j_duration": "Duration",
@@ -7633,6 +7667,19 @@
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
   },
+  "portal": {
+    "welcome": "Welcome, {{name}}",
+    "intro": "A read-only view of the data shared with you on the Telecom Site Delivery Workspace.",
+    "until": "Your access ends on {{date}}.",
+    "readonly": "Read only: nothing here can be changed, exported or downloaded.",
+    "regions": "Regions shared with you",
+    "modules": "Modules shared with you",
+    "sites": "Sites ({{count}})",
+    "registers": "Registers ({{count}})",
+    "records": "{{count}} records",
+    "empty_sites": "No sites are shared with you yet.",
+    "empty_registers": "No registers are shared with you yet."
+  },
   "guestaccess": {
     "title": "Guest access",
     "note": "Give a person outside the staff a view-only account for a short time. It is off until you turn it on. A guest sees only the regions and modules you choose, can change nothing, cannot download or export, and is signed out at the end date. You can end it at any time and nothing is deleted.",
@@ -9327,6 +9374,12 @@
     "edit_link_hint": "Open the structure changes of this register (Settings, Registers, Columns)"
   },
   "exportSchedules": {
+    "pack": "Executive weekly pack",
+    "pack_hint": "One file for the owner: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Figures follow your own rights. Needs the dashboard export right.",
+    "pack_format": "File form",
+    "pack_format_hint": "Excel keeps every table as a sheet. PDF needs the PDF engine on the server.",
+    "pack_xlsx": "Weekly pack (Excel)",
+    "pack_pdf": "Weekly pack (PDF)",
     "title": "Scheduled Master export",
     "note": "A schedule does not run by itself in the background. When a schedule is due, the file is produced when you next open Exports (or the Exports list) in the app, with your own permissions at that moment. It then appears in your exports list. Only you see your schedules.",
     "none": "No scheduled export yet.",
@@ -9839,6 +9892,30 @@
     "rule": "rule",
     "nobody": "Nobody holds this level.",
     "fallback": "Who could act through the admin path:"
+  },
+  "linkTriggers": {
+    "title": "Link triggers",
+    "intro": "Per declared link, switch on a proposal: when the approved record that holds the link differs from the approved record it links to in a date or list field, the daily job proposes a new version of the linked record. It never writes a record; an entry holder of the linked register applies the proposal and it goes through the approval chain.",
+    "empty": "No link trigger yet. Add one below; it starts switched off.",
+    "open": "{{n}} open proposals",
+    "enabled": "On",
+    "enabled_help": "A change asks for a reason and is written to the audit log.",
+    "dry_run": "Dry run",
+    "dry_total": "A run would propose {{n}} updates now.",
+    "dry_note": "A dry run writes nothing.",
+    "link": "Link",
+    "source_field": "Copy from (this register)",
+    "target_field": "To (linked register)",
+    "reason": "Reason",
+    "add": "Add trigger",
+    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on."
+  },
+  "linkProposals": {
+    "title": "Proposed updates",
+    "intro": "A linked record changed. Make the new version of the record below, or dismiss the proposal. The approved version stays in force until the new version is approved.",
+    "empty": "No proposed updates.",
+    "apply": "Make the new version",
+    "dismiss": "Dismiss"
   },
   "automation": {
     "title": "Automation centre",
@@ -10494,6 +10571,18 @@
     "applies_to": "Applies to"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "linkFills": {
+    "pick": "Pick…",
+    "add": "Add",
+    "shown": "Shown",
+    "title": "Fill linked records on approval",
+    "note": "When a record gets its final approval, copy a field of it into a field of the record it links to (the links are in Register links). Only a linked record that is still in entry is filled, only an empty field, and a value a person typed is never overwritten. Every fill is written to the audit log. Nothing is filled until you add a rule.",
+    "from": "Field of the approved record",
+    "to": "Field of the linked record",
+    "link": "Link",
+    "empty": "No rule yet. Nothing is filled automatically.",
+    "add_title": "Add a fill rule"
+  },
   "whatsNewPage": {
     "title": "What's new",
     "note": "What changed in the Telecom Site Delivery Workspace, newest first.",

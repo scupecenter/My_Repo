@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { api } from './client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ApiError } from './client';
+import type { FinanceBudgetReport, FinanceBudgets, FinanceBudgetsSetting } from './types';
 import type { components } from './schema';
 import { useUiFeatures } from './uiFeatures';
 
@@ -27,3 +28,15 @@ export function useFinanceHubSettings(): UiFinanceHub {
 /** GET /finance-hub/summary: the read-only register cards. Polled lightly while the page is open. */
 export const useFinanceHubSummary = (enabled = true) =>
   useQuery({ queryKey: ['finance-hub', 'summary'], enabled, staleTime: 15_000, refetchInterval: 60_000, refetchIntervalInBackground: false, queryFn: () => api.get<FinanceHubSummary>('/finance-hub/summary') });
+
+/** GET /finance-hub/budget (0.15.673): planned against actual cost per site and per contractor. */
+export const useFinanceBudget = (enabled = true) =>
+  useQuery({ queryKey: ['finance-hub', 'budget'], enabled, staleTime: 15_000, retry: false, queryFn: () => api.get<FinanceBudgetReport>('/finance-hub/budget') });
+export const useFinanceBudgets = () => useQuery({ queryKey: ['financeBudgets'], queryFn: () => api.get<FinanceBudgetsSetting>('/settings/finance-budgets') });
+export const useSetFinanceBudgets = () => {
+  const qc = useQueryClient();
+  return useMutation<FinanceBudgetsSetting, ApiError, { version: number; body: { reason: string; budgets: FinanceBudgets } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/finance-budgets', { version, body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['financeBudgets'] }); void qc.invalidateQueries({ queryKey: ['finance-hub'] }); },
+  });
+};
