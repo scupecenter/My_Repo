@@ -622,6 +622,7 @@ export class WarehouseService {
   ): Promise<ValuationState> {
     const b = parse(valuationBody, raw);
     const version = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth); // like the other System Admin switches (passkeys)
     return this.call<ValuationState>(
       auth,
       Prisma.sql`SELECT admin_set_wh_valuation(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`,

@@ -13179,7 +13179,7 @@ export interface paths {
         get: operations["getWarehouseValuation"];
         /**
          * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1361)
-         * @description 0.15.1361. System Admin only (403 `action_forbidden`), a reason of at least 3 characters and If-Match. 409 `invalid_transition` when it already is the value in force.
+         * @description 0.15.1361. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.
          */
         put: operations["setWarehouseValuation"];
         post?: never;
