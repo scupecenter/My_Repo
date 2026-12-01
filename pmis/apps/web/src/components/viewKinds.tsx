@@ -34,3 +34,39 @@ export const viewOptions = (t: TFunction, items: ViewItem[]): ViewOption[] =>
     const k = KINDS[kind];
     return { id: kind, label: t(k.label), hint: t(hint ?? k.hint), icon: k.icon, testid };
   });
+
+/**
+ * What a saved view keeps of the layout (V-1): the layout itself and the options that belong to it (the board's grouping and swimlane, the chart axes,
+ * the pivot rows, columns and measure, the calendar field, the timeline fields), one definition for every screen that saves views. The options of a
+ * layout that is not on are saved empty, so a view never carries the leftovers of another layout.
+ */
+const OPTION_KEYS = {
+  board: ['board_by', 'lane'],
+  chart: ['chx', 'chm', 'chk'],
+  pivot: ['pvr', 'pvc', 'pvm'],
+  calendar: ['calf'],
+  timeline: ['tl'],
+} as const satisfies Partial<Record<ViewKind, readonly string[]>>;
+
+type OptionKey = (typeof OPTION_KEYS)[keyof typeof OPTION_KEYS][number];
+export type LayoutKey = 'layout' | OptionKey;
+export const LAYOUT_KEYS: readonly LayoutKey[] = ['layout', ...Object.values(OPTION_KEYS).flat()];
+export type SavedLayout = Partial<Record<LayoutKey, string>>;
+
+/** The empty layout part of a saved view. */
+export const layoutEmpty = (): Record<LayoutKey, string> => Object.fromEntries(LAYOUT_KEYS.map((k) => [k, ''])) as Record<LayoutKey, string>;
+
+/** The layout part of a saved view for the layout that is on; `get` reads a URL param. The list layout is saved as empty. */
+export const layoutSaved = (kind: ViewKind, get: (key: string) => string | null | undefined): Record<LayoutKey, string> => {
+  const own = (OPTION_KEYS as Record<string, readonly string[]>)[kind] ?? [];
+  return Object.fromEntries(LAYOUT_KEYS.map((k) => [k, k === 'layout' ? (kind === 'list' ? '' : kind) : own.includes(k) ? (get(k) ?? '') : ''])) as Record<LayoutKey, string>;
+};
+
+/** The URL params that apply the layout part of a saved view. */
+export const layoutParams = (v: Record<string, unknown>): Record<LayoutKey, string> =>
+  Object.fromEntries(LAYOUT_KEYS.map((k) => [k, String(v[k] ?? '')])) as Record<LayoutKey, string>;
+
+/** The saved layout of a Site Master menu view: only the list and the wide table exist there, as `list` or `wide`. */
+export const menuLayoutSaved = (wide: boolean): 'wide' | 'list' => (wide ? 'wide' : 'list');
+/** The `layout` param a saved Site Master menu view applies: wide, or empty for the list. */
+export const menuLayoutParam = (saved: unknown): 'wide' | '' => (saved === 'wide' ? 'wide' : '');

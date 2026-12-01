@@ -11,7 +11,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { viewOptions as kindOptions } from "@/components/viewKinds";
+import { layoutEmpty, layoutParams, layoutSaved, viewOptions as kindOptions, type SavedLayout } from "@/components/viewKinds";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -125,37 +125,14 @@ import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
-// W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
-type RegisterView = RecordFilters & {
-  advanced?: FilterTree;
-  layout?: string;
-  board_by?: string;
-  lane?: string;
-  calf?: string;
-  chx?: string;
-  chm?: string;
-  chk?: string;
-  tl?: string;
-  pvr?: string;
-  pvc?: string;
-  pvm?: string;
-};
+// W2: a saved view also keeps the layout and the options of the layout that is on (components/viewKinds: one definition for every screen)
+type RegisterView = RecordFilters & SavedLayout & { advanced?: FilterTree };
 const VIEW_EMPTY: RegisterView = {
   q: "",
   region_id: "",
   state: "",
   record_type: "",
-  layout: "",
-  board_by: "",
-  lane: "",
-  calf: "",
-  chx: "",
-  chm: "",
-  chk: "",
-  pvr: "",
-  pvc: "",
-  pvm: "",
+  ...layoutEmpty(),
 };
 // P10: the saved-views control (and its share dialog, people picker and role/group queries) loads on its own, after the records, so it never
 // delays the first paint of the list.
@@ -849,17 +826,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               screen={`register-${key}`}
               value={{
                 ...f,
-                layout: layout === "list" ? "" : layout,
-                board_by: layout === "board" ? (sp.get("board_by") ?? "") : "",
-                lane: layout === "board" ? (sp.get("lane") ?? "") : "",
-                chx: layout === "chart" ? (sp.get("chx") ?? "") : "",
-                chm: layout === "chart" ? (sp.get("chm") ?? "") : "",
-                chk: layout === "chart" ? (sp.get("chk") ?? "") : "",
-                pvr: layout === "pivot" ? (sp.get("pvr") ?? "") : "",
-                pvc: layout === "pivot" ? (sp.get("pvc") ?? "") : "",
-                pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
-                calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
-                tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                ...layoutSaved(layout, (k) => sp.get(k)),
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -867,11 +834,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onApply={(v) =>
                 setParams({
                   ...Object.fromEntries(
-                    [...RF_KEYS, ...LAYOUT_KEYS].map((k) => [
+                    RF_KEYS.map((k) => [
                       k,
                       String((v as Record<string, unknown>)[k] ?? ""),
                     ]),
                   ),
+                  ...layoutParams(v as Record<string, unknown>),
                   adv: encodeFilter(v.advanced),
                 })
               }
