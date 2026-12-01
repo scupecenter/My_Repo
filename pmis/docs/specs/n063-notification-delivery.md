@@ -1,6 +1,6 @@
 # N-063: notification delivery foundation (WhatsApp, SMS, Telegram, webhook)
 
-Status: spec for review, then built in small draft batches in this PR chain. Decision of 30 Nov 2026 (user decision, relayed): build it complete with all options, ending at activation.
+Status: spec for review, then built in small draft batches in this PR chain. Scope as assigned on 1 Dec 2026: the full foundation with all options, ending at activation.
 
 ## Goal
 Everything needed to send a notification through a messenger channel is built, tested with a mock and switched off. Activation is only Settings: enter the channel key, choose the provider settings, turn the channel on. No new code at activation.
@@ -22,14 +22,14 @@ Everything needed to send a notification through a messenger channel is built, t
 ```ts
 interface ProviderAdapter {
   readonly channel: 'whatsapp' | 'sms' | 'telegram' | 'mock';
-  validate(cfg: ChannelConfig): string | null;                  // settings errors, shown on save
-  send(m: { to: string; text: string; key: string }, cfg: ChannelConfig, secret: string): Promise<{ ok: boolean; id?: string; retry: boolean; error?: string }>;
+  validateSecret(secret: string): string | null;               // key shape, checked when it is saved
+  send(m: { to: string; text: string; key: string }, cfg: { sender: string }, secret: string): Promise<{ ok: boolean; id?: string; retry: boolean; error?: string }>;
 }
 ```
 - One registry maps a channel key to its adapter. The worker never names a channel.
 - `mock` records the message in memory and answers ok (or an error when the target says so), so every path is tested without a network.
 - `whatsapp`, `sms`, `telegram` are real adapters over `fetch` (https only, 10 s timeout, no redirects, the host fixed per adapter, the key in a header, never in a log or an error text). They are written and unit-tested against a stubbed `fetch` (request shape, answer mapping, retry or dead). They are not live-tested; nothing calls them while the channel is off.
-- Answer mapping: 2xx ok; 429 and 5xx retry; other 4xx dead at once (a wrong key or number is not retried).
+- Answer mapping: 2xx ok; 408, 429 and 5xx retry; other 4xx dead at once (a wrong key or number is not retried).
 
 ## Templates
 Text is built from a template per channel: `templates.default` and an override per event kind. Placeholders: `{title}`, `{event}`, `{link}`, `{at}`. Built-in defaults exist; the Settings editor shows them and a preview. No recipient name, no body of the notice. Length is cut to the channel limit (SMS 480, others 1000).
@@ -41,10 +41,10 @@ At claim time a delivery whose `recipient_id` is in quiet time (snooze or the sc
 Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with the provider message id), `dead` (attempts used, or a permanent answer) or stays `queued`. Settings shows per channel: queued, held, sent, dead (last 24 h), and the last error text (cut, no secret). A dead delivery is retried by one admin action (`requeue`, reason, audited), not automatically.
 
 ## Settings (admin.settings, a reason, audited, If-Match)
-- `GET /settings/integrations/channels`: the four rows (no secret, `has_key` only), the built-in templates, counts.
-- `PUT /settings/integrations/channels/{key}`: enabled, provider, sender, templates, attempts, backoff, and `secret` (write-only, optional on update). Turning a channel on needs the key (except mock) and a valid config; the answer says what is missing.
-- `POST /settings/integrations/channels/{key}/test`: sends one test message to a target through the real queue and adapter path (so the mock proves the path); it refuses while the channel is off.
-- `POST /settings/integrations/deliveries/{id}/requeue`.
+- `GET /settings/integrations/outbound/channels`: the four rows (no secret, `has_key` only), the built-in templates, counts.
+- `PUT /settings/integrations/outbound/channels/{key}`: enabled, provider, sender, templates, attempts, backoff, and `secret` (write-only, optional on update). Turning a channel on needs the key (except mock) and a valid config; the answer says what is missing.
+- `POST /settings/integrations/outbound/destinations/{id}/test`: sends one test message to a destination through the real queue and adapter path (so the mock proves the path); it refuses while the channel is off.
+- `POST /settings/integrations/outbound/deliveries/{id}/requeue`.
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
 ## Not in this work

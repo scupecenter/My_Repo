@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
+export type OutboundKind = "webhook" | "email" | "whatsapp" | "sms" | "telegram" | "mock";
+export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
+
 export interface OutboundDestination {
   id: string;
-  kind: "webhook" | "email";
+  kind: OutboundKind;
   label: string;
   target: string;
   has_secret: boolean;
@@ -36,9 +39,49 @@ export interface OutboundDelivery {
   last_error: string | null;
   created_at: string;
   sent_at: string | null;
+  /** 0.15.1007 */
+  channel: string | null;
+  provider_message_id: string | null;
+  held_since: string | null;
+}
+
+/** 0.15.1007 (N-063): the messenger channels. Every channel is off by default; the key is write-only (has_key only). */
+export interface OutboundChannel {
+  channel: ChannelKey;
+  enabled: boolean;
+  provider: "default";
+  sender: string;
+  has_key: boolean;
+  templates: Record<string, string>;
+  max_attempts: number;
+  backoff_minutes: number[];
+  version: number;
+  updated_at: string;
+  queued: number;
+  held: number;
+  sent_24h: number;
+  dead_24h: number;
+  last_error: string | null;
+}
+export interface OutboundChannels {
+  master_enabled: boolean;
+  locked: boolean;
+  channels: OutboundChannel[];
+}
+export interface OutboundChannelInput {
+  reason: string;
+  enabled: boolean;
+  provider?: "default";
+  sender: string;
+  secret?: string;
+  clear_key?: boolean;
+  templates: Record<string, string>;
+  max_attempts: number;
+  backoff_minutes: number[];
+  version?: number;
 }
 export interface OutboundDestinationInput {
-  kind: "webhook" | "email";
+  kind: OutboundKind;
   label: string;
   target: string;
   secret?: string;
@@ -76,5 +119,37 @@ export function useArchiveOutboundDestination() {
   return useMutation<OutboundOverview, ApiError, { id: string; archived: boolean; reason: string }>({
     mutationFn: ({ id, archived, reason }) => api.post(`${BASE}/destinations/${id}/archive`, { body: { archived, reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export const useOutboundChannels = () => useQuery({ queryKey: ["outboundChannels"], queryFn: () => api.get<OutboundChannels>(`${BASE}/channels`) });
+
+export function useSaveOutboundChannel() {
+  const qc = useQueryClient();
+  return useMutation<OutboundChannels, ApiError, { key: ChannelKey; body: OutboundChannelInput }>({
+    mutationFn: ({ key, body }) => api.put(`${BASE}/channels/${key}`, { body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["outboundChannels"] });
+      void qc.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
+
+export function useTestOutboundDestination() {
+  const qc = useQueryClient();
+  return useMutation<{ delivery_id: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] }),
+  });
+}
+
+export function useRequeueOutboundDelivery() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/deliveries/${id}/requeue`, { body: { reason } }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] });
+      void qc.invalidateQueries({ queryKey: ["outboundChannels"] });
+    },
   });
 }
