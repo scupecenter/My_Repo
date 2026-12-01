@@ -782,6 +782,7 @@ export const REAL_API_AUTH_USERS = [
   // (warehouse, as-built items, My Work, dashboard extras and settings, documents grid, fleet actions, invitations, admin overrides).
   ['get', '/settings/dashboard'],
   ['put', '/settings/dashboard'],
+  ['get', '/settings/automation-overview'],
   ['get', '/settings/dashboard/snapshot-schedule'],
   ['put', '/settings/dashboard/snapshot-schedule'],
   ['get', '/settings/dashboard/tab-activities'],
@@ -889,6 +890,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/exports/schedules/:id'],
   ['get', '/exports/unattended'],
   ['put', '/exports/unattended'],
+  ['put', '/exports/skip-notify'],
   // Contract 0.15.61 (migration 0145; apps/api: settings, calendar): DLP versions, the idle-task alert, the notification policy and its catalogue, and the
   // holidays import (TPL-HOLIDAYS). They answered 501 not_available until the API served them.
   ['get', '/settings/dlp'],

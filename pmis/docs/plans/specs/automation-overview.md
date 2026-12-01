@@ -1,0 +1,25 @@
+# Automation overview and skipped-run notices (WH-29)
+
+Contract 0.15.1514, migration 1514. Builds on the scheduler registry (1097), the export schedules (0251/0659), the recycle-bin retention (#1531), and ENG-4's pm schedule timer (1455/1472, #1553).
+
+## Scope check against WH-29
+- **Retention window for withdrawn files and merged-away sites**: already enforced by #1531 (1451 lists withdrawn document files inside `recycle_bin.settings`, 1454 does the same for merged-away sites and refuses a restore after the window). Nothing added here.
+- **Flag schedules pointing at a merged-away site**: already built by #1553 (`site_merged` on the pm schedule screen). Export schedules hold no site; the snapshot schedule is global.
+- **Notify the owner and the System Admins once per skipped timer run**: the pm timer has it (1472, `pm.auto_notify`). This slice adds it for scheduled exports.
+- **Settings > Automation overview**: this slice.
+
+## Skipped export notices (migration 1514)
+- New setting `export.skip_notify` {version, enabled}, OFF by default. Settings door `admin_save_export_skip_notify` (System Admin, reason, If-Match, audit `export_skip_notify_update`); EXECUTE to pmis_app (settings-door rule).
+- `export_schedule_mark` is replaced in place (same signature, same grants): when the switch is on and the mark records an error, the schedule owner and every active System Admin get one notification (kind `export_skipped`) per recorded skip. A failure to notify never fails the run.
+- The unattended timer now records a lock skip: when the `disable_export` security lock stops a due schedule, the run is marked `skipped: exports are locked by the disable_export lock` (the reason shows on the schedule and the next due moves on, as a pm schedule skip does). Before this slice the schedule silently stayed due. The owner-triggered start (opening Exports) still returns quietly on the lock; the owner is present and sees the schedule state.
+- The switch UI sits on the existing Scheduled export screen next to the unattended switch (Settings > Data > Scheduled export).
+
+## Automation overview (read only)
+- `GET /settings/automation-overview` (System Admin or an admin.settings view delegate) derives one list of every automatic switch: the scheduler ticks (job_registry + last run from job_runs), the unattended-export switch with its schedules, the skip-notices switch, the dashboard snapshot schedule with its last snapshot, the pm draft timer with its schedules and notices, and the daily-plan copy option. Each row: state, detail, last run, last result, and the link to the owning screen.
+- Web: Settings > Alerts > Automation overview (admin only), read-only table. It switches nothing; the links open the screens that do.
+
+## Permission model
+One new EXECUTE grant: `admin_save_export_skip_notify(boolean,text,integer)` (settings-door rule). Everything else reuses granted doors; the overview reads through existing readers and read-only tables.
+
+## Out of scope
+Per-schedule pause/resume, a notifications history screen, and recurrence-of/carry-over and the comment deep link (spec-only, #1571).

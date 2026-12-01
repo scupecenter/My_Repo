@@ -821,6 +821,17 @@ export const settingsHandlers = [
   }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
   http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
+  // ------------------------------------------------------------------ automation overview (contract 0.15.1514, WH-29)
+  http.get(`${B}/settings/automation-overview`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [
+      { key: 'tick.daily_digest', name_en: 'Daily digest', name_ar: null, state: 'on', detail: 'daily', last_run_at: '2026-12-01T05:00:00.000Z', last_result: 'ok', link: '/admin/logs/job-runs' },
+      { key: 'export.unattended', name_en: 'Unattended scheduled exports', name_ar: null, state: 'off', detail: '1 of 2 schedules on', last_run_at: null, last_result: null, link: '/admin/settings/data/export' },
+      { key: 'export.skip_notify', name_en: 'Skipped export notices', name_ar: null, state: 'off', detail: 'notifies the owner and the System Admins of a skipped run', last_run_at: null, last_result: null, link: '/admin/settings/data/export' },
+      { key: 'dashboard.snapshot', name_en: 'Dashboard snapshot', name_ar: null, state: 'on', detail: 'weekly, weekday 4', last_run_at: '2026-11-27', last_result: null, link: '/admin/settings/screens/dashboard' },
+      { key: 'pm.auto', name_en: 'Scheduled drafts (pm timer)', name_ar: null, state: 'off', detail: '0 of 0 schedules on', last_run_at: null, last_result: null, link: '/admin/settings/screens/pm-schedules' },
+    ] });
+  }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');

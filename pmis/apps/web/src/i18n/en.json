@@ -1669,6 +1669,7 @@
     "security_blocked": "The security settings are hidden from your role. A System Admin can allow a role under Settings, Security, Pages access.",
     "section_workflow_simulate": "Who approves?",
     "section_alerts_automation": "Automation centre",
+    "section_alerts_overview": "Automation overview",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
@@ -2974,6 +2975,18 @@
     "note": "Printing and exporting follow the filter of the dashboard. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
     "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
+  },
+  "autoOverview": {
+    "hint": "Every automatic switch of the workspace in one read-only list: the state, the last run, and the screen that owns the switch. Switching happens on that screen.",
+    "col_switch": "Switch",
+    "col_state": "State",
+    "col_detail": "Detail",
+    "col_last": "Last run",
+    "col_screen": "Screen",
+    "state_on": "On",
+    "state_off": "Off",
+    "never": "Never",
+    "open": "Open"
   },
   "tplChanges": {
     "button": "What changed",
@@ -9563,6 +9576,8 @@
     "weekday_5": "Friday",
     "weekday_6": "Saturday",
     "switch_title": "Unattended runs",
+    "skip_notify_title": "Skipped-run notices",
+    "skip_notify_note": "When this is on, a scheduled export whose run is skipped (the exports security lock, or a failed or empty start) notifies the schedule owner and the System Admins, once per skipped run. Only a System Admin changes it.",
     "switch_on": "On",
     "switch_off": "Off",
     "switch_note": "When this is on, a schedule marked unattended starts by itself every hour when it is due, even if nobody is signed in. It runs as its owner: the owner's export rights and regions are checked again at that moment, and the security lock on exports stops it. When this is off, schedules start only when their owner opens Exports. Only a System Admin changes it.",
