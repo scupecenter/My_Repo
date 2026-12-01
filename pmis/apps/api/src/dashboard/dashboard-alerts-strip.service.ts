@@ -36,6 +36,15 @@ export class DashboardAlertsStripService {
         if (regs !== null && regs.length === 0) continue;
         const vis = regs === null ? Prisma.sql`true` : Prisma.sql`r.region_id = ANY(${regs}::int[])`;
         const lead = Math.max(...leads);
+        if (key === 'warehouse') {
+          // 1375: the warehouse entry reads the item master (warehouse_items.expiry_date, central stock), not register records
+          const w = (await this.db.tx.$queryRaw<{ expired: number; soon: number; name_en: string | null; name_ar: string | null }[]>(Prisma.sql`
+            SELECT x.expired, x.soon, (SELECT d.name_en FROM public.register_definitions d WHERE d.register_key = ${key}) AS name_en,
+                   (SELECT d.name_ar FROM public.register_definitions d WHERE d.register_key = ${key}) AS name_ar
+            FROM public.dash_strip_warehouse_expiry(${lead}::int) x`))[0];
+          if (w && (w.expired > 0 || w.soon > 0)) expiries.push({ register_key: key, name_en: w.name_en ?? key, name_ar: w.name_ar, field, expired: w.expired, soon: w.soon, lead_days: lead });
+          continue;
+        }
         const row = (await this.db.tx.$queryRaw<{ expired: number; soon: number; name_en: string | null; name_ar: string | null }[]>(Prisma.sql`
           SELECT count(*) FILTER (WHERE (r.data ->> ${field})::date < public.cal_today())::int AS expired,
                  count(*) FILTER (WHERE (r.data ->> ${field})::date BETWEEN public.cal_today() AND public.cal_today() + ${lead}::int)::int AS soon,
