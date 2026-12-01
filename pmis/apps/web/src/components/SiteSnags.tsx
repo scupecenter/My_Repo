@@ -12,6 +12,7 @@ import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
+import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
@@ -85,6 +86,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
       <p className="mt-1 text-xs text-mute" data-testid={`snag-rules-${snag.id}`}>
         {t('snags.rules', { n: snag.photos_required ?? 1, formats: (rules.formats ?? []).join(', '), mb: rules.max_size_mb ?? 20 })}{shots.length ? ` · ${t('snags.shots', { list: shots.join(', ') })}` : ''}
       </p>
+      <div className="my-1" data-testid={`snag-labels-${snag.id}`}><LabelPicker kind="snag" refId={snag.id} /></div>
       {snag.last_return_note && snag.state !== 'closed' && snag.state !== 'in_review' && (
         <p className="mt-1 rounded-md bg-lateBg p-2 text-sm text-lateInk" data-testid={`snag-return-${snag.id}`}>{t('approvals.returned_note', { note: snag.last_return_note })}</p>
       )}
