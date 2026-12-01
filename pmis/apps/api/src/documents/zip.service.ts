@@ -289,10 +289,16 @@ export class ZipService implements OnApplicationBootstrap {
     }
   }
 
-  async job(rawId: string): Promise<JobDto> {
+  /** A second layer over row-level security: a job or its file belongs to the person who started it (an administrator may see all). A stranger gets the same 404 as for a missing job. */
+  private requireOwner(auth: AuthContext, j: JobRow, what: string): void {
+    if (j.requested_by !== auth.user.id && !auth.state.isAdmin) throw problems.notFound(`The ${what} does not exist.`);
+  }
+
+  async job(auth: AuthContext, rawId: string): Promise<JobDto> {
     if (!uuidSchema.safeParse(rawId).success) throw problems.notFound('The job does not exist.');
     const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${rawId}::uuid`);
     if (!rows[0]) throw problems.notFound('The job does not exist.');
+    this.requireOwner(auth, rows[0], 'job');
     return this.toDto(rows[0]);
   }
 
@@ -302,6 +308,7 @@ export class ZipService implements OnApplicationBootstrap {
     const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${rawId}::uuid`);
     const j = rows[0];
     if (!j || j.scope?.kind) throw problems.notFound('The export does not exist.');
+    this.requireOwner(auth, j, 'export');
     if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
     if (j.expires_at && j.expires_at.getTime() < Date.now()) throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
     const name = `GSDN_Documents_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
