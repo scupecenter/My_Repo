@@ -24,6 +24,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -44,8 +45,8 @@ const QUICK = {
 const TASK_VIEW_EMPTY = { tq: '', tf: '', tb: '', ts: '' };
 const QUICK_LABEL: Record<string, string> = { late: 'table.late', docs: 'table.missing_docs', amber: 'timing.filter_amber', stale: 'timing.filter_stale' };
 type Quick = keyof typeof QUICK;
-export const STATE_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', entry: 'bg-openBg text-openInk', open: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-waitBg text-waitInk', locked: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
-const SLA_TONE: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
+export const TASK_STATE_KIND: Record<string, StateKind> = { approved: 'done', entry: 'open', open: 'open', in_review: 'waiting', in_approval: 'waiting', locked: 'neutral', na: 'neutral' };
+const SLA_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late', none: 'neutral' };
 const editable = (t: TaskSummary) => t.state === 'entry' || t.state === 'open';
 const isIso = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
@@ -232,12 +233,12 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       case 'ball': return <span className="flex flex-wrap items-center gap-1">{task.state === 'approved' || task.state === 'na' ? (task.state === 'na' ? <NotApplicable /> : <Empty />) : <><Holders holders={task.ball_in_court?.holders ?? []} /><ExternalParty task={task} /><BallSince task={task} /></>}{task.holder_absent && <span className="chip bg-waitBg text-waitInk" data-testid={`absent-${task.id}`}><UserX size={12} className="me-1" />{t('grid.absent')}</span>}</span>;
       case 'plan': case 'actual': return dateCell(task, id, ix);
       case 'sla': return task.sla?.measured === false ? <span className="chip bg-lockBg text-lockInk" data-testid={`sla-not-measured-${task.id}`}>{t('sla.not_measured')}</span>
-        : task.sla?.max_wd != null ? <span className="inline-flex flex-wrap items-center gap-1">{task.sla.due_date && <span className="mono text-xs" data-testid={`sla-due-${task.id}`} title={t('tstd.sla_due')}>{fmtDate(task.sla.due_date, i18n.language)}</span>}<span data-testid={`sla-${task.id}`} data-colour={task.sla.colour} className={`chip ${SLA_TONE[task.sla.colour ?? 'none']}`}>{task.sla.min_wd}–{task.sla.max_wd} {t('approvals.wd')}{task.sla.colour === 'red' ? ` · ${t('grid.late')}` : ''}</span>
+        : task.sla?.max_wd != null ? <span className="inline-flex flex-wrap items-center gap-1">{task.sla.due_date && <span className="mono text-xs" data-testid={`sla-due-${task.id}`} title={t('tstd.sla_due')}>{fmtDate(task.sla.due_date, i18n.language)}</span>}<span data-testid={`sla-${task.id}`} data-colour={task.sla.colour} className={`chip ${toneFor(SLA_KIND, task.sla.colour ?? 'none')}`}>{task.sla.min_wd}–{task.sla.max_wd} {t('approvals.wd')}{task.sla.colour === 'red' ? ` · ${t('grid.late')}` : ''}</span>
           <SlaOverrun task={task} />
           {/* 0.12.0 (D4b): a tentative holiday inside the period; Q135: Pending SLA Confirmation */}
           {task.sla.due_date_tentative && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-tentative-${task.id}`} title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}
           {task.sla.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-${task.id}`}>{t('sla.pending_confirmation')}</span>}</span> : <Empty />;
-      case 'status': return <span className="flex flex-wrap items-center gap-1"><span className={`chip ${STATE_TONE[task.state]}`}>{t(`taskState.${task.state}`)}</span>{task.state === 'locked' && <WhyLocked task={task} />}<StaleBadge task={task} />{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : null}</span>;
+      case 'status': return <span className="flex flex-wrap items-center gap-1"><span className={`chip ${toneFor(TASK_STATE_KIND, task.state)}`}>{t(`taskState.${task.state}`)}</span>{task.state === 'locked' && <WhyLocked task={task} />}<StaleBadge task={task} />{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : null}</span>;
       case 'docs': { const missing = Math.max(0, (task.slots_required ?? 0) - (task.slots_filled ?? 0)); return <span className="flex items-center gap-1"><span className={`chip ${task.slots_required && task.slots_filled === task.slots_required ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`slots-${task.id}`}><FileText size={12} className="me-1" />{task.slots_filled ?? 0}/{task.slots_required ?? 0}</span>{missing > 0 && <span className="chip bg-lateBg text-lateInk" data-testid={`docs-missing-${task.id}`} title={t('tstd.docs_missing', { count: missing })}>-{missing}</span>}</span>; }
       case 'updated': return task.last_activity_at ? <span className="mono text-xs" data-testid={`updated-${task.id}`} title={task.last_activity_at}>{fmtDate(task.last_activity_at.slice(0, 10), i18n.language)}</span> : <Empty />;
       default: return <TemplateButtons task={task} />;

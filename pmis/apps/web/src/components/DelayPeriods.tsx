@@ -7,8 +7,9 @@ import { errText } from './FormDialog';
 import { ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const STATUS_TONE: Record<string, string> = { proposed: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk' };
+const DELAY_STATUS_KIND: Record<string, StateKind> = { proposed: 'waiting', approved: 'done', rejected: 'rejected' };
 const NEEDS_PARTY: DelayParty[] = ['contractor', 'external'];
 
 /** The decision of one proposal (Q182, Q184): approve (naming the external party when the proposal has none) or reject with a note. */
@@ -90,7 +91,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="mono">{p.from_date} → {p.to_date}</span>
                   <span className="chip bg-openBg text-openInk">{p.external_party_name ?? t(`delayp.parties.${p.party}`)}</span>
-                  {!p.voided && <span className={`chip ${STATUS_TONE[status]}`} data-testid={`delayp-status-${p.id}`}>{t(`delayp.status.${status}`)}</span>}
+                  {!p.voided && <span className={`chip ${toneFor(DELAY_STATUS_KIND, status)}`} data-testid={`delayp-status-${p.id}`}>{t(`delayp.status.${status}`)}</span>}
                   {p.voided && <span className="chip bg-lockBg text-lockInk">{t('delayp.voided')}</span>}
                   {canVoid && voiding !== p.id && <button className="btn ms-auto px-2 py-1 text-xs" data-testid={`delayp-void-${p.id}`} onClick={() => { setVoiding(p.id); setVoidReason(''); }}>{t('delayp.void')}</button>}
                 </div>

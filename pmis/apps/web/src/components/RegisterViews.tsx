@@ -9,7 +9,7 @@ import { CalendarGrid } from '@/components/CalendarGrid';
 import { INLINE_TYPES } from '@/components/GridCellEditor';
 import { Holders } from '@/components/HolderChip';
 import { fieldLabel, showValue } from '@/components/RegisterFields';
-import { STATE_TONE } from '@/components/RegisterDrawer';
+
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
 import { useChartTones } from '@/lib/chartTones';
@@ -25,6 +25,7 @@ import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivo
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { KIND_TONE, kindOfState } from '@/lib/stateKinds';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -131,7 +132,7 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
     const r = row.rec;
     if (c.key === 'region') return { text: r.region_id ? regionName(r.region_id as number) : '' };
     if (c.key === 'type') return { text: r.record_type ? r.record_type.toUpperCase() : '' };
-    if (c.key === 'state') { const s = t(`regState.${r.state}`); return { text: s, node: <StatusChip tone={STATE_TONE[r.state]} text={s}>{s}</StatusChip>, reason: t('regviews.why_flow') }; }
+    if (c.key === 'state') { const s = t(`regState.${r.state}`); return { text: s, node: <StatusChip tone={KIND_TONE[kindOfState(r.state)]} text={s}>{s}</StatusChip>, reason: t('regviews.why_flow') }; }
     if (c.key === 'ball') {
       const at = r.ball_in_court && (r.state === 'in_review' || r.state === 'in_approval') ? r.ball_in_court.holders : [];
       return { text: at.map((h) => h.label).join(', '), node: <Holders holders={at} />, reason: t('regviews.why_flow') };
@@ -281,7 +282,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
               </div>
-              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
+              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${KIND_TONE[kindOfState(r.state)]}`}>{t(`regState.${r.state}`)}</span></div>}
             </button>
           );
         }} />
@@ -412,7 +413,7 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
                     ))}
                   </dl>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-                    <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                    <span className={`chip ${KIND_TONE[kindOfState(r.state)]}`} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
                     {r.region_id ? <span data-testid={`register-gallery-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                     {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                     {r.locked && <span className="chip bg-hover" data-testid={`register-gallery-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
@@ -565,7 +566,7 @@ export function RegisterFeed({ def, records, regionName, onOpen, partial }: {
                 aria-label={t('regviews.card', { code: r.site_code ?? '', title: titleOf(r) })}>
                 {r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}
                 <span className="font-medium" data-testid={`register-feed-title-${r.id}`}>{titleOf(r)}</span>
-                <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                <span className={`chip ${KIND_TONE[kindOfState(r.state)]}`} data-testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
                 {r.region_id ? <span className="text-xs text-mute" data-testid={`register-feed-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`register-feed-locked-${r.id}`}>{t('registers.locked_badge')}</span>}

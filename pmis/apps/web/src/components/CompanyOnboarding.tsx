@@ -8,9 +8,10 @@ import {
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { QueryFallback } from './States';
 import { useToast } from './Toast';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 export const ONBOARDING_STATES: OnboardingState[] = ['not_started', 'in_progress', 'approved'];
-export const stateChip: Record<string, string> = { not_started: 'bg-card2 text-mute', in_progress: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', none: 'bg-card2 text-mute' };
+export const ONB_STATE_KIND: Record<string, StateKind> = { not_started: 'neutral', in_progress: 'waiting', approved: 'done', none: 'neutral' };
 
 /** The onboarding checklist of one company (Companies K4): one status per item, who approved and when, a note. No workflow: one change, audited. */
 export function CompanyOnboarding({ party, canEdit }: { party: string; canEdit: boolean }) {
@@ -32,7 +33,7 @@ export function CompanyOnboarding({ party, canEdit }: { party: string; canEdit: 
         {q.data.map((i) => (
           <li key={i.code} className="flex flex-wrap items-center gap-3 py-2" data-testid={`company-onb-${i.code}`}>
             <span className="min-w-40 font-semibold">{label(i)}</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[i.status]}`} data-testid={`company-onb-chip-${i.code}`}>{t(`companyOnb.s_${i.status}`)}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneFor(ONB_STATE_KIND, i.status)}`} data-testid={`company-onb-chip-${i.code}`}>{t(`companyOnb.s_${i.status}`)}</span>
             {i.status === 'approved' && i.approver_name && <span className="text-xs text-mute">{t('companyOnb.approved_by', { name: i.approver_name, date: (i.decided_at ?? '').slice(0, 10) })}</span>}
             {canEdit ? (
               <>

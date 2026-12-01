@@ -74,7 +74,7 @@ import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
-import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import { RegisterDrawer, RegisterRecordBody, TRIAGE_KIND } from "@/components/RegisterDrawer";
 import {
   ALL_CAP,
   BY_STATE,
@@ -132,6 +132,7 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { KIND_TONE, kindOfState, toneFor } from '@/lib/stateKinds';
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
@@ -734,7 +735,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         return (
           <>
             <StatusChip
-              tone={STATE_TONE[r.state]}
+              tone={KIND_TONE[kindOfState(r.state)]}
               testid={`reg-state-${r.id}`}
               text={t(`regState.${r.state}`)}
             >
@@ -742,7 +743,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             </StatusChip>
             {r.triage && (r.triage.state === "pending" || r.triage.state === "deferred") && (
               <StatusChip
-                tone={TRIAGE_TONE[r.triage.state]}
+                tone={toneFor(TRIAGE_KIND, r.triage.state) ?? KIND_TONE.neutral}
                 testid={`reg-triage-${r.id}`}
                 text={t(`triageState.${r.triage.state}`)}
               >

@@ -44,3 +44,9 @@ export function inkOn(hex: string): string {
   const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
   return lum > 0.6 ? '#1f2937' : '#ffffff';
 }
+
+/** The tone of a code through a kind map; undefined when the code has no kind (keeps a page's fallback). */
+export const toneFor = (m: Record<string, StateKind>, code: string | null | undefined): string | undefined => {
+  const k = code ? m[code] : undefined;
+  return k ? KIND_TONE[k] : undefined;
+};

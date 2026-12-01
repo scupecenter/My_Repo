@@ -12,8 +12,9 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { useToast } from './Toast';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
+const SLOT_KIND: Record<string, StateKind> = { approved: 'done', uploaded: 'open', in_review: 'waiting', rejected: 'rejected', missing: 'neutral', not_required: 'neutral' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
 const MB = 1024 * 1024;
 
@@ -139,7 +140,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <b>{name}</b>{slot.candidate_label && <span className="chip bg-card2" data-testid={`slot-candidate-${slot.id}`}>{slot.candidate_label}</span>}
         {slot.mandatory && slot.status !== 'not_required' && <RequiredMark />}
         {slot.conditional && <span className="chip bg-card2 text-xs" data-testid={`slot-conditional-${slot.id}`}>{t('docs.conditional')}</span>}
-        <span className={`chip ms-auto ${SLOT_TONE[slot.status]}`} data-testid={`slot-status-${slot.id}`}>{t(`slotStatus.${slot.status}`)}</span>
+        <span className={`chip ms-auto ${toneFor(SLOT_KIND, slot.status)}`} data-testid={`slot-status-${slot.id}`}>{t(`slotStatus.${slot.status}`)}</span>
       </div>
       <p className="text-xs text-mute" data-testid={`slot-limits-${slot.id}`}>{t('docs.limits', { formats: (slot.formats ?? []).join(', '), mb: slot.max_size_mb ?? 20 })}{slot.max_files ? ` · ${t('docs.max_files', { n: slot.max_files })}` : ''}</p>
       {(slot.photos_missing ?? 0) > 0 && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-photos-missing-${slot.id}`}>{t('docs.photos_missing', { n: slot.photos_missing, min: slot.photo_min_count })}</p>}

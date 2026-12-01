@@ -11,8 +11,9 @@ import { errText } from './FormDialog';
 import { ScopePicker } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
+const EXPORT_STATUS_KIND: Record<string, StateKind> = { queued: 'neutral', running: 'open', done: 'done', failed: 'rejected', expired: 'neutral' };
 const TODAY = '2026-10-25';
 
 /** Message for a failed export start: a 403 lists the parts the caller may not export; a 422 lists the field problems. */
@@ -71,7 +72,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 {e.kind === 'partial' && <span className="text-mute">{(e.parts ?? []).map(label).join(', ')}</span>}
                 {e.kind === 'view' && <span className="text-mute">{label(e.view?.source ?? '')}</span>}
                 <span className="mono text-xs text-mute">{e.created_at.slice(0, 16).replace('T', ' ')}</span>
-                <span className={`chip ${TONE[e.status]}`} data-testid={`export-status-${e.id}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
+                <span className={`chip ${toneFor(EXPORT_STATUS_KIND, e.status)}`} data-testid={`export-status-${e.id}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
                 {/* contract 0.15.34: the real job reports the share of sheets written */}
                 {e.status === 'running' && typeof e.progress === 'number' && <span className="mono text-xs text-mute" data-testid={`export-progress-${e.id}`}>{Math.round(e.progress * 100)}%</span>}
                 {e.status === 'done' && e.row_count != null && <span className="text-xs text-mute" data-testid={`export-rows-${e.id}`}>{e.row_count}</span>}

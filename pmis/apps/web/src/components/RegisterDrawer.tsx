@@ -41,10 +41,10 @@ import { LabelPicker } from './LabelPicker';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { KIND_TONE, kindOfState, toneFor, type StateKind } from '@/lib/stateKinds';
 
-export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
-export const TRIAGE_TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', deferred: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', merged: 'bg-lockBg text-lockInk' };
+export const TRIAGE_KIND: Record<string, StateKind> = { pending: 'waiting', deferred: 'waiting', accepted: 'done', rejected: 'rejected', merged: 'neutral' };
 type Data = Record<string, unknown>;
 type SiteSel = { id: string; code: string; region_id?: number } | null;
 
@@ -318,7 +318,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         <div className="flex-1">
           <Dialog.Title className="font-bold">{name} · {record ? <span className="mono">{record.site_code ?? '—'}</span> : t('registers.new')}{record?.record_type && <span className="chip ms-2 bg-card2">{typeLabel(record.record_type)}</span>}</Dialog.Title>
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
-            {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
+            {record ? <><span className={`chip ${KIND_TONE[kindOfState(record.state)]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
           </Dialog.Description>
         </div>
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
@@ -344,7 +344,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           <section className={`rounded-md p-3 text-sm ${triageWaiting ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid="reg-triage" aria-label={t('registers.triage_title')}>
             <div className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
               <Inbox size={14} />{t('registers.triage_title')}
-              <span className={`chip ${TRIAGE_TONE[triageState]}`} data-testid="reg-triage-state">{t(`triageState.${triageState}`)}</span>
+              <span className={`chip ${toneFor(TRIAGE_KIND, triageState)}`} data-testid="reg-triage-state">{t(`triageState.${triageState}`)}</span>
             </div>
             {triageWaiting && <p data-testid="reg-triage-hint">{t('registers.triage_hint')}</p>}
             {!triageWaiting && record.triage?.by && <p className="text-mute" data-testid="reg-triage-by">{t('registers.triage_decision_line', { action: t(`triageState.${triageState}`), name: record.triage.by.display_name, date: record.triage.at ?? '' })}</p>}
