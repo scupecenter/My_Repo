@@ -91,7 +91,7 @@ import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
 import { DashPrintSettings } from './DashPrintSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
-import { AttentionDot, SettingsAttentionProvider, SetupChecklist } from './SettingsAttention';
+import { AttentionDot, AttentionToggle, SettingsAttentionProvider, SetupChecklist } from './SettingsAttention';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -221,6 +221,7 @@ function SettingsIndex() {
   const { mode } = useSettingsMode();
   return (
     <>
+    {me.data?.is_system_admin && <AttentionToggle />}
     <SetupChecklist />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).map((tab) => {

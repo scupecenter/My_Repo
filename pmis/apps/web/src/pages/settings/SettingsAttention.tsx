@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHealth } from '@/api/health';
 import { useMailStatus } from '@/api/logs';
-import { useHolidays } from '@/api/settings';
+import { useHolidays, useStartChecklist } from '@/api/settings';
 
 /**
  * SL-6: a setup checklist and attention badges for Settings, for a System Admin. Read only: every row is answered by a read the Settings screens
@@ -12,12 +12,26 @@ import { useHolidays } from '@/api/settings';
 export type SetupState = 'done' | 'todo' | 'attention';
 export interface SetupItem { id: string; tab: string; section: string; state: SetupState }
 
+/**
+ * The checklist and the marks are a setting of the person, default OFF (a System Admin switches them on at the top of Settings > All).
+ * Kept on this device, like the other screen preferences, so nothing is saved on the server and no one else is affected.
+ */
+const PREF_KEY = 'pmis.settings.attention';
+const prefListeners = new Set<() => void>();
+const readPref = () => { try { return localStorage.getItem(PREF_KEY) === '1'; } catch { return false; } };
+export function setAttentionPref(on: boolean) {
+  try { if (on) localStorage.setItem(PREF_KEY, '1'); else localStorage.removeItem(PREF_KEY); } catch { /* storage unavailable: stays off */ }
+  prefListeners.forEach((l) => l());
+}
+export const useAttentionPref = (): boolean => useSyncExternalStore((cb) => { prefListeners.add(cb); return () => { prefListeners.delete(cb); }; }, readPref, () => false);
+
 const Ctx = createContext<SetupItem[]>([]);
 export const useSetupItems = (): SetupItem[] => useContext(Ctx);
 
 function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
   const health = useHealth(), mail = useMailStatus();
   const hol = useHolidays(new Date().getFullYear());
+  const start = useStartChecklist();
   const items: SetupItem[] = [];
   const sum = hol.data?.summary;
   if (sum) {
@@ -26,6 +40,7 @@ function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
   }
   if (mail.data) items.push({ id: 'mail_verified', tab: 'alerts', section: 'mail', state: mail.data.state === 'verified' ? 'done' : mail.data.state === 'failing' ? 'attention' : 'todo' });
   if (health.data) items.push({ id: 'system_health', tab: 'data', section: 'health', state: health.data.status === 'ok' ? 'done' : 'attention' });
+  if (start.data && start.data.total > 0) items.push({ id: 'project_start', tab: 'data', section: 'start', state: start.data.done >= start.data.total ? 'done' : 'todo' });
   const key = JSON.stringify(items);
   useEffect(() => { onItems(JSON.parse(key) as SetupItem[]); }, [key, onItems]);
   return null;
@@ -34,7 +49,8 @@ function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
 /** Only a System Admin reads these screens; for everyone else the context stays empty and nothing is fetched. The page below never remounts when the admin answer arrives. */
 export function SettingsAttentionProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [items, setItems] = useState<SetupItem[]>([]);
-  return <Ctx.Provider value={enabled ? items : []}>{enabled && <Loader onItems={setItems} />}{children}</Ctx.Provider>;
+  const on = useAttentionPref() && enabled;
+  return <Ctx.Provider value={on ? items : []}>{on && <Loader onItems={setItems} />}{children}</Ctx.Provider>;
 }
 
 const open = (i: SetupItem) => i.state !== 'done';
@@ -68,5 +84,17 @@ export function SetupChecklist() {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The switch for the checklist and the marks (default off). Shown to a System Admin only, the only person the checklist is for. */
+export function AttentionToggle() {
+  const { t } = useTranslation();
+  const on = useAttentionPref();
+  return (
+    <label className="mb-3 flex items-start gap-2 text-sm" data-testid="settings-attention-toggle-row">
+      <input type="checkbox" className="mt-1" checked={on} onChange={(e) => setAttentionPref(e.target.checked)} data-testid="settings-attention-toggle" />
+      <span><span className="font-semibold">{t('settings.setup_toggle')}</span><span className="block text-xs text-mute">{t('settings.setup_toggle_note')}</span></span>
+    </label>
   );
 }
