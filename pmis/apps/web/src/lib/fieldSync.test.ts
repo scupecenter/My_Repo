@@ -106,6 +106,17 @@ describe('field snapshots', () => {
     await s.clear();
     expect(await s.getSnapshot('my-tasks')).toBeNull();
   });
+
+  it('sends a warehouse note once, as its own group, and a refused note does not hold a snag action (ENG-6)', async () => {
+    const s = memoryStore();
+    const note: Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'> = { kind: 'wh_movement', snagId: 'wh-1', snagLabel: 'TE_DN S1', movement: { record_type: 'te_dn', site_id: 's1', lines: [{ item_id: 'i1', qty: 2 }] } };
+    await enqueue(s, note, LIM, tick); await enqueue(s, submit('a'), LIM, tick);
+    const seen: string[] = [];
+    const r = await syncOutbox(s, async (a) => { seen.push(a.kind); return a.kind === 'wh_movement' ? { kind: 'refused', reason: 'forbidden', message: 'no' } : { kind: 'ok' }; });
+    expect(seen).toEqual(['wh_movement', 'snag_submit']);
+    expect(r).toEqual({ sent: 1, attention: 1, stopped: null });
+    expect((await s.list()).map((x) => x.state)).toEqual(['attention', 'done']);
+  });
 });
 
 describe('field outbox, other kinds (WH-5)', () => {
