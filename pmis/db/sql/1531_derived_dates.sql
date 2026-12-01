@@ -1,5 +1,5 @@
--- 1461_derived_dates: item 14, dates a form can work out from other dates, OFF by default, switched on in Settings > Screens > Interface.
--- Mirror: apps/api/prisma/migrations/1461_derived_dates/migration.sql (kept byte-identical in db/sql/1461_derived_dates.sql).
+-- 1531_derived_dates: item 14, dates a form can work out from other dates, OFF by default, switched on in Settings > Screens > Interface.
+-- Mirror: apps/api/prisma/migrations/1531_derived_dates/migration.sql (kept byte-identical in db/sql/1531_derived_dates.sql).
 --
 -- Additive. ui.features gets the section derived_dates: warranty_end (false), equipment_next_due (false), equipment_interval_months (12, whole months 1 to 120) and
 -- template_tokens (false). ui_features_seed() and ui_features_validate(jsonb) are patched in place and idempotently (the 1076 and 1444 pattern); the setting is still
