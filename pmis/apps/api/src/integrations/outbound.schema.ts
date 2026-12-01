@@ -16,6 +16,18 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_status_changed",
   "record_approved",
   "record_deleted",
+  "sla_not_started",
+  "sla_missing_attachment",
+  "sla_escalation",
+  "sla_near_max",
+  "sla_exceeded",
+  "sla_record_breach",
+  "sla_record_warning",
+  "sla_record_overdue",
+  "sla_task_warning",
+  "sla_task_overdue",
+  "due_date",
+  "expiry_radar",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);

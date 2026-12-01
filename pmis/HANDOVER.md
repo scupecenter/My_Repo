@@ -244,3 +244,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 (decX10, migration 1077, contract 0.15.1077): the field-trip request prerequisites (procurement approved, access request registered) are two switches in Settings > My Work > Daily Plan (`daily_plan.settings.request_gate`, both on by default). A site that misses one stays visible in the Plan page and the Create plan list with a warning that says why; only its field-trip request is blocked. `field_trip_status()` and `dp_needs_action()` return `blockers`; spec `docs/spec/site-requests-gate.md`.
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
+
+- 2026-12-01 (R7, migration 1575, contract 0.15.1575): `outbound_event_kinds()` patched in place with the SLA, due date and expiry radar kinds; `OUTBOUND_EVENT_KINDS` in `outbound.schema.ts`, EN/AR labels `outbound.event_*`. Nothing is sent until a destination lists a kind. No risk kind exists yet (nothing writes one).
