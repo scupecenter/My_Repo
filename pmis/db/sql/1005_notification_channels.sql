@@ -261,6 +261,8 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
     REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM pmis_app;  -- the channels (and their encrypted key) are written only through the admin_*outbound_channel doors (owner pmis_definer)
+    REVOKE SELECT ON outbound_channels FROM pmis_app;
+    GRANT SELECT (channel, enabled, provider, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
   END IF;
 END $$;
 
