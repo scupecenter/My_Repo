@@ -1,4 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { LegalHoldService } from './legal-hold.service';
 
 /** Item 19 (migration 1370): legal holds. System Admin or an all-regions delegate of document_types edit; the database decides (403 otherwise). */
@@ -13,13 +15,13 @@ export class LegalHoldController {
 
   @Post()
   @HttpCode(201)
-  place(@Body() body: unknown) {
-    return this.holds.place(body);
+  place(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.holds.place(auth, body);
   }
 
   @Post(':id/release')
   @HttpCode(200)
-  release(@Param('id') id: string, @Body() body: unknown) {
-    return this.holds.release(id, body);
+  release(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.holds.release(auth, id, body);
   }
 }

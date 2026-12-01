@@ -9372,6 +9372,8 @@
     "release": "Release",
     "release_hint": "Lifts the hold. The record stays, with the reason you give.",
     "release_note": "Withdrawing and moving become possible again for these documents.",
+    "row_action": "Legal hold: place or release",
+    "row_held": "Under a legal hold",
     "released": "Hold released"
   },
   "as": {
