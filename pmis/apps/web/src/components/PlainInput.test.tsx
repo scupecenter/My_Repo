@@ -25,4 +25,26 @@ describe('PlainInput screen kinds (R3-1)', () => {
     fireEvent.change(el, { target: { value: 'b' } });
     expect(f).toHaveBeenLastCalledWith('b');
   });
+  it('radio, time and search controls report the change, keep the name and the key handler', () => {
+    const f = vi.fn(), k = vi.fn();
+    render(<>
+      <PlainInput type="radio" code="r" value="" onChange={f} extra={{ testid: 'r', name: 'grp' }} />
+      <PlainInput type="time" code="t" value="08:00" onChange={f} extra={{ testid: 't' }} />
+      <PlainInput type="search" code="s" value="" onChange={f} extra={{ testid: 's', onKeyDown: k, 'aria-label': 'find' }} />
+    </>);
+    const r = screen.getByTestId('r') as HTMLInputElement;
+    expect(r.type).toBe('radio'); expect(r.name).toBe('grp');
+    fireEvent.click(r);
+    expect(f).toHaveBeenLastCalledWith('true');
+    expect((screen.getByTestId('t') as HTMLInputElement).type).toBe('time');
+    fireEvent.change(screen.getByTestId('t'), { target: { value: '09:30' } });
+    expect(f).toHaveBeenLastCalledWith('09:30');
+    fireEvent.keyDown(screen.getByTestId('s'), { key: 'Enter' });
+    expect(k).toHaveBeenCalled();
+    expect(screen.getByLabelText('find')).toBeInTheDocument();
+  });
+  it('a list option keeps its own test id and title', () => {
+    render(<PlainInput type="list" code="l" value="a" onChange={() => undefined} extra={{ testid: 'l' }} options={[{ value: 'a', label: 'A', testid: 'opt-a', title: 'tip' }]} />);
+    expect(screen.getByTestId('opt-a')).toHaveAttribute('title', 'tip');
+  });
 });
