@@ -1,4 +1,15 @@
 {
+  "parentProgress": {
+    "title": "Parent progress",
+    "label": "Child progress",
+    "hint": "Equal-weight progress of active direct children. Informational only: never changes approval, dates or project progress. Open to inspect children.",
+    "done": "{{done}} of {{total}} done",
+    "empty": "No child progress available",
+    "error": "Child progress could not be read. Retry",
+    "enabled": "Show parent progress",
+    "tasks": "Task parents",
+    "records": "Register record parents"
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"

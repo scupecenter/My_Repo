@@ -1,3 +1,4 @@
+import { ParentProgress } from './ParentProgress';
 import { SubTasks } from './SubTasks';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
@@ -291,6 +292,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>
+          {record?.region_id && record.entity_id && <ParentProgress kind="record" parentId={record.entity_id} onOpen={() => setTab('subtasks')} />}
       {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'subtasks', label: t('subtasks.tab') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div {...panelProps('data', tab)} className="space-y-4">

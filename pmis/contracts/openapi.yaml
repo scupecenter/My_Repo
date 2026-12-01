@@ -27960,11 +27960,20 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+    UiParentProgress:
+      type: object
+      additionalProperties: false
+      required: [enabled, tasks, records]
+      properties:
+        enabled: {type: boolean, default: false}
+        tasks: {type: boolean, default: true}
+        records: {type: boolean, default: true}
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, parent_progress]
       properties:
+        parent_progress: { $ref: '#/components/schemas/UiParentProgress' }
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
@@ -27978,6 +27987,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        parent_progress: { $ref: '#/components/schemas/UiParentProgress' }
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }

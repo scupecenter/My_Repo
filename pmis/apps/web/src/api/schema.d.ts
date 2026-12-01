@@ -20171,8 +20171,17 @@ export interface components {
             composers: boolean;
             navigation: boolean;
         };
+        UiParentProgress: {
+            /** @default false */
+            enabled: boolean;
+            /** @default true */
+            tasks: boolean;
+            /** @default true */
+            records: boolean;
+        };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
+            parent_progress: components["schemas"]["UiParentProgress"];
             avatars: components["schemas"]["UiAvatars"];
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
@@ -20184,6 +20193,7 @@ export interface components {
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
         };
         UiFeaturesPatch: {
+            parent_progress?: components["schemas"]["UiParentProgress"];
             avatars?: components["schemas"]["UiAvatars"];
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
