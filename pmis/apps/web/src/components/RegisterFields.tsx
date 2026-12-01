@@ -7,6 +7,7 @@ import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { ScanButton } from './ScanButton';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -97,6 +98,14 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
       return <input className="input mono" placeholder={t('fieldTypes.item_code')} aria-label={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     default:
+      if (field.scan && !ro) {
+        return (
+          <div className="flex items-center gap-2">
+            <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+            <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+          </div>
+        );
+      }
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   }
 }
