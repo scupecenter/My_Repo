@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useJobRegistry, useSaveJobRegistry } from '@/api/jobRegistry';
 import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
@@ -7,6 +9,51 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 const TONE = { ok: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', running: 'bg-openBg text-openInk' } as const;
 const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) - Date.parse(a)) / 1000)} s` : '—');
 
+
+/** FR-8 (migration 1097): the scheduler registry — switch a named tick of the scheduler loop on or off (System Admin / admin.settings delegate; everyone else reads). */
+function JobRegistryPanel() {
+  const { t, i18n } = useTranslation();
+  const q = useJobRegistry();
+  const save = useSaveJobRegistry();
+  const [off, setOff] = useState<Record<string, boolean>>({});
+  const [reason, setReason] = useState('');
+  if (q.isLoading || q.isError || !q.data) return null;
+  const dirty = Object.entries(off).filter(([code, v]) => v !== (q.data.items.find((r) => r.code === code)?.is_active ?? true));
+  return (
+    <div className="card space-y-2 p-3" data-testid="job-registry">
+      <h2 className="font-semibold">{t('logs.job_registry_title')}</h2>
+      <p className="text-xs text-mute">{t('logs.job_registry_sub')}</p>
+      <table className="w-full text-sm"><tbody>
+        {q.data.items.map((r) => {
+          const on = off[r.code] ?? r.is_active;
+          return (
+            <tr key={r.code} className="border-b border-line" data-testid={`job-registry-${r.code}`}>
+              <td className="p-1">{i18n.language.startsWith('ar') ? r.label_ar : r.label_en}</td>
+              <td className="mono p-1 text-xs text-mute" dir="ltr">{r.cadence}</td>
+              <td className="p-1">
+                {q.data.can_edit ? (
+                  <button type="button" className="btn" data-testid={`job-registry-toggle-${r.code}`} onClick={() => setOff((m) => ({ ...m, [r.code]: !on }))}>
+                    {t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')}
+                  </button>
+                ) : <span className="text-xs text-mute">{t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')}</span>}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody></table>
+      {q.data.can_edit && (
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" data-testid="job-registry-reason" placeholder={t('logs.job_registry_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="btn" data-testid="job-registry-save" disabled={!dirty.length || reason.trim().length < 3 || save.isPending}
+            onClick={() => void save.mutateAsync({ version: q.data.version, jobs: dirty.map(([code, is_active]) => ({ code, is_active })), reason: reason.trim() }).then(() => { setOff({}); setReason(''); })}>
+            {t('logs.job_registry_save')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function JobRuns() {
   const { t } = useTranslation();
   const q = useJobRuns();
@@ -14,6 +61,7 @@ export function JobRuns() {
   return (
     <div data-testid="page-job-runs" className="space-y-3">
       <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} />
+      <JobRegistryPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
           <thead className="border-b border-line bg-card2 text-mute"><tr>{['name', 'started', 'duration', 'outcome', 'rows', 'error'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.j_${k}`)}</th>)}</tr></thead>

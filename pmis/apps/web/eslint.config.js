@@ -26,9 +26,4 @@ export default tseslint.config(
       }],
     },
   },
-  {
-    // N-016: Dashboard.tsx is swept after the pending dashboard PRs merge (they edit the same file); the rule applies to it then
-    files: ['src/pages/Dashboard.tsx'],
-    rules: { 'no-restricted-syntax': ['error', { selector: `Literal[value=/${PHYSICAL}/]`, message: 'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s) so RTL needs no special cases.' }] },
-  },
 );

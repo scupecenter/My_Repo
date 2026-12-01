@@ -1,6 +1,6 @@
 import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
-import { Plus } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
@@ -11,33 +11,36 @@ import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
+import { Tip } from '@/components/Tip';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
+/** `from`: duplicate (N-046): a new role prefilled from this one, saved through the same create path and the same server checks. */
+function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const toast = useToast();
   const create = useCreateRole(), patch = useRolePatch();
   const profiles = useProfiles(), regions = useRegions(), modules = useModuleOptions();
-  const [code, setCode] = useState(role?.code ?? ''), [en, setEn] = useState(role?.name_en ?? ''), [arName, setAr] = useState(role?.name_ar ?? '');
-  const [descAr, setDescAr] = useState(role?.description_ar ?? '');
-  const [desc, setDesc] = useState(role?.description_en ?? ''), [hold, setHold] = useState(role?.can_hold_matrix_levels ?? false), [active, setActive] = useState(role?.is_active ?? true);
-  const [profile, setProfile] = useState(role?.default_profile_id ?? '');
+  const src = role ?? from;
+  const [code, setCode] = useState(role?.code ?? (from ? `${from.code}_copy` : '')), [en, setEn] = useState(role?.name_en ?? (from ? `${t('roles.copy_of')} ${from.name_en}` : '')), [arName, setAr] = useState(role?.name_ar ?? (from?.name_ar ? `${t('roles.copy_of', { lng: 'ar' })} ${from.name_ar}` : ''));
+  const [descAr, setDescAr] = useState(src?.description_ar ?? '');
+  const [desc, setDesc] = useState(src?.description_en ?? ''), [hold, setHold] = useState(src?.can_hold_matrix_levels ?? false), [active, setActive] = useState(from ? false : (role?.is_active ?? true));
+  const [profile, setProfile] = useState(src?.default_profile_id ?? '');
   // Q165 (contract 0.12.3): who reads the whole Audit Log, and who reads it as a Team Lead. System Admin only.
   const admin = isAdmin(useMe(true).data);
-  const [caps, setCaps] = useState<string[]>([...(role?.capabilities ?? [])].sort());
+  const [caps, setCaps] = useState<string[]>([...(src?.capabilities ?? [])].sort());
   // 0163 (contract 0.15.80): what holders of the role see of the dashboard and the menu. System Admin only.
-  const [tabs, setTabs] = useState<string[]>(role?.dashboard_tabs ?? ['pmo', 'cw', 'te']);
-  const [hideMsg, setHideMsg] = useState(role?.hide_messages_inbox ?? false);
-  const [reg, setReg] = useState<'all' | number[]>(role?.default_region_ids ?? 'all'), [mods, setMods] = useState<'all' | string[]>(role?.default_module_keys ?? 'all');
+  const [tabs, setTabs] = useState<string[]>(src?.dashboard_tabs ?? ['pmo', 'cw', 'te']);
+  const [hideMsg, setHideMsg] = useState(src?.hide_messages_inbox ?? false);
+  const [reg, setReg] = useState<'all' | number[]>(src?.default_region_ids ?? 'all'), [mods, setMods] = useState<'all' | string[]>(src?.default_module_keys ?? 'all');
   const [tab, setTab] = useState<'basics' | 'defaults' | 'access'>('basics');
   const m = role ? patch : create;
   const builtIn = !!role && isBuiltInRoleCode(role.code);
   const bad = tabs.length === 0 || en.trim().length < 2 || (code !== (role?.code ?? '') && !ROLE_CODE_RE.test(code));
   const done = () => { toast(t('roles.saved')); onClose(); };
   return (
-    <FormDialog open onClose={onClose} testid="role-dialog" wide title={role ? t('roles.edit') : t('roles.new')} disabled={bad} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
+    <FormDialog open onClose={onClose} testid="role-dialog" wide title={role ? t('roles.edit') : from ? t('roles.duplicate_title', { name: from.name_en }) : t('roles.new')} disabled={bad} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
       onSubmit={(reason) => {
         if (role) {
           // Only what changed goes in the PATCH: the server writes each given default as an audited change.
@@ -52,7 +55,16 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
           patch.mutate({ role, reason, patch: p as Partial<Role> }, { onSuccess: done });
         } else {
           const body: RoleInput = { code, name_en: en, name_ar: arName || undefined, description_en: desc || undefined, description_ar: descAr || undefined, can_hold_matrix_levels: hold, default_profile_id: profile || null, default_region_ids: reg, default_module_keys: mods, reason };
-          create.mutate(body as unknown as Record<string, unknown>, { onSuccess: done });
+          create.mutate(body as unknown as Record<string, unknown>, { onSuccess: (made) => {
+            // what the create call does not take (inactive, capabilities, dashboard tabs, hidden inbox) follows as one audited patch, only when it differs from a new role's defaults
+            const extra: Record<string, unknown> = {};
+            if (!active) extra.is_active = false;
+            if (admin && caps.length) extra.capabilities = caps;
+            if (admin && !same([...tabs].sort(), ['cw', 'pmo', 'te'])) extra.dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
+            if (admin && hideMsg) extra.hide_messages_inbox = true;
+            if (from && Object.keys(extra).length) patch.mutate({ role: made, reason, patch: extra as Partial<Role> }, { onSuccess: done });
+            else done();
+          } });
         }
       }}>
       <div role="tablist" aria-label={t('roles.tabs')} className="flex flex-wrap gap-1 border-b border-line pb-2" data-testid="role-tabs">
@@ -119,6 +131,7 @@ export function Roles() {
   const { t, i18n } = useTranslation();
   const roles = useRoles();
   const [dlg, setDlg] = useState<null | 'new' | Role>(null);
+  const [copy, setCopy] = useState<Role | null>(null);
   const meaning = roleMeaningOn();
   return (
     <div data-testid="page-roles">
@@ -137,11 +150,12 @@ export function Roles() {
               <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
               <td className="p-2">{r.active_assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button type="button" className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button></td>
+              <td className="p-2 text-end"><button type="button" className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
         </tbody>
       </table></div>
+      {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>
   );

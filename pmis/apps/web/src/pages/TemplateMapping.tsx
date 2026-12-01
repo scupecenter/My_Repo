@@ -11,12 +11,12 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
-const TABS = ['fields', 'role', 'region'] as const;
+const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user'] as const;
 type Tab = (typeof TABS)[number];
 const fieldErrors = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.problem.errors) ? e.problem.errors.map((x) => `${x.path}: ${x.message}`) : []);
 
 /**
- * Q207 (contract 0.12.8): the template mapping screen, and Q8 / Q10: the role and region aliases of the import. Every change needs a reason; a test runs the
+ * Q207 (contract 0.12.8): the template mapping screen, and Q8 / Q10: the role and region aliases of the import, and (DI-1) the names that mean a site, a contractor or a person. Every change needs a reason; a test runs the
  * change and shows its impact without saving; a save issues the next template versions. The database refuses a calculated field as a typed column.
  */
 export function TemplateMappingPanel() {
@@ -26,7 +26,7 @@ export function TemplateMappingPanel() {
   return (
     <div data-testid="page-template-mapping">
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
-      <div role="tablist" className="mb-3 flex gap-1">
+      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {TABS.map((x) => (
           <button type="button" key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`btn px-3 py-1 text-sm ${tab === x ? 'btn-primary' : ''}`}
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
@@ -136,7 +136,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   );
 }
 
-function AliasesTab({ kind }: { kind: 'role' | 'region' }) {
+function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useImportAliases(kind);
@@ -173,7 +173,7 @@ function AliasesTab({ kind }: { kind: 'role' | 'region' }) {
       {list.data.can_edit && (
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="text-sm">{t('tmap.acol_value')}<input className="input mt-1 w-full" data-testid="alias-value" value={v.alias} onChange={(e) => setV({ ...v, alias: e.target.value })} /></label>
-          <label className="text-sm">{t(kind === 'role' ? 'tmap.target_role' : 'tmap.target_region')}<input className="input mt-1 w-full" data-testid="alias-target" value={v.target} onChange={(e) => setV({ ...v, target: e.target.value })} /></label>
+          <label className="text-sm">{t(`tmap.target_${kind}`)}<input className="input mt-1 w-full" data-testid="alias-target" value={v.target} onChange={(e) => setV({ ...v, target: e.target.value })} /></label>
           {kind === 'role' && !v.target && (
             <label className="text-sm">{t('tmap.acol_status')}
               <select className="input mt-1 w-full" data-testid="alias-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>

@@ -1,4 +1,4 @@
-import { Info, Lock, Plus, Trash2, Wrench } from 'lucide-react';
+import { Eye, Info, Lock, Plus, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,9 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
 
-type Draft = {
+type Draft = ScreenDraft & {
   announcement_en: string;
   announcement_ar: string;
   announcement_kind: 'info' | 'maintenance';
@@ -26,8 +27,13 @@ type Draft = {
   welcome_subtitle_ar: string;
 };
 
+const DRAFT_KEYS = ['announcement_en', 'announcement_ar', 'announcement_kind', 'animation', 'default_locale', 'support_links', 'show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar', ...Object.keys(SCREEN_DEFAULTS)] as (keyof Draft)[];
+/** Only the editable fields, in a fixed order, so the dirty check ignores the server's extra fields. */
+const pick = (d: Draft) => JSON.stringify(DRAFT_KEYS.map((k) => (clean(d) as Draft)[k]));
+
 const clean = (d: Draft): Draft => ({
   ...d,
+  ...cleanScreen(d),
   announcement_en: d.announcement_en.trim(),
   announcement_ar: d.announcement_ar.trim(),
   welcome_title_en: d.welcome_title_en.trim(), welcome_title_ar: d.welcome_title_ar.trim(), welcome_subtitle_en: d.welcome_subtitle_en.trim(), welcome_subtitle_ar: d.welcome_subtitle_ar.trim(),
@@ -45,6 +51,8 @@ export function LoginPageSettings() {
   const q = useLoginPage(), set = useSetLoginPage();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  const [prev, setPrev] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="loginpage-loading" />;
   const cur = q.data;
   const v: Draft = draft ?? {
@@ -52,13 +60,15 @@ export function LoginPageSettings() {
     animation: cur.animation, default_locale: cur.default_locale, support_links: cur.support_links.map((l) => ({ ...l })),
     show_remember: cur.show_remember, show_language_switch: cur.show_language_switch, show_theme_switch: cur.show_theme_switch, show_help: cur.show_help,
     welcome_title_en: cur.welcome_title_en, welcome_title_ar: cur.welcome_title_ar, welcome_subtitle_en: cur.welcome_subtitle_en, welcome_subtitle_ar: cur.welcome_subtitle_ar,
+    ...screenOf(cur),
   };
-  const dirty = JSON.stringify(clean(v)) !== JSON.stringify(clean({ ...cur, support_links: cur.support_links }));
+  const base: Draft = { ...(cur as unknown as Draft), ...screenOf(cur) };
+  const dirty = pick(v) !== pick(base);
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const patchLink = (i: number, p: Partial<SupportLink>) => patch({ support_links: v.support_links.map((l, j) => (j === i ? { ...l, ...p } : l)) });
-  const linksOk = v.support_links.every((l) => l.label_en.trim() && /^(https?:\/\/|mailto:)/i.test(l.url.trim()));
+  const linksOk = v.support_links.every((l) => l.label_en.trim() && /^(https?:\/\/|mailto:)/i.test(l.url.trim())) && screenValid(v);
   return (
     <section className="card space-y-4 p-4" data-testid="page-login-settings">
       <div>
@@ -105,6 +115,8 @@ export function LoginPageSettings() {
         </div>
         <p className="text-xs text-mute">{t('loginPage.card_empty')}</p>
       </fieldset>
+
+      <LoginScreenFields v={v} patch={patch} ro={ro} cur={cur} />
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
@@ -157,8 +169,17 @@ export function LoginPageSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="lp-readonly">{t('loginPage.readonly')}</p>
-        : <button type="button" className="btn btn-accent" data-testid="lp-save" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-accent" data-testid="lp-save" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn gap-1" data-testid="lp-preview-open" onClick={() => setPrev(true)}><Eye size={15} aria-hidden />{t('loginPage.preview')}</button>
+          <button type="button" className="btn gap-1" data-testid="lp-reset" onClick={() => setResetOpen(true)}><RotateCcw size={15} aria-hidden />{t('loginPage.reset')}</button></div>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {prev && <LoginPreviewDialog cur={cur} onClose={() => setPrev(false)} draft={{ ...(clean(v) as unknown as import('@/api/types').LoginPagePublic) }} />}
+      {resetOpen && (
+        <FormDialog open onClose={() => setResetOpen(false)} testid="lp-reset-dialog" title={t('loginPage.reset')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, ...clean(v), ...SCREEN_DEFAULTS, reason }, { onSuccess: () => { toast(t('settings.audited')); setResetOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('loginPage.reset_note')}</p>
+        </FormDialog>
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="lp-dialog" title={t('loginPage.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...clean(v), reason },

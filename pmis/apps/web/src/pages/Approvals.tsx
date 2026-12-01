@@ -1,15 +1,19 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useApprovals, useBulk, useDecide } from '@/api/hooks';
+import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useDelegations } from '@/api/admin';
+import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
-import { displayAttrs, ExportCsvButton, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
@@ -22,6 +26,25 @@ const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
 const VIEW_EMPTY = { tab: 'all', q: '', colours: '', stale: '' };
 const NO_COLS: never[] = [];
+
+const standInKey = () => `approvals.standin.dismissed.${new Date().toISOString().slice(0, 10)}`;
+/** Item 10: an approver with waiting items and no active delegation of their own is asked once a day to name a stand-in. Only shown to people who may open the delegation screen; it presets nothing. */
+function StandInPrompt({ waiting }: { waiting: number }) {
+  const { t } = useTranslation();
+  const me = useMe(true);
+  const can = permittedNavItems(me.data).some((n) => n.key === 'admin.delegation');
+  const mine = useDelegations('active');
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem(standInKey()) === '1'; } catch { return false; } });
+  const has = (mine.data ?? []).some((d) => d.from_user.id === me.data?.user.id);
+  if (!can || !mine.isSuccess || has || gone || waiting < 1) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
+      <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
+      <Link className="btn btn-accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Link>
+      <button type="button" className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
+    </div>
+  );
+}
 
 export function Approvals() {
   const { t } = useTranslation();
@@ -71,6 +94,7 @@ export function Approvals() {
     <div data-testid="page-approvals">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
+      <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
       <TableToolbar testid="approvals-toolbar" kind="list"
         views={<SavedViews screen="approvals" value={{ tab, q, colours: colours.join(','), stale: stale ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={VIEW_EMPTY} table={tbl}
@@ -80,8 +104,8 @@ export function Approvals() {
         extra={<PastedChip search={list.data?.search} />}
         count={<TableCount testid="approvals-count" noun="tasks" total={list.data?.counts?.total ?? items.length} filtered={list.data?.counts?.filtered ?? items.length} active={active} selected={picked.length} onClear={clearAll} />}
         layout={<LayoutPanel testid="approvals-layout" table={tbl} />}
-        exporter={<ExportCsvButton testid="approvals-export" name="approvals" head={['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')]}
-          rows={() => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? ''])} />} />
+        exporter={<ExportMenu testid="approvals-export-menu" csv={{ testid: 'approvals-export', name: 'approvals', head: ['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')],
+          rows: () => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? '']) }} />} />
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,5fr)_7fr]">
         <section className="card overflow-hidden">
           {/* P3: tabs, quick filters and sort share one row */}
