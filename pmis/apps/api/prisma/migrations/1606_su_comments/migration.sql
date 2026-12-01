@@ -12,9 +12,8 @@
 -- Reuses the comments table: no new table, column, RLS or role.
 --
 -- ┌─ GRANT BLOCK ────────────────────────────────────────────────────────────────────────────────────────────────
--- The EXECUTE grant to pmis_app on su_add_comment below is NOT one of the settings-door functions: it is held from
--- merge until the owner answers the per-grant question (asked by Main, recommendation yes). If the answer is no,
--- this block and the comment box of the status-updates page come out and comments stay read-only server-side.
+-- The EXECUTE grant to pmis_app on su_add_comment below is NOT one of the settings-door functions: it is an
+-- individual per-function grant outside the settings-door rule.
 -- └──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION su_add_comment(p_update uuid, p_body text, p_mentions uuid[]) RETURNS uuid
@@ -58,7 +57,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  -- ┌─ GRANT BLOCK (held from merge until the owner's per-grant answer; see the header) ─────────────────────────
+  -- ┌─ GRANT BLOCK (individual per-function grant; see the header) ─────────────────────────────────────────────
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION su_add_comment(uuid,text,uuid[]) TO pmis_app';
   END IF;
