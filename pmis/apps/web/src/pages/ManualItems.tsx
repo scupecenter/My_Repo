@@ -7,7 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
-import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The form of one new value (Q118): a percentage, an effective date (today or earlier), a reason and its source (Q176). A date before the current
@@ -32,16 +32,16 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
     <form className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-3 sm:grid-cols-[8rem_10rem_1fr_1fr_auto]" data-testid={`manual-form-${item.item_code}`}
       onSubmit={(e) => { e.preventDefault(); if (ok) save(); }}>
       <label className="text-sm">{t('manual.value')}
-        <input type="number" min={0} max={100} step="0.001" inputMode="decimal" className="input mono" data-testid="manual-value" value={value} onChange={(e) => setValue(e.target.value)} required />
+        <PlainInput type="number" code="value_pct" value={value} onChange={setValue} extra={{ id: `manual-value-${item.item_code}`, testid: 'manual-value', min: 0, max: 100, step: '0.001', inputMode: 'decimal', required: true }} />
       </label>
       <label className="text-sm">{t('manual.effective_date')}
-        <DateInput className="input mono" max={today} min={minDate} data-testid="manual-date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <PlainInput type="date" code="effective_date" value={date} onChange={setDate} extra={{ id: `manual-date-${item.item_code}`, testid: 'manual-date', max: today, min: minDate, required: true }} />
       </label>
       <label className="text-sm">{t('manual.reason')}
-        <input className="input" data-testid="manual-reason" value={reason} minLength={3} maxLength={1000} onChange={(e) => setReason(e.target.value)} required />
+        <PlainInput type="text" code="reason" value={reason} onChange={setReason} extra={{ id: `manual-reason-${item.item_code}`, testid: 'manual-reason', className: 'input', minLength: 3, maxLength: 1000, required: true }} />
       </label>
       <label className="text-sm">{t('manual.source')}
-        <input className="input" data-testid="manual-source" value={source} minLength={2} maxLength={500} placeholder={t('manual.source_hint')} onChange={(e) => setSource(e.target.value)} required />
+        <PlainInput type="text" code="source" value={source} onChange={setSource} extra={{ id: `manual-source-${item.item_code}`, testid: 'manual-source', className: 'input', minLength: 2, maxLength: 500, placeholder: t('manual.source_hint'), required: true }} />
       </label>
       <div className="flex items-end gap-2">
         <button type="submit" className="btn btn-primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</button>
@@ -82,15 +82,15 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
       </div>
       {mode === 'target' ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm">{t('manual.start_date')}<DateInput className="input mono" data-testid="plan-start" value={start} max={target || undefined} onChange={(e) => setStart(e.target.value)} /></label>
-          <label className="text-sm">{t('manual.target_date')}<DateInput className="input mono" data-testid="plan-target" value={target} min={start || undefined} onChange={(e) => setTarget(e.target.value)} required /></label>
+          <label className="text-sm">{t('manual.start_date')}<PlainInput type="date" code="start_date" value={start} onChange={setStart} extra={{ id: `plan-start-${item.item_code}`, testid: 'plan-start', max: target || undefined }} /></label>
+          <label className="text-sm">{t('manual.target_date')}<PlainInput type="date" code="target_date" value={target} onChange={setTarget} extra={{ id: `plan-target-${item.item_code}`, testid: 'plan-target', min: start || undefined, required: true }} /></label>
         </div>
       ) : (
         <ol className="space-y-1" data-testid="plan-points">
           {points.map((x, i) => (
             <li key={i} className="flex flex-wrap items-end gap-2">
-              <label className="text-sm">{t('manual.point_date')}<DateInput className="input mono" data-testid={`plan-point-date-${i}`} value={x.date} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} /></label>
-              <label className="text-sm">{t('manual.point_pct')}<input type="number" min={0} max={100} step="0.001" className="input mono w-28" data-testid={`plan-point-pct-${i}`} value={x.pct} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, pct: e.target.value } : y)))} /></label>
+              <label className="text-sm">{t('manual.point_date')}<PlainInput type="date" code="point_date" value={x.date} onChange={(v) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, date: v } : y)))} extra={{ id: `plan-point-date-${item.item_code}-${i}`, testid: `plan-point-date-${i}` }} /></label>
+              <label className="text-sm">{t('manual.point_pct')}<PlainInput type="number" code="planned_pct" value={x.pct} onChange={(v) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, pct: v } : y)))} extra={{ id: `plan-point-pct-${item.item_code}-${i}`, testid: `plan-point-pct-${i}`, className: 'input mono w-28', min: 0, max: 100, step: '0.001' }} /></label>
               {points.length > 1 && <button type="button" className="btn px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</button>}
             </li>
           ))}
@@ -99,8 +99,8 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
       )}
       <p className="text-xs text-mute">{t('manual.plan_hint')}</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-sm">{t('manual.reason')}<input className="input" data-testid="plan-reason" value={reason} minLength={3} maxLength={1000} onChange={(e) => setReason(e.target.value)} required /></label>
-        <label className="text-sm">{t('manual.source')}<input className="input" data-testid="plan-source" value={source} minLength={2} maxLength={500} onChange={(e) => setSource(e.target.value)} required /></label>
+        <label className="text-sm">{t('manual.reason')}<PlainInput type="text" code="reason" value={reason} onChange={setReason} extra={{ id: `plan-reason-${item.item_code}`, testid: 'plan-reason', className: 'input', minLength: 3, maxLength: 1000, required: true }} /></label>
+        <label className="text-sm">{t('manual.source')}<PlainInput type="text" code="source" value={source} onChange={setSource} extra={{ id: `plan-source-${item.item_code}`, testid: 'plan-source', className: 'input', minLength: 2, maxLength: 500, required: true }} /></label>
       </div>
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
