@@ -12576,7 +12576,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Materials flow per item, with the differences (0.15.1413)
+         * Materials flow per item, with the differences (0.15.1414)
          * @description FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
          */
         get: operations["getMaterialsFlow"];
@@ -17632,7 +17632,7 @@ export interface components {
             phone_change: components["schemas"]["PhoneChangeRequest"] | null;
             version: number;
         };
-        /** @description 0.15.1413 (FINAL-H4). The materials flow per item, derived. */
+        /** @description 0.15.1414 (FINAL-H4). The materials flow per item, derived. */
         MaterialsFlow: {
             /** @description The BOQ column is filled (the caller can view Contract Quantities). */
             orders_included: boolean;
