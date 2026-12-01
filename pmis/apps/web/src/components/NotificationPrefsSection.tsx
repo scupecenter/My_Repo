@@ -81,8 +81,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
                     <td className="p-2">{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</td>
                     {(['in_app', 'email'] as const).map((ch) => (
                       <td key={ch} className="p-2 text-center">
-                        <input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
-                          checked={x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)} onChange={(e) => setCh(x.code, ch, e.target.checked)} />
+                        <PlainInput type="yes_no" code={`${x.code}_${ch}`} disabled={off || x.mandatory} value={(x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)) ? 'true' : ''} onChange={(v) => setCh(x.code, ch, v === 'true')} extra={{ testid: `npp-ch-${x.code}-${ch}`, 'aria-label': `${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}` }} />
                       </td>))}
                   </tr>))}
               </PrefGroup>))}
@@ -95,14 +94,14 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
         <p className="text-xs text-mute">{p.org.allow_dnd ? t('npp.dnd_note') : t('npp.dnd_locked')}</p>
         <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="dnd_enabled" value={draft.dnd.enabled ? 'true' : ''} onChange={(v) => setDnd({ enabled: v === 'true' })} extra={{ testid: 'npp-dnd-enabled' }} />{t('npp.dnd_on')}</label>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm">{t('npp.from')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-start" value={draft.dnd.start} onChange={(e) => setDnd({ start: e.target.value })} /></label>
-          <label className="text-sm">{t('npp.to')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-end" value={draft.dnd.end} onChange={(e) => setDnd({ end: e.target.value })} /></label>
+          <label className="text-sm">{t('npp.from')}<PlainInput type="time" code="start" value={draft.dnd.start} onChange={(v) => setDnd({ start: v })} extra={{ testid: 'npp-dnd-start', className: 'input mt-1 block' }} /></label>
+          <label className="text-sm">{t('npp.to')}<PlainInput type="time" code="end" value={draft.dnd.end} onChange={(v) => setDnd({ end: v })} extra={{ testid: 'npp-dnd-end', className: 'input mt-1 block' }} /></label>
           <label className="text-sm">{t('npp.tz')}<PlainInput type="text" code="timezone" value={draft.dnd.timezone} onChange={(v) => setDnd({ timezone: v })} extra={{ testid: 'npp-dnd-tz', className: 'input mt-1 block', placeholder: p.dnd.effective_timezone }} /></label>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('npp.days')}>
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-            <label key={d} className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`npp-day-${d}`} checked={draft.dnd.days.includes(d)}
-              onChange={(e) => setDnd({ days: e.target.checked ? [...draft.dnd.days, d].sort() : draft.dnd.days.filter((x) => x !== d) })} />{dayName(d, i18n.language)}</label>))}
+            <label key={d} className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code={`day_${d}`} value={draft.dnd.days.includes(d) ? 'true' : ''}
+              onChange={(v) => setDnd({ days: v === 'true' ? [...draft.dnd.days, d].sort() : draft.dnd.days.filter((x) => x !== d) })} extra={{ testid: `npp-day-${d}` }} />{dayName(d, i18n.language)}</label>))}
         </div>
         <p className="text-xs text-mute">{t('npp.crosses')}</p>
       </fieldset>

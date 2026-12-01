@@ -155,8 +155,7 @@ export function DailyPlan() {
           ]} />
         <label className="relative">
           <Search size={14} className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-mute" aria-hidden />
-          <input className="input w-48 ps-7" type="search" placeholder={t('dailyPlan.search')} aria-label={t('dailyPlan.search')} data-testid="daily-plan-search"
-            value={filters.q} onChange={(e) => setParams({ q: e.target.value })} />
+          <PlainInput type="search" code="q" value={filters.q} onChange={(v) => setParams({ q: v })} extra={{ testid: 'daily-plan-search', className: 'input w-48 ps-7', placeholder: t('dailyPlan.search'), 'aria-label': t('dailyPlan.search') }} />
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
@@ -343,7 +342,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           );
         })}
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <RequiredMark />}
-          <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="longtext" code="reason" value={reason} onChange={setReason} extra={{ testid: 'daily-plan-field-reason', className: 'input mt-1 min-h-12 font-normal', 'aria-required': below }} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
@@ -426,9 +425,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
       <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
-            {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-          </select>
+          <PlainInput type="list" code="region" value={String(region)} onChange={(v) => { setRegion(Number(v)); setPicked(new Set()); setView(null); }} extra={{ testid: 'daily-plan-create-region', className: 'input mt-1 font-normal' }} options={plans.map((p) => ({ value: String(p.region_id), label: name(p) }))} />
         </label>
         {q.data?.discipline.enabled && (
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">
@@ -443,7 +440,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
         {sites.length === 0 && !q.isPending && <p className="text-sm text-mute">{t('dailyPlan.no_candidates')}</p>}
         {sites.map((x: NeedsActionSite) => (
           <label key={x.site_id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800" data-testid={`daily-plan-create-site-${x.site_code}`}>
-            <input type="checkbox" checked={picked.has(x.site_id)} onChange={() => toggle(x.site_id)} />
+            <PlainInput type="yes_no" code="picked" value={picked.has(x.site_id) ? 'true' : ''} onChange={() => toggle(x.site_id)} />
             <span className="font-semibold">{x.site_code}</span>
             <span className="text-mute">{x.site_name}</span>
             <span className="ms-auto flex gap-1">

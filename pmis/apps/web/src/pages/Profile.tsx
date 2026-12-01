@@ -157,18 +157,15 @@ function Details({ p }: { p: MyProfile }) {
           <label className="block text-sm font-semibold">{t('profile.locale')}
             <PlainInput type="list" code="locale" value={f.locale} onChange={(v) => setF({ ...f, locale: v as 'en' | 'ar' })} extra={{ testid: 'pf-locale', className: 'input mt-1 font-normal' }} options={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]} /></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
-              onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
-              <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
-            </select></label>
+            <PlainInput type="list" code="theme" value={follow ? 'system' : f.theme} extra={{ testid: 'pf-theme', className: 'input mt-1 font-normal' }}
+              onChange={(v) => { if (v === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: v as 'light' | 'dark' }); } }}
+              options={[{ value: 'light', label: t('profile.theme_light') }, { value: 'dark', label: t('profile.theme_dark') }, { value: 'system', label: t('profile.theme_system') }]} /></label>
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-brand">{t('profile.appearance')}</label>
-          <select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
-            aria-describedby="pf-brand-note" onChange={(e) => setF({ ...f, brand: e.target.value as Brand | '' })}>
-            <option value="">{t('profile.appearance_default', { name: t(`brand.${p.identity.default_brand}`) })}</option>
-            {BRANDS.map((b) => <option key={b} value={b}>{t(`brand.${b}`)}</option>)}
-          </select>
+          <PlainInput type="list" code="brand" value={choice ? f.brand : ''} disabled={!choice} onChange={(v) => setF({ ...f, brand: v as Brand | '' })}
+            extra={{ id: 'pf-brand', testid: 'pf-brand', className: 'input mt-1 font-normal', 'aria-describedby': 'pf-brand-note' }}
+            options={[{ value: '', label: t('profile.appearance_default', { name: t(`brand.${p.identity.default_brand}`) }) }, ...BRANDS.map((b) => ({ value: b, label: t(`brand.${b}`) }))]} />
           <p id="pf-brand-note" className="mt-1 text-xs text-mute" data-testid="pf-brand-note">
             {choice ? t('profile.appearance_note') : t('profile.appearance_locked', { name: t(`brand.${p.identity.default_brand}`) })}
           </p>
@@ -256,12 +253,9 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <div className="grid grid-cols-2 gap-3">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="block text-sm font-semibold">{dimLabel(k)}
-              <select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
-                value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? undefined : e.target.value })}>
-                {/* the org default of a dimension without a saved org value is the dimension's built-in standard (APPEARANCE_DEFAULTS), not a literal 'standard' that some dimensions do not have */}
-                <option value="">{t('appearance.org_default', { name: t(`appearance.opt.${k}.${p.identity.defaults?.[k] ?? APPEARANCE_DEFAULTS[k]}`) })}</option>
-                {APPEARANCE_OPTIONS[k].map((v) => <option key={v} value={v}>{t(`appearance.opt.${k}.${v}`)}</option>)}
-              </select>
+              {/* the org default of a dimension without a saved org value is the dimension's built-in standard (APPEARANCE_DEFAULTS), not a literal 'standard' that some dimensions do not have */}
+              <PlainInput type="list" code={k} disabled={!choice} value={draft[k] ?? ''} onChange={(v) => setDraft({ ...draft, [k]: v === '' ? undefined : v })} extra={{ testid: `pf-ap-${k}`, className: 'input mt-1 font-normal' }}
+                options={[{ value: '', label: t('appearance.org_default', { name: t(`appearance.opt.${k}.${p.identity.defaults?.[k] ?? APPEARANCE_DEFAULTS[k]}`) }) }, ...APPEARANCE_OPTIONS[k].map((v) => ({ value: v, label: t(`appearance.opt.${k}.${v}`) }))]} />
             </label>
           ))}
         </div>
@@ -353,16 +347,13 @@ function SidebarSection({ p }: { p: MyProfile }) {
       <UnsavedGuard scope="inline" dirty={dirty} label={t('nav_side.title')} onSave={() => new Promise<boolean>((res) => { if (!dirty) { res(false); return; } save.mutate({ version: p.version, patch: { ui_prefs: { sidebar: tidy(draft) } } }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-sidebar-form">
         <label className="block text-sm font-semibold">{t('nav_side.mode')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
-            <option value="pinned">{t('nav_side.mode_pinned')}</option>
-            <option value="autohide">{t('nav_side.mode_autohide')}</option>
-          </select>
+          <PlainInput type="list" code="mode" value={draft.mode ?? 'pinned'} onChange={(v) => setDraft({ ...draft, mode: v === 'autohide' ? 'autohide' : undefined })} extra={{ testid: 'pf-sb-mode', className: 'input mt-1 font-normal', 'aria-describedby': 'pf-sb-mode-hint' }}
+            options={[{ value: 'pinned', label: t('nav_side.mode_pinned') }, { value: 'autohide', label: t('nav_side.mode_autohide') }]} />
           <span id="pf-sb-mode-hint" className="mt-1 block text-xs font-normal text-mute">{t('nav_side.mode_hint')}</span>
         </label>
         <label className="block text-sm font-semibold">{t('nav_side.badges')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
-            {BADGE_STYLES.map((b) => <option key={b} value={b}>{t(`nav_side.badge_${b}`)}</option>)}
-          </select>
+          <PlainInput type="list" code="badge_style" value={draft.badge_style ?? 'full'} onChange={(v) => setDraft({ ...draft, badge_style: v === 'full' ? undefined : (v as UiNav['badge_style']) })} extra={{ testid: 'pf-sb-badge', className: 'input mt-1 font-normal' }}
+            options={BADGE_STYLES.map((b) => ({ value: b, label: t(`nav_side.badge_${b}`) }))} />
         </label>
         <div className="space-y-3">
           {grouped.headings.map((h) => {
@@ -391,7 +382,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
           })}
         </div>
         <label className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row">
-          <input type="checkbox" data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} />
+          <PlainInput type="yes_no" code="palette_hidden" value={palAll ? 'true' : ''} onChange={(v) => { setPalAll(v === 'true'); storePref(PALETTE_HIDDEN_KEY, v === 'true'); }} extra={{ testid: 'pf-sb-palette-hidden' }} />
           {t('nav_side.palette_hidden')}
         </label>
         <p className="text-xs text-mute">{t('nav_side.fixed_first')}</p>
