@@ -1,5 +1,5 @@
--- 1470_document_expiry_alerts (ENG-1, document-type expiry; also the RF licence document): an in-app expiry notice for approved document slots whose type tracks expiry.
--- Mirror: db/sql/1470_document_expiry_alerts.sql (kept identical to prisma/migrations/1470_document_expiry_alerts/migration.sql).
+-- 1590_document_expiry_alerts (ENG-1, document-type expiry; also the RF licence document): an in-app expiry notice for approved document slots whose type tracks expiry.
+-- Mirror: db/sql/1590_document_expiry_alerts.sql (kept identical to prisma/migrations/1590_document_expiry_alerts/migration.sql).
 --
 -- Source today: document_types.has_expiry (the type tracks expiry) and document_slots.valid_to (the date of the approved document). Nothing read them for an alert.
 -- The RF frequency licence is a document slot too (rf_design.frequency_license_doc_id), so it is covered by its slot date; rf_design.frequency_license_date is not read.
@@ -18,7 +18,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('expiry.documents', '{"enabled": false, "version": 0, "lead_days": [30, 14, 7], "repeat_days": 0, "types": []}'::jsonb,
-        'ENG-1: in-app notice before the expiry date of approved documents whose type tracks expiry (off by default; see migration 1470).', now())
+        'ENG-1: in-app notice before the expiry date of approved documents whose type tracks expiry (off by default; see migration 1590).', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION doc_expiry_recipients(p_slot uuid) RETURNS SETOF uuid
@@ -146,7 +146,7 @@ BEGIN
   after := jsonb_build_object('enabled', (p ->> 'enabled')::boolean, 'version', v + 1, 'lead_days', (SELECT jsonb_agg(x::int ORDER BY x::int) FROM jsonb_array_elements_text(p -> 'lead_days') x),
     'repeat_days', (p ->> 'repeat_days')::int, 'types', p -> 'types');
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('expiry.documents', after, 'ENG-1: in-app notice before the expiry date of approved documents whose type tracks expiry (off by default; see migration 1470).', public.app_actor(), now())
+  VALUES ('expiry.documents', after, 'ENG-1: in-app notice before the expiry date of approved documents whose type tracks expiry (off by default; see migration 1590).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('expiry_documents_update', 'setting', 'expiry.documents', before, after, btrim(p_reason));
   RETURN public.expiry_documents_json();

@@ -752,7 +752,7 @@ export const useSetReminderDays = () => {
   });
 }; 
 
-// 0.15.1470 (ENG-1): document expiry notices
+// 0.15.1590 (ENG-1): document expiry notices
 export type ExpiryDocumentsDoc = import('./schema').components['schemas']['ExpiryDocuments'];
 export type ExpiryDocumentsInput = import('./schema').components['schemas']['ExpiryDocumentsInput'];
 export const useExpiryDocuments = () => useQuery({ queryKey: ['expiry-documents'], retry: false, queryFn: () => api.get<ExpiryDocumentsDoc>('/settings/expiry/documents') });

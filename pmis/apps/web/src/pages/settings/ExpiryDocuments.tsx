@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 
 /**
- * Settings, Alerts, Document expiry (migration 1470, contract 0.15.1470, ENG-1): the in-app notice before the expiry date of approved documents whose type tracks expiry
+ * Settings, Alerts, Document expiry (migration 1590, contract 0.15.1590, ENG-1): the in-app notice before the expiry date of approved documents whose type tracks expiry
  * (the RF licence document included). Off by default. Lead days, the repeat of the "expired" notice, and the document types to cover (none chosen = every type that tracks
  * expiry). System Admin edits; saving needs a reason and step-up. Contractor team safety certificates and company documents already have their own alert (Settings, Contractors).
  */

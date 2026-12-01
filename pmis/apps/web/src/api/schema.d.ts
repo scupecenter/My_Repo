@@ -10402,13 +10402,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The document expiry notice setting (0.15.1470)
-         * @description 0.15.1470. Read by every signed-in user. `enabled` is false until a System Admin turns it on. `types` empty means every document type that tracks expiry; `type_catalogue` lists those types. `can_edit` is true for a System Admin.
+         * The document expiry notice setting (0.15.1590)
+         * @description 0.15.1590. Read by every signed-in user. `enabled` is false until a System Admin turns it on. `types` empty means every document type that tracks expiry; `type_catalogue` lists those types. `can_edit` is true for a System Admin.
          */
         get: operations["getExpiryDocuments"];
         /**
          * Save the document expiry notice setting (System Admin, step-up, reason, If-Match, audited)
-         * @description 0.15.1470. Field errors (422 `validation_failed`): `/enabled`, `/lead_days[/i]` (one to six different whole numbers from 0 to 365), `/repeat_days` (0 to 90, 0 = no repeat), `/types[/i]` (a type that tracks expiry), `unknown_key`.
+         * @description 0.15.1590. Field errors (422 `validation_failed`): `/enabled`, `/lead_days[/i]` (one to six different whole numbers from 0 to 365), `/repeat_days` (0 to 90, 0 = no repeat), `/types[/i]` (a type that tracks expiry), `unknown_key`.
          */
         put: operations["setExpiryDocuments"];
         post?: never;

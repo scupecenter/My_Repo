@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExpiryDocumentsService } from './expiry-documents.service';
 
-/** The document expiry notice setting (contract tag `settings`, migration 1470). */
+/** The document expiry notice setting (contract tag `settings`, migration 1590). */
 @Controller('settings')
 export class ExpiryDocumentsController {
   constructor(private readonly svc: ExpiryDocumentsService) {}

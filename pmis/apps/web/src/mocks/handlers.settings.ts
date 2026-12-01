@@ -1754,7 +1754,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...m, catalogue: MAIL_KIND_CATALOGUE, block_public_sharing: false, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.1470: document expiry notices (read: everyone; write: System Admin)
+  // ------------------------------------------------------------------ 0.15.1590: document expiry notices (read: everyone; write: System Admin)
   http.get(`${B}/settings/expiry/documents`, () => {
     const g = guard(); if (g) return g;
     const m = ED();

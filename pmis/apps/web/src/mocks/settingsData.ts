@@ -92,7 +92,7 @@ export function initCfg() {
     mailKinds: { kinds: [] as string[], unknown: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.261: mail.policy (today's behaviour: on, internal only, no domain)
     mailPolicy: { enabled: true, mode: 'internal_only' as string, internal_domains: [] as string[], kinds: {} as Record<string, { enabled: boolean; mode: string }>, version: 0, updated_at: null as string | null, updated_by: null as string | null },
-    // 0.15.1470: expiry.documents (off by default)
+    // 0.15.1590: expiry.documents (off by default)
     expiryDocuments: { enabled: false, lead_days: [30, 14, 7] as number[], repeat_days: 0, types: [] as string[], version: 0, updated_at: null as string | null, updated_by: null as string | null },
     // 0.14.6: imports.async_rows, the background threshold of batches (default 50, never changed in the seed)
     imports: { async_rows: 50, upload_policy: 'enforce' as 'enforce' | 'accept_incomplete', policy_version: 1, policy_updated_at: null as string | null, policy_updated_by: null as string | null, version: 1, updated_at: null as string | null, updated_by: null as string | null },
