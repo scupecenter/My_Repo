@@ -568,6 +568,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
+| company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
