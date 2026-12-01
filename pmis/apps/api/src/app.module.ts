@@ -1,3 +1,5 @@
+import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
+import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
@@ -348,6 +350,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
+      DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -403,6 +406,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
+      DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       PasskeyService, // S4

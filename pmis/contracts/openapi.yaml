@@ -4,6 +4,7 @@ info:
   version: 0.15.155
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
@@ -21972,6 +21973,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /dashboard/flow:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardFlow
+      summary: Dated Flow metrics (0.15.1379)
+      description: 'Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Metrics and active configuration.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/dashboard/flow:
+    get:
+      tags: [settings]
+      operationId: getDashboardFlowSettings
+      summary: Flow metrics configuration (0.15.1379)
+      responses:
+        '200':
+          description: Configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDashboardFlowSettings
+      summary: Save Flow metrics configuration (0.15.1379)
+      description: 'Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.'
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, weeks, task_series, reason]
+              properties:
+                enabled: {type: boolean}
+                weeks: {type: integer, minimum: 2, maximum: 26}
+                task_series: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Saved configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /dashboard/progress-curve:
     get:
       tags: [dashboard]
@@ -34205,6 +34275,55 @@ components:
       additionalProperties: false
       properties:
         source: { type: string, enum: [snapshots, tasks, tasks_reports], description: 'Where the progress curve reads its figures.' }
+    DashboardFlowSettings:
+      type: object
+      required: [enabled, weeks, task_series, version]
+      properties:
+        enabled: {type: boolean, default: true}
+        weeks: {type: integer, minimum: 2, maximum: 26, default: 12}
+        task_series: {type: boolean, default: true}
+        version: {type: integer, minimum: 0}
+    FlowDuration:
+      type: object
+      required: [n, excluded, mean_wd, median_wd]
+      properties:
+        n: {type: integer, minimum: 0}
+        excluded: {type: integer, minimum: 0}
+        mean_wd: {type: [number, 'null']}
+        median_wd: {type: [number, 'null']}
+    DashboardFlow:
+      type: object
+      required: [enabled, config, throughput, cycle, lead]
+      properties:
+        enabled: {type: boolean}
+        config: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        ref_date: {type: string, format: date}
+        source: {type: string, enum: [dated_facts]}
+        week_start: {type: string, enum: [monday]}
+        weeks: {type: integer}
+        throughput:
+          type: array
+          items:
+            type: object
+            required: [week, partial, sites, tasks]
+            properties:
+              week: {type: string, format: date}
+              partial: {type: boolean}
+              sites: {type: integer, minimum: 0}
+              tasks: {type: integer, minimum: 0}
+        cycle:
+          type: array
+          items:
+            allOf:
+            - {$ref: '#/components/schemas/FlowDuration'}
+            - type: object
+              required: [code]
+              properties:
+                code: {type: string}
+        lead:
+          anyOf:
+          - {$ref: '#/components/schemas/FlowDuration'}
+          - {type: 'null'}
     ProgressCurve:
       description: '0.15.1190. Weekly points of the progress curve computed from task data.'
       type: object
