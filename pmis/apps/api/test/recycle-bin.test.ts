@@ -101,4 +101,15 @@ describe('recycle bin', () => {
     expect(r.status).toBe(200);
     expect(Array.isArray(r.body.items)).toBe(true);
   });
+
+  it('lists the recently removed items for a System Admin only (0.15.1486)', async () => {
+    const t = await team(app, db, 'hlc', 'hlc', R);
+    const admin = await plainAdmin(app, db);
+    expect((await t.entry.api.call('get', '/recycle-bin/removed')).status).toBe(403);
+    const r = await admin.api.call('get', '/recycle-bin/removed');
+    expect(r.status).toBe(200);
+    expect(r.body.retention_days).toBeGreaterThanOrEqual(30);
+    expect(Array.isArray(r.body.items)).toBe(true);
+    for (const i of r.body.items) expect(['user', 'matrix_cell', 'form_template', 'register_field']).toContain(i.kind);
+  });
 });

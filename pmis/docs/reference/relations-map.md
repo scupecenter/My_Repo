@@ -304,6 +304,8 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Restore of withdrawn files, merged sites in the bin (1454, ENG-2).** `admin_restore_document_file()` updates `document_files` (is_current, withdrawn_at/by) and `document_slots.status`, audit `document_file_restore`; `recycle_bin_sites_json()` reads `sites` (merged_into_site_id, merged_at). Retention from `recycle_bin.settings`. System Admin only. Shown in Settings > Registers > Recycle bin.
 
+**Recently removed index (1486, item 29).** `recycle_bin_removed_json()` reads `users` (deleted_at, deleted_by) and `audit_log` rows `matrix_cell_delete`, `library_form_template_retire`, `register_field_delete`; retention from the existing setting `recycle_bin.settings`. System Admin only, read only. Shown in Settings > Registers > Recycle bin.
+
 **Dashboard keyboard and still page (Settings > Screens > Dashboard, migration 1075).** No table or column. `ui.features.dash_keyboard` {`card_keys`, `still`} is display only. It reuses the reduced-motion rule of styles/motion.css and `motionReduced()` (EChart), and the J / K keys of the shortcuts help.
 
 **Dashboard print and export (Settings > Screens > Dashboard, migration 1076).** No table or column, no new endpoint. `ui.features.dash_print` {`filter_header`, `card_csv`} is display only. The whole-page Print and the whole-dashboard Export keep their rules (export right, download gate); the one-card CSV is the data already on the screen.

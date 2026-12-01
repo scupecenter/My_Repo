@@ -114,6 +114,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/recycle-bin'],
   ['get', '/recycle-bin/documents'],
   ['get', '/recycle-bin/sites'],
+  ['get', '/recycle-bin/removed'],
   ['post', '/recycle-bin/documents/:id/restore'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useRecycleBinDocuments, useRecycleBinSites, useRestoreFile, useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
+import { useRecycleBinDocuments, useRecycleBinSites, useRecycleBinRemoved, useRestoreFile, useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -59,6 +59,7 @@ export function RecycleBinScreen() {
       )}
       <Documents />
       <MergedSites />
+      <RecentlyRemoved />
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
         busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}
@@ -112,6 +113,49 @@ function Documents() {
         onSubmit={(reason) => target && restore.mutate({ id: target.id, reason }, { onSuccess: () => { toast(t('recycleBin.docs_restored')); setTarget(null); } })}>
         <p className="text-sm">{t('recycleBin.docs_restore_note')}</p>
       </FormDialog>
+    </div>
+  );
+}
+
+const REMOVED_LINK: Record<string, (ref: string) => string | null> = {
+  user: (ref) => `/admin/users/${ref}`,
+  matrix_cell: () => '/admin/matrix',
+  form_template: () => '/library/forms',
+  register_field: () => null,
+};
+
+/** The recently removed index: users, matrix cells, form templates and register columns inside the retention window. Read only. */
+function RecentlyRemoved() {
+  const { t, i18n } = useTranslation();
+  const q = useRecycleBinRemoved();
+  if (!q.data) return null;
+  const ar = i18n.language.startsWith('ar');
+  const items = q.data.items;
+  const kinds = ['user', 'matrix_cell', 'form_template', 'register_field'];
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="rb-removed">
+      <h3 className="font-semibold" title={t('recycleBin.removed_hint')}>{t('recycleBin.removed_title')}</h3>
+      <p className="text-xs text-mute">{t('recycleBin.removed_note', { days: q.data.retention_days })}</p>
+      <p className="text-sm" data-testid="rb-removed-counts">{kinds.map((k) => `${t(`recycleBin.removed_kind_${k}`)}: ${q.data.counts[k] ?? 0}`).join(' · ')}</p>
+      {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-removed-none">{t('recycleBin.removed_none')}</p> : (
+        <table className="w-full text-sm" data-testid="rb-removed-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.removed_what')}</th><th className="text-start">{t('recycleBin.removed_kind')}</th><th className="text-start">{t('recycleBin.removed_when')}</th><th className="text-start">{t('recycleBin.removed_reason')}</th></tr></thead>
+          <tbody>
+            {items.map((i) => {
+              const to = REMOVED_LINK[i.kind]?.(i.ref) ?? null;
+              const name = ar && i.name_ar ? i.name_ar : i.name;
+              return (
+                <tr key={`${i.kind}-${i.ref}-${i.removed_at}`} data-testid={`rb-removed-${i.kind}-${i.ref}`}>
+                  <td>{to ? <Link className="link" to={to}>{name}</Link> : name}</td>
+                  <td>{t(`recycleBin.removed_kind_${i.kind}`)}</td>
+                  <td>{new Date(i.removed_at).toLocaleDateString()}{i.removed_by_name ? ` · ${i.removed_by_name}` : ''}</td>
+                  <td>{i.reason ?? ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

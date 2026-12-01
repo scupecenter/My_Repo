@@ -10528,6 +10528,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recycle-bin/removed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recently removed users, matrix cells, form templates and register columns, read only (0.15.1486)
+         * @description 0.15.1486. System Admin only (403 otherwise). Read only index: deleted users, deleted matrix cells, retired library form templates and deleted register columns inside the retention window of the existing recycle bin setting, newest first, at most 500, with the count per kind. Alert rules and saved views are not listed (their deletes write no audit row yet).
+         */
+        get: operations["listRecycleBinRemoved"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recycle-bin/sites": {
         parameters: {
             query?: never;
@@ -16404,6 +16424,28 @@ export interface components {
                 id: string;
                 display_name: string;
             } | null;
+        };
+        /** @description 0.15.1486. The recently removed items (read only). */
+        RecycleBinRemoved: {
+            retention_days: number;
+            counts: {
+                [key: string]: number;
+            };
+            items: {
+                /** @enum {string} */
+                kind: "user" | "matrix_cell" | "form_template" | "register_field";
+                ref: string;
+                name: string;
+                name_ar?: string | null;
+                /** Format: date-time */
+                removed_at: string;
+                /** Format: uuid */
+                removed_by?: string | null;
+                removed_by_name?: string | null;
+                reason?: string | null;
+                /** Format: date-time */
+                kept_until: string;
+            }[];
         };
         /** @description 0.15.1454. The sites hidden by a merge (read only). */
         RecycleBinSites: {
@@ -48524,6 +48566,28 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecycleBinRemoved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recently removed items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecycleBinRemoved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listRecycleBinSites: {
