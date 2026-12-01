@@ -8468,6 +8468,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security-pages-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * May the caller open the security settings pages? (0.15.893)
+         * @description Every signed-in user may read it; it answers `may_view` only. The web hides Settings > Security when it is false. N-050 (migration 0893).
+         */
+        get: operations["getSecurityPagesAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-role-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles allowed to open the security settings pages (0.15.893)
+         * @description System Admin or a delegate of `settings` edit (403 `action_forbidden` otherwise). Lists every active role with its `allowed` flag (setting `security.settings_roles`, empty by default). N-050 (migration 0893).
+         */
+        get: operations["getSecurityRoleAccess"];
+        /**
+         * Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Every id must be an active role (422 `unknown`). Saving the list already in force is 409 `invalid_transition`. Audited
+         *     `security_settings_roles_update` with before and after. N-050 (migration 0893).
+         */
+        put: operations["setSecurityRoleAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/support-access": {
         parameters: {
             query?: never;
@@ -22199,7 +22245,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -24665,6 +24711,36 @@ export interface components {
             uploaded_files: boolean;
             generated_documents: boolean;
         };
+        /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
+        SecurityPagesAccess: {
+            /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
+            may_view: boolean;
+        };
+        /** @description 0.15.893. One role of the security pages allowlist. */
+        SecurityRoleAccessRole: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @description true: holders of this role may open the security settings pages although they only view. */
+            allowed: boolean;
+        };
+        /** @description 0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893). */
+        SecurityRoleAccess: {
+            roles: components["schemas"]["SecurityRoleAccessRole"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
+            /** @description Every id must be an active role. */
+            allowed_role_ids: string[];
+        };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
             /** @description true: no feature may create a public link (checked by `SecurityLocksService.assertSharingAllowed`). */
@@ -25455,6 +25531,12 @@ export interface components {
             order: string[];
             /** @description Card codes this tab does not show. */
             hidden: string[];
+            /** @description 0.15.1365 (DB-R): the cards shown at half width by default (absent or empty = every card full width). Catalogue codes, none twice. */
+            half?: string[];
+            /** @description 0.15.1365 (DB-R): a heading shown above a card by default, by card code (at most 20). */
+            sections?: {
+                [key: string]: string;
+            };
         };
         GoalInput: {
             id: string;
@@ -45059,6 +45141,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSecurityPagesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityPagesAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles and the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityRoleAccessInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
                 };
             };
             401: components["responses"]["Unauthorized"];
