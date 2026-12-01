@@ -10,6 +10,13 @@
 --      audit row state_kind_colours_update with before and after.
 -- Changing a colour only changes how the chips draw from now on. Nothing stored about records, lists or states is rewritten.
 
+DROP TRIGGER IF EXISTS b_settings_state_kind_colours ON settings;
+DROP TRIGGER IF EXISTS b_settings_state_kind_colours_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_state_kind_colours_delete ON settings;
+CREATE TRIGGER b_settings_state_kind_colours BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'state_kinds.colours') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_state_kind_colours_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'state_kinds.colours' OR NEW.key = 'state_kinds.colours') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_state_kind_colours_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'state_kinds.colours') EXECUTE FUNCTION settings_guarded_keys();
 
