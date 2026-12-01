@@ -1,5 +1,5 @@
--- 1371_document_classification (item 20 of the consolidated proposals of 2026-12-01): a classification level on the document type.
--- Mirror: db/sql/1371_document_classification.sql (kept identical to prisma/migrations/1371_document_classification/migration.sql).
+-- 1902_document_classification (item 20 of the consolidated proposals of 2026-12-01): a classification level on the document type.
+-- Mirror: db/sql/1902_document_classification.sql (kept identical to prisma/migrations/1902_document_classification/migration.sql).
 -- Spec: docs/spec/legal-hold.md (section Item 20).
 --
 --   1. document_types.classification: public | internal | restricted, default internal (today's behaviour: nothing changes until a type is set to restricted).

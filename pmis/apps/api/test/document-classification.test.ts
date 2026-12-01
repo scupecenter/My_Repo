@@ -5,7 +5,7 @@ import { DOC_GRANTS, PDF, docFlow, slotOf, upload } from './doc-helpers';
 import { startApp, superDbDocs } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Document classification (migration 1371): a restricted type's files open for the admin, the uploader, the holders of the task (L2 included) and document_types viewers only; the audit row carries the level. */
+/** Document classification (migration 1902): a restricted type's files open for the admin, the uploader, the holders of the task (L2 included) and document_types viewers only; the audit row carries the level. */
 let app: NestExpressApplication;
 let db: PgClient;
 
