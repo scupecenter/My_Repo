@@ -526,6 +526,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // m124 (migration 1415; apps/api: settings): the most sites one Copy to sites request may name.
+  ['get', '/settings/registers/copy'],
+  ['put', '/settings/registers/copy'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
