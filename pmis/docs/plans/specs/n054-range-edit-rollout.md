@@ -26,25 +26,22 @@ record grid** (`RegisterGrid`, every register page).
   inline editor) and the value must be `yyyy-mm-dd` or empty (clears) - anything else is skipped and counted. Each write is the same
   `patch.mutate` the inline commit uses; server errors surface through the same toast.
 
-## RegisterGrid (register record grid)
+## RegisterGrid and StandardTable (register grids and standard tables): owned by #1754
 
-- The grid is presentational: the parent (`Register.tsx`) owns editing. New optional props: `rangeEdit?: boolean`,
-  `cellText?: (id, col, row) => string`, `onPasteCell?: (id, col, text, row) => void`. Without them the grid behaves as today.
-- `Register.tsx` wires them: `cellText` is the shown text of the cell; `onPasteCell` accepts only the columns the inline editor
-  accepts (the `canEdit` rule: inline type, not read-only, not locked, record editable) and writes through the same save mutation the
-  `GridCellEditor` uses (per record, with its field validation; a value the field rejects is skipped and counted).
-- Range select: pointer drag over cells plus Shift+Click, mirroring the Site Master grid; copy/paste handlers on the grid container.
+#1754 (feat/r3-4-standard-paste) builds the same behaviour for `RegisterGrid` and `StandardTable` through a shared `useStandardPaste`
+hook. They are not touched here; the rollout is complete when both PRs land.
 
 ## Surveyed and deliberately not in this PR
 
-- **SiteMasterGrid**: done (#798). **WideTable** (sites wide table, register wide views): #1013 (another owner) - not duplicated here.
+- **SiteMasterGrid**: done (#798). **WideTable** (sites wide table, register wide views): #1013 (another owner). **RegisterGrid, StandardTable**: #1754 (another owner). Not duplicated here.
 - **SitesBulkEdit**: the bulk dialog edits one field across the picked rows - already a fill operation; not a grid.
 - **RegisterRiskMatrix, P4cPanels, drawers and forms**: single-record editors and selects, not cell ranges.
+- **CalendarGrid**: a month calendar with drag-to-move, not a cell editor.
 - Read-only tables (lists without cell editing): copy is the browser's own selection; nothing to paste.
 
 ## i18n, tests
 
-- i18n EN/AR: reuse the Site Master grid keys where the text is the same (`tstd.display_rangeedit` already exists); new keys only for
-  the written/skipped note if the existing one is grid-specific.
+- i18n EN/AR: reuses the Site Master grid keys (`tstd.display_rangeedit`, `siteMaster.range_done`); no new keys.
+- Selection: click a cell, Shift+Click or Shift+Arrow extends the rectangle; Ctrl/Cmd+D fills down; the written/skipped note shows after a paste or fill.
 - vitest per grid (range select, copy TSV, paste block, fill-down, skip-and-count of locked cells), plus the existing rangeClip unit
   tests unchanged; e2e EN/AR on the site task grid and one register grid (login pm, locale via localStorage pmis.locale).
