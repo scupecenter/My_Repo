@@ -434,7 +434,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
-    - 0.15.1368 (2026-12-01): FR-4 state model, step 1 (migration 1368, mirror `db/sql/1368_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
+    - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -31507,7 +31507,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
-              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1368 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
+              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -31576,7 +31576,7 @@ components:
         groups: { type: array, items: { type: string } }
         sort_order: { type: integer }
         is_active: { type: boolean }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1368 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
@@ -31655,7 +31655,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1368 (FR-4). Absent = neutral.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
     ListValuePatch:
       type: object
@@ -31671,7 +31671,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1368 (FR-4). Absent = unchanged.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = unchanged.' }
         reason: { type: string, minLength: 3 }
     LegacyConversionProposal:
       type: object

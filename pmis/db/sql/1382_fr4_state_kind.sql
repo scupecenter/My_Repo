@@ -1,4 +1,4 @@
--- 1368 (FR-4): one state model. A list value gains a kind - one of open, progress, waiting, done, late,
+-- 1382 (FR-4): one state model. A list value gains a kind - one of open, progress, waiting, done, late,
 -- rejected, neutral (default neutral). Additive: a new column with a CHECK, a backfill of the shipped lists by
 -- their codes, and the admin save function and the value payload accept and return the kind. No permission change.
 

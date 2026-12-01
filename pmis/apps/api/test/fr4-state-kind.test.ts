@@ -7,7 +7,7 @@ import { plainAdmin } from "./wf-helpers";
 import type { Actor } from "./wf-helpers";
 
 /**
- * Migration 1368 (FR-4, the state model): a list value gains a kind (open, progress, waiting, done, late, rejected, neutral;
+ * Migration 1382 (FR-4, the state model): a list value gains a kind (open, progress, waiting, done, late, rejected, neutral;
  * default neutral), validated by a CHECK and by the admin save, returned by the list endpoints, and the shipped lists are
  * backfilled by their codes. The suite makes its own list with a random code, so it never touches the other suites.
  */
