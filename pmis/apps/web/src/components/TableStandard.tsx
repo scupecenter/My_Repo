@@ -2,10 +2,11 @@ import * as Popover from '@radix-ui/react-popover';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Copy, Download, Search } from 'lucide-react';
 import type { ClipboardEvent, ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { Me } from '@/api/types';
 import type { ColDef, Display } from '@/lib/tablePrefs';
 import { Tip } from './Tip';
+import { AnimatedMsg } from './AnimatedNumber';
 
 /**
  * W8 of plan 2026-11-23-next-ui-cleanup: the one table standard of every screen that shows site data. The same toolbar, in the same order, on
@@ -84,9 +85,9 @@ export function TableCount({ total, filtered, active, noun, selected = 0, onClea
   return (
     <span className="flex items-center gap-1 text-sm text-mute" data-testid={testid} data-table-count="" data-total={all} data-filtered={hit} aria-live="polite">
       {active ? (
-        <span data-testid={`${testid}-text`}><Trans i18nKey="tstd.count_of" values={{ filtered: hit, total: all, noun: nounText }} components={{ b: <b className="text-ink" data-testid={`${testid}-filtered`} /> }} /></span>
-      ) : <span data-testid={`${testid}-text`}>{t('tstd.count_all', { total: all, noun: nounText })}</span>}
-      {selected > 0 && <span data-testid={`${testid}-selected`}>· {t('tstd.selected', { count: selected })}</span>}
+        <span data-testid={`${testid}-text`}><AnimatedMsg i18nKey="tstd.count_of" k={`${testid}-of`} values={{ filtered: hit, total: all, noun: nounText }} boldTestid={`${testid}-filtered`} /></span>
+      ) : <span data-testid={`${testid}-text`}><AnimatedMsg i18nKey="tstd.count_all" k={`${testid}-all`} values={{ total: all, noun: nounText }} /></span>}
+      {selected > 0 && <span data-testid={`${testid}-selected`}>· <AnimatedMsg i18nKey="tstd.selected" k={`${testid}-sel`} values={{ count: selected }} /></span>}
       {active && onClear && <button type="button" className="text-xs text-link underline-offset-2 hover:underline" data-testid={`${testid}-clear`} onClick={onClear}>{t('tstd.clear')}</button>}
     </span>
   );

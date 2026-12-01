@@ -1,4 +1,5 @@
 import { CardToolsHost } from "@/components/CardTools";
+import { AnimatedText } from "@/components/AnimatedNumber";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -420,7 +421,7 @@ function F13Panel({
                   {t("dash.f13.dq_checked")}
                 </dt>
                 <dd className="text-2xl font-bold tnum">
-                  <Link to={sitesLink()}>{dq.sites_checked}</Link>
+                  <Link to={sitesLink()}><AnimatedText text={String(dq.sites_checked)} k="dash-dq-checked" /></Link>
                 </dd>
               </div>
               <div>
@@ -431,7 +432,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-with-gaps"
                 >
-                  {dq.sites_with_gaps}
+                  <AnimatedText text={String(dq.sites_with_gaps)} k="dash-dq-with-gaps" />
                 </dd>
               </div>
               <div>
@@ -440,7 +441,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-gaps"
                 >
-                  {dq.gaps_total}
+                  <AnimatedText text={String(dq.gaps_total)} k="dash-dq-gaps" />
                 </dd>
               </div>
             </dl>

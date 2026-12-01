@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { AnimatedText } from "@/components/AnimatedNumber";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -43,7 +44,7 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
             <li key={x.key}>
               <Link to={x.to} title={x.hint} className="block rounded border border-line p-3 hover:bg-hover" data-testid={`dash-hub-${x.key}`}>
                 <div className="text-sm text-mute">{x.label}</div>
-                <div className="text-2xl font-bold tnum">{x.value}</div>
+                <div className="text-2xl font-bold tnum"><AnimatedText text={String(x.value)} k={`dash-hub-${x.key}`} /></div>
                 {x.sub && <div className="text-xs text-mute">{x.sub}</div>}
               </Link>
             </li>
