@@ -10,7 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Settings > Screens > Tables, card: the task Gantt of the site page (0.15.1450, migration 1450). `tasks` adds the Tasks layout to the site timeline card,
+ * Settings > Screens > Tables, card: the task Gantt of the site page (0.15.1458, migration 1458). `tasks` adds the Tasks layout to the site timeline card,
  * `critical_path` adds its Critical path switch. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section
  * site_gantt). Both off by default. Display only.
  */

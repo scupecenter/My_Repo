@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// ENG-11 (0.15.1450; spec docs/plans/specs/eng-11-task-gantt-critical-path.md): the Tasks layout of the site timeline card and its Critical path switch.
+// ENG-11 (0.15.1458; spec docs/plans/specs/eng-11-task-gantt-critical-path.md): the Tasks layout of the site timeline card and its Critical path switch.
 // Off by default (Settings > Screens > Tables); once on, the card offers a third layout with a bar per task, dependency lines and the today line. EN/light and AR/dark.
 const CASES = [
   { locale: 'en', theme: 'light' },

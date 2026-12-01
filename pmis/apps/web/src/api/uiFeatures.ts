@@ -23,7 +23,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
-  // 0.15.1450 (ENG-11, migration 1450): the task Gantt of the site page; off until switched on in Settings.
+  // 0.15.1458 (ENG-11, migration 1458): the task Gantt of the site page; off until switched on in Settings.
   site_gantt: { tasks: false, critical_path: false },
   dash_print: { filter_header: false, card_csv: false },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },

@@ -1,6 +1,6 @@
 import { useUiFeatures } from './uiFeatures';
 
-/** Contract 0.15.1450 (migration 1450): the task Gantt of the site page (Settings > Screens > Tables). Display only, both off by default. */
+/** Contract 0.15.1458 (migration 1458): the task Gantt of the site page (Settings > Screens > Tables). Display only, both off by default. */
 export interface UiSiteGantt { tasks: boolean; critical_path: boolean }
 
 export const SITE_GANTT_SEED: UiSiteGantt = { tasks: false, critical_path: false };

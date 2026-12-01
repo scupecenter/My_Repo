@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { renderApp, signIn } from '@/test/utils';
 
-describe('Settings > Screens > Tables > Site task Gantt (0.15.1450)', () => {
+describe('Settings > Screens > Tables > Site task Gantt (0.15.1458)', () => {
   it('is off by default; the admin turns it on with a reason', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/screens/tables' });

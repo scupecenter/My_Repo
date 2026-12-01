@@ -100,7 +100,7 @@ export const siteHandlers = [
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
   }),
 
-  // 0.15.1450 (ENG-11): the dependency edges of the task Gantt: in the mock each task waits for the one before it in its stage
+  // 0.15.1458 (ENG-11): the dependency edges of the task Gantt: in the mock each task waits for the one before it in its stage
   http.get(`${B}/sites/:id/task-edges`, ({ params }) => {
     const g = guard(); if (g) return g;
     const i = siteIndex(params.id as string);

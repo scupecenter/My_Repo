@@ -2908,7 +2908,7 @@ export interface paths {
         };
         /**
          * Dependency edges between the tasks of a site (task Gantt, read only)
-         * @description 0.15.1450 (ENG-11). The `task_predecessors` of the site's workflow version as task codes, between tasks that exist on the site and are not `na` or `skipped`. Same visibility as the task grid. Changes nothing.
+         * @description 0.15.1458 (ENG-11). The `task_predecessors` of the site's workflow version as task codes, between tasks that exist on the site and are not `na` or `skipped`. Same visibility as the task grid. Changes nothing.
          */
         get: operations["listSiteTaskEdges"];
         put?: never;

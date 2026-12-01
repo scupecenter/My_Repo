@@ -30,7 +30,7 @@ Takeaways used: a toggle (not always on) that highlights the longest dependent c
 
 ## 3. Design
 
-### 3.1 Data: `GET /sites/{site_id}/task-edges` (read only, contract 0.15.1450)
+### 3.1 Data: `GET /sites/{site_id}/task-edges` (read only, contract 0.15.1458)
 
 Returns only the edges: `{ edges: [{ from, to }] }` as task codes, the `task_predecessors` of the site's workflow version between tasks that exist on the site and are not `na` or `skipped`. The nodes and their dates are **not** repeated: the web reads them from `GET /sites/{id}/tasks` (`planned_date`, `actual_date`, SLA `start_date` and `due_date`, `state`), which the task grid already uses, so the dates cannot disagree with the grid.
 

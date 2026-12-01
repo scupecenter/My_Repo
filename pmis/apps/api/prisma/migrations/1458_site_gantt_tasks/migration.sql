@@ -1,7 +1,7 @@
--- 1450_site_gantt_tasks: the task Gantt with dependencies and critical path on the site page (ENG-11, migration 1450): the two switches are in Settings > Screens
+-- 1458_site_gantt_tasks: the task Gantt with dependencies and critical path on the site page (ENG-11, migration 1458): the two switches are in Settings > Screens
 -- (ui.features, section site_gantt: tasks, critical_path; default OFF). Display only. ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and
 -- idempotently (same mechanism as 1076); no owner, revoke or grant statement is needed or issued. Additive; no table or permission change.
--- Mirror: apps/api/prisma/migrations/1450_site_gantt_tasks/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/1458_site_gantt_tasks/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -45,4 +45,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_gantt_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section site_gantt added to ui.features'),
-        'Task Gantt with dependencies and critical path on the site page (ENG-11, migration 1450): the switches are in Settings > Screens, default off. Display only. (migration 1450, contract 0.15.1450).');
+        'Task Gantt with dependencies and critical path on the site page (ENG-11, migration 1458): the switches are in Settings > Screens, default off. Display only. (migration 1458, contract 0.15.1458).');

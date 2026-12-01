@@ -6,7 +6,7 @@ import { startApp, superDb } from './helpers';
 import { Actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * ENG-11 (contract 0.15.1450): GET /sites/{id}/task-edges, the dependency edges between the tasks of a site, read only. An edge shows when both tasks
+ * ENG-11 (contract 0.15.1458): GET /sites/{id}/task-edges, the dependency edges between the tasks of a site, read only. An edge shows when both tasks
  * exist on the site and none is na or skipped; a missing or unknown site is 404. The call changes nothing.
  */
 const TAG = `E11${randomBytes(3).toString('hex').toUpperCase()}`;
