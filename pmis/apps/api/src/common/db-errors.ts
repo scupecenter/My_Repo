@@ -173,6 +173,9 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'plan_locked', { detail: detail ?? 'The day is locked: only an admin override reopens it.' });
     case 'freeze_active':
       return new ProblemException(409, 'freeze_active', { detail: detail ?? 'Structural changes are frozen.' });
+    case 'feature_off':
+      // 1453 (0.15.1453): a feature whose Settings switch is off refuses the write
+      return new ProblemException(409, 'feature_off', { detail: detail ?? 'This feature is switched off in Settings.' });
     case 'column_in_use':
       // 0133 (0.15.43): a Site Master column that holds values is never deleted; deactivate it
       return new ProblemException(409, 'column_in_use', {

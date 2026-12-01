@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1453 (2026-12-01): electronic sign-off of a document, with a stamp on a copy (ENG-15; migration 1453, mirror `db/sql/1453_document_signoff.sql`; spec `docs/plans/specs/document-signoff.md`, ops `docs/ops/document-signoff.md`). Additive; a draft: the switch (`docs.signoff`) is off by default and while it is off nobody signs and the screens show nothing. New permission action `sign_documents` (the grid row "doc.sign"; nobody holds it by default, granted per profile and region). New insert-only table `document_signoffs` (a sign-off is a row, a revoke is a new row that points at it; the signer, the name, the employee id and the time come from the session in the trigger; row security: read by the region of the document, insert only by the signer with `sign_documents` for the region). Signing a PDF stamps a COPY of it (the original file is never touched); any other type gains a one-page PDF certificate beside it; a photo is refused. Order: level 1 first, then level 2 by another person; the needed levels are the setting `steps` capped by the approval levels of the document's task. New operations: `GET /signoff-settings` (every signed-in user), `GET`/`PUT /settings/document-signoff` (System Admin, reason, step-up, If-Match; audited `docs_signoff_settings_update`), `GET`/`POST /documents/signoffs`, `POST /documents/signoffs/revocations` and `GET /documents/signoffs/{signoff_id}/copy` (the signed copy, a PDF). New error code `feature_off` (409) for a write while the switch is off. New schemas `SignoffView`, `SignoffSetting`, `SignoffSettingPut`, `Signoff`, `SignoffListItem`, `SignoffList`, `SignoffSignInput`, `SignoffRevokeInput`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -5639,6 +5640,153 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /signoff-settings:
+    get:
+      tags: [documents]
+      operationId: getSignoffView
+      summary: Whether electronic document sign-off is switched on
+      description: '0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.'
+      responses:
+        '200':
+          description: The public view of the sign-off setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/document-signoff:
+    get:
+      tags: [settings]
+      operationId: getDocumentSignoffSetting
+      summary: Settings > Documents > Electronic sign-off (the switch and the stamp)
+      description: '0.15.1453 (migration 1453). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setDocumentSignoffSetting
+      summary: Set the document sign-off switch and the stamp
+      description: '0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).'
+      x-db-path: admin_save_signoff_settings
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSettingPut' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /documents/signoffs:
+    get:
+      tags: [documents]
+      operationId: listDocumentSignoffs
+      summary: Sign-offs of one document
+      description: '0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.'
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The sign-offs of the document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: signDocument
+      summary: Sign a document (level 1, then level 2 by another person)
+      description: '0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSignInput' }
+      responses:
+        '201':
+          description: Signed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or the level order forbids it (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: 'The file is too large to stamp (`file_too_large`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /documents/signoffs/revocations:
+    post:
+      tags: [documents]
+      operationId: revokeDocumentSignoff
+      summary: Revoke a sign-off (a new row; the table is insert-only)
+      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffRevokeInput' }
+      responses:
+        '201':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or level 2 is still active (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /documents/signoffs/{signoff_id}/copy:
+    get:
+      tags: [documents]
+      operationId: downloadSignoffCopy
+      summary: Download the signed copy (a PDF)
+      description: '0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.'
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The signed copy.
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /files/{file_id}/move:
     parameters:
     - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -25971,6 +26119,86 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - feature_off
+    SignoffView:
+      type: object
+      description: '0.15.1453. The public view of the sign-off setting (GET /signoff-settings).'
+      required: [enabled, steps]
+      properties:
+        enabled: { type: boolean, description: 'The switch (Settings > Documents > Electronic sign-off). While false the screens show no sign-off.' }
+        steps: { type: integer, enum: [1, 2], description: The configured sign-off levels. }
+    SignoffSetting:
+      type: object
+      description: '0.15.1453. Settings > Documents > Electronic sign-off.'
+      required: [enabled, steps, corner, page, version, updated_at, updated_by]
+      properties:
+        enabled: { type: boolean, description: 'The switch. Off by default; while off nobody signs (409 `feature_off`).' }
+        steps: { type: integer, enum: [1, 2], description: 'The sign-off levels, capped per document by the approval levels of its task.' }
+        corner: { type: string, enum: [bottom_right, bottom_left], description: The corner of the stamp. }
+        page: { type: string, enum: [first, last], description: The page the stamp is drawn on. }
+        version: { type: integer, description: 'For If-Match.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          type: [object, 'null']
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+    SignoffSettingPut:
+      type: object
+      additionalProperties: false
+      required: [reason, enabled, steps, corner, page]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        corner: { type: string, enum: [bottom_right, bottom_left] }
+        page: { type: string, enum: [first, last] }
+    Signoff:
+      type: object
+      description: '0.15.1453. One sign-off event (a sign or a revoke; the table is insert-only).'
+      required: [id, event, level, revokes_id, signer_name, signer_employee_id, reason, copy_kind, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        event: { type: string, enum: [sign, revoke] }
+        level: { type: integer, enum: [1, 2] }
+        revokes_id: { type: [string, 'null'], format: uuid, description: 'On a revoke: the sign-off it revokes.' }
+        signer_name: { type: string, description: 'From the session, never from the request.' }
+        signer_employee_id: { type: [string, 'null'] }
+        reason: { type: [string, 'null'], description: 'On a revoke.' }
+        copy_kind: { type: [string, 'null'], enum: [stamped, certificate, null], description: 'On a sign: the kind of the copy (a stamped PDF or a certificate).' }
+        created_at: { type: string, format: date-time }
+    SignoffListItem:
+      allOf:
+        - $ref: '#/components/schemas/Signoff'
+        - type: object
+          required: [revoked, may_revoke]
+          properties:
+            revoked: { type: boolean, description: 'A revoke points at this sign-off.' }
+            may_revoke: { type: boolean, description: 'The caller may revoke it (the signer or a System Admin; level 1 only after level 2 is revoked).' }
+    SignoffList:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean, description: 'While false, the only member.' }
+        steps: { type: integer, description: 'The levels this document needs: the setting capped by the approval levels of its task.' }
+        can_sign: { type: boolean, description: 'The caller holds `sign_documents` of the document module in its region.' }
+        next_level: { type: [integer, 'null'], enum: [1, 2, 'null'], description: 'The level the caller may sign next (null: none).' }
+        signoffs: { type: array, items: { $ref: '#/components/schemas/SignoffListItem' } }
+    SignoffSignInput:
+      type: object
+      additionalProperties: false
+      required: [doc_kind, doc_ref, level]
+      properties:
+        doc_kind: { type: string, enum: [file, generated], description: 'file: an uploaded file of a document slot; generated: a generated document of the Archive.' }
+        doc_ref: { type: string, format: uuid }
+        level: { type: integer, enum: [1, 2] }
+    SignoffRevokeInput:
+      type: object
+      additionalProperties: false
+      required: [signoff_id, reason]
+      properties:
+        signoff_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     PageEnvelope:
       type: object
       required: [items, page]

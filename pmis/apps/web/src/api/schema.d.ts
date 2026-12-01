@@ -3490,6 +3490,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/signoff-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether electronic document sign-off is switched on
+         * @description 0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.
+         */
+        get: operations["getSignoffView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/document-signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Documents > Electronic sign-off (the switch and the stamp)
+         * @description 0.15.1453 (migration 1453). System Admin.
+         */
+        get: operations["getDocumentSignoffSetting"];
+        /**
+         * Set the document sign-off switch and the stamp
+         * @description 0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).
+         */
+        put: operations["setDocumentSignoffSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-offs of one document
+         * @description 0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.
+         */
+        get: operations["listDocumentSignoffs"];
+        put?: never;
+        /**
+         * Sign a document (level 1, then level 2 by another person)
+         * @description 0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).
+         */
+        post: operations["signDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a sign-off (a new row; the table is insert-only)
+         * @description 0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).
+         */
+        post: operations["revokeDocumentSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/{signoff_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the signed copy (a PDF)
+         * @description 0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
+         */
+        get: operations["downloadSignoffCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{file_id}/move": {
         parameters: {
             query?: never;
@@ -17118,7 +17226,118 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "feature_off";
+        /** @description 0.15.1453. The public view of the sign-off setting (GET /signoff-settings). */
+        SignoffView: {
+            /** @description The switch (Settings > Documents > Electronic sign-off). While false the screens show no sign-off. */
+            enabled: boolean;
+            /**
+             * @description The configured sign-off levels.
+             * @enum {integer}
+             */
+            steps: 1 | 2;
+        };
+        /** @description 0.15.1453. Settings > Documents > Electronic sign-off. */
+        SignoffSetting: {
+            /** @description The switch. Off by default; while off nobody signs (409 `feature_off`). */
+            enabled: boolean;
+            /**
+             * @description The sign-off levels, capped per document by the approval levels of its task.
+             * @enum {integer}
+             */
+            steps: 1 | 2;
+            /**
+             * @description The corner of the stamp.
+             * @enum {string}
+             */
+            corner: "bottom_right" | "bottom_left";
+            /**
+             * @description The page the stamp is drawn on.
+             * @enum {string}
+             */
+            page: "first" | "last";
+            /** @description For If-Match. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+        };
+        SignoffSettingPut: {
+            reason: string;
+            enabled: boolean;
+            /** @enum {integer} */
+            steps: 1 | 2;
+            /** @enum {string} */
+            corner: "bottom_right" | "bottom_left";
+            /** @enum {string} */
+            page: "first" | "last";
+        };
+        /** @description 0.15.1453. One sign-off event (a sign or a revoke; the table is insert-only). */
+        Signoff: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            event: "sign" | "revoke";
+            /** @enum {integer} */
+            level: 1 | 2;
+            /**
+             * Format: uuid
+             * @description On a revoke: the sign-off it revokes.
+             */
+            revokes_id: string | null;
+            /** @description From the session, never from the request. */
+            signer_name: string;
+            signer_employee_id: string | null;
+            /** @description On a revoke. */
+            reason: string | null;
+            /**
+             * @description On a sign: the kind of the copy (a stamped PDF or a certificate).
+             * @enum {string|null}
+             */
+            copy_kind: "stamped" | "certificate" | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SignoffListItem: components["schemas"]["Signoff"] & {
+            /** @description A revoke points at this sign-off. */
+            revoked: boolean;
+            /** @description The caller may revoke it (the signer or a System Admin; level 1 only after level 2 is revoked). */
+            may_revoke: boolean;
+        };
+        SignoffList: {
+            /** @description While false, the only member. */
+            enabled: boolean;
+            /** @description The levels this document needs: the setting capped by the approval levels of its task. */
+            steps?: number;
+            /** @description The caller holds `sign_documents` of the document module in its region. */
+            can_sign?: boolean;
+            /**
+             * @description The level the caller may sign next (null: none).
+             * @enum {integer|null}
+             */
+            next_level?: 1 | 2 | "null" | null;
+            signoffs?: components["schemas"]["SignoffListItem"][];
+        };
+        SignoffSignInput: {
+            /**
+             * @description file: an uploaded file of a document slot; generated: a generated document of the Archive.
+             * @enum {string}
+             */
+            doc_kind: "file" | "generated";
+            /** Format: uuid */
+            doc_ref: string;
+            /** @enum {integer} */
+            level: 1 | 2;
+        };
+        SignoffRevokeInput: {
+            /** Format: uuid */
+            signoff_id: string;
+            reason: string;
+        };
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -35864,6 +36083,216 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSignoffView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the sign-off setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffSettingPut"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listDocumentSignoffs: {
+        parameters: {
+            query: {
+                kind: "file" | "generated";
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-offs of the document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    signDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffSignInput"];
+            };
+        };
+        responses: {
+            /** @description Signed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signoff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Off, or the level order forbids it (`feature_off`, `invalid_transition`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file is too large to stamp (`file_too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeDocumentSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signoff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Off, or level 2 is still active (`feature_off`, `invalid_transition`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadSignoffCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signoff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     moveDocumentFile: {
