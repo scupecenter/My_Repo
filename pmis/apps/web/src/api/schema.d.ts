@@ -26040,6 +26040,8 @@ export interface components {
             form_kind?: components["schemas"]["FormKind"] | null;
             /** @description Deactivate instead of delete. */
             is_active?: boolean;
+            /** @enum {string} */
+            classification?: "public" | "internal" | "restricted";
         };
         DocumentType: components["schemas"]["DocumentTypeFields"] & {
             /** Format: uuid */
