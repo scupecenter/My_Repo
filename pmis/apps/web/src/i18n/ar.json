@@ -3167,7 +3167,13 @@
     "column_select": "اختر عموداً لقفله",
     "lock_column": "قفل العمود",
     "unlock_column": "فتح قفل العمود",
-    "none": "لا يوجد عمود مقفل."
+    "none": "لا يوجد عمود مقفل.",
+    "setting_site_label": "قفل المواقع",
+    "setting_site_hint": "يتيح قفل الموقع للقراءة فقط مع ذكر السبب. معطّل افتراضياً.",
+    "setting_document_label": "قفل المستندات",
+    "setting_document_hint": "يتيح قفل المستند للقراءة فقط مع ذكر السبب. معطّل افتراضياً.",
+    "kind_site": "الموقع",
+    "kind_document": "المستند"
   },
   "wh": {
     "serial_lookup": "البحث عن رقم تسلسلي",

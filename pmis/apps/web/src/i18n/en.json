@@ -3163,7 +3163,13 @@
     "column_select": "Choose a column to lock",
     "lock_column": "Lock column",
     "unlock_column": "Unlock column",
-    "none": "No column is locked."
+    "none": "No column is locked.",
+    "setting_site_label": "Lock sites",
+    "setting_site_hint": "Lets a site be locked read-only with a reason. Off by default.",
+    "setting_document_label": "Lock documents",
+    "setting_document_hint": "Lets a document be locked read-only with a reason. Off by default.",
+    "kind_site": "site",
+    "kind_document": "document"
   },
   "wh": {
     "serial_lookup": "Serial lookup",
