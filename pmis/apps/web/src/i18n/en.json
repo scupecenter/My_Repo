@@ -5442,6 +5442,7 @@
     "decided_by": "decided by {{name}}"
   },
   "batchWarn": {
+    "duplicate_cancelled": "A cancelled site with this Site ID exists. The row is still added.",
     "sla_negative": "The actual date is before the SLA start: the duration is negative and raises a data-quality alert.",
     "sla_late": "The actual date is after the SLA limit: the task is late.",
     "date_order": "The actual start is after the actual date.",
@@ -6990,6 +6991,7 @@
     },
     "warn": {
       "saved_title": "{{code}} is saved. Check these before it is sent:",
+      "duplicate_cancelled": "A cancelled site with this Site ID exists. The new site is still added.",
       "similar_site_code": "Another Site ID is almost the same.",
       "duplicate_name": "A site with this name exists.",
       "close_coordinates": "These coordinates are within 100 metres of another site.",
@@ -7680,8 +7682,7 @@
     "option_change": "Change the Site ID of the site being restored, then restore it.",
     "option_leave": "Or leave it cancelled.",
     "change_button": "Change Site ID",
-    "ask_admin": "Changing a Site ID needs a System Admin with that permission.",
-    "note_cancelled_exists": "A cancelled site with the Site ID {{code}} exists."
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission."
   },
   "changeSiteCode": {
     "title": "Change the Site ID of {{code}}",
