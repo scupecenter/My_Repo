@@ -62,7 +62,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
 /** D4 (0.15.460): one dated line of the personal calendar feed. `kind` is planned (an open task pinned to the person) or permit_expiry (an own permit). */
 export interface FeedEvent {
   uid: string;
-  kind: 'planned' | 'permit_expiry' | 'dlp_end' | 'tool_calibration' | 'meeting' | 'field_trip' | 'vehicle_due' | 'pm_due';
+  kind: 'planned' | 'permit_expiry' | 'dlp_end' | 'tool_calibration' | 'meeting' | 'field_trip' | 'vehicle_due' | 'pm_due' | 'expiry_radar';
   date: string; // YYYY-MM-DD
   site_code: string;
   title: string;

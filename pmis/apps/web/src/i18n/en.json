@@ -9804,6 +9804,8 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "cf_expiry_radar": "Expiry radar dates",
+    "cf_expiry_radar_hint": "A line for each date the Expiry radar watches (the registers listed in Settings), for current approved records you created. Registers with their own kind above are not repeated.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

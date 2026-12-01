@@ -6,12 +6,12 @@ import { renderApp, signIn } from '@/test/utils';
 import { InterfaceSettings } from './settings/InterfaceSettings';
 
 describe('ENG-8: calendar feed kinds in Settings > Interface', () => {
-  it('lists six kinds, all off by default, and saves one with a reason', async () => {
+  it('lists seven kinds, all off by default, and saves one with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/x" element={<InterfaceSettings />} /></Routes>, { route: '/x' });
     await screen.findByTestId('ui-calendar-feed');
-    for (const k of ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due']) expect(screen.getByTestId(`ui-cf-${k}`)).not.toBeChecked();
+    for (const k of ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due', 'expiry_radar']) expect(screen.getByTestId(`ui-cf-${k}`)).not.toBeChecked();
     await u.click(screen.getByTestId('ui-cf-meeting'));
     await u.click(screen.getByTestId('ui-save'));
     await u.type(await screen.findByTestId('ui-dialog-reason'), 'Meetings in my calendar');
