@@ -5895,6 +5895,24 @@
     "prefill_turn_on": "Switch on",
     "prefill_turn_off": "Switch off"
   },
+  "stateKindPanel": {
+    "title": "{{n}} status values have no kind yet",
+    "note": "The chip colour comes from the kind. Nothing is set by itself: apply a suggestion with the button, or set the kind when you edit the value.",
+    "reason": "Reason for the change (3 or more characters)",
+    "suggest": "Suggested: {{kind}}",
+    "no_suggestion": "No suggestion for this name",
+    "apply": "Apply",
+    "apply_hint": "Save this kind on the value",
+    "need_reason": "Write a reason first",
+    "applied": "Kind saved"
+  },
+  "stateKind": {
+    "open": "Open",
+    "wait": "Waiting",
+    "done": "Done",
+    "late": "Late",
+    "lock": "Locked"
+  },
   "lists": {
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
@@ -5970,7 +5988,10 @@
     "move_up": "Move {{code}} up",
     "move_down": "Move {{code}} down",
     "reorder_reason": "Changed the order of the values",
-    "quick_edit": "Quick edit {{code}} (rename, show or hide)"
+    "quick_edit": "Quick edit {{code}} (rename, show or hide)",
+    "kind": "State kind",
+    "kind_none": "No kind",
+    "kind_hint": "Decides the colour of this value's chip everywhere: open, wait, done, late or lock."
   },
   "listErrors": {
     "critical_closed": "A critical list accepts only its own values.",

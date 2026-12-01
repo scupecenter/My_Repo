@@ -31814,6 +31814,7 @@ components:
         sort_order: { type: integer }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
         deactivate_reason: { type: [string, 'null'] }
@@ -31889,6 +31890,7 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
         reason: { type: string, minLength: 3 }
@@ -31904,6 +31906,7 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
         reason: { type: string, minLength: 3 }

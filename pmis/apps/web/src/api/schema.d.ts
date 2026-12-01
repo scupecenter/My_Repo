@@ -23203,6 +23203,11 @@ export interface components {
             sort_order: number;
             is_active: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             deactivate_reason?: string | null;
@@ -23274,6 +23279,11 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             reason: string;
@@ -23286,6 +23296,11 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             reason: string;
