@@ -18,6 +18,6 @@ A read-only aggregate tile of the money in the field (outstanding financial adva
 - Web `financeHub.test.tsx`: the tile lists each custodian and site with the formatted amount and count; the amount-hidden note when the rule shows the caller none; the empty state.
 
 ## Decisions and source
-- Approved by Ahmed (proposal list approved 2026-11-26 23:16, build ordered 2026-11-28), relayed by the parent. Item B4 of the A/B review.
+- Scope: item B4 of the A/B review (user decision of 26 Nov 2026); amounts follow the register rule, no new permission.
 - Rules kept: reuse existing mechanisms (Finance hub page, `fin_balance`, `fin_amounts_visible`, `wf_actor_regions`, the ui.features section), nothing new beyond B4, Docs line and Arabic changelog entry in the PR body (no CHANGELOG.md edit).
 - HANDOVER.md: not touched in this PR; its status line is stale relative to main, and recent PRs (#519, #516) leave it to the owner.

@@ -1,4 +1,4 @@
--- 0816_finance_hub_outstanding: the outstanding-advances money tile of the Finance hub (B4, owner approval 2026-11-26).
+-- 0816_finance_hub_outstanding: the outstanding-advances money tile of the Finance hub (B4).
 -- Mirror: db/sql/816_finance_hub_outstanding.sql (kept identical to prisma/migrations/0816_finance_hub_outstanding/migration.sql).
 --
 --   Additive and read only. finance_hub_outstanding() returns one row per custodian and site with open (unsettled) advances: the count of open

@@ -70,7 +70,7 @@ export class FinanceHubService {
   }
 
   /**
-   * The outstanding-advances money tile (B4, owner approval 2026-11-26): the open advances grouped by custodian and site, read only. The counted rows
+   * The outstanding-advances money tile (B4): the open advances grouped by custodian and site, read only. The counted rows
    * are the rows the register screen would show the caller (module and region visibility like the registers list, latest version only); each row's
    * amount covers only the advances whose amounts fin_amounts_visible() already shows the caller and is null when there is no such advance in the
    * row. Null rows = the financial_advances module is not the caller's.
