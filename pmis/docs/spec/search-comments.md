@@ -20,3 +20,10 @@ API: off by default, admin only, reason, version, audit before and after. Web: t
 
 ## Rollout
 Applies to the global search box and the search page once a System Admin turns the option on. Does not apply to warehouse items (already searchable). Off by default.
+
+## Step 3 (same option, same `comments` group, no migration, label stays 0.15.1456)
+Ahmed 2026-12-01 17:58:01 (30-item list, item 29, via Main): comment search adds status updates and meeting decisions.
+- Weekly status update summaries: found by the Sites regions of the caller (the rule of the status page); the hit opens `/status-updates`.
+- Meeting minutes (the decisions text of a meeting): found by the Meetings module and region reach (the rule of the meetings group); the hit opens `/registers/meetings`.
+- Row-level security applies beneath; no new right. Still off until the same option is on.
+- Not built here: a deep link that scrolls to the single comment. The hit opens the parent as today; a highlight needs a web change and is listed as open.

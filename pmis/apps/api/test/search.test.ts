@@ -234,4 +234,20 @@ describe('GET /search comments (0.15.1456, off by default)', () => {
       await setOption(false);
     }
   });
+  it('also finds meeting minutes (step 3; status updates cannot be removed again, so they are not seeded here) while the option is on, and nothing while it is off', async () => {
+    const word = `cmtstep3${Date.now()}`;
+    const meet = (await db.query(`INSERT INTO meetings (title, meeting_date, region_id, minutes) VALUES ($1, now(), $2, $3) RETURNING id::text AS id`, [`Step3 meeting ${word}`, R, `Decision: ${word} approved`])).rows[0].id as string;
+    try {
+      await setOption(false);
+      expect((await admin.api.call('get', `/search?q=${word}&types=comments`)).body.groups).toEqual([]);
+      await setOption(true);
+      const res = await admin.api.call('get', `/search?q=${word}&types=comments`);
+      expect(res.status).toBe(200);
+      const items = (res.body.groups[0]?.items ?? []) as { id: string; href: string }[];
+      expect(items.find((x) => x.id === meet)?.href).toBe('/registers/meetings');
+    } finally {
+      await setOption(false);
+      await db.query('DELETE FROM meetings WHERE id = $1', [meet]);
+    }
+  });
 });
