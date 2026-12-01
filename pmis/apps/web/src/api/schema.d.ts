@@ -16412,6 +16412,8 @@ export interface components {
             last_skipped_at?: string;
             /** @description 0.15.1455. Display name of owner_id. */
             owner_name?: string | null;
+            /** @description 0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site. */
+            site_merged?: boolean;
         };
         PmSchedules: {
             version: number;

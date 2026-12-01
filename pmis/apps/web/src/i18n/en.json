@@ -8264,6 +8264,8 @@
     "auto_note": "Off by default. When on, each due schedule that has an owner gets one draft per run, created as that owner. Drafts only; nothing is approved.",
     "auto_hint": "When on, an hourly job creates the draft of a due schedule as its owner, through the register's own rules. If the owner may no longer create in that register, nothing is created and the schedule shows the skipped run.",
     "owner": "Timer owner",
+    "site_merged": "This site was merged into another site",
+    "site_merged_hint": "Pick the kept site. A schedule on a merged-away site should not make new drafts.",
     "owner_hint": "The person the hourly timer creates the draft as. Leave empty to keep this schedule button-only. The owner must be allowed to create records in the register; if not, the run is skipped.",
     "skipped": "Timer skipped at {{at}}: the owner may not create in this register.",
     "due_title": "Maintenance due",

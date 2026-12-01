@@ -82,7 +82,7 @@ export function PmSchedulesSettings() {
                     {s.catalogue.registers.map((r) => <option key={r.key} value={r.key}>{(ar && r.name_ar) || r.name_en}</option>)}
                   </select></label>
                 <div className="block space-y-1 md:col-span-1"><span className="text-xs font-semibold text-mute">{t("pm.site")}{siteScoped ? " *" : ""}</span>
-                  <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
+                  <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} />{s.schedules.find((x) => x.id === g.id)?.site_merged && g.site_id ? <span className="chip border border-waitInk text-waitInk" title={t("pm.site_merged_hint")} data-testid="pm-site-merged">{t("pm.site_merged")}</span> : null}</div>
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
                     <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>

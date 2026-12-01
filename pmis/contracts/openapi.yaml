@@ -25189,6 +25189,7 @@ components:
           last_record_id: { type: string, format: uuid }
           last_skipped_at: { type: string, format: date-time, description: '0.15.1455. The last timer run that created nothing because the owner may not create in the register.' }
           owner_name: { type: [string, 'null'], description: '0.15.1455. Display name of owner_id.' }
+          site_merged: { type: boolean, description: '0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site.' }
     PmSchedules:
       type: object
       required: [version, schedules, today, catalogue, updated_at, updated_by]

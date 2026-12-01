@@ -37,6 +37,13 @@ interface PmJson {
  * region rules and field rules apply unchanged; the record starts in entry and goes through the normal review and approval). The list shows a caller only
  * the schedules of registers the caller may view. The write of the schedules needs admin.settings edit for all regions (admin_save_pm_schedules).
  */
+/** Placeholders in the text values of a schedule template: {site} the site code, {date} the day the draft is made, {owner} the person it is made as. */
+export function fillTemplate(data: Record<string, unknown>, ctx: { site: string; date: string; owner: string }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data ?? {})) out[k] = typeof v === "string" ? v.replace(/\{site\}/g, ctx.site).replace(/\{date\}/g, ctx.date).replace(/\{owner\}/g, ctx.owner) : v;
+  return out;
+}
+
 @Injectable()
 export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("PmSchedules");
@@ -58,6 +65,12 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  private async ctxFor(s: Sched, ownerId: string, today: string): Promise<{ site: string; date: string; owner: string }> {
+    const site = s.site_id ? await this.db.tx.$queryRaw<{ c: string }[]>`SELECT site_code AS c FROM sites WHERE id = ${s.site_id}::uuid` : [];
+    const own = await this.db.tx.$queryRaw<{ n: string }[]>`SELECT display_name AS n FROM users WHERE id = ${ownerId}::uuid`;
+    return { site: site[0]?.c ?? "", date: today, owner: own[0]?.n ?? "" };
   }
 
   /** GET /settings/pm-schedules/auto: the system switch of the timer (migration 1455). Read by any signed-in person. */
@@ -96,7 +109,7 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
       const on = (await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT pm_auto_json() AS j`)[0]?.j.enabled === true;
       if (!on) return [] as Sched[];
       const cur = (await tx.$queryRaw<{ j: PmJson }[]>`SELECT pm_schedules_json() AS j`)[0]!.j;
-      return cur.schedules.filter((s) => s.active !== false && !!s.owner_id && s.next_due <= cur.today);
+      return cur.schedules.filter((s) => s.active !== false && !!s.owner_id && s.next_due <= cur.today).map((s) => ({ ...s, __today: cur.today }));
     }, { maxWait: 10_000, timeout: 30_000 });
     let made = 0;
     for (const s of due) {
@@ -107,11 +120,12 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
             // no session: the register save reads only the user id of the actor
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             let recId: string | null = null;
+            const data = fillTemplate(s.data ?? {}, await this.ctxFor(s, s.owner_id as string, (s as Sched & { __today?: string }).__today ?? ""));
             await this.db.tx.$executeRaw`SAVEPOINT pm_timer`;
             try {
               recId = await this.registers.call<string>(
                 auth,
-                Prisma.sql`SELECT reg_save_record(${s.register_key}::text, NULL::uuid, NULL::int, ${s.site_id ?? null}::uuid, ${s.record_type ?? null}::text, ${JSON.stringify(s.data ?? {})}::jsonb,
+                Prisma.sql`SELECT reg_save_record(${s.register_key}::text, NULL::uuid, NULL::int, ${s.site_id ?? null}::uuid, ${s.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
                   NULL::jsonb, NULL::uuid, false)::text AS r`,
               );
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT pm_timer`;
@@ -144,7 +158,13 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
       const u = await this.db.tx.$queryRaw<{ display_name: string }[]>`SELECT display_name FROM users WHERE id = ${o}::uuid`;
       names.set(o, u[0]?.display_name ?? "");
     }
-    const schedules = shown.map((s) => (s.owner_id ? { ...s, owner_name: names.get(s.owner_id) ?? "" } : s));
+    const siteIds = [...new Set(shown.map((s) => s.site_id).filter((x): x is string => !!x))];
+    const merged = new Set<string>();
+    for (const sid of siteIds) {
+      const m = await this.db.tx.$queryRaw<{ x: boolean }[]>`SELECT (merged_into_site_id IS NOT NULL) AS x FROM sites WHERE id = ${sid}::uuid`;
+      if (m[0]?.x) merged.add(sid);
+    }
+    const schedules = shown.map((s) => ({ ...s, ...(s.owner_id ? { owner_name: names.get(s.owner_id) ?? "" } : {}), ...(s.site_id && merged.has(s.site_id) ? { site_merged: true } : {}) }));
     return { version: j.version, schedules, today: j.today, catalogue: j.catalogue, updated_at: j.updated_at, updated_by };
   }
 
@@ -186,7 +206,7 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
     const rec = await this.registers.create(auth, s.register_key, {
       ...(s.site_id ? { site_id: s.site_id } : {}),
       ...(s.record_type ? { record_type: s.record_type } : {}),
-      data: s.data ?? {},
+      data: fillTemplate(s.data ?? {}, await this.ctxFor(s, auth.user.id, cur.today)),
     });
     const recId = String(rec.id);
     const after = (await this.db.tx.$queryRaw<{ j: PmJson }[]>`SELECT pm_schedule_mark_generated(${id}::text, ${recId}::uuid) AS j`)[0]!.j;
