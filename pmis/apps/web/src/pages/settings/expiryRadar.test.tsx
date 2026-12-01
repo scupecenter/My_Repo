@@ -101,4 +101,17 @@ describe('expiry radar screen', () => {
     await u.type(screen.getByTestId('radar-overdue-permits_hse'), '10');
     expect(screen.queryByTestId('radar-dup')).toBeNull();
   });
+
+  it('shows who last changed the setting and when, after a save', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('radar-row-permits_hse');
+    await u.type(screen.getByTestId('radar-lead-input-permits_hse'), '90');
+    await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
+    await u.click(screen.getByTestId('radar-save'));
+    await u.type(await screen.findByTestId('radar-dialog-reason'), 'Earlier warning');
+    await u.click(screen.getByTestId('radar-dialog-submit'));
+    expect(await screen.findByTestId('radar-last-changed')).toHaveTextContent('Admin User');
+  });
 });
