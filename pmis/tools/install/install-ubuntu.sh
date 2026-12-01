@@ -480,7 +480,7 @@ done
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
-# MFA stays OFF on a fresh install (owner decision 2026-11-30).
+# MFA stays OFF on a fresh install.
 # Keep existing policy and enrolled accounts unchanged on upgrades. Administrators
 # can enrol from My Profile after first login, then choose enforcement in Settings.
 MFA_ADMINS_ON=0

@@ -1,6 +1,6 @@
 # Two-factor for System Admin accounts (S-1 of the security review, migration 0908, contract 0.15.908)
 
-A guarded switch makes two-factor sign-in mandatory for System Admin accounts. Off by default for everyone, including fresh installs (owner decision 2026-11-30). Existing choices are kept on upgrades.
+A guarded switch makes two-factor sign-in mandatory for System Admin accounts. Off by default for everyone, including fresh installs. Existing choices are kept on upgrades.
 
 ## Rules
 
