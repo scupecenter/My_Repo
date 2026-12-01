@@ -158,6 +158,7 @@ export const registerColumnHandlers = [
       reason?: string;
       new_list?: { name_en: string };
       list_catalogue?: string;
+      formula?: unknown;
     };
     if (!reasonOk(b)) return invalid("/reason", "required");
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(b.code ?? ""))
@@ -170,6 +171,8 @@ export const registerColumnHandlers = [
       !b.list_catalogue
     )
       return invalid("/list_catalogue", "required");
+    if (b.field_type === "computed" && !b.formula)
+      return invalid("/formula", "required");
     s.fields.push({
       code: b.code!,
       label_en: b.label_en ?? b.code!,
@@ -197,7 +200,13 @@ export const registerColumnHandlers = [
       },
       version: 1,
     });
-    return HttpResponse.json({ code: b.code, version: 1 }, { status: 201 });
+    // the formula rides along like 0095's options bag (the screen row type does not name it)
+    (s.fields[s.fields.length - 1] as Record<string, unknown>).formula =
+      b.formula ?? null;
+    return HttpResponse.json(
+      { code: b.code, version: 1, recomputed: b.field_type === "computed" ? 3 : undefined },
+      { status: 201 },
+    );
   }),
   http.patch(
     `${B}/registers/:key/fields/:code`,
@@ -213,6 +222,7 @@ export const registerColumnHandlers = [
         field_type?: RegisterColumn["type"];
         reason?: string;
         confirm_conversion?: boolean;
+        formula?: unknown;
       };
       if (!reasonOk(b)) return invalid("/reason", "required");
       const typeChange = b.field_type !== undefined && b.field_type !== c.type;
@@ -226,6 +236,9 @@ export const registerColumnHandlers = [
       if ((typeChange || b.is_active !== undefined) && !stepUpValid())
         return stepUp();
       let converted = 0;
+      const recomputed = b.formula !== undefined ? 3 : undefined;
+      if (b.formula !== undefined)
+        (c as Record<string, unknown>).formula = b.formula;
       if (typeChange) {
         const cv = conversion(c, b.field_type!);
         if (cv.failed)
@@ -261,6 +274,7 @@ export const registerColumnHandlers = [
         code: c.code,
         version: c.version,
         converted,
+        recomputed,
         records_missing_value: b.required
           ? (c.usage?.records_missing_value ?? 0)
           : null,
