@@ -123,3 +123,14 @@ describe("Pick list (contract 0.15.1595)", () => {
     expect((await viewer.api.call("get", `/warehouse/movements/${made.body.id}/pick-list`)).status).toBe(200);
   });
 });
+
+describe("Bin per store (1602)", () => {
+  it("is refused to a viewer, and for an unknown store; the write is audited by the database", async () => {
+    const code = `B-${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+    const store = (await admin.api.call("post", "/warehouse/stores", { code, name_en: "Store for bins", region_id: 1, reason: "Bin per store" })).body.id as string;
+    const body = { bin_location: "A-01", reason: "Shelf label" };
+    expect((await viewer.api.call("put", `/warehouse/store-bins/${itemId}/${store}`, body)).status).toBe(403);
+    expect([404, 422]).toContain((await admin.api.call("put", `/warehouse/store-bins/${itemId}/00000000-0000-4000-8000-000000000000`, body)).status);
+    expect((await admin.api.call("put", `/warehouse/store-bins/${itemId}/${store}`, { bin_location: "A-01" })).status).toBe(422);
+  });
+});

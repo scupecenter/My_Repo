@@ -17,7 +17,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useWarehouseLots } from '@/api/settings';
-import { usePickList, useWhStores } from '@/api/warehouseStores';
+import { usePickList, useSaveStoreBin, useWhStores } from '@/api/warehouseStores';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -305,6 +305,10 @@ function PickListPanel({ m, onClose }: { m: StockMovement; onClose: () => void }
   const { t } = useTranslation();
   const q = usePickList(m.id);
   const d = q.data;
+  const saveBin = useSaveStoreBin();
+  const [reason, setReason] = useState('');
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const canEdit = !!d?.store_id && !!d?.bins_enabled;
   return (
     <div data-testid="wh-pick" className="space-y-2 print:text-black">
       <div className="flex items-center justify-between gap-2">
@@ -318,6 +322,8 @@ function PickListPanel({ m, onClose }: { m: StockMovement; onClose: () => void }
       {q.isError && <p className="text-sm text-bad" role="alert">{errText(q.error, t)}</p>}
       {d && (<>
         <p className="text-sm text-mute">{d.store_code && <>{t('wh.pk_store')}: <b className="mono" data-testid="wh-pick-store">{d.store_code}</b> · </>}{d.site_code && <>{t('wh.pk_site')}: <b className="mono">{d.site_code}</b> · </>}{t('wh.pk_walk')}</p>
+        {canEdit && d.lines.length > 0 && <label className="block text-sm print:hidden">{t('wh.pk_reason')}<input className="input ms-2 w-64" data-testid="wh-pick-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+        {saveBin.isError && <p className="text-sm text-bad" role="alert" data-testid="wh-pick-bin-error">{errText(saveBin.error, t)}</p>}
         {d.lines.length === 0 ? <p className="text-sm" data-testid="wh-pick-none">{t('wh.pk_none')}</p> : (
           <table className="w-full text-sm" data-testid="wh-pick-table">
             <thead><tr className="text-start"><th className="text-start">{t('wh.pk_bin')}</th><th className="text-start">{t('wh.pk_item')}</th><th className="text-start">{t('wh.pk_qty')}</th></tr></thead>
@@ -326,6 +332,8 @@ function PickListPanel({ m, onClose }: { m: StockMovement; onClose: () => void }
                 <td className="mono">{l.bins.length ? l.bins.map((b) => `${b.bin_location} (${b.site_code})`).join(', ') : '—'}</td>
                 <td><b className="mono">{l.item_code}</b> {l.description}</td>
                 <td>{l.qty}{l.uom ? ` ${l.uom}` : ''}</td>
+                {canEdit && <td className="print:hidden"><input className="input w-28" aria-label={t('wh.pk_set_bin')} title={t('wh.pk_set_bin_hint')} data-testid={`wh-pick-bin-${l.item_code}`} maxLength={60} value={edits[l.item_id] ?? ''} onChange={(e) => setEdits({ ...edits, [l.item_id]: e.target.value })} />
+                  <button className="btn ms-1" data-testid={`wh-pick-bin-save-${l.item_code}`} disabled={saveBin.isPending || reason.trim().length < 3 || edits[l.item_id] === undefined} onClick={() => d?.store_id && saveBin.mutate({ item_id: l.item_id, store_id: d.store_id, bin_location: edits[l.item_id] ?? '', reason: reason.trim() }, { onSuccess: () => setEdits((x) => { const n = { ...x }; delete n[l.item_id]; return n; }) })}>{t('wh.pk_save_bin')}</button></td>}
               </tr>))}</tbody>
           </table>)}
       </>)}

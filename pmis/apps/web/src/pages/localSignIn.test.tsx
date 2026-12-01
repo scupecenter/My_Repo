@@ -321,6 +321,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/stores',
       'GET /warehouse/stock/stores',
       'GET /warehouse/movements/:id/pick-list',
+      'PUT /warehouse/store-bins/:item/:store',
       'POST /warehouse/stores',
       'PUT /warehouse/stores/:id',
       'GET /warehouse/reorder-limits',

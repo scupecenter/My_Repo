@@ -19,6 +19,12 @@ export class WarehouseBinsController {
     return this.svc.save(itemId, siteId, body);
   }
 
+  @Put("warehouse/store-bins/:itemId/:storeId")
+  saveStoreBin(@Param("itemId") itemId: string, @Param("storeId") storeId: string, @Body() body: unknown) {
+    return this.svc.saveStoreBin(itemId, storeId, body);
+  }
+
+  }
 
   @Get("settings/warehouse-bins")
   setting() {
