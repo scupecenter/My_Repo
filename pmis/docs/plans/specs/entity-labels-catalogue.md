@@ -4,4 +4,4 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the FR-6b..d rou
 
 - Migration 1112 replaces the fixed kind list in `label_assign()` (active `labels` feature row of the kind) and `label_links()` (kind exists in `entity_kinds`). `labels.service.ts` validates the kind by shape only; the database decides.
 - Test: a kind added to the catalogue gets assign and read with no code change; a hidden feature row refuses new labels and still allows reading; the old kinds work as before.
-- Not in scope: follows (permission check per kind), locks, activity (own steps).
+- Not in scope: follows (deferred until a kind needs them; they stay on the existing functions), locks, activity (own step, see entity-activity-feed.md).

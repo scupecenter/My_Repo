@@ -61,4 +61,24 @@ describe('follow, labels and activity by kind', () => {
     expect((await stranger.api.call('get', `/entities/task/${tid}/activity`)).status).toBe(404);
     expect((await a.api.call('get', `/entities/company/${tid}/activity`)).status).toBe(404);
   });
+
+  it('merges history and comments into one feed with include=comments, oldest first, and pages it', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'B1', 'open');
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    const stranger = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [REGION + 1], modules: null });
+    expect((await a.api.call('post', `/tasks/${tid}/comments`, { body: 'first' })).status).toBeLessThan(300);
+    expect((await a.api.call('post', `/tasks/${tid}/comments`, { body: 'second' })).status).toBeLessThan(300);
+    const plain = await a.api.call('get', `/entities/task/${tid}/activity`);
+    expect(plain.body.items.every((x: any) => x.kind === undefined)).toBe(true);
+    const all = await a.api.call('get', `/entities/task/${tid}/activity?include=comments`);
+    expect(all.status).toBe(200);
+    expect(all.body.items.filter((x: any) => x.kind === 'comment').map((x: any) => x.body)).toEqual(['first', 'second']);
+    const at = all.body.items.map((x: any) => x.at);
+    expect([...at].sort()).toEqual(at);
+    const p1 = await a.api.call('get', `/entities/task/${tid}/activity?include=comments&limit=1`);
+    expect(p1.body.items).toHaveLength(1);
+    expect(p1.body.page.next_cursor).toBeTruthy();
+    expect((await stranger.api.call('get', `/entities/task/${tid}/activity?include=comments`)).status).toBe(404);
+  });
 });

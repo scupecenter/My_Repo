@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
+import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
 import { problems } from "../common/problem";
+import { oneParam } from "../common/query";
 import { uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { FollowService } from "../follow/follow.service";
@@ -74,11 +76,28 @@ export class EntityActionsService {
   async activity(auth: AuthContext, kind: string, id: string, q: Record<string, unknown>) {
     this.check(kind, id);
     await this.anyFeature(kind);
-    if (kind === "task") return this.workflow.history(auth, id, q);
-    if (kind === "register_record") {
-      const r = await this.registerOf(id);
-      return this.registers.history(auth, r.register_key, r.id, q);
-    }
-    throw problems.notFound();
+    if (kind !== "task" && kind !== "register_record") throw problems.notFound();
+    const reg = kind === "register_record" ? await this.registerOf(id) : null;
+    const history = (qq: Record<string, unknown>) => (reg ? this.registers.history(auth, reg.register_key, reg.id, qq) : this.workflow.history(auth, id, qq));
+    // Default: the history alone, exactly as before. `include=comments` merges the comments of the record into one feed (FR-6 step 2).
+    if (oneParam(q, "include") !== "comments") return history(q);
+    const commentsOn = (await this.db.tx.$queryRaw<{ code: string }[]>`SELECT code FROM entity_features WHERE kind = ${kind} AND feature = 'comments' AND is_active`).length > 0;
+    const limit = parseLimit(oneParam(q, "limit"));
+    const cursor = oneParam(q, "cursor");
+    decodeCursor(cursor, 2); // a bad cursor is a 400 before any read
+    const sub = { limit: String(limit), ...(cursor ? { cursor } : {}) };
+    // Each source keeps its own read checks, paging and DTO; both order by (created_at, id) and take the same (timestamp, id) cursor.
+    const h = await history(sub);
+    const c = commentsOn ? (reg ? await this.registers.comments(auth, reg.register_key, reg.id, sub) : await this.workflow.comments(auth, id, sub)) : { items: [] as unknown[], page: { limit, next_cursor: null as string | null } };
+    type Row = { kind: "history" | "comment"; at: string; id: string; item: unknown };
+    const at = (x: unknown): string => new Date((x as { created_at: string | Date }).created_at).toISOString();
+    const rows: Row[] = [
+      ...h.items.map((x): Row => ({ kind: "history", at: at(x), id: String((x as { id: string }).id), item: x })),
+      ...(c.items as unknown[]).map((x): Row => ({ kind: "comment", at: at(x), id: String((x as { id: string }).id), item: x })),
+    ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    const more = rows.length > limit || !!h.page.next_cursor || !!c.page.next_cursor;
+    return { items: page.map((r) => ({ kind: r.kind, at: r.at, ...(r.item as object) })), page: { limit, next_cursor: more && last ? encodeCursor([last.at, last.id]) : null } };
   }
 }
