@@ -38,7 +38,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   d date := coalesce(p_day, public.cal_today());
   cfg jsonb; reg record; rec record; lead integer; leads integer[]; tier integer; days_left integer;
-  v_title text; v_rule text; v_rep integer; n integer := 0; u record; cell uuid; lvl text; rows_n integer; wrec record; rg record;
+  v_title text; v_rule text; v_rep integer; v_on boolean; n integer := 0; u record; cell uuid; lvl text; rows_n integer; wrec record; rg record;
 BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE OR jsonb_typeof(cfg -> 'registers') <> 'object' THEN RETURN 0; END IF;
@@ -49,7 +49,8 @@ BEGIN
     IF coalesce(array_length(leads, 1), 0) = 0 THEN CONTINUE; END IF;
     -- 1450 (REN-1): per-source options of the entry. `enabled` (default true, so the entries that exist keep working), `recipients` (matrix, responsible or both; default matrix,
     -- the behaviour before 1450) and `repeat_days` (0 = off, the default: a record gets one notice per lead step; N = also a new notice every N days once inside the smallest lead).
-    IF CASE WHEN jsonb_typeof(reg.v -> 'enabled') = 'boolean' THEN (reg.v ->> 'enabled')::boolean ELSE true END IS NOT TRUE THEN CONTINUE; END IF;
+    v_on := CASE WHEN jsonb_typeof(reg.v -> 'enabled') = 'boolean' THEN (reg.v ->> 'enabled')::boolean ELSE true END;
+    IF v_on IS NOT TRUE THEN CONTINUE; END IF;
     v_rule := CASE WHEN reg.v ->> 'recipients' IN ('matrix', 'responsible', 'both') THEN reg.v ->> 'recipients' ELSE 'matrix' END;
     v_rep := CASE WHEN reg.v ->> 'repeat_days' ~ '^[0-9]{1,3}$' THEN (reg.v ->> 'repeat_days')::integer ELSE 0 END;
     -- 1367: warehouse items. The entry `warehouse` reads warehouse_items.expiry_date (central stock, no region); the holders are those of the Matrix row of the
