@@ -5,7 +5,7 @@ import { ReportSchedulesService } from '../src/reports/report-schedules.service'
 import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.602 (migration 0896): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
+/** Contract 0.15.602 (migration 1632): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
 let app: NestExpressApplication;
 let db: PgClient;
 

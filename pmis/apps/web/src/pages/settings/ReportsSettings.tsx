@@ -13,7 +13,7 @@ const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
 
 /**
- * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 0897): the logo and header of a report, the formats each role may use (a role not
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1633): the logo and header of a report, the formats each role may use (a role not
  * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
  * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
  */
