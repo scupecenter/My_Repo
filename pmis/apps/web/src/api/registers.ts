@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api, ApiError, downloadFile } from './client';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
-export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string; /** 0.15.1636: multi-column sort (`<column>.asc|desc`, comma-separated, max 4) */ sort?: string };
+export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string; /** 0.15.1650: multi-column sort (`<column>.asc|desc`, comma-separated, max 4) */ sort?: string };
 export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
 
 /** `GET /registers`: the catalogue with the fields the caller may see (the form is built from it, never hard-coded). */
@@ -17,7 +17,7 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
-/** 0.15.1637 (grid Excel features, batch 2): the distinct values of one column inside the current filters (top 50 by count, null is
+/** 0.15.1651 (grid Excel features, batch 2): the distinct values of one column inside the current filters (top 50 by count, null is
  * the blanks) for the header checklist; the caller leaves the column's own condition out of `f`. Fetched when the menu opens. */
 export const useRegisterColumnValues = (key: string, col: string, f: RecordFilters, enabled: boolean) =>
   useQuery({
@@ -26,7 +26,7 @@ export const useRegisterColumnValues = (key: string, col: string, f: RecordFilte
       { query: { q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
   });
 
-/** 0.15.1638 (grid Excel b3): the totals of the numeric columns over the permitted + filtered rows, for the opt-in footer row. */
+/** 0.15.1652 (grid Excel b3): the totals of the numeric columns over the permitted + filtered rows, for the opt-in footer row. */
 export const useRegisterTotals = (key: string, cols: string[], f: RecordFilters, enabled: boolean) =>
   useQuery({
     queryKey: ['register-totals', key, cols, f], enabled: enabled && cols.length > 0, staleTime: 30_000,

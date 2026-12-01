@@ -6,7 +6,7 @@ import { plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
- * Grid Excel features, batch 1 (0.15.1636; spec docs/plans/specs/grid-excel-features.md): the multi-column sort of
+ * Grid Excel features, batch 1 (0.15.1650; spec docs/plans/specs/grid-excel-features.md): the multi-column sort of
  * GET /registers/{key}/records. Whitelisted columns (the system columns and the active single-value text, number, date
  * and list fields), up to 4 keys, blanks last whatever the direction, the fixed order (created_at DESC, id DESC) breaks
  * ties, and with a sort the cursor carries an offset. Anything else is 422 at /sort.
@@ -46,7 +46,7 @@ afterAll(async () => {
 const get = (qs: string) => admin.api.call('get', `/registers/${KEY}/records?q=${TAG}&limit=100&${qs}`);
 const titles = (res: { body: { items: { data: Record<string, unknown> }[] } }) => res.body.items.map((i) => String(i.data.title));
 
-describe('register records multi-column sort (0.15.1636)', () => {
+describe('register records multi-column sort (0.15.1650)', () => {
   it('sorts a text field ascending with blanks last', async () => {
     const res = await get(`sort=${TEXT}.asc`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);

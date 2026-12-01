@@ -271,7 +271,7 @@ export type HeaderMenuItem = {
   disabled?: boolean;
 };
 
-function HeaderMenu({ col, name, items, extra }: { col: string; name: string; items: HeaderMenuItem[]; /** 0.15.1637 (batch 2): a custom panel below the items (the value checklist of a register column); it gets the closer. */ extra?: (close: () => void) => ReactNode }) {
+function HeaderMenu({ col, name, items, extra }: { col: string; name: string; items: HeaderMenuItem[]; /** 0.15.1651 (batch 2): a custom panel below the items (the value checklist of a register column); it gets the closer. */ extra?: (close: () => void) => ReactNode }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   if (!items.length && !extra) return null;
@@ -343,7 +343,7 @@ export function HeaderRow({
   testid?: string;
   /** Items of the menu in a column header (add before or after, rename, hide); a column with no items has no menu. */
   colMenu?: (id: string) => HeaderMenuItem[];
-  /** 0.15.1637 (batch 2): a custom panel in the menu of a column (the value checklist), below the items; it gets the closer. */
+  /** 0.15.1651 (batch 2): a custom panel in the menu of a column (the value checklist), below the items; it gets the closer. */
   colExtra?: (id: string, close: () => void) => ReactNode;
 }) {
   const { t } = useTranslation();

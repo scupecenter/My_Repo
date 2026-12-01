@@ -1,7 +1,7 @@
--- 1636_grid_menus: Grid Excel features batch 1 (migration 1636): the register grid menus (sort, column value checklist, totals row)
+-- 1650_grid_menus: Grid Excel features batch 1 (migration 1650): the register grid menus (sort, column value checklist, totals row)
 -- are switchable in Settings > Screens > Tables (ui.features, section grid_menus: sort, filter, totals; default on). Display only.
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently, so every section added by other migrations stays. Additive; no permission change.
--- Mirror: apps/api/prisma/migrations/1636_grid_menus/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/1650_grid_menus/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -55,4 +55,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('grid_menus_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section grid_menus added to ui.features'),
-        'Grid Excel features b1 (migration 1636): the register grid menus (sort, filter checklist, totals row) are switchable in Settings > Screens > Tables. Display only, default on. (migration 1636, contract 0.15.1636).');
+        'Grid Excel features b1 (migration 1650): the register grid menus (sort, filter checklist, totals row) are switchable in Settings > Screens > Tables. Display only, default on. (migration 1650, contract 0.15.1650).');

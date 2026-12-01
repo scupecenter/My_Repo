@@ -1,6 +1,6 @@
 import type { FilterCondition, FilterTree } from '@/api/views';
 
-/** Grid Excel features, batch 2 (0.15.1637): the selection of a column checklist - the picked values and whether the blanks join them. */
+/** Grid Excel features, batch 2 (0.15.1651): the selection of a column checklist - the picked values and whether the blanks join them. */
 export type ChecklistSel = { values: string[]; blanks: boolean };
 
 const isCond = (x: FilterTree['items'][number]): x is FilterCondition => typeof (x as FilterCondition).field === 'string';

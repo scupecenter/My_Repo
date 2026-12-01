@@ -160,7 +160,7 @@ const WH_MOVEMENT_FIELDS: FF[] = [
   { key: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع', type: 'text' },
 ];
 
-// 0.15.1637 (grid Excel features, batch 2): a register screen adds the record type and the fields of its definition
+// 0.15.1651 (grid Excel features, batch 2): a register screen adds the record type and the fields of its definition
 // (single-value filterable types) to the static whitelist, like the catalog of the server.
 const REG_FF_TYPE: Record<string, FF['type']> = { text: 'text', number: 'number', date: 'date', list: 'enum', yes_no: 'bool' };
 const registerFieldsOf = (screen: string): FF[] => {

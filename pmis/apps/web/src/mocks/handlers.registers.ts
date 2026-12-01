@@ -225,7 +225,7 @@ export const MOCK_COMPANIES = [
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
 type RecRow = ReturnType<typeof toRecord>;
-/** 0.15.1637: the small filter-tree evaluator of the register list mock (the ops the grid checklist emits). */
+/** 0.15.1651: the small filter-tree evaluator of the register list mock (the ops the grid checklist emits). */
 function matchTree(r: RecRow, def: RegisterDefinition, node: { field?: string; operator?: string; value?: unknown; op?: string; items?: unknown[] }): boolean {
   if (Array.isArray(node.items)) {
     const kids = node.items as { field?: string; operator?: string; value?: unknown; op?: string; items?: unknown[] }[];
@@ -263,7 +263,7 @@ function filteredRecords(def: RegisterDefinition, u: URLSearchParams): { all: Re
     && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
     && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase()))
     && (!tree || matchTree(r, def, tree)));
-  // 0.15.1636 (grid Excel b1): the multi-column sort, the same rules as the server (whitelist, blanks last, max 4 keys, the fixed order breaks ties).
+  // 0.15.1650 (grid Excel b1): the multi-column sort, the same rules as the server (whitelist, blanks last, max 4 keys, the fixed order breaks ties).
   const sortParam = u.get('sort') ?? '';
   if (sortParam) {
     const keys = sortParam.split(',').map((x) => { const i = x.lastIndexOf('.'); return { col: x.slice(0, i), dir: x.slice(i + 1) }; });
@@ -322,7 +322,7 @@ export const registerHandlers = [
     const search = pasted ? { pasted: pasted.length, found: pasted.filter((c) => codes.has(c)).length, not_found: pasted.filter((c) => !codes.has(c)) } : undefined;
     return HttpResponse.json({ items, page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length }, counts: { total: screenTotal, filtered: all.length }, ...(search ? { search } : {}) });
   }),
-  // 0.15.1637 (grid Excel b2): the distinct values of one column for the header checklist, same filters as the list.
+  // 0.15.1651 (grid Excel b2): the distinct values of one column for the header checklist, same filters as the list.
   http.get(`${B}/registers/:key/columns/:col/values`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
@@ -343,7 +343,7 @@ export const registerHandlers = [
     const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
     return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
-  // 0.15.1638 (grid Excel b3): the totals of the numeric columns over the filtered rows
+  // 0.15.1652 (grid Excel b3): the totals of the numeric columns over the filtered rows
   http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);

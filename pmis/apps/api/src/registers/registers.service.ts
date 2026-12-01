@@ -184,7 +184,7 @@ interface CatalogueInfo {
   all: Set<string>;
 }
 /**
- * Grid Excel b1 (0.15.1636, spec docs/plans/specs/grid-excel-features.md): the sortable columns of a register list - the system columns
+ * Grid Excel b1 (0.15.1650, spec docs/plans/specs/grid-excel-features.md): the sortable columns of a register list - the system columns
  * plus the register's own single-value fields (a multi-value list has no order). The value expression is the filter catalog's own:
  * the versioned data accessor with the try-casts, so a bad stored value is NULL and sorts last, never an error.
  */
@@ -475,7 +475,7 @@ export class RegistersService {
     return { row, def };
   }
 
-  /** The WHERE conditions of the register list (0.15.1637 factored out of listRecords for the column-values endpoint): the register and
+  /** The WHERE conditions of the register list (0.15.1651 factored out of listRecords for the column-values endpoint): the register and
    * the caller's visibility, the quick filters, the search, the latest-version rule and the saved-view filter. Same rules, same order. */
   private async listConds(key: string, regs: number[] | null, q: Record<string, unknown>): Promise<{ conds: Prisma.Sql[]; scope: Prisma.Sql[]; search: SiteSearch }> {
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
@@ -564,7 +564,7 @@ export class RegistersService {
     return { items: await this.dtos(auth, page), page: { limit, next_cursor: nextCursor }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
-  /** Grid Excel b2 (0.15.1637, spec docs/plans/specs/grid-excel-features.md S2): the distinct values of one column within the permitted +
+  /** Grid Excel b2 (0.15.1651, spec docs/plans/specs/grid-excel-features.md S2): the distinct values of one column within the permitted +
    * filtered rows (the same conditions as the list), top 50 by count with their counts and a `more` flag; null = the blanks. The whitelist
    * is the sort whitelist; the values reorder nothing and expose nothing beyond the rows the caller may already read. */
   async columnValues(auth: AuthContext, key: string, col: string, q: Record<string, unknown>): Promise<{ values: { value: string | null; count: number }[]; more: boolean }> {
@@ -584,7 +584,7 @@ export class RegistersService {
     return { values: top, more: rows.length > 50 };
   }
 
-  // 0.15.1638 (grid Excel b3): per numeric column { count, sum, avg } over the permitted + filtered rows (spec S3).
+  // 0.15.1652 (grid Excel b3): per numeric column { count, sum, avg } over the permitted + filtered rows (spec S3).
   async recordTotals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ cols: Record<string, { count: number; sum: number | null; avg: number | null }> }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// Grid Excel features, batch 2 (0.15.1637; spec docs/plans/specs/grid-excel-features.md): the header menu of a register
+// Grid Excel features, batch 2 (0.15.1651; spec docs/plans/specs/grid-excel-features.md): the header menu of a register
 // grid column carries a value checklist (the distinct values of the column inside the current filters, top 50 by count,
 // the blanks as a row). Apply writes the selection into the filter tree in the URL; Clear removes it. EN/light and AR/dark.
 const CASES = [

@@ -11263,7 +11263,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Distinct values of one register column (0.15.1637)
+         * Distinct values of one register column (0.15.1651)
          * @description Grid Excel b2: the values of the column header checklist, within the rows the register list would show the caller (same filters and visibility), top 50 by count. The column whitelist is the sort whitelist: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.
          */
         get: operations["registerColumnValues"];
@@ -11283,7 +11283,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Totals of the numeric columns of a register (0.15.1638)
+         * Totals of the numeric columns of a register (0.15.1652)
          * @description Grid Excel b3: for each requested number field the count, sum and average of its numeric cells, over the rows the register list would show the caller (same filters and visibility). Non-numeric cells are skipped; sum and avg are null when no row qualifies.
          */
         get: operations["registerRecordTotals"];
@@ -17467,7 +17467,7 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
-        /** @description 0.15.1636 (migration 1636): the register grid menus (Settings > Screens > Tables); default on. Display only. */
+        /** @description 0.15.1650 (migration 1650): the register grid menus (Settings > Screens > Tables); default on. Display only. */
         UiGridMenus: {
             /** @description The column header menu with the multi-column sort. */
             sort: boolean;
@@ -28340,7 +28340,7 @@ export interface components {
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
                 /**
-                 * @description 0.15.1639: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.
+                 * @description 0.15.1653: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.
                  * @enum {string}
                  */
                 tone2?: "red" | "amber" | "green" | "blue" | "grey";
@@ -50300,7 +50300,7 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
-                /** @description 0.15.1636: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register. */
+                /** @description 0.15.1650: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register. */
                 sort?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */

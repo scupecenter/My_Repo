@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { columnsSchema } from '../src/views/saved-views.service';
 
-/** 0.15.1639 (grid Excel b4): the saved-view rules accept the scale and databar column visuals. */
-describe('columns.rules validation (0.15.1639, grid Excel b4)', () => {
+/** 0.15.1653 (grid Excel b4): the saved-view rules accept the scale and databar column visuals. */
+describe('columns.rules validation (0.15.1653, grid Excel b4)', () => {
   it('accepts the scale and databar display ops and keeps the discrete ones', () => {
     const ok = columnsSchema.safeParse({ rules: [
       { id: 'r1', col: 'f:receipt_pct', op: 'scale', tone: 'red', tone2: 'green', scope: 'cell' },

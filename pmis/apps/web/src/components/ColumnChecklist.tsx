@@ -4,7 +4,7 @@ import { useRegisterColumnValues, type RecordFilters } from '@/api/registers';
 import type { ChecklistSel } from '@/lib/registerChecklist';
 
 /**
- * Grid Excel features, batch 2 (0.15.1637): the value checklist of one register-grid column, inside the header menu
+ * Grid Excel features, batch 2 (0.15.1651): the value checklist of one register-grid column, inside the header menu
  * (the AutoFilter of the spec, after the same checklist of the Site Master). The values come from the server - the top
  * 50 by count inside the current filters, the column's own condition left out - and the search box narrows the fetched
  * list on the client. Apply writes the selection into the filter tree; an empty selection (or every value back on)

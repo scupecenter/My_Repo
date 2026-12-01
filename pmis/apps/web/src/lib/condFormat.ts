@@ -8,7 +8,7 @@ export const RULE_TONES = ['red', 'amber', 'green', 'blue', 'grey'] as const;
 export type RuleTone = (typeof RULE_TONES)[number];
 export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'scale', 'databar'] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
-export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; /** 0.15.1639 (grid Excel b4): the high tone of a `scale` rule (the rule's `tone` is the low one) */ tone2?: RuleTone; scope: 'cell' | 'row' };
+export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; /** 0.15.1653 (grid Excel b4): the high tone of a `scale` rule (the rule's `tone` is the low one) */ tone2?: RuleTone; scope: 'cell' | 'row' };
 export const MAX_RULES = 20;
 /** the kind of value a column holds, which decides the conditions offered */
 export type RuleKind = 'number' | 'date' | 'text' | 'list';
@@ -18,7 +18,7 @@ export const OPS_OF: Record<RuleKind, RuleOp[]> = {
   text: ['contains', 'eq', 'ne', 'empty', 'notempty'],
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
-/** 0.15.1639 (grid Excel b4): scale and databar are column visuals, not conditions - they never gate a tone and take no value */
+/** 0.15.1653 (grid Excel b4): scale and databar are column visuals, not conditions - they never gate a tone and take no value */
 export const isVisualOp = (op: RuleOp) => op === 'scale' || op === 'databar';
 export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && !isVisualOp(op);
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
@@ -39,7 +39,7 @@ export function cleanRules(x: unknown): FormatRule[] | undefined {
     if (typeof o.id !== 'string' || typeof o.col !== 'string' || !o.col || !isOp(o.op) || !isTone(o.tone)) continue;
     const value = typeof o.value === 'number' && Number.isFinite(o.value) ? o.value : typeof o.value === 'string' ? o.value.slice(0, 120) : undefined;
     if (needsValue(o.op) && (value === undefined || value === '')) continue;
-    // a scale needs its second tone; a rule with a foreign tone2 is dropped, never trusted (0.15.1638)
+    // a scale needs its second tone; a rule with a foreign tone2 is dropped, never trusted (0.15.1652)
     if (o.op === 'scale' && !isTone(o.tone2)) continue;
     out.push({ id: o.id.slice(0, 40), col: o.col.slice(0, 80), op: o.op, ...(needsValue(o.op) ? { value } : {}), tone: o.tone, ...(o.op === 'scale' ? { tone2: o.tone2 as RuleTone } : {}), scope: o.scope === 'row' && !isVisualOp(o.op) ? 'row' : 'cell' });
   }
@@ -58,7 +58,7 @@ const blank = (v: unknown) => v === undefined || v === null || v === '' || (Arra
 
 /** Does the value meet the rule's condition? `shown` is the text the cell shows (for "contains" and list labels). */
 export function ruleMatches(rule: FormatRule, v: unknown, now: Date, shown?: string): boolean {
-  if (isVisualOp(rule.op)) return false; // a column visual never gates a tone (0.15.1638)
+  if (isVisualOp(rule.op)) return false; // a column visual never gates a tone (0.15.1652)
   if (rule.op === 'empty') return blank(v);
   if (rule.op === 'notempty') return !blank(v);
   if (blank(v)) return false;
@@ -89,7 +89,7 @@ export function rowRule(rules: readonly FormatRule[] | undefined, valueOf: (col:
   return rules?.find((r) => r.scope === 'row' && (() => { const x = valueOf(r.col); return ruleMatches(r, x.v, now, x.shown); })());
 }
 
-/** The first visual rule (color scale or data bar) of a column; visual rules apply to the column, not to one value (0.15.1638). */
+/** The first visual rule (color scale or data bar) of a column; visual rules apply to the column, not to one value (0.15.1652). */
 export function visualRule(rules: readonly FormatRule[] | undefined, col: string, op: 'scale' | 'databar'): FormatRule | undefined {
   return rules?.find((r) => r.col === col && r.op === op);
 }

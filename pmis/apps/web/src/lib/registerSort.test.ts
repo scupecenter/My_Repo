@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from './registerSort';
 
-describe('register grid sort (0.15.1636)', () => {
+describe('register grid sort (0.15.1650)', () => {
   it('parses and formats the URL value', () => {
     expect(parseSort('')).toEqual([]);
     expect(parseSort('state.asc,amount.desc')).toEqual([{ col: 'state', dir: 'asc' }, { col: 'amount', dir: 'desc' }]);

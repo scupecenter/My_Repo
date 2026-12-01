@@ -6,7 +6,7 @@ import { actor, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
- * Grid Excel features, batch 3 (0.15.1638; spec docs/plans/specs/grid-excel-features.md S3):
+ * Grid Excel features, batch 3 (0.15.1652; spec docs/plans/specs/grid-excel-features.md S3):
  * GET /registers/{key}/records/totals?cols=a,b - per numeric column { count, sum, avg } over the rows the register list
  * would show the caller (same filters, same region scope); the whitelist is the register's number fields, 422 /cols
  * otherwise.
@@ -54,7 +54,7 @@ afterAll(async () => {
 type TotalsBody = { cols: Record<string, { count: number; sum: number | null; avg: number | null }> };
 const get = (a: Actor, cols: string, qs = '') => a.api.call('get', `/registers/${KEY}/records/totals?cols=${cols}&q=${TAG}${qs}`);
 
-describe('register record totals (0.15.1638)', () => {
+describe('register record totals (0.15.1652)', () => {
   it('sums, averages and counts the numeric cells over the filtered rows', async () => {
     const res = await get(admin, NUM);
     expect(res.status, JSON.stringify(res.body)).toBe(200);

@@ -1,9 +1,9 @@
 import { useUiFeatures } from './uiFeatures';
 
-/** Contract 0.15.1636 (migration 1636): the register grid menus (Settings > Screens > Tables). Display only. */
+/** Contract 0.15.1650 (migration 1650): the register grid menus (Settings > Screens > Tables). Display only. */
 export interface UiGridMenus { sort: boolean; filter: boolean; totals: boolean }
 
-/** The look before anything is saved (the seed of migration 1636); filter and totals take effect with their batches. */
+/** The look before anything is saved (the seed of migration 1650); filter and totals take effect with their batches. */
 export const GRID_MENUS_SEED: UiGridMenus = { sort: true, filter: true, totals: true };
 
 /** The setting, complete (the seed fills what the server did not send). */

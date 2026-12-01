@@ -10,7 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Settings > Screens > Tables, second card (0.15.1636, migration 1636): the menus of the register grids - the multi-column
+ * Settings > Screens > Tables, second card (0.15.1650, migration 1650): the menus of the register grids - the multi-column
  * sort, the value checklist and the totals row. Saved with a reason, If-Match and an audit row like the
  * other interface features (ui.features, section grid_menus). Display only.
  */

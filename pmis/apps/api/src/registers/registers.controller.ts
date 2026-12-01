@@ -35,13 +35,13 @@ export class RegistersController {
     return this.registers.listRecords(auth, key, q);
   }
 
-  // 0.15.1638 (grid Excel b3): the totals of the numeric columns over the filtered rows (before ':key/records/:id' so 'totals' is not an id)
+  // 0.15.1652 (grid Excel b3): the totals of the numeric columns over the filtered rows (before ':key/records/:id' so 'totals' is not an id)
   @Get(':key/records/totals')
   recordTotals(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     return this.registers.recordTotals(auth, key, q);
   }
 
-  // 0.15.1637 (grid Excel b2): the distinct values of one column for the header checklist
+  // 0.15.1651 (grid Excel b2): the distinct values of one column for the header checklist
   @Get(':key/columns/:col/values')
   columnValues(@Auth() auth: AuthContext, @Param('key') key: string, @Param('col') col: string, @Query() q: Record<string, unknown>) {
     return this.registers.columnValues(auth, key, col, q);

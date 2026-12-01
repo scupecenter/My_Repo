@@ -31,7 +31,7 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
   const [scope, setScope] = useState<'cell' | 'row'>('cell');
   if (!cols.length) return null;
   const numeric = c?.kind === 'number' || c?.kind === 'date';
-  const visual = isVisualOp(opNow); // 0.15.1639 (grid Excel b4): a scale or data bar takes no value and always colours the cell
+  const visual = isVisualOp(opNow); // 0.15.1653 (grid Excel b4): a scale or data bar takes no value and always colours the cell
   const ok = visual || !needsValue(opNow) || (numeric ? value.trim() !== '' && Number.isFinite(Number(value)) : value.trim() !== '');
   const add = () => {
     if (!ok || rules.length >= MAX_RULES) return;

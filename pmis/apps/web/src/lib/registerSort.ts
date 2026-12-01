@@ -1,4 +1,4 @@
-/** Grid Excel features, batch 1 (0.15.1636): the multi-column sort of the register grid. The keys live in the URL (`sort`) and go to the server; paging follows them (the server cursor carries an offset). */
+/** Grid Excel features, batch 1 (0.15.1650): the multi-column sort of the register grid. The keys live in the URL (`sort`) and go to the server; paging follows them (the server cursor carries an offset). */
 export type RegSortKey = { col: string; dir: 'asc' | 'desc' };
 
 export const parseSort = (s: string): RegSortKey[] =>

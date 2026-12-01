@@ -51,7 +51,7 @@ describe('conditional formatting rules', () => {
     expect(cleanRules([{ id: 'a', col: 'f:x', op: 'empty', value: 'ignored', tone: 'red', scope: 'row' }])).toEqual([{ id: 'a', col: 'f:x', op: 'empty', tone: 'red', scope: 'row' }]);
     expect(cleanRules(Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, col: 'f:x', op: 'gt', value: i, tone: 'red', scope: 'cell' })))).toHaveLength(20);
   });
-  // 0.15.1639 (grid Excel b4): the color scale and the data bar
+  // 0.15.1653 (grid Excel b4): the color scale and the data bar
   it('a scale needs its second tone; a visual rule never matches and stays a cell rule', () => {
     expect(cleanRules([{ id: 'a', col: 'f:x', op: 'scale', tone: 'red' }])).toBeUndefined();
     expect(cleanRules([{ id: 'a', col: 'f:x', op: 'scale', tone: 'red', tone2: 'green', scope: 'row' }])).toEqual([{ id: 'a', col: 'f:x', op: 'scale', tone: 'red', tone2: 'green', scope: 'cell' }]);

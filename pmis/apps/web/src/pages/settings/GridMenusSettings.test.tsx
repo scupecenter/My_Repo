@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { renderApp, signIn } from '@/test/utils';
 
-describe('Settings > Screens > Tables > Register grid menus (0.15.1636)', () => {
+describe('Settings > Screens > Tables > Register grid menus (0.15.1650)', () => {
   it('is on by default; the admin turns the sort off with a reason', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/screens/tables' });

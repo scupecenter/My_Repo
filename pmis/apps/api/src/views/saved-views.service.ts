@@ -42,7 +42,7 @@ export const columnsSchema = z.object({
     op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'scale', 'databar']),
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
-    // 0.15.1639 (grid Excel b4): the high tone of a scale rule; scale and databar are column visuals, not conditions
+    // 0.15.1653 (grid Excel b4): the high tone of a scale rule; scale and databar are column visuals, not conditions
     tone2: z.enum(['red', 'amber', 'green', 'blue', 'grey']).optional(),
     scope: z.enum(['cell', 'row']),
   }).strict().superRefine((r, ctx) => { if (r.op === 'scale' && !r.tone2) ctx.addIssue({ code: 'custom', path: ['tone2'], message: 'A scale rule needs its high tone.' }); })).max(20).optional(),

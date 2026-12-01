@@ -6,7 +6,7 @@ import { actor, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
- * Grid Excel features, batch 2 (0.15.1637; spec docs/plans/specs/grid-excel-features.md S2):
+ * Grid Excel features, batch 2 (0.15.1651; spec docs/plans/specs/grid-excel-features.md S2):
  * GET /registers/{key}/columns/{col}/values - the distinct values of one column within the rows the register list would
  * show the caller, top 50 by count, null for the blanks, a `more` flag, the sort whitelist, and the caller's region scope.
  */
@@ -58,7 +58,7 @@ afterAll(async () => {
 type ValuesBody = { values: { value: string | null; count: number }[]; more: boolean };
 const get = (a: Actor, col: string, qs = '') => a.api.call('get', `/registers/${KEY}/columns/${col}/values?q=${TAG}${qs}`);
 
-describe('register column values (0.15.1637)', () => {
+describe('register column values (0.15.1651)', () => {
   it('lists the distinct values by count, top 50 with the more flag', async () => {
     const res = await get(admin, TEXT);
     expect(res.status, JSON.stringify(res.body)).toBe(200);

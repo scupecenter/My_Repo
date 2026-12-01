@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilterTree } from '@/api/views';
 import { checklistSelOf, withChecklist, withoutField } from './registerChecklist';
 
-// Grid Excel features, batch 2 (0.15.1637): the column checklist maps onto the filter tree (an `in` list, plus `empty`
+// Grid Excel features, batch 2 (0.15.1651): the column checklist maps onto the filter tree (an `in` list, plus `empty`
 // in an or-subgroup when the blanks join) and leaves the conditions of the other fields alone.
 const OTHER: FilterTree = { op: 'and', items: [{ field: 'state', operator: 'is', value: 'Open' }] };
 
