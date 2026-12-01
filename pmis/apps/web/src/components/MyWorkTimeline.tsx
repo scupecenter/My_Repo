@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMyTimeline } from '@/api/calendarFeed';
 
@@ -9,7 +10,8 @@ const iso = (d: Date) => d.toLocaleDateString('en-CA');
 export function MyWorkTimeline() {
   const { t } = useTranslation();
   const q = useMyTimeline();
-  const from = iso(new Date()), to = iso(new Date(Date.now() + DAYS * 86_400_000));
+  // when the card was opened, like FreezePanel: a line dated meanwhile stays in the window until the next open
+  const [{ from, to }] = useState(() => { const n = Date.now(); return { from: iso(new Date(n)), to: iso(new Date(n + DAYS * 86_400_000)) }; });
   const items = (q.data?.items ?? []).filter((x) => x.date >= from && x.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.uid.localeCompare(b.uid));
   const days = [...new Set(items.map((x) => x.date))];
   return (
