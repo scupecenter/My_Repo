@@ -264,7 +264,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect([...menus.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Design & Acquisition', 'SOW', 'CW', 'TE', 'HOTO', 'O&M']);
     expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
     expect(SUBMENU_KEYS).toHaveLength(6);
-    expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(SUBMENU_KEYS.map((k) => `/sites?section=${k}`));
+    expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(SUBMENU_KEYS.map((k) => `/sites?layout=hub&scope=${k}`));
     expect(document.querySelector('[data-testid^="nav-sites-stream-"]')).toBeNull();
     expect(document.querySelector('[data-testid^="nav-sites-view-"]')).toBeNull();
     expect(screen.queryByTestId('nav-sites-views')).not.toBeInTheDocument();
