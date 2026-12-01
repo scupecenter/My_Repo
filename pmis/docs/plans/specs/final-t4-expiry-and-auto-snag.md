@@ -1,6 +1,6 @@
 # FINAL-T4: more alerts for new registers (decision 4, item 4)
 
-Source: Ahmed, decision 4 item 4, 29 Nov 20:51 (confirmed 20:52). Two parts. Part 1 is built here. Part 2 is a spec of options only and is not built.
+Decision 4, item 4. Two parts. Part 1 is built here. Part 2 is a spec of options only and is not built.
 
 ## What was already covered
 
