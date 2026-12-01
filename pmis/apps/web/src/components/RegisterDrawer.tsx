@@ -37,6 +37,7 @@ import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
+import { MeetingCarry } from './MeetingCarry';
 import { LabelPicker } from './LabelPicker';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
@@ -362,6 +363,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
         {record && act('transfer') && <p className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-transfer-note">{t('registers.transfer_note')}</p>}
         {record && key === 'meetings' && <LegacyConversion record={record} canEdit={act('edit')} />}
+        {record && key === 'meetings' && <MeetingCarry record={record} canEdit={act('edit')} />}
+        {record?.recurrence_of && (
+          <p className="text-sm text-mute" data-testid="reg-recurrence-of">{t('registers.recurrence_of')}{' '}
+            <Link className="font-semibold underline" data-testid="reg-recurrence-link" to={`/registers/${record.recurrence_of.register_key}?record=${record.recurrence_of.id}`}>{t('registers.recurrence_open')}</Link></p>
+        )}
         {record?.last_return_note && record.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="reg-return-note">{t('approvals.returned_note', { note: record.last_return_note })}</div>}
         {record && record.state !== 'entry' && record.state !== 'approved' && record.state !== 'voided' && (
           <section aria-label={t('grid.ball')}>

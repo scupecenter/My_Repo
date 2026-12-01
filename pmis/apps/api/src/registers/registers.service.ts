@@ -505,6 +505,12 @@ export class RegistersService {
     const [dto] = await this.dtos(auth, [row]);
     if (!dto) throw problems.notFound();
     if (info) dto.last_transition = info;
+    // 1487: the previous draft of the same schedule (display only; the normal row security decides what the caller may see)
+    const rec = await this.db.tx.$queryRaw<{ id: string; state: string; register_key: string }[]>(Prisma.sql`
+      SELECT p.id::text AS id, p.state, p.register_key FROM register_records me
+      JOIN LATERAL (SELECT id, state, register_key FROM register_records WHERE entity_id = me.recurrence_of_entity_id ORDER BY version_no DESC LIMIT 1) p ON true
+      WHERE me.entity_id = ${row.entity_id}::uuid AND me.recurrence_of_entity_id IS NOT NULL LIMIT 1`);
+    dto.recurrence_of = rec[0] ? { id: rec[0].id, state: rec[0].state, register_key: rec[0].register_key } : null;
     return dto;
   }
 

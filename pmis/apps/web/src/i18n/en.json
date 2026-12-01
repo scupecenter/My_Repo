@@ -2591,6 +2591,8 @@
     "grid": "Grid"
   },
   "registers": {
+    "recurrence_of": "Recurrence of the previous draft of this schedule.",
+    "recurrence_open": "Open the previous draft",
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
@@ -5998,6 +6000,14 @@
     "item_code": "Warehouse item code",
     "rows_one": "{{count}} row",
     "rows_other": "{{count}} rows"
+  },
+  "meetingCarry": {
+    "title": "Carry open actions",
+    "hint": "Copies the open actions of the previous meeting with the same title and region into this meeting. An action is carried once.",
+    "done": "{{count}} action(s) carried.",
+    "opt_title": "Carry open actions to the next meeting",
+    "opt_hint": "Shows a Carry open actions button on a meeting in entry. It copies the open actions of the previous meeting of the same title and region as new actions, once each. Off by default.",
+    "opt_note": "Off by default. Only people who may edit the meeting can use the button."
   },
   "legacy": {
     "title": "Old text (to convert)",

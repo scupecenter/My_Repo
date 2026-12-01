@@ -1,19 +1,18 @@
-# "Recurrence of" relation and carry-over of meeting actions (spec only, item 29)
+# "Recurrence of" relation and carry-over of meeting actions (item 29; migration 1487, contract 0.15.1487)
 
-Status: spec. Not built. Needs Ahmed's DB yes (new columns). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
+Status: built (draft PR). Owner approval: Ahmed's voice note 2026-12-01 19:03:14 (all 9 DB decisions, relayed by Main 19:03:35). Main 19:16:44 approved the smaller shape below: the carry link lives inside the action item, no column on `meeting_actions` (that table has no writer in the app; real actions are the child list `action_items_list` of the Meetings register).
 
 ## 1. "Recurrence of" (schedule drafts)
-- Problem: a draft made by a recurring schedule has no link to the draft made last time, so nobody can see the series.
-- New column: `register_records.recurrence_of_entity_id uuid NULL` (the entity of the previous draft of the same schedule). No foreign key (entity_id is not unique across versions), no check, no default. Index `(recurrence_of_entity_id) WHERE recurrence_of_entity_id IS NOT NULL`.
-- Written only by `pm_schedule_mark_generated` (already granted, SECURITY DEFINER, replaced in place): it sets the column on the new record from the schedule's `last_record_id` entity before it moves `last_record_id` on. No other writer, no API field to set it, no new RLS (the existing record policies apply to the column).
-- Read: the record read model returns `recurrence_of` (the previous record id and its state, only if the caller may read it); the record page shows "Recurrence of" with a link, the register list can filter on it. Display only.
-- Grants: none new. Rollout: applies to drafts made after the migration, by the button or the timer; earlier drafts have no link. Off by default is not applicable (a link, no behaviour); the chip is hidden when empty.
+- Column `register_records.recurrence_of_entity_id uuid NULL` (the entity of the previous draft of the same schedule), partial index. No foreign key, check or default.
+- Written only by `pm_schedule_mark_generated` (patched in place, once-only guard): when a draft is marked generated, the new record gets the entity of the schedule's `last_record_id`. A skipped run (NULL record) writes nothing. No API field sets it.
+- Read: `RegisterRecord.recurrence_of` (`{id, state, register_key}` or null) on the single-record read, only when the caller may read the previous record (row security applies). The record page shows "Recurrence of the previous draft" with a link. Display only.
+- Applies to drafts made after the migration. Earlier drafts have no link.
 
-## 2. Carry-over of meeting actions
-- Problem: open actions of a meeting do not follow to the next meeting.
-- New column: `meeting_actions.carried_from_id uuid NULL REFERENCES meeting_actions(id) ON DELETE SET NULL`.
-- Switch: setting `meetings.carry_over` {enabled}, OFF by default, edited in Settings > Meetings (existing section) by a new settings function `admin_save_meeting_carry_over(boolean,text,integer)` plus reader `meeting_carry_over_json()`; reason, If-Match, audit.
-- Action: "Carry open actions" button on a new meeting (meetings edit right): copies the open actions of the previous meeting in the same series (same title and region) as new open actions with `carried_from_id` set; the old ones keep their status and show "carried to". One call, idempotent (an action is carried once). Done through a definer function `meeting_carry_actions(p_meeting uuid)` that checks the caller's meetings edit right and region.
-- Grants (EXECUTE to pmis_app): `admin_save_meeting_carry_over(boolean,text,integer)`, `meeting_carry_over_json()` (settings door, standing 17:06:09 rule) and `meeting_carry_actions(uuid)` (a write function used by a normal screen, NOT a settings function: needs Ahmed's own yes before it is granted).
-- Excluded: automatic carrying, carrying done or cancelled actions, changing owners or due dates.
-- Rollout: applies to meetings once a System Admin turns the switch on; does not apply to existing actions; off by default.
+## 2. Carry-over of open meeting actions
+- Child list `action_items_list` gets the optional text column `carried_from` (the id of the action it was carried from). Existing actions keep their data.
+- Setting `meetings.carry_over` {enabled}, OFF by default, in Settings > Registers > Columns (existing section), EN and AR, with a hover hint. Reader `meeting_carry_over_json()`, writer `admin_save_meeting_carry_over(boolean,text,integer)` (admin.settings edit, reason, If-Match, audit `meeting_carry_over_update`).
+- Action `meeting_carry_actions(record)` / `POST /meeting-carry-over/{id}/carry`: on a meeting in entry, copies the open actions (no closed date) of the previous meeting (latest earlier, same title and region, not voided) as new actions with `carried_from`. An action already carried anywhere is skipped, so a second call carries nothing. Description, owner, due date and status are copied. The write is the normal entry save (`reg_save_record`), so the caller needs the same rights as to edit the meeting. Audit `meeting_carry_actions`.
+- Differences from the first spec (disclosed): no `carried_to` marker. The previous meeting is usually approved, and an approved record is not edited, so the "carried" state of an old action is found by looking for a `carried_from` that points at it. No change to old records.
+- Excluded: automatic carrying, carrying closed or cancelled actions, changing owners or due dates, task, issue or risk links (the carried action has none; the person adds them).
+- Grants (EXECUTE to pmis_app): `meeting_carry_over_json()`, `admin_save_meeting_carry_over(boolean,text,integer)` (settings door, standing rule) and `meeting_carry_actions(uuid)` (write function used by a normal screen, approved by Ahmed's own voice note 19:03:14).
+- Rollout: applies to meetings once a System Admin turns the switch on; does not apply to existing actions or to approved meetings; off by default.

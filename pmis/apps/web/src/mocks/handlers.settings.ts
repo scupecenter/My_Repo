@@ -637,7 +637,27 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+let mcoState: { version: number; enabled: boolean; updated_at: string | null; updated_by: null } = { version: 0, enabled: false, updated_at: null, updated_by: null };
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ 0.15.1487: carry the open actions of the previous meeting (off by default)
+  http.get(`${B}/meeting-carry-over`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...mcoState }, tag(mcoState.version)); }),
+  http.put(`${B}/meeting-carry-over`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, mcoState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    mcoState = { ...mcoState, version: mcoState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...mcoState }, tag(mcoState.version));
+  }),
+  http.post(`${B}/meeting-carry-over/:id/carry`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!mcoState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off in Settings.');
+    return HttpResponse.json({ record_id: String(params.id), source_record_id: null, carried: 0, skipped: 0, record: { id: String(params.id), register_key: 'meetings', state: 'entry', data: {}, version: 1 } });
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

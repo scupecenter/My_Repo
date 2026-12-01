@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1487 (2026-12-01): item 29, the recurrence link of schedule drafts and the carry-over of open meeting actions (migration 1487, mirror `db/sql/1487_recurrence_carry_over.sql`). Additive. `RegisterRecord.recurrence_of` (`{id, state, register_key}` or null; display only), column `register_records.recurrence_of_entity_id` set by `pm_schedule_mark_generated`. `GET/PUT /meeting-carry-over` (`getMeetingCarryOver`, `setMeetingCarryOver`, db functions `meeting_carry_over_json`, `admin_save_meeting_carry_over`; setting `meetings.carry_over`, off by default) and `POST /meeting-carry-over/{id}/carry` (`carryMeetingActions`, db function `meeting_carry_actions`). The child list `action_items_list` of the Meetings register gets the optional text column `carried_from`. No change to roles or row level security; the only grants are EXECUTE on the three functions.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -16223,6 +16224,71 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /meeting-carry-over:
+    get:
+      tags: [settings, registers]
+      operationId: getMeetingCarryOver
+      summary: The carry-over option for meeting actions, on or off (0.15.1487)
+      description: |
+        0.15.1487. The setting `meetings.carry_over` (default off). Any signed-in person may read it (the meeting screen shows the button from it). `version` is 0 until the first save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings, registers]
+      operationId: setMeetingCarryOver
+      summary: Save the carry-over option (reason, If-Match, audited)
+      description: |
+        0.15.1487. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `meeting_carry_over_update` with before and after values and the reason.
+      x-db-path: admin_save_meeting_carry_over
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/MeetingCarryOverInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /meeting-carry-over/{id}/carry:
+    post:
+      tags: [registers]
+      operationId: carryMeetingActions
+      summary: Carry the open actions of the previous meeting into this meeting (0.15.1487)
+      description: |
+        0.15.1487. Needs the option on (409 `invalid_transition` while off) and a meeting in entry (409 otherwise). The previous meeting is the latest earlier one with the same title and region. Its open actions (no closed date) become new actions of this meeting with `carried_from`; an action already carried anywhere is skipped, so a second call carries nothing. The write is the normal entry save: the caller needs the rights to edit the meeting (403 otherwise). Audited `meeting_carry_actions`.
+      x-db-path: meeting_carry_actions
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The counts and the meeting record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /recycle-bin:
     get:
       tags: [registers]
@@ -25156,6 +25222,31 @@ components:
           type: [object, 'null']
           required: [id, display_name]
           properties: { id: {type: string}, display_name: {type: string} }
+    MeetingCarryOver:
+      description: '0.15.1487. The setting meetings.carry_over (default off).'
+      allOf:
+      - $ref: '#/components/schemas/MeetingCarryOverInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    MeetingCarryOverInput:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'Show the Carry open actions button on a meeting.' }
+    MeetingCarryResult:
+      type: object
+      required: [record_id, carried, skipped, record]
+      properties:
+        record_id: { type: string, format: uuid }
+        source_record_id: { type: [string, 'null'], format: uuid }
+        carried: { type: integer }
+        skipped: { type: integer }
+        record: { $ref: '#/components/schemas/RegisterRecord' }
     RecycleBin:
       type: object
       required: [retention_days, version, items]
@@ -32086,6 +32177,13 @@ components:
               related_path: { type: string, description: '0.12.11. The field the value is compared with (GECOL `gecol_order`, `billing_before_event`).' }
           description: '0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: HLC `no_approved_hlc_pr`, `hlc_not_approved`, `before_hlc_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope HLC `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: HLC `hlc_prs_incomplete`, `hlc_prs_not_linked`, `pr_exception_used`; GECOL `gecol_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none.'
         purchase_requests: { $ref: '#/components/schemas/HlcPurchaseRequests' }
+        recurrence_of:
+          description: '0.15.1487. The previous draft of the same schedule, when this record was made by a schedule and the caller may read it; null otherwise.'
+          anyOf:
+          - type: object
+            required: [id, state, register_key]
+            properties: { id: { type: string, format: uuid }, state: { type: string }, register_key: { type: string } }
+          - type: 'null'
         last_transition:
           type: object
           description: Present on the answer of a transition (submit, review, approve, reject, claim, release).

@@ -3050,6 +3050,7 @@ model RegisterTaskSource {
 model RegisterRecord {
   id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   entity_id             String    @db.Uuid
+  recurrence_of_entity_id String? @db.Uuid // 1487: the entity of the previous draft of the same schedule (display only)
   version_no            Int       @default(1)
   supersedes_id         String?   @db.Uuid
   is_current            Boolean   @default(false)
