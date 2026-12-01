@@ -2,12 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useDownloadGate } from '@/lib/downloadGate';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, downloadFile, type ApiError } from '@/api/client';
+import { useArchive } from '@/api/library';
+import { useUiTree } from '@/api/uiTree';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
 import { PageHeader } from '@/components/PageHeader';
+import { SideTree, type SideTreeNode } from '@/components/SideTree';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
@@ -128,7 +131,30 @@ export function LibraryForms() {
   const ar = i18n.language === 'ar';
   const all = forms.data?.items ?? [];
   const needle = q.trim().toLowerCase();
-  const items = all.filter((f) => !needle || [f.code, f.name_en, f.name_ar ?? '', f.doc_code, f.doc_name_en, f.trigger_task_code ?? ''].some((x) => x.toLowerCase().includes(needle)));
+  // L-Tree batch 2 (spec docs/plans/specs/library-tree-view.md): the side tree stream > form; the streams are the Archive groups
+  // (the same /library/archive read), a form belongs to the stream of the document type it produces.
+  const treeOn = useUiTree().forms;
+  const cards = useArchive();
+  const streamSel = sp.get('stream') ?? '', formSel = sp.get('f') ?? '';
+  const streams = useMemo(() => (cards.data?.groups ?? []).map((g) => ({ key: g.key, label: (ar && g.name_ar) || g.name_en, docs: new Set(g.cards.map((c) => c.doc_code)) })), [cards.data, ar]);
+  const streamOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of streams) for (const d of g.docs) if (!m.has(d)) m.set(d, g.key);
+    return m;
+  }, [streams]);
+  const treeNodes = useMemo<SideTreeNode[]>(() => streams.map((g) => {
+    const fs = all.filter((x) => g.docs.has(x.doc_code));
+    return { id: `g:${g.key}`, label: g.label, count: fs.length, children: fs.map((x) => ({ id: `f:${x.kind}:${x.id}`, label: `${x.code} ${(ar && x.name_ar) || x.name_en}` })) };
+  }).filter((g) => g.count > 0), [streams, all, ar]);
+  const treeSelected = formSel ? `f:${formSel}` : streamSel ? `g:${streamSel}` : null;
+  const onTreeSelect = (id: string | null) => {
+    if (id === null) { setParam({ stream: '', f: '' }); return; }
+    if (id.startsWith('g:')) setParam({ stream: id.slice(2), f: '' });
+    else if (id.startsWith('f:')) { const [, kind, fid] = id.split(':'); const x = all.find((y) => y.kind === kind && y.id === fid); setParam({ stream: x ? (streamOf.get(x.doc_code) ?? '') : '', f: `${kind}:${fid}` }); }
+  };
+  const items = all.filter((f) => (!needle || [f.code, f.name_en, f.name_ar ?? '', f.doc_code, f.doc_name_en, f.trigger_task_code ?? ''].some((x) => x.toLowerCase().includes(needle)))
+    && (!streamSel || streamOf.get(f.doc_code) === streamSel)
+    && (!formSel || `${f.kind}:${f.id}` === formSel));
   const openId = sp.get('form');
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
@@ -145,10 +171,12 @@ export function LibraryForms() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SavedViews<Record<string, unknown>> screen="library-forms" value={{ q }} empty={{ q: '' }} onApply={(v) => setParam({ q: String(v.q ?? '') })} />
         <SearchBox testid="lib-forms-search" value={q} onChange={(v) => setParam({ q: v })} placeholder={t('lib.search_forms')} />
-        <span className="ms-auto"><TableCount testid="lib-forms-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setParam({ q: '' })} /></span>
+        <span className="ms-auto"><TableCount testid="lib-forms-count" noun="items" total={all.length} filtered={items.length} active={!!needle || !!streamSel || !!formSel} onClear={() => setParam({ q: '', stream: '', f: '' })} /></span>
       </div>
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
-        <div className="card overflow-x-auto">
+        <div className="md:flex md:items-start">
+        {treeOn && <SideTree testid="forms-tree" storageKey="library-forms" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={streamSel ? [`g:${streamSel}`] : []} />}
+        <div className="card min-w-0 flex-1 overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm" data-testid="lib-forms-table">
             <thead className="bg-card2 text-mute"><tr>{['#', 'name', 'code', 'version', 'doc', 'trigger', 'numbering', 'updated', ''].map((c) => <th key={c} className="p-2 text-start">{c === '#' ? '#' : c ? t(`lib.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
@@ -169,6 +197,7 @@ export function LibraryForms() {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
