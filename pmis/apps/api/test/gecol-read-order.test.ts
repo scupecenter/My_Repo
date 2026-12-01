@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 1090 (FINAL-R3): the GECOL derive rules read from the linked order first, and the typed pr_no / contractor are read-only (derived). */
+/** Migration 1090 (FINAL-R3): the GECOL derive rules read from the linked order first, and the typed contractor is read-only (derived); pr_no stays typed. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
@@ -16,8 +16,8 @@ describe('gecol reads pr_no and contractor from the order (migration 1090)', () 
     ]);
   });
 
-  it('marks the typed gecol pr_no and contractor derived (read-only, never typed twice)', async () => {
+  it('marks the typed gecol contractor derived (read-only, never typed twice) and leaves the required pr_no typed', async () => {
     const r = await db.query(`SELECT code, derived FROM register_fields WHERE register_key = 'gecol' AND code IN ('pr_no', 'contractor') ORDER BY 1`);
-    expect(r.rows).toEqual([{ code: 'contractor', derived: true }, { code: 'pr_no', derived: true }]);
+    expect(r.rows).toEqual([{ code: 'contractor', derived: true }, { code: 'pr_no', derived: false }]);
   });
 });

@@ -1,4 +1,4 @@
--- 1090_gecol_read_from_order: GECOL reads the PR number and the contractor from the linked procurement order (FINAL-R3, remove double entry).
+-- 1090_gecol_read_from_order: GECOL reads the order's PR number and the contractor from the linked procurement order (FINAL-R3, remove double entry).
 -- Stacked on 1080 (gecol.procurement_record_id). Additive; no table, no grant, no permission change; nothing is deleted.
 -- Mirror: db/sql/1090_gecol_read_from_order.sql (kept identical to prisma/migrations/1090_gecol_read_from_order/migration.sql).
 --
@@ -6,8 +6,10 @@
 --   1. The two seeded GECOL derive rules (0363) now read from the LINKED order first (1080's procurement_record_id); a GECOL row with no link keeps today's
 --      behaviour (the latest approved order of the same site), so nothing that shows today disappears. The rules setting version is bumped so a concurrent
 --      Settings edit fails its If-Match instead of silently overwriting.
---   2. The typed fields gecol.pr_no and gecol.contractor become derived (read_only in the record fields answer, 0019's `derived` flag), so they are never
---      typed twice. Values already stored stay; the shown value comes from the derive output (procurement_pr_no / procurement_contractor, 0363/0.15.90).
+--   2. The typed field gecol.contractor becomes derived (read_only in the record fields answer, 0019's `derived` flag), so it is never typed twice; a typed
+--      value is refused (422 field_read_only). Values already stored stay; the shown value comes from the derive output (procurement_contractor, 0363/0.15.90).
+--      gecol.pr_no is NOT changed: it is the GECOL request's own required number (its duplicate warning is wired to it), a different number from the order's
+--      PR number, which shows beside it read-only as procurement_pr_no.
 -- Reuses: the derive engine (0363), the record-fields read_only flag (0019), the link of 1080. No new mechanism.
 SELECT set_config('app.region_ids', '*', true);
 
@@ -25,4 +27,4 @@ WHERE key = 'derive.rules'
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(value -> 'rules') r WHERE r ->> 'key' = 'gecol_procurement_contractor');
 
 UPDATE register_fields SET derived = true
-WHERE register_key = 'gecol' AND code IN ('pr_no', 'contractor');
+WHERE register_key = 'gecol' AND code = 'contractor';
