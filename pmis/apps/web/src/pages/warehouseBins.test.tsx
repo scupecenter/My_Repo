@@ -7,7 +7,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** Item 10 (migration 1447): bin or shelf per item per store, switched on in Settings, off by default. */
+/** Item 10 (migration 1491): bin or shelf per item per store, switched on in Settings, off by default. */
 const open = (locale: 'en' | 'ar' = 'en') =>
   renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/warehouse-bins', locale });
 const setting = (enabled: boolean) => http.get(`${API_BASE}/settings/warehouse-bins`, () => HttpResponse.json({ enabled, version: enabled ? 1 : 0, updated_at: null, updated_by: null }));

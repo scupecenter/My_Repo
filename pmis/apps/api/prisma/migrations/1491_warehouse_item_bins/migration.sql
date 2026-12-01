@@ -1,4 +1,4 @@
--- Migration 1447 (item 10, bin/shelf per item per store; Ahmed approved option B at 18:05:45 and the exact grant list at 18:10:42 EET, relayed by the project lead).
+-- Migration 1491 (item 10, bin/shelf per item per store).
 -- Additive. OFF by default (setting warehouse.bins.enabled).
 --   1. warehouse_item_bins(item_id, site_id, region_id, bin_location, version, updated_at, updated_by): one text per item per store. A store is the site that holds the stock
 --      (the same key as warehouse_site_qty). RLS enabled and forced, region rules of the site-bound tables (app_region_check) for read and write. Composite FK to
@@ -8,9 +8,8 @@
 --   3. warehouse_item_bin_save(item, site, bin, reason): definer-only writer; needs the Warehouse items admin right; reason; audited; refused for a locked item (entity locks,
 --      kind wh_item). An empty bin clears the row.
 --   4. warehouse_item_bins_list(item, site): the read function (enabled flag and the rows the caller may see).
---   5. warehouse_reorder_limits.max_level numeric NULL (plain column; written by admin_save_reorder_max) for the suggested order quantity (max minus available).
 -- Grants: pmis_definer SELECT, INSERT, UPDATE, DELETE on the table; pmis_app SELECT only; EXECUTE for pmis_app on the writer, the list function, wh_bins_settings_json,
--- admin_save_wh_bins_setting and admin_save_reorder_max. Data reset: KEEP, like entity_locks.
+-- admin_save_wh_bins_setting. Data reset: KEEP, like entity_locks.
 
 CREATE TABLE warehouse_item_bins (
   item_id      uuid        NOT NULL REFERENCES warehouse_items (id) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -23,7 +22,7 @@ CREATE TABLE warehouse_item_bins (
   PRIMARY KEY (item_id, site_id),
   CONSTRAINT warehouse_item_bins_site_fkey FOREIGN KEY (site_id, region_id) REFERENCES sites (id, region_id) ON DELETE CASCADE
 );
-COMMENT ON TABLE warehouse_item_bins IS '1447: where an item sits in one store (bin or shelf text), per item per site. Written only by warehouse_item_bin_save (definer). Off by default: setting warehouse.bins.enabled.';
+COMMENT ON TABLE warehouse_item_bins IS '1491: where an item sits in one store (bin or shelf text), per item per site. Written only by warehouse_item_bin_save (definer). Off by default: setting warehouse.bins.enabled.';
 CREATE INDEX warehouse_item_bins_site_idx ON warehouse_item_bins (site_id);
 
 ALTER TABLE warehouse_item_bins ENABLE ROW LEVEL SECURITY;
@@ -33,8 +32,6 @@ CREATE POLICY rls_insert ON warehouse_item_bins FOR INSERT WITH CHECK (app_regio
 CREATE POLICY rls_update ON warehouse_item_bins FOR UPDATE USING (app_region_check(region_id)) WITH CHECK (app_region_check(region_id));
 CREATE POLICY rls_delete ON warehouse_item_bins FOR DELETE USING (app_region_check(region_id));
 
-ALTER TABLE warehouse_reorder_limits ADD COLUMN IF NOT EXISTS max_level numeric(14,3) CHECK (max_level IS NULL OR max_level >= 0);
-COMMENT ON COLUMN warehouse_reorder_limits.max_level IS '1447: optional top stock level; the suggested order quantity is max_level minus the available stock (a suggestion only).';
 
 -- 2. the setting
 CREATE OR REPLACE FUNCTION wh_bins_enabled() RETURNS boolean
@@ -67,7 +64,7 @@ BEGIN
   before := jsonb_build_object('enabled', coalesce((cur ->> 'enabled')::boolean, false));
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('warehouse.bins.enabled', jsonb_build_object('version', v + 1, 'enabled', p_enabled),
-          'Bin or shelf per item per store (migration 1447). Off by default.', public.app_actor(), now())
+          'Bin or shelf per item per store (migration 1491). Off by default.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('warehouse_bins_setting_update', 'setting', 'warehouse.bins.enabled', before, jsonb_build_object('enabled', p_enabled), btrim(p_reason));
   RETURN public.wh_bins_settings_json();
@@ -116,24 +113,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       WHERE (p_item IS NULL OR b.item_id = p_item) AND (p_site IS NULL OR b.site_id = p_site) ORDER BY st.site_code LIMIT 5000) x), '[]'::jsonb) ELSE '[]'::jsonb END)
 $$;
 
--- 5. max level
-CREATE OR REPLACE FUNCTION admin_save_reorder_max(p_item uuid, p_max numeric, p_reason text, p_version integer) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur public.warehouse_reorder_limits%ROWTYPE;
-BEGIN
-  PERFORM public.calc_require_admin('warehouse_items', true);
-  PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO cur FROM public.warehouse_reorder_limits WHERE item_id = p_item FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Set a reorder level for the item first.')); END IF;
-  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF p_max IS NOT NULL AND (p_max < 0 OR p_max < cur.reorder_level) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/max_level', 'out_of_range', 'The top level cannot be below the reorder level.'))));
-  END IF;
-  PERFORM public.ent_lock_check('wh_item', p_item, NULL);
-  UPDATE public.warehouse_reorder_limits SET max_level = p_max, version = version + 1, updated_at = now(), updated_by = public.app_actor() WHERE item_id = p_item;
-  PERFORM public.log_audit_write('warehouse_reorder_max_save', 'warehouse_reorder_limit', p_item::text, jsonb_build_object('max_level', cur.max_level), jsonb_build_object('max_level', p_max), btrim(p_reason));
-  RETURN jsonb_build_object('item_id', p_item, 'max_level', p_max, 'version', cur.version + 1);
-END $$;
 
 DO $$
 BEGIN
@@ -143,17 +122,16 @@ BEGIN
   ALTER FUNCTION admin_save_wh_bins_setting(boolean, text, integer) OWNER TO pmis_definer;
   ALTER FUNCTION warehouse_item_bin_save(uuid, uuid, text, text) OWNER TO pmis_definer;
   ALTER FUNCTION warehouse_item_bins_list(uuid, uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION admin_save_reorder_max(uuid, numeric, text, integer) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION wh_bins_enabled(), wh_bins_settings_json(), admin_save_wh_bins_setting(boolean, text, integer), warehouse_item_bin_save(uuid, uuid, text, text),
-    warehouse_item_bins_list(uuid, uuid), admin_save_reorder_max(uuid, numeric, text, integer) FROM PUBLIC;
+    warehouse_item_bins_list(uuid, uuid) FROM PUBLIC;
   GRANT SELECT, INSERT, UPDATE, DELETE ON warehouse_item_bins TO pmis_definer;
   GRANT EXECUTE ON FUNCTION wh_bins_enabled(), wh_bins_settings_json(), admin_save_wh_bins_setting(boolean, text, integer), warehouse_item_bin_save(uuid, uuid, text, text),
-    warehouse_item_bins_list(uuid, uuid), admin_save_reorder_max(uuid, numeric, text, integer) TO pmis_definer;
+    warehouse_item_bins_list(uuid, uuid) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins FROM pmis_app;
     GRANT SELECT ON warehouse_item_bins TO pmis_app;
     GRANT EXECUTE ON FUNCTION wh_bins_settings_json(), admin_save_wh_bins_setting(boolean, text, integer), warehouse_item_bin_save(uuid, uuid, text, text),
-      warehouse_item_bins_list(uuid, uuid), admin_save_reorder_max(uuid, numeric, text, integer) TO pmis_app;
+      warehouse_item_bins_list(uuid, uuid) TO pmis_app;
   END IF;
 END $$;
 

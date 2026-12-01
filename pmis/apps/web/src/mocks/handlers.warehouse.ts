@@ -305,7 +305,7 @@ export const warehouseHandlers = [
   http.post(`${B}/warehouse/stores`, async ({ request }) => saveStore(null, await request.json() as Record<string, unknown>)),
   http.put(`${B}/warehouse/stores/:id`, async ({ params, request }) => saveStore(String(params.id), await request.json() as Record<string, unknown>)),
   // Contract 0.15.342: reorder limits and supplier returns.
-  // item 10 (migration 1447): bins per store are off by default
+  // item 10 (migration 1491): bins per store are off by default
   http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;

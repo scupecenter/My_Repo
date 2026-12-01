@@ -13,7 +13,7 @@ const putSetting = z.object({ reason: z.string().trim().min(3).max(1000), enable
 const putMax = z.object({ reason: z.string().trim().min(3).max(1000), max_level: z.number().min(0).max(999_999_999).nullable() }).strict();
 
 /**
- * Migration 1447 (item 10): the bin or shelf of an item in one store (site), the setting that switches it on (off by default) and the optional top level of an item.
+ * Migration 1491 (item 10): the bin or shelf of an item in one store (site), the setting that switches it on (off by default) and the optional top level of an item.
  * The database decides every write (warehouse_item_bin_save, admin_save_wh_bins_setting, admin_save_reorder_max): rights, reason, audit, entity locks, region rules.
  */
 @Injectable()
@@ -62,10 +62,4 @@ export class WarehouseBinsService {
       Prisma.sql`SELECT admin_save_wh_bins_setting(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`);
   }
 
-  async saveMax(itemRaw: string, ifMatch: string | undefined, raw: unknown) {
-    const item = parse(uuidSchema, itemRaw);
-    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
-    const b = parse(putMax, raw);
-    return this.run(Prisma.sql`SELECT admin_save_reorder_max(${item}::uuid, ${b.max_level}::numeric, ${b.reason}::text, ${version}::int) AS r`);
-  }
 }

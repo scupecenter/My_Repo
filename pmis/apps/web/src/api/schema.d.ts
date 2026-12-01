@@ -13375,7 +13375,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Bin or shelf per item per store (0.15.1448)
+         * Bin or shelf per item per store (0.15.1491)
          * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
          */
         get: operations["listWarehouseBins"];
@@ -13396,7 +13396,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or clear the bin of an item in one store (0.15.1448)
+         * Set or clear the bin of an item in one store (0.15.1491)
          * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
          */
         put: operations["saveWarehouseBin"];
@@ -13414,10 +13414,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether bins per store are on (0.15.1448, System Admin) */
+        /** Whether bins per store are on (0.15.1491, System Admin) */
         get: operations["getWarehouseBinsSetting"];
         /**
-         * Switch bins per store on or off (0.15.1448, System Admin)
+         * Switch bins per store on or off (0.15.1491, System Admin)
          * @description A reason and If-Match (the version) are required. Audited.
          */
         put: operations["saveWarehouseBinsSetting"];

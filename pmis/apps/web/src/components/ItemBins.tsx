@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 
 const NO_FILTER = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
 
-/** The bin or shelf of an item per store (migration 1447). Shows only while the setting is on; admins set or clear one store at a time. */
+/** The bin or shelf of an item per store (migration 1491). Shows only while the setting is on; admins set or clear one store at a time. */
 export function ItemBinsButton({ item, admin }: { item: { id: string; code: string }; admin: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
