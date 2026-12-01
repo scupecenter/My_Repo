@@ -40,11 +40,13 @@ Nothing here is a parallel implementation: each piece delegates to the existing 
 
 Pure front end; test ids of the moved buttons are unchanged, so the existing tests hold. Batch 2 follows as its own PR.
 
-## Batch 4 wiring (planned)
+## Batch 4 wiring (satisfied, no code)
 
-- Dashboard toolbar: the Share link button (`ShareDashboardButton`, test id `dash-share-link`) renders through the one `ExportMenu` as an `extra` item, using its existing menu styling (`inMenu`); the share dialog, link creation, expiry and revoke are unchanged, and `ShareLinksCard` in dashboard Settings stays the management surface.
-- The two menu shells merge: the export dialog trigger and `ExportMenu` become one shell, so the dashboard toolbar has exactly one Export button (the exports-service formats) with the share item inside it.
-- Unchanged: every test id, the share-link API and audit, and the export formats themselves. Front end only: no migration, no contract change.
+Checked against the code (the `Dashboard` toolbar at the head of the batch 3 branch): the dashboard already has exactly one output menu, "Share" (`dash-share`, panel `dash-share-panel`, the P2 change). Its panel holds the Share link button (`ShareDashboardButton`, `dash-share-link`, `inMenu`), TV mode, copy link, manual items, the export format select (`dash-export-format`), print and the Export button (`dash-export`). There is no second export dialog button, so there is no second menu shell to merge, and the Share link is already inside the one menu.
+
+- Decision (tech lead, 2026-12-01): the intent of batch 4 (one menu, the share link inside it) is met. The Share panel stays as it is; `ExportMenu` is not used there, because its `extra` items are buttons only and the panel also carries a select and links.
+- Nothing changes in code, tests, test ids, the share-link API or the export formats. `ShareLinksCard` in dashboard Settings stays the management surface.
+- This replaces the earlier "planned" wording of batch 4.
 
 ## Batch 5 wiring (planned, after FR-12 settles)
 
