@@ -48,7 +48,7 @@ BEGIN
     'site_code', coalesce(nullif(btrim(p_patch ->> 'site_code'), ''), r.site_code),
     'record_type', coalesce(nullif(btrim(p_patch ->> 'record_type'), ''), r.record_type),
     'record_id', r.matched_entity_id::text,
-    'data', coalesce(r.payload -> 'data', '{}'::jsonb) || pdata, 'custom', coalesce(r.payload -> 'custom', '{}'::jsonb) || pcustom);
+    'data', coalesce(r.payload -> 'raw', r.payload -> 'data', '{}'::jsonb) || pdata, 'custom', coalesce(r.payload -> 'raw_custom', r.payload -> 'custom', '{}'::jsonb) || pcustom);
   res := public.imp_stage_register_row(d.register_key, d.match_keys, v.columns, el, b.site_id, d.custom_entity, r_view, r_import, r_create, r_edit);
   IF res ->> 'key' IS NOT NULL AND res ->> 'action' <> 'error' THEN
     SELECT count(*) INTO dup FROM public.import_batch_rows x WHERE x.batch_id = p_batch AND x.id <> p_row AND x.row_key = res ->> 'key' AND x.action IN ('create', 'update');
@@ -83,4 +83,24 @@ BEGIN
   REVOKE ALL ON FUNCTION imp_fix_batch_row(uuid,uuid,jsonb,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION imp_fix_batch_row(uuid,uuid,jsonb,text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION imp_fix_batch_row(uuid,uuid,jsonb,text) TO pmis_app; END IF;
+END $$;
+
+-- The staged payload of a row holds only the CLEANED values, and a refused row has none at all (a cell that the cleaning
+-- refuses raises, and the row's cleaned data comes out empty). A correction would then re-check the patched cell alone and
+-- lose every other cell of the row. So imp_stage_register_row is patched in place (from the stored text, asserted,
+-- idempotent): the payload it returns also keeps the row's RAW values under 'raw' and 'raw_custom', and imp_fix_batch_row
+-- above merges the corrected cells into the raw row, so the re-check sees the whole row exactly as the file gave it. Rows
+-- staged before this patch have no raw copy and fall back to the cleaned values. Nothing the sender reads changes: the
+-- 'data' and 'custom' of the payload stay the cleaned values.
+DO $$
+DECLARE def text; n text; cnt int;
+BEGIN
+  def := pg_get_functiondef('public.imp_stage_register_row(text,jsonb,jsonb,jsonb,uuid,text,integer[],integer[],integer[],integer[])'::regprocedure);
+  IF position('raw_custom' IN def) = 0 THEN
+    n := E'    \'payload\', jsonb_build_object(\'data\', clean, \'custom\', cclean), \'region_id\', region, \'site_id\', s.id, \'site_code\', coalesce(s.site_code, scode),\n';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_row: the payload line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, E'    \'payload\', jsonb_build_object(\'data\', clean, \'custom\', cclean, \'raw\', coalesce(p_row -> \'data\', \'{}\'::jsonb), \'raw_custom\', coalesce(p_row -> \'custom\', \'{}\'::jsonb)), \'region_id\', region, \'site_id\', s.id, \'site_code\', coalesce(s.site_code, scode),\n');
+    EXECUTE def;
+  END IF;
 END $$;
