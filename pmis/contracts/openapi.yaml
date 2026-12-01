@@ -30713,6 +30713,13 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    UiSiteGantt:
+      type: object
+      description: '0.15.1458: ENG-11: the task Gantt of the site page (Settings > Screens). `tasks` is the Gantt chart of the site tasks with their dependencies (off by default); `critical_path` adds the critical-path highlight and the slack figures (off by default).'
+      additionalProperties: false
+      properties:
+        tasks: { type: boolean }
+        critical_path: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30769,6 +30776,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        site_gantt: { $ref: '#/components/schemas/UiSiteGantt' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30792,6 +30800,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        site_gantt: { $ref: '#/components/schemas/UiSiteGantt' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
