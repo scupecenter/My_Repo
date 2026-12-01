@@ -10514,7 +10514,12 @@
     "editing_record_other": "{{names}} يحرّرون هذا السجل الآن",
     "editing_task_one": "{{names}} يحرّر هذه المهمة الآن",
     "editing_task_other": "{{names}} يحرّرون هذه المهمة الآن",
-    "editing_join": "، "
+    "editing_join": "، ",
+    "who_working": "زملاء يحرّرون سجلات هذا المسجَّل",
+    "field_record": "السجل",
+    "field_since": "منذ",
+    "away": "بعيد",
+    "open_record": "افتح السجل الذي يحرّره {{name}}: {{record}}"
   },
   "capture": {
     "dictate": "إملاء صوتي",

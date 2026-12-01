@@ -10422,7 +10422,12 @@
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
     "editing_task_other": "{{names}} are editing this task",
-    "editing_join": ", "
+    "editing_join": ", ",
+    "who_working": "Colleagues editing records of this register",
+    "field_record": "Record",
+    "field_since": "Since",
+    "away": "Away",
+    "open_record": "Open the record {{name}} is editing: {{record}}"
   },
   "capture": {
     "dictate": "Dictate",
