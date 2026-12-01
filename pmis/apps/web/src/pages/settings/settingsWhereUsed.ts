@@ -39,7 +39,6 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'data/mapping': { en: 'How the columns of an uploaded template map to register fields during import.', ar: 'كيفية ربط أعمدة القالب المرفوع بحقول السجل أثناء الاستيراد.' },
   'data/historical': { en: 'The historical load rules: which old records skip the usual checks.', ar: 'قواعد التحميل التاريخي: السجلات القديمة التي تتخطى الفحوص المعتادة.' },
   'data/counts': { en: 'The GECOL and HLC counts shown on site profiles and the dashboard.', ar: 'أعداد GECOL وHLC الظاهرة في ملفات المواقع ولوحة المعلومات.' },
-  'data/reports': { en: 'The logo and header of a report, the formats each role may use, the most rows in a run, the ready reports hidden from the library and how long the delivery log shows.', ar: 'شعار ورأس التقرير، وصيغ كل دور، وأقصى عدد صفوف في التشغيل، والتقارير الجاهزة المخفية من المكتبة، ومدة ظهور سجل التسليم.' },
   'data/export': { en: 'The scheduled exports and who receives them.', ar: 'التصديرات المجدولة ومن يستلمها.' },
   'data/structure': { en: 'Editing the site structure through a template instead of one by one.', ar: 'تعديل هيكل الموقع عبر قالب بدل التعديل واحدًا واحدًا.' },
   'data/quality': { en: 'The data quality report and the checks it runs on registers and sites.', ar: 'تقرير جودة البيانات والفحوص التي يجريها على السجلات والمواقع.' },
