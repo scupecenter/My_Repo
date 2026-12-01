@@ -137,7 +137,7 @@ import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
 import { useUiFeatures } from "@/api/uiFeatures";
 import { useGridGroups } from "@/api/uiGridGroups";
-import { buildGroupEntries, formatGroup, groupedSort, groupKeyOf, parseGroup, pathKey, rowGroupValue, type GroupEntry } from "@/lib/registerGroups";
+import { buildGroupEntries, sameGroup, formatGroup, groupedSort, groupKeyOf, parseGroup, pathKey, rowGroupValue, type GroupEntry } from "@/lib/registerGroups";
 import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
@@ -465,6 +465,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   });
   const closed = new Set(foldMap[formatGroup(grp)] ?? []);
   const setClosed = (next: Set<string>) => {
+    setSel(null); // a fold hides rows: the range selection (rows of one group) ends with it
     const m = { ...foldMap, [formatGroup(grp)]: [...next] };
     setFoldMap(m);
     try { localStorage.setItem(`reg-group:${key}`, JSON.stringify(m)); } catch { /* private mode: the fold lasts for this visit */ }
@@ -973,7 +974,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
 
   // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
   // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
-  const rangeEdit = tbl.display.rangeedit && !grouped; // ranges stay off while rows are grouped (spec: no range across a group header)
+  const rangeEdit = tbl.display.rangeedit;
   const rect: CellRect | null = sel
     ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) }
     : null;
@@ -1288,6 +1289,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       onChange={(e) => {
                         const v = e.target.value;
                         const next = lv === 0 ? (v ? [v, ...grp.slice(1).filter((x) => x !== v)] : []) : [grp[0]!, ...(v && v !== grp[0] ? [v] : [])];
+                        setSel(null);
                         setParams({ grp: formatGroup(next) });
                       }}
                     >
@@ -1753,7 +1755,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             onMouseDown={(e) => {
                               if (!rangeEdit || e.button !== 0) return;
                               // c1: click anchors the selection, shift-click extends it; the text selection of a shift-click is suppressed
-                              if (e.shiftKey && sel) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
+                              if (e.shiftKey && sel && (!grouped || sameGroup(items[sel.a.r]!, items[i]!, grp))) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
                               else setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
                             }}
                             className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""} ${rangeEdit && inRect(i, ci) ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}

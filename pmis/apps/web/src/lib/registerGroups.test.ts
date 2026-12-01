@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroupEntries, formatGroup, groupedSort, groupKeyOf, pathKey, parseGroup, rowGroupValue } from './registerGroups';
+import { sameGroup, buildGroupEntries, formatGroup, groupedSort, groupKeyOf, pathKey, parseGroup, rowGroupValue } from './registerGroups';
 
 const row = (id: string, state: string, cat: string | null, sub?: string) => ({ id, state, site_code: null, record_type: null, data: { cat, sub } });
 const rows = [row('1', 'entry', 'A', 'p'), row('2', 'entry', 'A', 'q'), row('3', 'entry', 'B', 'p'), row('4', 'entry', null, 'p')];
@@ -44,5 +44,11 @@ describe('register row grouping helpers', () => {
     const last = e[e.length - 1]!;
     expect(last).toMatchObject({ kind: 'head', reached: false, open: false, path: ['Z'] });
     expect(buildGroupEntries(rows.slice(0, 2), ['cat'], groups, new Set(), false).filter((x) => x.kind === 'head')).toHaveLength(1);
+  });
+  it('lets a range extend only inside one group', () => {
+    expect(sameGroup(rows[0]!, rows[1]!, ['cat'])).toBe(true);
+    expect(sameGroup(rows[0]!, rows[2]!, ['cat'])).toBe(false);
+    expect(sameGroup(rows[0]!, rows[1]!, ['cat', 'sub'])).toBe(false);
+    expect(sameGroup(rows[0]!, rows[2]!, [])).toBe(true);
   });
 });
