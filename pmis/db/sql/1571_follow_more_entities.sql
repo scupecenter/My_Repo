@@ -1,4 +1,4 @@
--- 1571_follow_more_entities: R6 (REN-1a) Follow on more entities. Ahmed approved 2026-12-01 16:31:13; the held column/constraint part approved 17:59:28 (via main). Design = Instinct as tech lead.
+-- 1571_follow_more_entities: R6 (REN-1a) Follow on more entities. Design = Instinct as tech lead.
 --   Follow works for a snag, an issue and a risk, like a site or a register record. Off by default: ui.features section `follow_more` {enabled, snag, issue, risk}.
 --   1. watches: the entity_type check gains 'snag', 'issue', 'risk' (entity_id = the row id); a new column `snap` (text) holds a short fingerprint of what the follower last saw.
 --      The table keeps its row-level security and its definer-only writes (nobody but x_follow / x_unfollow writes it).
