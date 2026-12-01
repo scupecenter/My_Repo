@@ -120,6 +120,8 @@ info:
     - 0.15.921 (FR-1 entity registry, migration 1671): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 1672): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
+    - 0.15.1096 (2026-11-30): the one link-enforcement switch (FINAL-R5; migration 1677, mirror `db/sql/1677_link_enforcement.sql`). Additive. `POST /settings/register-links/enforce-all` (`enforceAllRegisterLinks`, System Admin or an all-regions delegate of `settings` edit, reason, If-Match, audited `link_enforcement_update`): `mode` `enforce` sets `enforce` on every active declared link, `same_site` sets `same_site` on every active link whose target register is site-scoped, `off` clears both flags on every link. OFF by default: every seeded link keeps both flags false until a person runs the action. The version is the `register_links` rev sum of 0.15.586. No table, grant, role or permission change.
+    - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -8089,6 +8091,38 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/register-links/enforce-all:
+    post:
+      tags: [settings]
+      operationId: enforceAllRegisterLinks
+      summary: Turn the link checks on (or off) for every declared link
+      x-db-path: admin_enforce_all_links
+      description: |
+        0.15.1096 (migration 1677, FINAL-R5). System Admin or an all-regions delegate of `settings` edit; a reason is required, the ETag is the rev sum of 0.15.586, audited `link_enforcement_update`. `enforce` sets the enforce check on every active link; `same_site` sets the same-site check on every active link whose target register is site-scoped; `off` clears both on every link. OFF by default.
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode, reason]
+              properties:
+                mode: { type: string, enum: [off, same_site, enforce] }
+                reason: { $ref: '#/components/schemas/Reason' }
+                version: { type: integer, description: 'As returned by GET /settings/register-links. Used as the precondition when there is no If-Match header.' }
+      responses:
+        '200':
+          description: The catalogue after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterLinkCatalogue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/task-source-rules:
     get:
       tags: [settings]

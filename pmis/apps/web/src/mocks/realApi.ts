@@ -679,6 +679,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/register-links'],
   ['get', '/settings/link-fills'],
   ['put', '/settings/link-fills'],
+  ['post', '/settings/register-links/enforce-all'],
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],

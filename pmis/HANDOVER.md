@@ -255,3 +255,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+- 2026-11-30 (FINAL-R5, migration 1677, contract 0.15.1096): the one link-enforcement switch on Settings > Register links: `POST /settings/register-links/enforce-all` (mode enforce / same_site / off, reason, If-Match, audited). OFF by default; switching on is a separate owner decision on the screen. Source: `register-links.service.ts` `enforceAll`, `RegisterLinksPanel.tsx`.

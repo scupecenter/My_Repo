@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLinkEntry } from '@/api/registerLinks';
+import { useEnforceAllLinks, useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLinkEntry } from '@/api/registerLinks';
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
-type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
+type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | { k: 'all'; mode: 'off' | 'same_site' | 'enforce' } | null;
 
 /**
  * Settings > Register links: the one catalogue of the links between registers (migration 0713, on the D60 table register_links). A link is switched on or off and given its checks here; a new
@@ -18,6 +18,7 @@ export function RegisterLinksPanel() {
   const q = useRegisterLinkCatalogue();
   const defs = useRegisterDefs();
   const save = useSaveRegisterLinkCatalogue();
+  const enforceAll = useEnforceAllLinks();
   const [dlg, setDlg] = useState<Dlg>(null);
   const [err, setErr] = useState<string | null>(null);
   const [add, setAdd] = useState({ from: '', field: '', to: '' });
@@ -36,6 +37,9 @@ export function RegisterLinksPanel() {
     <div className="card space-y-3 p-4" data-testid="register-links-panel">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('links.title')}</h2>
+        {q.data?.can_edit && (['enforce', 'same_site', 'off'] as const).map((m) => (
+          <button key={m} type="button" className="btn" data-testid={`links-all-${m}`} onClick={() => setDlg({ k: 'all', mode: m })}>{t(`links.all_${m}`)}</button>
+        ))}
         {q.data?.can_edit && <button type="button" className="btn ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
@@ -65,6 +69,12 @@ export function RegisterLinksPanel() {
           if (dlg?.k !== 'flag') return;
           const d = dlg;
           void run(links.map((l, i) => (i === d.i ? { ...l, [d.flag]: !(l[d.flag] === true) } : l)), reason);
+        }} />
+      <FormDialog inline open={dlg?.k === 'all'} onClose={close} testid="links-all-dialog" title={t('links.all_title')} error={err} busy={enforceAll.isPending}
+        onSubmit={async (reason) => {
+          if (dlg?.k !== 'all') return;
+          setErr(null);
+          try { await enforceAll.mutateAsync({ version: q.data?.version, mode: dlg.mode, reason }); toast(t('links.saved')); close(); } catch (e) { setErr(errText(e, t)); }
         }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>

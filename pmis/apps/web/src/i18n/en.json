@@ -5677,6 +5677,10 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "all_enforce": "Enforce all links",
+    "all_same_site": "Same-site all links",
+    "all_off": "All link checks off",
+    "all_title": "Apply to every declared link",
     "title": "Register links",
     "note": "Settings for the links between registers (the D60 declaration). A link draws the picker of the record form, fills the Related records panel and, when Check on save is on, is checked on every save while the record is in entry. A link is switched off, never removed. Every change needs a reason and is audited.",
     "from": "From register",
