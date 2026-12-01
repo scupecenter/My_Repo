@@ -1513,6 +1513,14 @@ export function Dashboard() {
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
+                    legendChange={(c) => {
+                      const key = ({ on_air: "on_air", hold: "on_hold", idle: "not_started", cancelled: "cancelled" } as Record<string, string>)[c];
+                      if (!key || !d) return null;
+                      const val = (x: typeof d | undefined): number | undefined =>
+                        !x ? undefined : key === "on_air" ? x.headline.on_air?.done : key === "cancelled" ? x.headline.sites_cancelled : (x.headline.by_overall_status as Record<string, number>)[key];
+                      return cmpChip(`dash-map-${c}-change`, val(d), val(pd), "", key === "on_air" ? true : key === "on_hold" ? false : undefined);
+                    }}
                     outer={{
                       region_id: q.region_id,
                       cluster_code: q.cluster_code,

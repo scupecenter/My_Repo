@@ -70,4 +70,19 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     const row = screen.getByTestId(`dash-region-${e.last.region_id}`);
     expect(within(row).queryByTestId(`dash-region-${e.last.region_id}-sites-change`)).toBeNull();
   }, 30_000);
+
+  it('shows the change of the on-hold sites beside the map legend, only when the option is on', async () => {
+    const base = buildDashboard(new URLSearchParams());
+    server.use(http.get(`${API_BASE}/dashboard`, ({ request }) => {
+      if (!new URL(request.url).searchParams.get('ref_date')) return HttpResponse.json(base);
+      return HttpResponse.json({ ...base, headline: { ...base.headline, by_overall_status: { ...base.headline.by_overall_status, on_hold: base.headline.by_overall_status.on_hold - 3 } } });
+    }));
+    await signIn('pm');
+    await setOpt(true);
+    page();
+    await screen.findByTestId('dash-kpi-progress');
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    expect(await screen.findByTestId('dash-map-hold-change')).toHaveTextContent('+3 vs last week');
+    await setOpt(false);
+  }, 30_000);
 });
