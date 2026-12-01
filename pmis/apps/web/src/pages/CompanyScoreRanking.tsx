@@ -6,7 +6,7 @@ import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/compan
 import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { CompanyScoreReport } from '@/components/CompanyScoreReport';
-import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
+import { bestFirst, scoreTone, tradeSummary, typeSummary } from '@/lib/companyScoreGroups';
 
 const VIEW_KEY = 'pmis.companyScoreView';
 
@@ -21,12 +21,15 @@ export function CompanyScoreRanking() {
   const perf = useContractorPerformance();
   const [open, setOpen] = useState<string | null>(null);
   const [type, setType] = useState('');
+  const [trade, setTrade] = useState('');
   const [view, setView] = useState<'table' | 'cards'>(() => (localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'table'));
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   const typeOf = (id: string) => perf.data?.items.find((p) => p.party_id === id)?.type ?? 'other';
+  const tradesOf = (id: string) => perf.data?.items.find((p) => p.party_id === id)?.trades ?? [];
   const all = q.data?.items ?? [];
   const tabs = typeSummary(all, typeOf);
-  const shown = bestFirst(type ? all.filter((s) => typeOf(s.party_id) === type) : all);
+  const trades = tradeSummary(all, tradesOf);
+  const shown = bestFirst(all.filter((s) => (!type || typeOf(s.party_id) === type) && (!trade || tradesOf(s.party_id).includes(trade))));
   const bound = q.data?.adjust_bound ?? 10;
   const pick = (v: 'table' | 'cards') => { localStorage.setItem(VIEW_KEY, v); setView(v); };
   const total = (s: CompanyScore) => (
@@ -36,7 +39,7 @@ export function CompanyScoreRanking() {
     </>
   );
   return (
-    <CompanyScoreReport items={shown} typeOf={typeOf} type={type} asOf={q.data?.as_of}>
+    <CompanyScoreReport items={shown} typeOf={typeOf} type={type} trade={trade} asOf={q.data?.as_of}>
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
@@ -55,6 +58,19 @@ export function CompanyScoreRanking() {
           {tabs.map((x) => (
             <button key={x.type} type="button" role="tab" aria-selected={type === x.type} className={`chip border border-line ${type === x.type ? 'ring-2 ring-accent' : ''}`} title={t('companyScore.type_hint', { avg: x.avg ?? '-' })} data-testid={`rank-type-${x.type}`} onClick={() => setType(x.type)}>
               {t(`dash.delay.type.${x.type}`, { defaultValue: x.type })} <b className="ms-1 tnum">{x.count}</b>
+              <span className="ms-1 text-xs text-mute">{t('companyScore.avg')} {x.avg ?? '-'}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!!trades.length && (
+        <div className="flex flex-wrap gap-2 text-sm" role="tablist" aria-label={t('companyScore.by_trade')} data-testid="rank-trades">
+          <button type="button" role="tab" aria-selected={trade === ''} className={`chip border border-line ${trade === '' ? 'ring-2 ring-accent' : ''}`} title={t('companyScore.trade_all_hint')} data-testid="rank-trade-all" onClick={() => setTrade('')}>
+            {t('companyScore.trade_all')}
+          </button>
+          {trades.map((x) => (
+            <button key={x.trade} type="button" role="tab" aria-selected={trade === x.trade} className={`chip border border-line ${trade === x.trade ? 'ring-2 ring-accent' : ''}`} title={t('companyScore.trade_hint')} data-testid={`rank-trade-${x.trade}`} onClick={() => setTrade(x.trade)}>
+              {x.trade} <b className="ms-1 tnum">{x.count}</b>
               <span className="ms-1 text-xs text-mute">{t('companyScore.avg')} {x.avg ?? '-'}</span>
             </button>
           ))}

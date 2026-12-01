@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.155
+  version: 0.15.1701
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -27551,11 +27551,12 @@ components:
       enum: [ok, amber, red, insufficient]
     ContractorPerformanceRow:
       type: object
-      required: [party_id, name, type, delay_days, issues_total, issues_open, snags, quality, orders, contract, level]
+      required: [party_id, name, type, trades, delay_days, issues_total, issues_open, snags, quality, orders, contract, level]
       properties:
         party_id: { type: string, format: uuid }
         name: { type: string }
         type: { type: string }
+        trades: { type: array, items: { type: string }, description: 'The specializations (TeamSpecialization list) of the active teams of this company, sorted. Empty when it has no team with a specialization.' }
         delay_days: { type: integer }
         issues_total: { type: integer }
         issues_open: { type: integer }

@@ -19800,6 +19800,8 @@ export interface components {
             party_id: string;
             name: string;
             type: string;
+            /** The specializations (TeamSpecialization list) of the active teams of this company, sorted. Empty when it has no team with a specialization. */
+            trades: string[];
             delay_days: number;
             issues_total: number;
             issues_open: number;
