@@ -32,7 +32,7 @@ info:
 
     ## Versions
 
-    - 0.15.1458 (2026-12-01): ENG-13, the personal calendar feed reads the expiry radar list (migration 1458, mirror `db/sql/1458_calendar_feed_radar.sql`). Additive. The calendar_feed section gains the switch expiry_radar (off). Own rows only. No new table, endpoint or grant.
+    - 0.15.1460 (2026-12-01): item 13 (feed from radar), the personal calendar feed reads the expiry radar list (migration 1460, mirror `db/sql/1460_calendar_feed_radar.sql`). Additive. The calendar_feed section gains the switch expiry_radar (off). Own rows only. No new table, endpoint or grant.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.

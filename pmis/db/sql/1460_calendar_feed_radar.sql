@@ -1,5 +1,5 @@
--- 1458_calendar_feed_radar: ENG-13 (item 13 of the approved list), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
--- Mirror: apps/api/prisma/migrations/1458_calendar_feed_radar/migration.sql (kept byte-identical in db/sql/1458_calendar_feed_radar.sql).
+-- 1460_calendar_feed_radar: item 13 (feed from radar) (item 13 of the approved list), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
+-- Mirror: apps/api/prisma/migrations/1460_calendar_feed_radar/migration.sql (kept byte-identical in db/sql/1460_calendar_feed_radar.sql).
 --
 -- Additive, OFF by default. One more switch in ui.features calendar_feed: expiry_radar (false). While it is off the feed is byte-for-byte what 1444 gives.
 --   * When it is on, every register listed in expiry.radar (and only while expiry.radar.enabled is not false) adds one dated line per record: the date field named in the setting.
@@ -61,4 +61,4 @@ GRANT SELECT ON register_definitions TO pmis_definer;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_feed_radar_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'calendar_feed.expiry_radar added, off', 'feed', 'radar registers as one generic kind, own rows only'),
-        'ENG-13 (migration 1458): the personal calendar feed reads the expiry radar list. Off by default. (migration 1458, contract 0.15.1458).');
+        'item 13 (feed from radar) (migration 1460): the personal calendar feed reads the expiry radar list. Off by default. (migration 1460, contract 0.15.1460).');
