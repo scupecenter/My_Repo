@@ -4,6 +4,8 @@ import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RecordQrButton, appLink, type QrLabel } from '@/components/RecordQr';
+import { useQrLabels } from '@/api/qrLabels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
@@ -37,6 +39,7 @@ const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '',
 /** A need rule as the API takes it back (no id; Q107 status kept). */
 const ruleBody = (r: Rule) => ({ need_unit: r.need_unit, quantity: r.quantity ?? null, status: r.status ?? 'pending_configuration', quantity_rule: r.quantity_rule ?? null, applies_when: r.applies_when ?? null });
 const TONE: Record<string, string> = { pending: 'bg-lateBg text-lateInk', posted: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
+const itemLabel = (x: WarehouseItem, nm: string): QrLabel => ({ url: appLink(`/warehouse?tab=items&q=${encodeURIComponent(x.code)}`), code: x.code, lines: [nm, x.uom ?? ''] });
 const useName = () => { const { i18n } = useTranslation(); return (x: { name_en?: string; name_ar?: string | null }) => (i18n.language === 'ar' && x.name_ar) || x.name_en || ''; };
 
 function Items() {
@@ -44,7 +47,9 @@ function Items() {
   const toast = useToast();
   const name = useName();
   const admin = isAdmin(useMe(true).data);
-  const [q, setQ] = useState('');
+  const [sp0] = useSearchParams();
+  const qrOn = useQrLabels();
+  const [q, setQ] = useState(sp0.get('q') ?? '');  // a scanned label opens the list on its code
   const [inactive, setInactive] = useState(false);
   const list = useWhItems({ q, include_inactive: inactive });
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
@@ -127,6 +132,7 @@ function Items() {
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    ...(qrOn.warehouse ? [{ id: 'qr', label: '', w: 60, action: true, text: () => '', cell: (x: WarehouseItem) => <RecordQrButton testid={`wh-qr-${x.code}`} title={t('qrl.title_record', { name: x.code })} labels={[itemLabel(x, name(x))]} /> } as StdCol<WarehouseItem>] : []),
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
@@ -146,7 +152,7 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} />{qrOn.warehouse && items.length > 0 && <span title={t('qrl.bulk_hint')}><RecordQrButton testid="wh-qr-all" title={t('qrl.title_items')} labels={items.slice(0, 60).map((x) => itemLabel(x, name(x)))} /></span>}<label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {

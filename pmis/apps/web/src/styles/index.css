@@ -201,6 +201,9 @@
   body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] { position: static !important; width: auto !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
+  body:has([data-qr-sheet]) [data-qr-dialog] { position: static !important; width: auto !important; max-height: none !important; overflow: visible !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
+  body:has([data-qr-sheet]) [data-qr-dialog] > :not([data-qr-sheets]) { display: none !important; }
+  body:has([data-qr-sheet]) [data-qr-sheet] { break-inside: avoid; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
 /* 0828: the background images of the sign-in page */

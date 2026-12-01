@@ -5679,6 +5679,19 @@
     "lock_note": "The register stays readable. New records and changes (screen, upload, workflow step) are refused until it is unlocked; System Admins are exempt.",
     "restore_note": "The register is available again with all its records."
   },
+  "qrl": {
+    "title_record": "Label: {{name}}",
+    "title_items": "Labels of the items shown",
+    "qr_label": "QR code that opens {{code}}",
+    "button_hint": "Print a QR label (scanning opens this page; it gives only the rights the person already has)",
+    "bulk_hint": "Print one label for every item shown in the list",
+    "note": "Print this sheet and stick it on the item or document. Scanning opens the page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",
+    "set_title": "QR labels",
+    "set_note": "A label button on the record page, with a printable code that opens the record. Off by default. Saved with a reason and recorded in the settings history.",
+    "set_registers": "Registers that show the label button on a record",
+    "set_warehouse": "Warehouse items: label button on each item and a sheet of labels for the items shown",
+    "set_warehouse_hint": "Per-serial labels and tool labels need data that is not recorded yet and are not part of this setting."
+  },
   "siteqr": {
     "title": "QR code of site {{code}}",
     "note": "Print this sheet and put it on the site cabinet or gate. Scanning opens the site page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",

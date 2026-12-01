@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1519 (2026-12-01): QR label buttons on register records and warehouse items (WH-4; migration 1519, mirror `db/sql/1519_ui_qr_labels.sql`). Additive. The interface features setting gains the section `qr_labels` (`registers`: register keys that show the button, default empty; `warehouse`: item labels and a sheet, default false). Display only; the label opens the ordinary page. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -30739,6 +30740,13 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiQrLabels:
+      type: object
+      description: '0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default.'
+      additionalProperties: false
+      properties:
+        registers: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 80 } }
+        warehouse: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -30802,6 +30810,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30825,6 +30834,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }

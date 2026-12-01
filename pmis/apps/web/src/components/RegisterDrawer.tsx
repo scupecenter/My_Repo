@@ -4,6 +4,8 @@ import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, H
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RecordQrButton, appLink } from '@/components/RecordQr';
+import { useQrLabels } from '@/api/qrLabels';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
@@ -252,6 +254,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   };
   const duplicate = () => { if (!record) return; setDuplicateSource(key, record); nav(`/registers/${key}?record=new`); };
   const fail = (e: unknown) => { setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
+  const qrOn = useQrLabels();
   const name = (i18n.language === 'ar' && def.name_ar) || def.name_en;
 
   // B5 / B6 preview from the Matrix row: who holds the next levels as well.
@@ -533,6 +536,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </div>
         )}
         <div className="flex flex-wrap gap-2">
+          {record && qrOn.registers.includes(key) && <RecordQrButton testid="reg-qr" title={t('qrl.title_record', { name })} labels={[{ url: appLink(`/registers/${key}/records/${record.id}`), code: record.site_code ?? String(record.id).slice(0, 8), lines: [name, record.site_code ? String(record.id).slice(0, 8) : ''] }]} />}
           {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}

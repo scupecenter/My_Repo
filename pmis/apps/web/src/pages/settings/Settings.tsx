@@ -95,6 +95,7 @@ import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
 import { DashPrintSettings } from './DashPrintSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { QrLabelSettings } from './QrLabelSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -295,7 +296,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
-          <Route path="records" element={<OpenRecordSettings />} />
+          <Route path="records" element={<><OpenRecordSettings /><QrLabelSettings /></>} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
           <Route path="goals" element={<GoalsSettings />} />
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />
