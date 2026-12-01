@@ -90,6 +90,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites'],
   ['get', '/sites/:id'],
   ['get', '/sites/:id/tasks'],
+  ['get', '/sites/:id/weekly-status-draft'],
   ['get', '/tasks/:id'],
   ['patch', '/tasks/:id'],
   ['post', '/tasks/:id/start'],
@@ -138,6 +139,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
+  // Contract 0.15.673 (migration 0673): budget and cost tracking
+  ['get', '/finance-hub/budget'],
+  ['get', '/settings/finance-budgets'],
+  ['put', '/settings/finance-budgets'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -150,6 +156,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/:id/error-report'],
   ['post', '/import-batches/:id/submit'],
   ['post', '/import-batches/:id/decisions'],
+  // FR-9 (migration 1098): undo an applied register batch (the declared door of the contract).
+  ['post', '/import-batches/:id/undo'],
   // Contract 0.12.8 (P3, migration 0060): the legacy Master import and its comparison report, the template mapping screen and the import aliases.
   ['get', '/master-import/runs'],
   ['post', '/master-import/runs'],
@@ -248,6 +256,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/contractor-rules'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
+  ['get', '/settings/company-score/custom-factors'],
+  ['put', '/settings/company-score/custom-factors'],
+  ['post', '/reports/company-score/freeze'],
+  ['get', '/reports/company-score/history'],
+  ['get', '/companies/:id/score/history'],
   ['get', '/reports/company-score'],
   ['get', '/companies/:id/score'],
   ['post', '/companies/:id/score/adjustment'],
@@ -266,8 +279,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],
+  ['get', '/settings/alert-rules/:id/dry-run'],
+  ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
+  // Contract 0.15.488 (0629): link triggers propose, never write.
+  ['get', '/settings/link-triggers'],
+  ['post', '/settings/link-triggers'],
+  ['put', '/settings/link-triggers/:id'],
+  ['post', '/settings/link-triggers/:id/preview'],
+  ['get', '/me/link-proposals'],
+  ['post', '/link-proposals/:id/apply'],
+  ['post', '/link-proposals/:id/dismiss'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
   ['get', '/me/profile'],
   ['get', '/me/sessions'],
@@ -364,6 +387,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/scope-exceptions'],
   ['post', '/sites/:id/scope-exceptions/:exceptionId/revoke'],
   ['get', '/sites/:id/gate-events'],
+  ['get', '/settings/scope-flags'],
+  ['put', '/settings/scope-flags'],
   ['get', '/settings/scenario-rules'],
   ['put', '/settings/scenario-rules'],
   ['get', '/settings/sla-master-columns'],
@@ -381,6 +406,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/config-gaps'],
   // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
+  // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
+  ['get', '/settings/job-registry'],
+  ['put', '/settings/job-registry'],
+  ['get', '/settings/registry'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],
@@ -476,6 +505,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Contract 0.15.660: project start checklist
+  ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
@@ -489,6 +520,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
+  ['get', '/dashboard/alerts-strip'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -551,9 +584,23 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  ['get', '/settings/access-explanation'],
+  ['get', '/settings/access-review'],
+  ['get', '/settings/view-log-settings'],
+  ['put', '/settings/view-log-settings'],
+  ['get', '/settings/view-log'],
+  ['get', '/settings/security-pages-access'],
+  ['get', '/settings/security-role-access'],
+  ['put', '/settings/security-role-access'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
+  // Contract 0.15.731 (migration 0890; apps/api: security): personal API tokens (Settings, Security, API tokens).
+  ['get', '/settings/api-tokens'],
+  ['put', '/settings/api-tokens'],
+  ['get', '/me/api-tokens'],
+  ['post', '/me/api-tokens'],
+  ['post', '/me/api-tokens/:id/revoke'],
   // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],
@@ -561,6 +608,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/support-access'],
   ['post', '/support-access/revoke-all'],
   ['post', '/support-access/:id/revoke'],
+  // Contract 0.15.730 (migration 0872; apps/api: security): guest access (Settings, Security, Guest access).
+  ['get', '/settings/guest-access'],
+  ['put', '/settings/guest-access'],
+  ['get', '/guests'],
+  ['post', '/guests'],
+  ['post', '/guests/:user_id/expiry'],
+  ['post', '/guests/:user_id/end'],
   // Contract 0.15.192 (migration 0292; apps/api: security): the new-device email code (Settings, Security, New-device code).
   ['get', '/settings/new-device-code'],
   ['put', '/settings/new-device-code'],
@@ -597,6 +651,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+  ['get', '/tasks/:task_id/checklist'],
+  ['post', '/tasks/:task_id/checklist'],
+  ['patch', '/tasks/:task_id/checklist/:item_id'],
+  ['delete', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/matrix/cells/:id'],
   ['put', '/registers/hlc/records/:id/purchase-requests'],
   ['get', '/registers/dismantle/order-options'],
@@ -622,6 +680,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
   ['put', '/settings/register-links'],
+  ['get', '/settings/link-fills'],
+  ['put', '/settings/link-fills'],
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
@@ -637,6 +697,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/fields/:code/impact'],
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
+  ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -736,6 +797,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard'],
   ['get', '/settings/dashboard/snapshot-schedule'],
   ['put', '/settings/dashboard/snapshot-schedule'],
+  ['get', '/settings/dashboard/tab-activities'],
+  ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
   ['get', '/settings/integrations/outbound'],
@@ -746,6 +809,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/outbound/deliveries'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/warranty-default-months'],
+  ['put', '/settings/warranty-default-months'],
+  ['get', '/warranty-dlp/default-months'],
+  ['get', '/settings/dashboard/curve-source'],
+  ['put', '/settings/dashboard/curve-source'],
+  ['get', '/dashboard/progress-curve'],
   ['get', '/settings/dashboard/forecast-method'],
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
@@ -761,6 +830,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
+  ['get', '/settings/dashboard/custom-widgets'],
+  ['put', '/settings/dashboard/custom-widgets'],
+  ['get', '/dashboard/custom-widgets/:code'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
@@ -932,6 +1005,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
   // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
+  ['get', '/settings/party-type-map'],
+  ['put', '/settings/party-type-map'],
   ['get', '/settings/company-document-types'],
   ['put', '/settings/company-document-types'],
   ['get', '/companies/compliance'],

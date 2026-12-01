@@ -2476,6 +2476,7 @@ model WarehouseItem {
   name       String
   unit       String?
   serialised Boolean           @default(false)
+  expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
   serials    WarehouseSerial[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
@@ -3262,7 +3263,7 @@ model AssignmentReadiness {
   @@map("assignment_readiness")
 }
 
-// DI-3 (0932): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
+// DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
 model IntakeStaged {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch         String
