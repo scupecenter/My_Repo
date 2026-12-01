@@ -51,7 +51,7 @@ import { ColumnChecklist } from "@/components/ColumnChecklist";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { fmtNum, setDashFormat } from "@/lib/dashFormat";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -786,6 +786,27 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  // 0.15.1380 (grid Excel b4): the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
+  const fmtRanges: Record<string, { min: number; max: number }> = {};
+  for (const rule of liveRules ?? []) {
+    if ((rule.op === "scale" || rule.op === "databar") && !fmtRanges[rule.col]) {
+      const range = colRange(items.map((r) => fmtOf(r, rule.col).v));
+      if (range) fmtRanges[rule.col] = range;
+    }
+  }
+  const cellVisual = (id: string, r: (typeof items)[number], matched: FormatRule | undefined) => {
+    const v = fmtOf(r, id).v;
+    const range = fmtRanges[id];
+    if (!range) return {};
+    const bar = visualRule(liveRules, id, "databar");
+    const barShare = bar ? rangeShare(v, range) : undefined;
+    const scale = !matched ? visualRule(liveRules, id, "scale") : undefined; // an explicit condition wins over the gradient
+    const scaleShare = scale ? rangeShare(v, range) : undefined;
+    return {
+      ...(bar && barShare !== undefined ? { bar, barShare } : {}),
+      ...(scale && scaleShare !== undefined ? { scale, scaleShare } : {}),
+    };
+  };
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -1488,16 +1509,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
+                        const matched = c.id.startsWith("f:") ? cellFmt(c.id, r) : undefined;
+                        const vis = c.id.startsWith("f:") ? cellVisual(c.id, r, matched) : {};
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
-                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
-                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
+                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""}`}
+                            data-fmt={matched?.tone}
+                            data-scale={vis.scale?.id}
+                            title={matched ? t("fmt.rule_hint", { rule: ruleText(matched, formatCols, t) }) : undefined}
+                            style={{ ...p.style, ...(matched ? { ...TONE_STYLE[matched.tone], borderInlineStart: "3px solid currentColor" } : vis.scale ? { background: scaleBackground(vis.scale, vis.scaleShare!) } : {}) }}
                           >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
+                            {vis.bar && <span data-databar={vis.bar.id} aria-hidden className="absolute inset-y-1 rounded-sm" style={{ insetInlineStart: 0, width: `${Math.round(vis.barShare! * 100)}%`, background: databarColor(vis.bar) }} />}
+                            <span className="relative">{c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}</span>
                           </div>
                         );
                       })}

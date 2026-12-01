@@ -59,7 +59,9 @@ server-side inside the read scope the caller already has.
 
 - `lib/condFormat.ts` gains two rule kinds beside the discrete ops: `scale` (a two-tone gradient across the column's value range) and
   `databar` (an in-cell bar with a chosen tone). Per-person rules in the Layout panel Formatting section, saved with views, display
-  only, `MAX_RULES` unchanged. No server change, no migration, no contract change.
+  only, `MAX_RULES` unchanged. No migration and no permission change; one additive contract widening (0.15.1380): the saved-view
+  rules enum whitelists the ops and the server validates it, so "saved with views" required the two new kinds there, plus the
+  optional `tone2` of a scale rule. (Written as "no contract change" first; corrected when the whitelist surfaced in b4.)
 
 ## Rollout
 
@@ -75,7 +77,7 @@ server-side inside the read scope the caller already has.
 - **b2** (S2): the values endpoint + checklist in the menu, contract 0.15.1374. Scope test: a region-limited user sees only values of
   rows they may read.
 - **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1376.
-- **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
+- **b4** (S4): scale + databar rule kinds in `condFormat`; the saved-view rules enum widened for them (contract 0.15.1380, additive, no migration).
 
 Each batch: HANDOVER row, relations-map entry, plan doc, changelog fragment, vitest + Playwright EN/AR; README bullet with b1, the
 customer doc with b3.
@@ -85,3 +87,4 @@ customer doc with b3.
 - 2026-12-01: batch 1 (the multi-column sort) delivered - server `sort` on `GET /registers/{register_key}/records` (whitelisted columns, blanks last, offset cursor), the header menu of every register list, the `grid_menus` switches in Settings > Screens > Tables (migration 1373, contract 0.15.1373). Batches 2 to 4 open.
 - 2026-12-01: batch 2 (the value checklist) delivered - `GET /registers/{register_key}/columns/{col}/values` (top 50 by count inside the current filters and the read scope, the blanks as null, `more` flag) and the checklist in the header menu of every register list (search box, counts, blanks row; Apply writes an `in`/`empty` or-subgroup into the filter tree in the URL); the `grid_menus.filter` switch is live. Batches 3 to 4 open.
 - 2026-12-01: batch 3 (the totals row + the number format) delivered - `GET /registers/{register_key}/records/totals` (per column `{count, sum, avg}` over the permitted + filtered rows, up to 20 columns, 422 `/cols`) and the opt-in footer of every register list (Layout panel > Display, per device, off by default; first cell = filtered row count, sum per visible numeric column, count/sum/avg in the tooltip); grid number cells render with `fmtNum` (dash_number_format); the `grid_menus.totals` switch is live. The customer doc `docs/customer/register-grid-totals.md` is in. Also fixed: the Layout panel popover now scrolls (`max-h-[85vh] overflow-y-auto`) - on the register page its twelve view options pushed the lower Display options below the viewport. Batch 4 open.
+- 2026-12-01: batch 4 (the color scales and data bars) delivered - `scale` and `databar` rule kinds in the conditional formatting of every register list (Layout panel > Formatting, personal, saved with the views, display only; a matching discrete rule wins over the gradient). Contract 0.15.1380 (additive widening of the saved-view rules enum + `tone2`; no migration, no permission change). The grid Excel spec is complete.
