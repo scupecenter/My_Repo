@@ -8482,6 +8482,8 @@
     "move_send": "Propose",
     "move_sent": "Proposal {{id}} sent for approval. The date moves when it is approved.",
     "move_drag": "Drag to propose a new planned date",
+    "resize_stage": "Drag the bar edge to propose a new planned date for this stage",
+    "resize_prev": "Drag the bar edge to propose a new planned date for {{stage}}",
     "move_error": "The proposal was not accepted.",
     "zoom": "Zoom",
     "zoom_fit": "Fit",

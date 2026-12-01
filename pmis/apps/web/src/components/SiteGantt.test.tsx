@@ -7,6 +7,7 @@ import { SiteGantt } from './SiteGantt';
 
 const render = (ui: ReactElement) => plainRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
 const node = (code: string, planned?: string, actual?: string) => ({ code, kind: 'milestone', name_en: code, state: 'planned', planned_date: planned, actual_date: actual });
+const stage = (code: string, planned?: string, actual?: string) => ({ ...node(code, planned, actual), kind: 'stage' });
 
 describe('SiteGantt', () => {
   it('draws the dependency lines, flags an order conflict and shows the today line', () => {
@@ -71,6 +72,27 @@ describe('SiteGantt', () => {
       expect(await screen.findByTestId('gantt-move-sent')).toBeTruthy();
       expect(calls).toEqual([{ stage_code: 'B', new_date: '2026-03-10', reason: 'permit delay' }]);
     } finally { globalThis.fetch = orig; }
+  });
+  it('N-057 (2nd part): a plain stage offers the drag, and the bar edges propose the stage and the previous stage', () => {
+    const site = { pipeline: [stage('A', undefined, '2026-02-10'), stage('B', '2026-03-01'), stage('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    // every open stage with a planned date is draggable, milestone or not
+    expect(screen.getByTestId('gantt-drag-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-drag-C')).toBeTruthy();
+    expect(screen.queryByTestId('gantt-drag-A')).toBeNull();
+    // the bar's right edge proposes the stage's own date; the left edge the previous stage's date
+    expect(screen.getByTestId('gantt-resize-right-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-resize-left-C')).toBeTruthy();
+    // B's left edge would propose A, which is done, so there is no handle
+    expect(screen.queryByTestId('gantt-resize-left-B')).toBeNull();
+    fireEvent.pointerDown(screen.getByTestId('gantt-resize-right-B'));
+    fireEvent.pointerMove(window, { clientX: 10 });
+    expect((screen.getByTestId('gantt-move-stage') as HTMLSelectElement).value).toBe('B');
+    fireEvent.pointerDown(screen.getByTestId('gantt-resize-left-C'));
+    fireEvent.pointerMove(window, { clientX: 10 });
+    expect((screen.getByTestId('gantt-move-stage') as HTMLSelectElement).value).toBe('B');
+    // the proposal form offers the plain stages too
+    expect([...(screen.getByTestId('gantt-move-stage') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'B', 'C']);
   });
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;

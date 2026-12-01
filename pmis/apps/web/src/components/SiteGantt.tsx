@@ -35,7 +35,8 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const dot = (d: number | null, cls: string, label: string, milestone = false) => d === null ? null : (
     <span key={label} title={label} data-shape={milestone ? 'diamond' : 'dot'} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 ${milestone ? 'rotate-45' : 'rounded-full'} ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
   );
-  const milestones = m.rows.filter((r) => r.node.kind === 'milestone' && r.actual === null && r.planned !== null);
+  // N-057 (2nd part): every open stage with a planned date can be proposed, not only stages with a milestone task
+  const proposable = m.rows.filter((r) => r.actual === null && r.planned !== null);
   const dayIso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const drag = (e: React.PointerEvent<HTMLSpanElement>, code: string) => {
     const track = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
@@ -101,13 +102,13 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           </span>
         )}
       </div>
-      {milestones.length > 0 && (
+      {proposable.length > 0 && (
         <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-move" title={t('gantt.move_tip')}>
           <span className="font-semibold">{t('gantt.move')}</span>
           <label>{t('gantt.move_stage')}
             <select className="input ms-1" data-testid="gantt-move-stage" value={mvCode} onChange={(e) => { setMvCode(e.target.value); setSent(''); setMvDate(dayIso(m.rows.find((r) => r.code === e.target.value)?.planned ?? 0)); }}>
               <option value="" />
-              {milestones.map((r) => <option key={r.code} value={r.code}>{nm(r.node)}</option>)}
+              {proposable.map((r) => <option key={r.code} value={r.code}>{nm(r.node)}</option>)}
             </select>
           </label>
           <label>{t('gantt.move_date')}
@@ -132,7 +133,8 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       </div>
       <div className="overflow-x-auto"><div className="relative" style={width ? { width: width + 168 } : undefined} data-testid="gantt-canvas" data-zoom={zoom}>
         <ul className="space-y-1">
-          {m.rows.map((r) => {
+          {m.rows.map((r, ri) => {
+            const prev = ri > 0 ? m.rows[ri - 1] : undefined;
             const dep = depOf(r.code);
             const lo = dep ? Math.min(pos(sm, dep.fromDay), pos(sm, dep.toDay)) : 0;
             const hi = dep ? Math.max(pos(sm, dep.fromDay), pos(sm, dep.toDay)) : 0;
@@ -153,11 +155,19 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                     <span data-testid={`gantt-bar-${r.code}`} title={t('gantt.bar_days', { count: r.bar.days })} className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded bg-accent/25"
                       style={{ left: `${pos(sm, r.bar.from)}%`, width: `${pos(sm, r.bar.to) - pos(sm, r.bar.from)}%` }} />
                   )}
+                  {bars && r.bar && r.bar.days > 0 && r.actual === null && prev && prev.actual === null && prev.planned !== null && (
+                    <span role="button" tabIndex={-1} data-testid={`gantt-resize-left-${r.code}`} title={t('gantt.resize_prev', { stage: nm(prev.node) })} onPointerDown={(e) => drag(e, prev.code)}
+                      className="absolute top-1/2 z-20 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm bg-accent" style={{ left: `${pos(sm, r.bar.from)}%`, touchAction: 'none' }} />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && r.actual === null && r.planned !== null && (
+                    <span role="button" tabIndex={-1} data-testid={`gantt-resize-right-${r.code}`} title={t('gantt.resize_stage')} onPointerDown={(e) => drag(e, r.code)}
+                      className="absolute top-1/2 z-20 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm bg-accent" style={{ left: `${pos(sm, r.bar.to)}%`, touchAction: 'none' }} />
+                  )}
                   {bars && r.bar && r.bar.days > 0 && (
                     <span aria-hidden className="absolute top-1/2 z-10 -translate-y-1/2 ps-1 text-[10px] text-mute" style={{ left: `${pos(sm, r.bar.to)}%` }}>{t('gantt.bar_days_short', { count: r.bar.days })}</span>
                   )}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'), r.node.kind === 'milestone')}
-                  {r.node.kind === 'milestone' && r.actual === null && r.planned !== null
+                  {r.actual === null && r.planned !== null
                     ? <span key="drag" role="button" tabIndex={-1} data-testid={`gantt-drag-${r.code}`} title={t('gantt.move_drag')} onPointerDown={(e) => drag(e, r.code)} className="absolute top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rotate-45 border-2 border-accent bg-card" style={{ left: `${pos(sm, r.planned)}%`, touchAction: 'none' }} />
                     : dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'), r.node.kind === 'milestone')}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'), r.node.kind === 'milestone')}
