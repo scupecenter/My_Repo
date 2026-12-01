@@ -19,12 +19,12 @@ export function ExpiryDocuments() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="expiry-documents-loading" />;
   const cur = q.data;
-  const base = { enabled: cur.enabled, lead_days: cur.lead_days, repeat_days: cur.repeat_days, types: cur.types, leadText: cur.lead_days.join(', ') };
+  const base = { enabled: cur.enabled, lead_days: cur.lead_days, repeat_days: cur.repeat_days, types: cur.types, recipients: cur.recipients ?? 'matrix', leadText: cur.lead_days.join(', ') };
   const d = draft ?? base;
   const patch = (p: Partial<typeof base>) => setDraft({ ...d, ...p });
   const lead = d.leadText.split(/[\s,;]+/).filter(Boolean).map(Number);
-  const body: ExpiryDocumentsInput = { enabled: d.enabled, lead_days: lead, repeat_days: d.repeat_days, types: d.types };
-  const dirty = draft !== null && JSON.stringify(body) !== JSON.stringify({ enabled: cur.enabled, lead_days: cur.lead_days, repeat_days: cur.repeat_days, types: cur.types });
+  const body: ExpiryDocumentsInput = { enabled: d.enabled, lead_days: lead, repeat_days: d.repeat_days, types: d.types, recipients: d.recipients };
+  const dirty = draft !== null && JSON.stringify(body) !== JSON.stringify({ enabled: cur.enabled, lead_days: cur.lead_days, repeat_days: cur.repeat_days, types: cur.types, recipients: cur.recipients ?? 'matrix' });
   const errs = fieldErrors(set.error);
   const off = !cur.can_edit;
   return (
@@ -40,6 +40,14 @@ export function ExpiryDocuments() {
         <input className="input ms-2 w-24" type="number" min={0} max={90} dir="ltr" data-testid="expiry-documents-repeat" disabled={off} value={d.repeat_days} onChange={(e) => patch({ repeat_days: Number(e.target.value) })} />
       </label>
       <p className="text-xs text-mute">{t('expiryDocs.repeat_note')}</p>
+      <label className="block text-sm">{t('expiryDocs.recipients')}
+        <select className="input ms-2" data-testid="expiry-documents-recipients" disabled={off} value={d.recipients} onChange={(e) => patch({ recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
+          <option value="matrix">{t('expiryDocs.rec_matrix')}</option>
+          <option value="responsible">{t('expiryDocs.rec_responsible')}</option>
+          <option value="both">{t('expiryDocs.rec_both')}</option>
+        </select>
+      </label>
+      <p className="text-xs text-mute">{t('expiryDocs.recipients_note')}</p>
       <p className="text-sm">{t('expiryDocs.types')}</p>
       <ul className="grid gap-1" data-testid="expiry-documents-types">
         {cur.type_catalogue.length === 0 && <li className="text-sm text-mute">{t('expiryDocs.no_types')}</li>}

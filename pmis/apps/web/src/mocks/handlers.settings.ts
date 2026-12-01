@@ -1877,16 +1877,17 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, ED().version); if (p) return p;
-    const b = await body<{ reason?: string; enabled?: boolean; lead_days?: number[]; repeat_days?: number; types?: string[] }>(request);
+    const b = await body<{ reason?: string; enabled?: boolean; lead_days?: number[]; repeat_days?: number; types?: string[]; recipients?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (b.recipients !== undefined && !['matrix', 'responsible', 'both'].includes(b.recipients)) errs.push({ path: '/recipients', code: 'invalid' });
     if (!Array.isArray(b.lead_days) || b.lead_days.length < 1 || b.lead_days.length > 6) errs.push({ path: '/lead_days', code: 'invalid' });
     else b.lead_days.forEach((x, i) => { if (!Number.isInteger(x) || x < 0 || x > 365 || b.lead_days!.indexOf(x) !== i) errs.push({ path: `/lead_days/${i}`, code: 'invalid' }); });
     if (!Number.isInteger(b.repeat_days) || b.repeat_days! < 0 || b.repeat_days! > 90) errs.push({ path: '/repeat_days', code: 'invalid' });
     (b.types ?? []).forEach((x, i) => { if (!ED_TYPES.some((c) => c.code === x)) errs.push({ path: `/types/${i}`, code: 'invalid' }); });
     if (errs.length) return fields(...errs);
-    Object.assign(ED(), { enabled: b.enabled!, lead_days: [...b.lead_days!].sort((x, y) => x - y), repeat_days: b.repeat_days!, types: b.types ?? [], version: ED().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    Object.assign(ED(), { enabled: b.enabled!, lead_days: [...b.lead_days!].sort((x, y) => x - y), repeat_days: b.repeat_days!, types: b.types ?? [], recipients: (b.recipients ?? 'matrix') as 'matrix' | 'responsible' | 'both', version: ED().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = ED();
     return HttpResponse.json({ ...m, type_catalogue: ED_TYPES, can_edit: true, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),

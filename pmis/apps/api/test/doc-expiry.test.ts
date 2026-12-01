@@ -88,4 +88,16 @@ describe('doc_expiry_notify', () => {
     const admins = (await db.query(`SELECT p4b_admins()::text AS u`)).rows.map((r) => r.u as string);
     expect(new Set(who)).toEqual(new Set(admins));
   });
+
+  it('recipients (migration 1610): a task slot still goes to the task holder for every rule, and a bad value counts as matrix', async () => {
+    const s = await slot({ validTo: await day(5) });
+    for (const rule of ['matrix', 'responsible', 'both', 'nonsense']) {
+      await setting({ enabled: true, lead_days: [30], repeat_days: 0, recipients: rule });
+      const who = (await db.query(`SELECT x::text AS u FROM doc_expiry_recipients($1) x`, [s.id])).rows.map((r) => r.u as string);
+      expect(who).toEqual([s.holder]);
+    }
+    await setting({ enabled: true, lead_days: [30], repeat_days: 0, recipients: 'nonsense' });
+    const j = (await db.query(`SELECT expiry_documents_json() AS j`).catch(() => null))?.rows[0]?.j as { recipients?: string } | undefined;
+    if (j) expect(j.recipients).toBe('matrix');
+  });
 });

@@ -25361,6 +25361,8 @@ export interface components {
             repeat_days: number;
             /** @description Document type codes; empty means every type that tracks expiry. */
             types: string[];
+            /** @description Optional. Who is told for a register document: matrix (the Matrix holders, default), responsible (the person who uploaded the current file) or both. */
+            recipients?: "matrix" | "responsible" | "both";
         };
         ExpiryDocuments: components["schemas"]["ExpiryDocumentsInput"] & {
             version: number;

@@ -10579,6 +10579,11 @@
     "save_failed": "The changes could not be saved, so you are still here."
   },
   "expiryDocs": {
+    "recipients": "Who is told (register documents)",
+    "rec_matrix": "The Matrix holders",
+    "rec_responsible": "The person who uploaded the file",
+    "rec_both": "Both",
+    "recipients_note": "Only people who already have access to the record are told; if nobody qualifies the System Admins are told. A document of a task still goes to the current holder of the task. No right is created.",
     "title": "Document expiry",
     "note": "A notice before the expiry date of approved documents whose type tracks expiry, the RF licence document included. It goes to the holder of the task of the document, or the people of the register's Matrix row, and to the System Admins when nobody holds it. Nothing is blocked. Off until you turn it on. Contractor team safety certificates and company documents already have their own alert (Settings, Contractors).",
     "enabled": "Send document expiry notices",
