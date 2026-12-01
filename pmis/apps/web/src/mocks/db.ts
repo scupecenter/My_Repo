@@ -240,6 +240,11 @@ export function meBody(): Me {
       role: { id: uid('8802'), code: 'GUEST', name_en: 'Guest', name_ar: 'ضيف' },
       permission_level: 'view' as const, region_ids: [1, 3], module_keys: ['sites', 'dashboard', 'reports'],
       profile_ids: ['guest_view'], valid_from: '2026-11-28T00:00:00Z', valid_to: '2027-01-15T00:00:00Z', is_active_now: true, version: 1,
+    }] : v.key === 'pm' ? [{
+      id: uid('8803'), user: { id: uid(v.employee_id ?? '1509'), display_name: v.name },
+      role: { id: uid('8804'), code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' },
+      permission_level: 'admin' as const, team: 'te' as const, region_ids: 'all' as const, module_keys: 'all' as const,
+      profile_ids: [], valid_from: '2026-01-01T00:00:00Z', valid_to: null, is_active_now: true, version: 1,
     }] : [], is_system_admin: v.key === 'pm',
     effective: { grants: [...v.nav.map((m) => ({ module_key: m, action: 'view' as const, region_ids: 'all' as const })), ...(v.key === 'engineer' ? [{ module_key: 'sites', action: 'create' as const, region_ids: 'all' as const }] : []), ...(v.key === 'auditor' ? [{ module_key: 'admin.security_log', action: 'view_security_log' as const, region_ids: 'all' as const }, { module_key: 'audit', action: 'view_audit' as const, region_ids: 'all' as const }] : [])], nav: v.nav, dashboard_tabs: ['pmo', 'cw', 'te'] },
   };

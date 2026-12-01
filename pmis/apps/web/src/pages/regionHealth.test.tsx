@@ -1,6 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { setExtra } from '@/lib/uiExtras';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 import { StatusUpdates } from './StatusUpdates';
@@ -41,4 +44,32 @@ describe('Region health (item 12)', () => {
     expect(await screen.findByTestId('page-dashboard-settings')).toBeInTheDocument();
     expect(await screen.findAllByText('Region health')).not.toHaveLength(0);
   }, 30_000);
+});
+
+describe('Item 30.3: team preselect from the poster profile (switch team_preselect, off by default)', () => {
+  const openDialog = async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/status-updates" element={<StatusUpdates />} /></Routes>, { route: '/status-updates' });
+    await u.click(await screen.findByTestId('status-new'));
+    await u.click(await screen.findByTestId('status-scope-team'));
+    return u;
+  };
+  it('starts on the first team while the switch is off (the default)', async () => {
+    localStorage.removeItem('pmis.extra.team_preselect');
+    await openDialog();
+    expect((await screen.findByTestId('status-team') as HTMLSelectElement).value).toBe('cw');
+  });
+  it('starts on the poster own team when the switch is on', async () => {
+    localStorage.removeItem('pmis.extra.team_preselect');
+    act(() => setExtra('team_preselect', true));
+    try {
+      await openDialog();
+      const sel = await screen.findByTestId('status-team') as HTMLSelectElement;
+      await screen.findByDisplayValue('TE');
+      expect(sel.value).toBe('te');
+    } finally {
+      act(() => localStorage.removeItem('pmis.extra.team_preselect'));
+    }
+  });
 });

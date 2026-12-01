@@ -9758,6 +9758,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_team_preselect": "Preselect my team on a team status update",
+    "extra_team_preselect_hint": "A new team status update starts on your own team (from your assignments) instead of the first team in the list; you can still change it.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "guard_title": "Unsaved changes",

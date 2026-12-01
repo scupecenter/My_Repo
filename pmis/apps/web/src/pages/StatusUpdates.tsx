@@ -1,7 +1,8 @@
 import { Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useExtra } from '@/lib/uiExtras';
 import { useRegions } from '@/api/sites';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
 import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
@@ -64,6 +65,14 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const [region, setRegion] = useState(edit?.region_id ? String(edit.region_id) : '');
   const [team, setTeam] = useState<string>(edit?.team ?? 'cw');
   const teams = useStatusTeams();
+  // Item 30.3: with the team_preselect option on (off by default), a new team update starts on the poster's own team.
+  const preOn = useExtra('team_preselect');
+  const me = useMe(true);
+  const own = (me.data?.assignments ?? []).filter((x) => x.is_active_now !== false).map((x) => x.team).find((c) => c && c !== 'none' && c !== 'both');
+  useEffect(() => {
+    if (edit || !preOn || !own || own === 'cw' || team !== 'cw' || !teams.some((x) => x.code === own)) return;
+    setTeam(own);
+  }, [edit, preOn, own, team, teams]);
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
   const busy = ops.post.isPending || ops.edit.isPending;
