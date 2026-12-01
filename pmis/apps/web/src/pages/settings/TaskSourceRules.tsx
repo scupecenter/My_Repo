@@ -31,18 +31,18 @@ export function TaskSourceRules() {
   const fieldsOf = (k: string) => q.data.registers.find((x) => x.register_key === k)?.fields ?? [];
   const fieldName = (k: string, c: string) => { const f = fieldsOf(k).find((x) => x.code === c); return f ? (ar && f.label_ar) || f.label_en : c; };
   const key = (x: { register_key: string; task_code: string }) => `${x.register_key}-${x.task_code}`;
-  const set = (x: TaskSourceRule, p: Partial<TaskSourceRule>) => setRows(list.map((y) => (key(y) === key(x) ? { ...y, ...p } : y)));
+  const set = (x: TaskSourceRule, p: Partial<TaskSourceRule>) => setRows((cur) => (cur ?? q.data.rows).map((y) => (key(y) === key(x) ? { ...y, ...p } : y)));
   const body = (reason: string) => ({ version: q.data.version, body: { reason, rows: list } });
   const condText = (x: TaskSourceRule) => [...Object.entries(x.data_eq).map(([f, v]) => `${fieldName(x.register_key, f)} = ${v}`), ...Object.entries(x.data_in).map(([f, v]) => `${fieldName(x.register_key, f)}: ${v.join(', ')}`)].join('; ') || t('taskSrc.always');
   const cols: StdCol<TaskSourceRule>[] = [
     { id: 'register', label: t('taskSrc.register'), w: 180, pinned: true, card: 'title', text: (x) => regName(x.register_key), cell: (x) => regName(x.register_key) },
     { id: 'task', label: t('taskSrc.task'), w: 240, card: 'line', text: (x) => taskName(x.task_code), cell: (x) => taskName(x.task_code) },
     { id: 'when', label: t('taskSrc.when'), w: 240, multi: true, card: 'line', text: condText, cell: (x) => <span className="text-mute">{condText(x)}</span> },
-    { id: 'date', label: t('taskSrc.date_field'), w: 200, edit: true, text: (x) => fieldName(x.register_key, x.date_field), cell: (x) => (
+    { id: 'date', paste: (x) => ({ edit: can ? { input: 'list', initial: x.date_field, options: fieldsOf(x.register_key).filter((f) => f.field_type === 'date').map((f) => ({ value: f.code, label: (ar && f.label_ar) || f.label_en })) } : null, save: (v) => set(x, { date_field: String(v) }) }), label: t('taskSrc.date_field'), w: 200, edit: true, text: (x) => fieldName(x.register_key, x.date_field), cell: (x) => (
       <select className="input" disabled={!can} aria-label={t('taskSrc.date_field')} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
         {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
       </select>) },
-    { id: 'active', label: t('taskSrc.active'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('taskSrc.active')} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
+    { id: 'active', paste: (x) => ({ edit: can ? { input: 'boolean', initial: x.is_active ? 'yes' : 'no' } : null, save: (v) => set(x, { is_active: v === true }) }), label: t('taskSrc.active'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('taskSrc.active')} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
   ];
   const dates = fieldsOf(n.register_key).filter((f) => f.field_type === 'date');
   const condFields = fieldsOf(n.register_key).filter((f) => f.field_type === 'list' || f.field_type === 'yes_no' || f.field_type === 'text');

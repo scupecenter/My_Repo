@@ -23,11 +23,11 @@ export function CompanyDocumentTypes() {
   const list = rows ?? q.data.types;
   const can = q.data.can_edit;
   const errs = fieldErrors(save.error);
-  const set = (code: string, p: Partial<CompanyDocumentType>) => setRows(list.map((x) => (x.code === code ? { ...x, ...p } : x)));
+  const set = (code: string, p: Partial<CompanyDocumentType>) => setRows((cur) => (cur ?? q.data.types).map((x) => (x.code === code ? { ...x, ...p } : x)));
   const body = (reason: string) => ({ version: q.data.version, body: { reason, types: list } });
   const cols: StdCol<CompanyDocumentType>[] = [
-    { id: 'en', label: t('companyDocs.label_en'), w: 220, pinned: true, edit: true, card: 'title', text: (x) => x.label_en, cell: (x) => <input className="input" disabled={!can} aria-label={t('companyDocs.label_en')} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
-    { id: 'ar', label: t('companyDocs.label_ar'), w: 220, edit: true, text: (x) => x.label_ar ?? '', cell: (x) => <input className="input" dir="rtl" disabled={!can} aria-label={t('companyDocs.label_ar')} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
+    { id: 'en', paste: (x) => ({ edit: can ? { input: 'text', initial: x.label_en } : null, save: (v) => set(x.code, { label_en: String(v) }) }), label: t('companyDocs.label_en'), w: 220, pinned: true, edit: true, card: 'title', text: (x) => x.label_en, cell: (x) => <input className="input" disabled={!can} aria-label={t('companyDocs.label_en')} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
+    { id: 'ar', paste: (x) => ({ edit: can ? { input: 'text', initial: x.label_ar ?? '' } : null, save: (v) => set(x.code, { label_ar: String(v) }) }), label: t('companyDocs.label_ar'), w: 220, edit: true, text: (x) => x.label_ar ?? '', cell: (x) => <input className="input" dir="rtl" disabled={!can} aria-label={t('companyDocs.label_ar')} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
     { id: 'req', label: t('companyDocs.required_for'), w: 280, edit: true, multi: true, text: (x) => x.required_for.join(', '), cell: (x) => (
       <div className="flex flex-wrap gap-2">
         {q.data.party_types.map((pt) => (
@@ -35,8 +35,8 @@ export function CompanyDocumentTypes() {
             onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
         ))}
       </div>) },
-    { id: 'lead', label: t('companyDocs.lead_days'), w: 110, edit: true, num: (x) => x.lead_days, text: (x) => String(x.lead_days), cell: (x) => <input type="number" min={0} max={365} className="input w-20" disabled={!can} aria-label={t('companyDocs.lead_days')} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /> },
-    { id: 'shown', label: t('companyDocs.shown'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('companyDocs.shown')} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /> },
+    { id: 'lead', paste: (x) => ({ edit: can ? { input: 'number', initial: String(x.lead_days) } : null, save: (v) => set(x.code, { lead_days: Math.min(365, Math.max(0, Math.trunc(Number(v)))) }) }), label: t('companyDocs.lead_days'), w: 110, edit: true, num: (x) => x.lead_days, text: (x) => String(x.lead_days), cell: (x) => <input type="number" min={0} max={365} className="input w-20" disabled={!can} aria-label={t('companyDocs.lead_days')} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /> },
+    { id: 'shown', paste: (x) => ({ edit: can ? { input: 'boolean', initial: x.is_active ? 'yes' : 'no' } : null, save: (v) => set(x.code, { is_active: v === true }) }), label: t('companyDocs.shown'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('companyDocs.shown')} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /> },
   ];
   const addable = /^[a-z][a-z0-9_]{1,40}$/.test(n.code) && n.label_en.trim() !== '' && !list.some((x) => x.code === n.code);
   return (

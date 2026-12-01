@@ -712,6 +712,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/paste-limit'],
+  ['put', '/settings/paste-limit'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
   ['get', '/settings/dashboard/forecast-method'],
