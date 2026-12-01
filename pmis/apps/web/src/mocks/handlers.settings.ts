@@ -100,6 +100,7 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 let dpcState = { version: 0, enabled: false, updated_at: null as string | null, updated_by: null as null };
+const rrSwitch = { version: 0, enabled: false };
 export const dpCopyEnabled = () => dpcState.enabled;
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
@@ -832,14 +833,24 @@ export const settingsHandlers = [
       { key: 'pm.auto', name_en: 'Scheduled drafts (pm timer)', name_ar: null, state: 'off', detail: '0 of 0 schedules on', last_run_at: null, last_result: null, link: '/admin/settings/screens/pm-schedules' },
     ] });
   }),
-  // ------------------------------------------------------------------ recently removed (contract 0.15.1515, WH-29)
+  // ------------------------------------------------------------------ recently removed (contract 0.15.1515, switch 0.15.1603, WH-29)
   http.get(`${B}/settings/recently-removed`, () => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [
+    return HttpResponse.json({ enabled: rrSwitch.enabled, version: rrSwitch.version, can_edit: true, items: rrSwitch.enabled ? [
       { kind: 'user', label: 'Former Site Engineer', removed_at: '2026-11-30T09:00:00.000Z', removed_by: 'Admin One' },
       { kind: 'saved_view', label: 'Old dashboard view (dashboard)', removed_at: '2026-11-29T15:00:00.000Z', removed_by: 'Admin One' },
       { kind: 'alert_rule', label: 'Weekly status missing', removed_at: null, removed_by: null },
-    ] });
+    ] : [] });
+  }),
+  http.put(`${B}/settings/recently-removed`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'enabled is required');
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    if (request.headers.get('If-Match') !== `"${rrSwitch.version}"`) return problem(412, 'precondition_failed', 'Stale version');
+    rrSwitch.enabled = b.enabled; rrSwitch.version += 1;
+    return HttpResponse.json({ enabled: rrSwitch.enabled, version: rrSwitch.version, can_edit: true, items: [] }, { headers: { ETag: `"${rrSwitch.version}"` } });
   }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

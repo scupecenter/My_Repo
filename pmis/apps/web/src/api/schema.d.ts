@@ -7925,10 +7925,14 @@ export interface paths {
         };
         /**
          * Recently removed admin objects (read only, derived)
-         * @description 0.15.1515 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens.
+         * @description 0.15.1515 (WH-29), switch 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens. The index is OFF by default (setting `recently_removed`); while off, `items` is empty and the page offers the enable control instead.
          */
         get: operations["getRecentlyRemoved"];
-        put?: never;
+        /**
+         * Switch the Recently removed index on or off (reason, If-Match, audited)
+         * @description 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is the `version` of the GET and is checked when sent. Audited as `recently_removed_update`. Default OFF. The body is closed (`enabled` only).
+         */
+        put: operations["setRecentlyRemoved"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16437,8 +16441,19 @@ export interface components {
                 link: string;
             }[];
         };
-        /** @description 0.15.1515. The derived list of recently removed admin objects. */
+        /** @description 0.15.1603. The switch body: enabled plus the mandatory reason. */
+        RecentlyRemovedInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        /** @description 0.15.1515, switch 0.15.1603. The derived list of recently removed admin objects and its OFF-by-default switch. */
         RecentlyRemoved: {
+            /** @description 0.15.1603. The setting recently_removed (default off). */
+            enabled: boolean;
+            /** @description 0.15.1603. The switch version (the ETag). */
+            version: number;
+            /** @description 0.15.1603. Whether the caller may switch it (System Admin or all-regions admin.settings edit). */
+            can_edit: boolean;
             items: {
                 /** @enum {string} */
                 kind: "matrix_cell" | "user" | "custom_field" | "template" | "alert_rule" | "saved_view";
@@ -44310,7 +44325,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The removed objects, newest first. */
+            /** @description The switch and the removed objects, newest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44321,6 +44336,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecentlyRemoved: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecentlyRemovedInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentlyRemoved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getPmAuto: {

@@ -24,9 +24,10 @@ One new EXECUTE grant: `admin_save_export_skip_notify(boolean,text,integer)` (se
 ## Out of scope
 Per-schedule pause/resume, a notifications history screen, and recurrence-of/carry-over and the comment deep link (spec-only, #1571).
 
-## Recently removed (contract 0.15.1515, no migration)
+## Recently removed (contract 0.15.1515, switch 0.15.1603 / migration 1603)
+- OFF by default: the setting `recently_removed` (migration 1603, guarded pattern: System Admin or all-regions `admin.settings` edit, a reason, If-Match, audited as `recently_removed_update`). While off, `GET /settings/recently-removed` answers `items: []` and the Recycle-bin page shows the note and the enable control instead of the table. The guarded-key triggers of 0072 learn the key.
 - `GET /settings/recently-removed` (admin.settings view): the read-only index of retired/inactive admin objects: retired matrix cells (their task definition is inactive), deleted users (tombstones of 0088), inactive register (custom) fields (0018), retired library templates (0150), disabled alert rules (0341) and deactivated saved views (0064). Times and actors come from the row itself; register fields carry no timestamps and report null.
-- Nothing is restorable from here: restores stay on the screens that own each kind. Web: a second table on Settings > Registers > Recycle bin.
+- Nothing is restorable from here: restores stay on the screens that own each kind. Web: a second table on Settings > Registers > Recycle bin, with hover hints on the kind, the label and the removal cell (the exact time and remover).
 
 ## Comment-search widening (contract 0.15.1516, no migration)
 - `SearchType` gains `status_updates`: weekly status updates found by their summary text (the Sites regions of the caller, as X7); the hit opens `/status-updates?update={id}`, which highlights and scrolls to the update.

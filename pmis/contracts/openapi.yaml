@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1603 (2026-12-01): WH-29 item A, the OFF-by-default switch of the Recently removed index (migration 1603). Setting `recently_removed`; `GET /settings/recently-removed` gains `enabled`, `version` and `can_edit` (while off, `items` is empty); new `PUT /settings/recently-removed` (`setRecentlyRemoved`, `RecentlyRemovedInput`) for a System Admin or all-regions `admin.settings` edit, with a reason, If-Match on the version, audited as `recently_removed_update`. Default OFF.
     - 0.15.1516 (2026-12-01): WH-29, comment-search widening (no migration). `SearchType` gains `status_updates`: the weekly status updates found by their summary text (reads follow the Sites regions of the caller, as X7); the hit opens `/status-updates?update={id}` which highlights the update. The `meetings` group also matches the meetings register records by their stored text (decisions, actions, minutes reference) and deep-links to the record (`/registers/meetings?record={id}`, opens the record drawer). Read only; a group the caller may not read is left out as before.
     - 0.15.1515 (2026-12-01): WH-29, the read-only "Recently removed" index (no migration, no table). New `GET /settings/recently-removed` (`getRecentlyRemoved`, `RecentlyRemoved`): retired matrix cells, deleted users, inactive register (custom) fields, retired library templates, disabled alert rules and deactivated saved views, newest first with the remover when the row records one. System Admin or `admin.settings` view. Nothing is restorable from here.
     - 0.15.1514 (2026-12-01): WH-29, skipped-export notices and the Automation overview (migration 1514, mirror `db/sql/1514_export_skip_notify.sql`). Additive, off by default. Setting `export.skip_notify`; `PUT /exports/skip-notify` (`setExportSkipNotify`, db function `admin_save_export_skip_notify`); `ExportUnattended` gains `notify` and `notify_version`. While ON, a scheduled export whose run is skipped (the `disable_export` lock, or a failed or empty start) notifies the schedule owner and the System Admins (notification kind `export_skipped`). New `GET /settings/automation-overview` (`getAutomationOverview`): the read-only, derived list of every automatic switch with its state, last run and the link to the owning screen. No new table.
@@ -12397,15 +12398,41 @@ paths:
       tags: [settings]
       operationId: getRecentlyRemoved
       summary: Recently removed admin objects (read only, derived)
-      description: 0.15.1515 (WH-29). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens.
+      description: 0.15.1515 (WH-29), switch 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens. The index is OFF by default (setting `recently_removed`); while off, `items` is empty and the page offers the enable control instead.
       responses:
         '200':
-          description: The removed objects, newest first.
+          description: The switch and the removed objects, newest first.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RecentlyRemoved'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRecentlyRemoved
+      summary: Switch the Recently removed index on or off (reason, If-Match, audited)
+      description: 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` edit for all regions (403 `action_forbidden`). A reason is required; If-Match is the `version` of the GET and is checked when sent. Audited as `recently_removed_update`. Default OFF. The body is closed (`enabled` only).
+      x-db-path: admin_set_recently_removed
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecentlyRemovedInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecentlyRemoved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/pm-schedules/auto:
     get:
       tags: [settings]
@@ -25237,11 +25264,21 @@ components:
               last_run_at: { type: [string, 'null'] }
               last_result: { type: [string, 'null'] }
               link: { type: string, description: 'The settings or logs path that owns the switch.' }
+    RecentlyRemovedInput:
+      type: object
+      description: '0.15.1603. The switch body: enabled plus the mandatory reason.'
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     RecentlyRemoved:
       type: object
-      description: '0.15.1515. The derived list of recently removed admin objects.'
-      required: [items]
+      description: '0.15.1515, switch 0.15.1603. The derived list of recently removed admin objects and its OFF-by-default switch.'
+      required: [enabled, version, can_edit, items]
       properties:
+        enabled: { type: boolean, description: '0.15.1603. The setting recently_removed (default off).' }
+        version: { type: integer, description: '0.15.1603. The switch version (the ETag).' }
+        can_edit: { type: boolean, description: '0.15.1603. Whether the caller may switch it (System Admin or all-regions admin.settings edit).' }
         items:
           type: array
           items:
