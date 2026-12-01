@@ -253,3 +253,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
 | 2026-12-02 | AI integration foundation | Setting `ai.config`, tables `ai_provider`/`ai_calls`, API `apps/api/src/ai/`, Settings > AI; off by default; migration 1661 | docs/spec/ai-foundation.md |
 | 2026-12-02 | AI answer streaming | OpenAI-compatible SSE in `ai.client` (accumulate + per-token hook); same timeouts/caps, no new dependency | docs/spec/ai-foundation.md |
+| 2026-12-02 | AI evaluation set | Golden cases fixture + pure runner (`ai-eval.ts`), CI runs against a fake model; real-model run reuses the foundation connection | docs/spec/ai-evaluation.md |
