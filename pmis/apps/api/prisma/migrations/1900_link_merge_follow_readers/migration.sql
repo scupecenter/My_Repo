@@ -1,4 +1,4 @@
--- 1002_link_merge_follow_readers (LH-3, R3-18, owner yes 2026-11-30): the read-time merge follow of migration 1001 in the two other readers. Read only and additive:
+-- 1900_link_merge_follow_readers (LH-3, R3-18, owner yes 2026-11-30): the read-time merge follow of migration 1001 in the two other readers. Read only and additive:
 -- no table, no write, no grant of a role changes; stored and versioned link values are never rewritten; the rows each reader returns for a live target are unchanged.
 --  * record_related(): in a "to" group (what this record points to), a target that is not listed is followed through register_link_survivor() (1001): the live
 --    survivor is listed with state 'merged' and merged_from_entity_id; when nothing resolves, one generic group {direction 'to', register_key, field, items [],

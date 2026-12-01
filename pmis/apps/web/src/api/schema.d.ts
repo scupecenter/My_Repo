@@ -22879,7 +22879,7 @@ export interface components {
             register_key: string;
             /** @description The link field (a key of the record data) that holds the id. */
             field: string;
-            /** @description 0.15.1002. True on a `to` group with no items: the record holds a link whose target is not available to the caller (missing, deleted, unreadable or a merge chain that does not resolve to a record the caller can read); nothing about the target is sent. */
+            /** @description 0.15.1900. True on a `to` group with no items: the record holds a link whose target is not available to the caller (missing, deleted, unreadable or a merge chain that does not resolve to a record the caller can read); nothing about the target is sent. */
             no_access?: boolean;
             items: {
                 /** Format: uuid */
@@ -22887,11 +22887,11 @@ export interface components {
                 /** Format: uuid */
                 record_id: string;
                 record_type?: string;
-                /** @description The workflow state; `merged` on an item that is the live survivor of a merged duplicate (0.15.1002). */
+                /** @description The workflow state; `merged` on an item that is the live survivor of a merged duplicate (0.15.1900). */
                 state: string;
                 /**
                  * Format: uuid
-                 * @description 0.15.1002. The merged duplicate the link names, on a survivor item.
+                 * @description 0.15.1900. The merged duplicate the link names, on a survivor item.
                  */
                 merged_from_entity_id?: string;
                 /** Format: uuid */
@@ -44571,7 +44571,7 @@ export interface operations {
                             to: string;
                             rows: number;
                             resolved: number;
-                            /** @description 0.15.1002. Rows whose link names a merged duplicate that resolves to a live survivor the caller can read; not counted in broken. */
+                            /** @description 0.15.1900. Rows whose link names a merged duplicate that resolves to a live survivor the caller can read; not counted in broken. */
                             merged?: number;
                             broken: number;
                         }[];

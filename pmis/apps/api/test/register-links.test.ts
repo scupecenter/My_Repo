@@ -253,7 +253,7 @@ describe('merged links resolve at read time (migration 1001)', () => {
   });
 });
 
-describe('merge follow in the related panel and the relations map (migration 1002)', () => {
+describe('merge follow in the related panel and the relations map (migration 1900)', () => {
   it('lists the survivor as merged, gives one generic no-access group otherwise, and counts merged rows apart from broken ones', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
