@@ -1,26 +1,17 @@
 import {
   ArrowRightLeft,
-  BarChart3,
-  Sigma,
-  CalendarDays,
-  CalendarRange,
   Columns3,
   Download,
-  Grid3x3,
-  Images,
-  Rss,
   Lock,
-  Map as MapIcon,
   Plus,
   RotateCcw,
-  Table2,
-  TableProperties,
   Unlock,
   Warehouse as WarehouseIcon,
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { viewOptions as kindOptions } from "@/components/viewKinds";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -367,20 +358,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   // One View menu replaces the row of layout buttons: list, wide table, grid, board and (where the records carry a site) map. The choice is kept per
   // user and register on the server (lib/viewPreference).
-  const viewOptions: ViewOption[] = [
-    { id: "list", label: t("view.list"), hint: t("view.list_hint"), icon: <Table2 size={14} />, testid: "register-layout-list" },
-    { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
-    { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
-    { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
-    { id: "gallery", label: t("view.gallery"), hint: t("view.gallery_hint"), icon: <Images size={14} />, testid: "register-layout-gallery" },
-    { id: "feed", label: t("view.feed"), hint: t("view.feed_hint"), icon: <Rss size={14} />, testid: "register-layout-feed" },
-    ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
-    { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
-    { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
-    ...(layouts.includes("matrix") ? [{ id: "matrix", label: t("riskmx.title"), hint: t("view.matrix_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-matrix" }] : []),
-    ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
-    ...(layouts.includes("timeline") ? [{ id: "timeline", label: t("timeline.title"), hint: t("view.timeline_hint"), icon: <CalendarRange size={14} />, testid: "register-layout-timeline" }] : []),
-  ];
+  const viewOptions: ViewOption[] = kindOptions(t, [
+    { kind: "list", testid: "register-layout-list" },
+    { kind: "wide", testid: "register-layout-wide" },
+    { kind: "grid", testid: "register-layout-grid" },
+    { kind: "board", testid: "register-layout-board" },
+    { kind: "gallery", testid: "register-layout-gallery" },
+    { kind: "feed", testid: "register-layout-feed" },
+    ...(layouts.includes("map") ? [{ kind: "map" as const, testid: "register-layout-map" }] : []),
+    { kind: "chart", testid: "register-layout-chart" },
+    { kind: "pivot", testid: "register-layout-pivot" },
+    ...(layouts.includes("matrix") ? [{ kind: "matrix" as const, testid: "register-layout-matrix" }] : []),
+    ...(layouts.includes("calendar") ? [{ kind: "calendar" as const, testid: "register-layout-calendar" }] : []),
+    ...(layouts.includes("timeline") ? [{ kind: "timeline" as const, testid: "register-layout-timeline" }] : []),
+  ]);
   const applyView = (id: string) => setParams({ view: id === "grid" ? "grid" : "", layout: id === "grid" || id === "list" ? "" : id });
   const remember = useRememberedView(
     `register-${key}`,
