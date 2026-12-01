@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import '@/i18n';
-import { Stepper, useDraft } from './Stepper';
+import userEvent from '@testing-library/user-event';
+import { StepButtons, Stepper, StepTop, useDraft, useStepFlow } from './Stepper';
 
 function Host({ other = false }: { other?: boolean }) {
   const [v, setV] = useState({ kind: other ? 'other' : 'annual', note: '' });
@@ -44,5 +45,35 @@ describe('Stepper', () => {
     fireEvent.click(screen.getByTestId('st-next'));
     fireEvent.click(screen.getByTestId('go'));
     expect(localStorage.getItem('pmis.draft.t.u1')).toBeNull();
+  });
+});
+
+describe('UX-5 step flow for a long form laid out by the screen', () => {
+  it('shows one section, moves with Back and Next, and jumps to a named step', async () => {
+    const u = userEvent.setup();
+    function Demo() {
+      const flow = useStepFlow([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }], true);
+      return <div><StepTop flow={flow} testid="f" />{flow.show('a') && <p>sec-a</p>}{flow.show('b') && <p>sec-b</p>}{flow.show('c') && <p>sec-c</p>}<StepButtons flow={flow} testid="f" /><button onClick={() => flow.goto('c')}>jump</button></div>;
+    }
+    render(<Demo />);
+    expect(screen.getByText('sec-a')).toBeInTheDocument();
+    expect(screen.queryByText('sec-b')).toBeNull();
+    await u.click(screen.getByTestId('f-next'));
+    expect(screen.getByText('sec-b')).toBeInTheDocument();
+    await u.click(screen.getByText('jump'));
+    expect(screen.getByText('sec-c')).toBeInTheDocument();
+    expect(screen.queryByTestId('f-next')).toBeNull();
+    await u.click(screen.getByTestId('f-back'));
+    expect(screen.getByText('sec-b')).toBeInTheDocument();
+  });
+  it('off: every section shows and no controls', () => {
+    function Demo() {
+      const flow = useStepFlow([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], false);
+      return <div><StepTop flow={flow} testid="f" />{flow.show('a') && <p>sec-a</p>}{flow.show('b') && <p>sec-b</p>}<StepButtons flow={flow} testid="f" /></div>;
+    }
+    render(<Demo />);
+    expect(screen.getByText('sec-a')).toBeInTheDocument();
+    expect(screen.getByText('sec-b')).toBeInTheDocument();
+    expect(screen.queryByTestId('f-next')).toBeNull();
   });
 });

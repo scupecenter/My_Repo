@@ -11,6 +11,9 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { Stepper, useDraft } from '@/components/Stepper';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { useMe } from '@/api/hooks';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -18,6 +21,8 @@ const FLAGS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power
 const TEXT = ['site_code', 'name', 'name_ar', 'owner_site_id', 'cluster_code', 'site_type', 'project_phase', 'delivery_batch', 'cw_delivery_model', 'sub_region', 'latitude', 'longitude', 'address', 'rf_survey_date'] as const;
 type Form = Record<string, string>;
 const EMPTY: Form = { region_id: '', delivery_scenario: 'new_build', site_scenario: '', overall_status: '', workflow_locks: '', ...Object.fromEntries(TEXT.map((k) => [k, ''])), ...Object.fromEntries(FLAGS.map((k) => [k, ''])) };
+/** UX-5: the fields of the second step (scope); every other field is on the first (identity) */
+const SCOPE_KEYS = new Set<string>(['delivery_scenario', 'project_phase', 'delivery_batch', 'cw_delivery_model', 'overall_status', 'workflow_locks', ...FLAGS]);
 const TONE: Record<string, string> = { entry: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', discarded: 'bg-lockBg text-lockInk' };
 
 /** What the form sends: blank fields are left out (a blank scope flag is "not set"). */
@@ -59,6 +64,14 @@ export function NewSite() {
   }, [versions.data, modeDefault]);
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // UX-5: entry in steps (identity, then scope) with a draft kept on this device; off by default (Settings > Screens > Interface)
+  const { stepper } = useUiFeatures();
+  const steps = stepper?.enabled === true;
+  const me = useMe(true);
+  const [goto, setGoto] = useState<{ id: string; n: number }>({ id: '', n: 0 });
+  // the draft holds what the person typed: the defaults (scenario, lock mode) are not input
+  const typed = { ...f, delivery_scenario: f.delivery_scenario === 'new_build' ? '' : f.delivery_scenario, workflow_locks: f.workflow_locks === modeDefault ? '' : f.workflow_locks };
+  const draft = useDraft('new-site', me.data?.user.id ?? '', typed, steps && stepper?.save_draft !== false && !!me.data?.user.id && !editing);
   const [formError, setFormError] = useState<string | null>(null);
   const [returning, setReturning] = useState<SiteDraft | null>(null);
   /** 0257: the duplicate warnings of the draft just saved (never blocking; the draft is saved) */
@@ -72,6 +85,8 @@ export function NewSite() {
       for (const x of e.problem.errors as { path?: string; code?: string; message?: string }[]) m[(x.path ?? '').replace(/^\//, '')] = t(`newSite.err.${x.code}`, { defaultValue: x.message ?? x.code ?? '' });
       setErrors(m);
       setFormError(null);
+      const first = Object.keys(m)[0];
+      if (steps && first) setGoto((g) => ({ id: SCOPE_KEYS.has(first) ? 'scope' : 'identity', n: g.n + 1 }));
       return;
     }
     const code = e instanceof ApiError ? e.code : '';
@@ -85,7 +100,7 @@ export function NewSite() {
   const save = () => {
     setErrors({}); setFormError(null);
     if (editing) update.mutate({ draft: editing, body: toInput(f) }, { onSuccess: (d) => { toast(t('newSite.saved')); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
-    else create.mutate(toInput(f), { onSuccess: (d) => { toast(t('newSite.created', { code: d.site_code })); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
+    else create.mutate(toInput(f), { onSuccess: (d) => { draft.clear(); toast(t('newSite.created', { code: d.site_code })); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
   };
   const act = (m: { mutate: (v: never, o: { onSuccess: () => void; onError: (e: unknown) => void }) => void }, v: unknown, done: string) => m.mutate(v as never, { onSuccess: () => toast(done), onError: fail });
   const field = (k: string, label: string, o: { dir?: 'rtl' | 'ltr'; type?: string; required?: boolean } = {}) => (
@@ -115,45 +130,63 @@ export function NewSite() {
   const busy = create.isPending || update.isPending;
   const items = drafts.data?.items ?? [];
 
+  const identity = (
+    <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <legend className="mb-1 font-semibold">{t('newSite.identity')}</legend>
+      {field('site_code', t('newSite.site_code'), { required: true })}
+      {select('region_id', t('newSite.region'), (regions.data ?? []).map((r) => [String(r.id), (i18n.language === 'ar' && r.name_ar) || r.name_en]), { blank: t('newSite.choose'), required: true })}
+      {errors.region && <p role="alert" className="text-sm text-lateInk sm:col-span-2" data-testid="ns-error-region">{errors.region}</p>}
+      {field('name', t('newSite.name_en'), { required: true })}
+      {field('name_ar', t('newSite.name_ar'), { dir: 'rtl' })}
+      {field('owner_site_id', t('newSite.owner_site_id'))}
+      {field('cluster_code', t('newSite.cluster'))}
+      {select('site_scenario', t('newSite.site_scenario'), SITE_SCENARIOS.map((s) => [s, s]), { blank: '—' })}
+      {field('site_type', t('newSite.site_type'))}
+      {field('sub_region', t('newSite.sub_region'))}
+      {field('latitude', t('newSite.latitude'), { required: true })}
+      {field('longitude', t('newSite.longitude'), { required: true })}
+      {field('address', t('newSite.address'))}
+      {field('rf_survey_date', t('newSite.rf_survey_date'), { type: 'date' })}
+    </fieldset>
+  );
+  const scope = (
+    <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <legend className="mb-1 font-semibold">{t('newSite.scope')}</legend>
+      {select('delivery_scenario', t('newSite.delivery_scenario'), SCENARIOS.map((s) => [s, t(`scenario.${s}`)]), { required: true })}
+      {field('project_phase', t('newSite.project_phase'))}
+      {field('delivery_batch', t('newSite.delivery_batch'))}
+      {field('cw_delivery_model', t('newSite.cw_delivery_model'))}
+      {FLAGS.map((k) => select(k, t(`newSite.${k}`), [['Yes', t('newSite.yes')], ['No', t('newSite.no')]], { blank: '—' }))}
+      {select('overall_status', t('newSite.overall_status'), [['Not Started', t('status.not_started')], ['Cancelled', t('status.cancelled')]], { blank: t('status.not_started') })}
+      {/* 0.15.4 (migration 0085): Locked by default; Open needs the right to unlock when L2 approves */}
+      {select('workflow_locks', t('locks.field'), [['Open', t('locks.field_open_opt')]], { blank: t('locks.field_locked') })}
+      {f.workflow_locks === 'Open' && <p className="text-xs text-mute sm:col-span-2" data-testid="ns-workflow-locks-hint">{t('locks.field_hint')}</p>}
+    </fieldset>
+  );
+  const resume = () => { const d = draft.saved; if (!d) return; setF({ ...EMPTY, ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v ?? '')])), delivery_scenario: String(d.delivery_scenario || 'new_build'), workflow_locks: String(d.workflow_locks || modeDefault) }); };
+
   return (
     <div data-testid="page-new-site">
       <PageHeader title={t('newSite.title')} subtitle={t('newSite.subtitle')} context={<Link className="btn ms-auto px-2 py-1 text-xs" to="/sites" data-testid="ns-back">{t('newSite.back')}</Link>} />
       <form className="card mb-6 space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <h2 className="text-lg font-bold">{editing ? t('newSite.edit_title', { code: editing.site_code }) : t('newSite.form_title')}</h2>
+        {draft.saved && !editing && !f.site_code && !f.name && (
+          <p className="flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2 text-sm" role="status" data-testid="ns-draft">{t('stepper.resume')}
+            <button type="button" className="btn px-2 py-1" data-testid="ns-draft-resume" onClick={resume}>{t('stepper.resume_do')}</button>
+            <button type="button" className="btn px-2 py-1" data-testid="ns-draft-drop" onClick={draft.clear}>{t('stepper.resume_drop')}</button>
+          </p>
+        )}
         {saved && <div role="status" className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ns-saved-warnings"><p className="font-semibold">{t('newSite.warn.saved_title', { code: saved.code })}</p>{warnList(saved.warnings, 'ns-saved-warning-list')}</div>}
         {formError && <p role="alert" className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="ns-form-error">{formError}</p>}
-        <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <legend className="mb-1 font-semibold">{t('newSite.identity')}</legend>
-          {field('site_code', t('newSite.site_code'), { required: true })}
-          {select('region_id', t('newSite.region'), (regions.data ?? []).map((r) => [String(r.id), (i18n.language === 'ar' && r.name_ar) || r.name_en]), { blank: t('newSite.choose'), required: true })}
-          {errors.region && <p role="alert" className="text-sm text-lateInk sm:col-span-2" data-testid="ns-error-region">{errors.region}</p>}
-          {field('name', t('newSite.name_en'), { required: true })}
-          {field('name_ar', t('newSite.name_ar'), { dir: 'rtl' })}
-          {field('owner_site_id', t('newSite.owner_site_id'))}
-          {field('cluster_code', t('newSite.cluster'))}
-          {select('site_scenario', t('newSite.site_scenario'), SITE_SCENARIOS.map((s) => [s, s]), { blank: '—' })}
-          {field('site_type', t('newSite.site_type'))}
-          {field('sub_region', t('newSite.sub_region'))}
-          {field('latitude', t('newSite.latitude'), { required: true })}
-          {field('longitude', t('newSite.longitude'), { required: true })}
-          {field('address', t('newSite.address'))}
-          {field('rf_survey_date', t('newSite.rf_survey_date'), { type: 'date' })}
-        </fieldset>
-        <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <legend className="mb-1 font-semibold">{t('newSite.scope')}</legend>
-          {select('delivery_scenario', t('newSite.delivery_scenario'), SCENARIOS.map((s) => [s, t(`scenario.${s}`)]), { required: true })}
-          {field('project_phase', t('newSite.project_phase'))}
-          {field('delivery_batch', t('newSite.delivery_batch'))}
-          {field('cw_delivery_model', t('newSite.cw_delivery_model'))}
-          {FLAGS.map((k) => select(k, t(`newSite.${k}`), [['Yes', t('newSite.yes')], ['No', t('newSite.no')]], { blank: '—' }))}
-          {select('overall_status', t('newSite.overall_status'), [['Not Started', t('status.not_started')], ['Cancelled', t('status.cancelled')]], { blank: t('status.not_started') })}
-          {/* 0.15.4 (migration 0085): Locked by default; Open needs the right to unlock when L2 approves */}
-          {select('workflow_locks', t('locks.field'), [['Open', t('locks.field_open_opt')]], { blank: t('locks.field_locked') })}
-          {f.workflow_locks === 'Open' && <p className="text-xs text-mute sm:col-span-2" data-testid="ns-workflow-locks-hint">{t('locks.field_hint')}</p>}
-        </fieldset>
+{steps ? (
+          <Stepper testid="ns-stepper" goto={goto} steps={[
+            { id: 'identity', title: t('newSite.identity'), valid: !!(f.site_code.trim() && f.region_id && f.name.trim() && f.latitude.trim() && f.longitude.trim()), content: identity },
+            { id: 'scope', title: t('newSite.scope'), content: scope },
+          ]} submit={<div className="flex flex-wrap items-center gap-2"><button type="submit" className="btn btn-primary" data-testid="ns-save" disabled={busy}><FilePlus2 size={16} />{editing ? t('newSite.save') : t('newSite.create')}</button></div>} />
+        ) : <>{identity}{scope}</>}
         <p className="text-sm text-mute" data-testid="ns-privacy-note">{t('newSite.privacy')}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary" data-testid="ns-save" disabled={busy}><FilePlus2 size={16} />{editing ? t('newSite.save') : t('newSite.create')}</button>
+          {!steps && (<button type="submit" className="btn btn-primary" data-testid="ns-save" disabled={busy}><FilePlus2 size={16} />{editing ? t('newSite.save') : t('newSite.create')}</button>)}
           {editing && <button type="button" className="btn" data-testid="ns-cancel-edit" onClick={reset}>{t('common.cancel')}</button>}
         </div>
       </form>

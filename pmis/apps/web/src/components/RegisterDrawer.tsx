@@ -14,6 +14,8 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
+import { StepButtons, StepTop, useStepFlow } from '@/components/Stepper';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
@@ -209,6 +211,20 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
   const sections = sectionsFor(def, data);
+  // UX-5: a NEW record can be entered one section at a time (Settings > Screens > Interface, off by default). Save and Submit stay in the footer, so the steps never block a save.
+  const { stepper } = useUiFeatures();
+  const flow = useStepFlow([
+    ...(def.site_scoped ? [{ id: 'site', title: t('regSections.site') }] : []),
+    ...(types.length > 0 ? [{ id: 'type', title: t('registers.record_type') }] : []),
+    ...sections.map((s) => ({ id: s.id, title: t(`regSections.${s.id}`, { defaultValue: (lang === 'ar' && s.title_ar) || s.title }) })),
+    ...(hasContractor ? [{ id: 'contractor', title: t('registers.contractor') }] : []),
+  ], stepper?.enabled === true && !record && editable);
+  /** the step that holds the first field in `codes`, so a refused or missing field is shown */
+  const showIssue = (codes: string[]) => {
+    const c = codes[0];
+    if (!c) return;
+    flow.goto(c === 'site_id' ? 'site' : c === 'record_type' ? 'type' : sections.find((s) => s.fields.some((f) => f.code === c))?.id ?? '');
+  };
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
@@ -218,7 +234,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (r.region_id) void api.post(`/registers/${key}/records/${r.id}/comments`, { body: t('registers.dup_note', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) }) }).catch(() => undefined);
   };
   const duplicate = () => { if (!record) return; setDuplicateSource(key, record); nav(`/registers/${key}?record=new`); };
-  const fail = (e: unknown) => { setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
+  const fail = (e: unknown) => { setServer(serverFieldIssues(e)); showIssue(Object.keys(serverFieldIssues(e))); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
   const name = (i18n.language === 'ar' && def.name_ar) || def.name_en;
 
   // B5 / B6 preview from the Matrix row: who holds the next levels as well.
@@ -235,8 +251,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const save = () => {
     setTried(true);
-    if (!site && def.site_scoped) { setServer({ site_id: { code: 'site_required' } }); return; }
-    if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
+    if (!site && def.site_scoped) { setServer({ site_id: { code: 'site_required' } }); showIssue(['site_id']); return; }
+    if (typeMissing) { setServer({ record_type: { code: 'required' } }); showIssue(['record_type']); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
       onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
@@ -252,7 +268,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [confirmOpen, setConfirmOpen] = useState(false);
   const submit = () => {
     setTried(true);
-    if (issueList.length) return;
+    if (issueList.length) { showIssue(issueList); return; }
     if (key === 'readiness_handover' && handover.total > 0 && !confirmOpen) { setConfirmOpen(true); return; }
     setConfirmOpen(false);
     if (!record) {
@@ -350,7 +366,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
         <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
-          {def.site_scoped && (
+          <StepTop flow={flow} testid="reg-stepper" />
+          {def.site_scoped && flow.show('site') && (
             <section aria-labelledby="rs-site" className="space-y-2">
               <h3 id="rs-site" className="font-semibold">{t('regSections.site')}</h3>
               <div><label htmlFor="reg-site" className="text-sm text-mute">{t('registers.site')} *</label>
@@ -360,7 +377,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           )}
-          {types.length > 0 && (
+          {types.length > 0 && flow.show('type') && (
             <section aria-labelledby="rs-type" className="space-y-2" data-testid="reg-section-type">
               {!def.site_scoped && <h3 id="rs-type" className="font-semibold">{t('registers.record_type')}</h3>}
               <div><label htmlFor="reg-record-type" id={def.site_scoped ? 'rs-type' : undefined} className="text-sm text-mute">{t('registers.record_type')}{typeRequired(key) && <RequiredMark />}</label>
@@ -374,7 +391,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           )}
-          {sections.map((s) => (
+          {sections.map((s) => flow.show(s.id) && (
             <section key={s.id} aria-labelledby={`rs-${s.id}`} data-testid={`reg-section-${s.id}`} className="space-y-2">
               <h3 id={`rs-${s.id}`} className="font-semibold">{t(`regSections.${s.id}`, { defaultValue: (lang === 'ar' && s.title_ar) || s.title })}</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -416,7 +433,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           ))}
-          {hasContractor && (
+          {hasContractor && flow.show('contractor') && (
             <section aria-labelledby="rs-contractor" data-testid="reg-section-contractor" className="space-y-2">
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>
               {editable && rk === 'procurement' ? (
@@ -431,6 +448,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               ) : <div className="font-semibold" data-testid="reg-view-contractor">{(rk === 'procurement' ? record?.external_party?.name : record?.procurement_contractor?.name) ?? '—'}</div>}
             </section>
           )}
+          <StepButtons flow={flow} testid="reg-stepper" />
         </form>
         {rk === 'procurement' && (
           <section aria-labelledby="rs-assignment" data-testid="reg-section-assignment" className="space-y-2">
