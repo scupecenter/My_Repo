@@ -16,3 +16,11 @@ No change to permissions, snags or the Quality photos. Old forms are unchanged (
 
 ## Tests
 Web (FieldChecklist.test.tsx), API (field-forms.test.ts, visit checklists), Playwright field-checklist.spec.ts (EN, AR, 390px).
+
+## Checked against the approved proposal (B-179) and added
+The proposal text: "Site visit and field checklist templates (tick-list per visit type: tower climb, power-on, handover) with photo per item, auto-fills evidence dots."
+- Tick-list per visit type: a form kind of the field forms is one visit type (code, names, items); the admin adds one kind per visit type. Covered by migration 1506 and 1507.
+- Photo per item: covered (setting none, optional, required when ticked).
+- Evidence dots: added in this PR. Each sent form in the Forms tab of Field mode shows the standard evidence dot (`EvidenceDot`): green when every ticked item that takes a photo has it, yellow when only an optional photo is missing, red when a required one is missing. Computed on the device from the answers and the photo keys already returned (`lib/checklistEvidence.ts`); no new endpoint, table or permission.
+- Not done on purpose: filling the document slots of a task from a checklist. Those slots have an approval flow of their own, so a checklist never counts as an approved document.
+- Reused: the field forms base (1506) ported from the stacked PR, the evidence dot component, the Form templates checklist builder of N-067 stays as the printed route.

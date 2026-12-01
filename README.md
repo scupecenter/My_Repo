@@ -140,3 +140,4 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).

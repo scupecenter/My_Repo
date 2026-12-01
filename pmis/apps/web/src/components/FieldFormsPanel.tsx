@@ -1,3 +1,5 @@
+import { EvidenceDot } from '@/components/EvidenceDot';
+import { checklistEvidence } from '@/lib/checklistEvidence';
 import { Camera, FileSignature, Send, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -130,7 +132,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
           <h3 className="text-sm font-semibold">{t('field.forms_sent')}</h3>
           {sent.data.slice(0, 20).map((s) => {
             const k = (kinds.data?.forms ?? []).find((x) => x.code === s.form_code);
-            return <p key={s.id} className="text-sm text-mute" data-testid="field-form-sent">{k ? name(k) : s.form_code}{s.signed && s.signer_name ? `, ${s.signer_name}` : ''}{s.photo_keys && s.photo_keys.length > 0 ? `, ${t('field.check_photos_count', { count: s.photo_keys.length })}` : ''} <span className="text-xs">{new Date(s.submitted_at).toLocaleString(ar ? 'ar-LY' : 'en-GB')}</span></p>;
+            return <p key={s.id} className="text-sm text-mute" data-testid="field-form-sent">{k ? name(k) : s.form_code}{s.signed && s.signer_name ? `, ${s.signer_name}` : ''}{s.photo_keys && s.photo_keys.length > 0 ? `, ${t('field.check_photos_count', { count: s.photo_keys.length })}` : ''} {(() => { const ev = k ? checklistEvidence(k.fields, s.answers as Record<string, unknown>, s.photo_keys ?? []) : undefined; return ev ? <EvidenceDot docs={ev} hint={t('field.check_evidence', { have: ev.approved, need: ev.need })} testid="field-form-evidence" /> : null; })()} <span className="text-xs">{new Date(s.submitted_at).toLocaleString(ar ? 'ar-LY' : 'en-GB')}</span></p>;
           })}
         </div>
       )}
