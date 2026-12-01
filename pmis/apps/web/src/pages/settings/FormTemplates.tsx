@@ -9,6 +9,7 @@ import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
+import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
@@ -91,6 +92,32 @@ function PreviewDialog({ tpl, onClose }: { tpl: LibraryFormTemplate; onClose: ()
  * Library > Templates and Settings > Documents > Form templates (W5, contract 0.15.70): upload a form or a new version (a draft), approve it (it replaces the version in force; a
  * step-up), retire it. System Admin or an all-regions delegate of the Document Library; the server checks the HTML against the allow-list of printable forms.
  */
+/** N-067: a checklist (one item per line) becomes the HTML file of a form template; the usual upload below then versions, approves and numbers it. */
+function ChecklistBuilder({ onBuild }: { onBuild: (file: File, name: string) => void }) {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [rtl, setRtl] = useState(false);
+  const items = parseChecklistItems(text);
+  return (
+    <details className="card p-4" data-testid="ft-checklist">
+      <summary className="cursor-pointer font-bold">{t('ft.cl_title')}</summary>
+      <p className="mt-2 text-sm text-mute">{t('ft.cl_note')}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">{t('ft.cl_name')}<input className="input mt-1 w-full" data-testid="ft-cl-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />{t('ft.cl_rtl')}</label>
+        <label className="block text-sm font-semibold sm:col-span-2">{t('ft.cl_items')}
+          <textarea className="input mt-1 w-full" rows={6} data-testid="ft-cl-items" value={text} onChange={(e) => setText(e.target.value)} />
+          <span className="text-xs font-normal text-mute">{t('ft.cl_count', { count: items.length })}</span></label>
+        <div className="sm:col-span-2">
+          <button type="button" className="btn" data-testid="ft-cl-build" disabled={!title.trim() || !items.length}
+            onClick={() => onBuild(new File([checklistHtml(title.trim(), items, { rtl })], 'checklist.html', { type: 'text/html' }), title.trim())}>{t('ft.cl_build')}</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export function FormTemplates() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -141,6 +168,12 @@ export function FormTemplates() {
       <StandardTable<LibraryFormTemplate> screen="settings-form-templates" export={false} testid="ft" cols={cols} rows={q.data} rowId={(x) => `${x.code}-v${x.version}`}
         rowTestId={(x) => `ft-row-${x.code}-v${x.version}`} rowAttrs={(x) => ({ 'data-status': x.status })} empty={t('ft.none')} exportName="form-templates" noun="items" />
       <ReferencePanel onBind={addBinding} />
+      <ChecklistBuilder onBuild={(fl, name) => {
+        setFile(fl);
+        setF((x) => ({ ...x, name_en: x.name_en || name, bindings: Object.entries(CHECKLIST_BINDINGS).map(([k, v]) => `${k} = ${v}`).join('\n') }));
+        toast(t('ft.cl_built'));
+        document.getElementById('ft-form')?.scrollIntoView?.({ behavior: 'smooth' });
+      }} />
       <form id="ft-form" className="card grid gap-3 p-4 sm:grid-cols-2" data-testid="ft-form" onSubmit={(e) => e.preventDefault()}>
         {field('code', t('ft.code'), { maxLength: 41, placeholder: 'SSR' })}
         {field('doc_code', t('ft.doc_code'), { maxLength: 40, list: 'ft-doc-codes' })}

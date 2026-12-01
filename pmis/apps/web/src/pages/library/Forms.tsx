@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, downloadFile, type ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
+import { useTaskSlots } from '@/api/documents';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -56,6 +57,10 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
   const rows = useArchiveRows({ doc_code: form.doc_code, site_id: site?.id }, !!done && !!site);
   const row = rows.data?.pages[0]?.items.find((r) => r.status !== 'superseded' && r.task_code === form.trigger_task_code) ?? rows.data?.pages[0]?.items[0];
   const [uploading, setUploading] = useState(false);
+  // N-038: what the signed-copy upload accepts, read from the task's document slot (the same limits the server checks); the browser list is the fallback
+  const slotsQ = useTaskSlots(row?.task_id ?? null);
+  const slot = (slotsQ.data ?? []).find((x) => x.id === row?.slot_id);
+  const signedTypes = (slot?.formats?.length ? slot.formats : ['pdf', 'png', 'jpg', 'jpeg']).map((x) => x.toUpperCase()).join(', ');
   const name = (i18n.language === 'ar' && form.name_ar) || form.name_en;
   const ready = !!recordId || !!site;
   const runPreview = (s: SiteHit | null) => { if (recordId) preview.mutate({ templateId: form.id, recordId }); else if (s) preview.mutate({ templateId: form.id, siteId: s.id }); };
@@ -105,6 +110,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
             </>)}
           </div>
+          {done && <p className="text-xs text-mute" data-testid="lib-upload-hint">{t('lib.upload_hint', { types: signedTypes, mb: slot?.max_size_mb ?? 20 })}{row?.needs_signature ? ` ${t('lib.signed_needed')}` : ''}</p>}
           {preview.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-preview-error">{errText(preview.error)}</p>}
           {gen.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-generate-error">{errText(gen.error)}</p>}
           {!!preview.data?.warnings.length && <p className="text-xs text-mute" data-testid="lib-warnings">{t('lib.warnings', { list: preview.data.warnings.join(', ') })}</p>}

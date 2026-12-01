@@ -399,7 +399,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           { id: "pending", label: t("slaSet.col_pending"), w: 150, action: true, text: () => "",
             cell: (r) => (
               <label className="flex items-center gap-1 text-xs">
-                <input type="checkbox" data-testid={`sla-pending-${r.task_code}`} disabled={!draft}
+                <input type="checkbox" data-testid={`sla-pending-${r.task_code}`} aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`} disabled={!draft}
                   checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                 {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
               </label>
@@ -641,7 +641,7 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <StandardTable screen="sla-versions" export={false} testid="sla-versions" ariaLabel={t("rules.versions")} noun="items" exportName="sla-versions"
           cols={[

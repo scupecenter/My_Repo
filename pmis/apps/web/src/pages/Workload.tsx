@@ -9,6 +9,7 @@ import { useRegisterDefs } from '@/api/registers';
 import type { UserRef } from '@/api/types';
 import { useStateDurations, useTimeReport, useWorkload } from '@/api/x';
 import { useDurationUnits } from '@/components/InsightPanels';
+import { PlanBaselines } from '@/components/PlanBaselines';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { PersonTag } from '@/components/PersonTag';
 import { StandardTable } from '@/components/StandardTable';
@@ -153,6 +154,7 @@ export function Workload() {
       <TimeReport region={region} />
       <StageTimesRanking region={region} />
       <StateDurations region={region} />
+      <PlanBaselines region={region} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
 import { StandardTable } from "@/components/StandardTable";
@@ -30,9 +31,9 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
   const flat: PsRow[] = rows.flatMap((a) => {
     const items = a.items ?? [];
     const sum = (k: "done" | "applicable") => items.reduce((n, i) => n + (i[k] ?? 0), 0);
-    const head: PsRow = { kind: "head", id: `h-${a.code}`, code: a.code, name_en: a.name_en, name_ar: a.name_ar, measured: a.measured, progress_pct: a.progress_pct, weight: a.weight, counts: items.length > 0 ? `${sum("done")} / ${sum("applicable")}` : "–", a };
+    const head: PsRow = { kind: "head", id: `h-${a.code}`, code: a.code, name_en: a.name_en, name_ar: a.name_ar, measured: a.measured, progress_pct: a.progress_pct, weight: a.weight, counts: items.length > 0 ? `${sum("done")} / ${sum("applicable")}` : na(), a };
     if (!open.has(a.code)) return [head];
-    return [head, ...items.map((i): PsRow => ({ kind: "item", id: `i-${a.code}-${i.code}`, code: i.code, name_en: i.name_en, name_ar: i.name_ar, measured: i.measured, progress_pct: i.progress_pct, weight: i.weight, counts: i.applicable !== undefined ? `${i.done ?? 0} / ${i.applicable}` : "–", reason: i.reason, a }))];
+    return [head, ...items.map((i): PsRow => ({ kind: "item", id: `i-${a.code}-${i.code}`, code: i.code, name_en: i.name_en, name_ar: i.name_ar, measured: i.measured, progress_pct: i.progress_pct, weight: i.weight, counts: i.applicable !== undefined ? `${i.done ?? 0} / ${i.applicable}` : na(), reason: i.reason, a }))];
   });
   return (
     <Card
@@ -70,10 +71,10 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
             );
           } },
           { id: "progress", label: t("dash.pst.col_progress"), w: 110, text: (r) => (r.measured ? String(r.progress_pct) : ""), cell: (r) => (
-            <span className="tnum">{r.kind === "item" ? (r.measured ? pct(r.progress_pct) : "–") : r.measured ? pct(r.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}</span>
+            <span className="tnum">{r.kind === "item" ? (r.measured ? pct(r.progress_pct) : na()) : r.measured ? pct(r.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}</span>
           ) },
           { id: "weight", label: t("dash.pst.col_weight"), w: 90, text: (r) => `${r.weight}%`, cell: (r) => <span className="tnum">{r.weight}%</span> },
-          { id: "sites", label: t("dash.pst.col_sites"), w: 120, text: (r) => r.counts, cell: (r) => <span className="tnum">{r.counts === "–" ? "–" : <bdi dir="ltr">{r.counts}</bdi>}</span> },
+          { id: "sites", label: t("dash.pst.col_sites"), w: 120, text: (r) => r.counts, cell: (r) => <span className="tnum">{r.counts === na() ? na() : <bdi dir="ltr">{r.counts}</bdi>}</span> },
         ]}
         rows={flat} rowId={(r) => r.id} rowTestId={(r) => (r.kind === "item" ? `dash-pst-item-${r.code}` : `dash-pst-row-${r.code}`)}
         rowClass={(r) => (r.kind === "item" ? "text-mute" : "font-semibold")}
