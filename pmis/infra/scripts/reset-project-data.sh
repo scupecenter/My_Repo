@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
+# Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
 # The contract (every table, KEEP / DELETE / MIXED, with the reason) is docs/ops/data-reset.md; the database part is reset-project-data.sql, a
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
