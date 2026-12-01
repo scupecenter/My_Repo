@@ -22,6 +22,9 @@ A hold freezes the removal of stored documents while a dispute, audit or investi
 ## Step-up and the Archive row
 Place and release also require a fresh step-up (`StepUpService.require`), like the other admin routes (401 `step_up_required`). In the Archive, an admin-only lock button on each row opens a dialog to place a hold on the file or the site, or release the existing one (hover hint, EN/AR). No new setting: holds exist only once an admin places one.
 
+## Data reset
+A real reset (not the dry run) is refused while any active hold exists (`object_in_use`, message names Settings > Documents > Legal holds). Owner decision 2026-12-01 (option: block). `data_reset_core` is patched in place by migration 1370; the check sits before the single-reset lock.
+
 ## Data
 `legal_holds`: scope, file_id, site_id, region_id, reason, placed_by/at, released_by/at, release_reason. RLS enabled and forced, region read policy, no grant to the app role, written only by the definer doors (EXECUTE for the three doors only, to the app role).
 
