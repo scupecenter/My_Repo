@@ -4,11 +4,11 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetCompanies } from '@/mocks/handlers.companies';
 import { renderApp, signIn } from '@/test/utils';
-import { CompanyRecords } from './CompanyRecords';
+import { CompanyPage } from './CompanyPage';
 import { CompanyDocumentTypes } from './settings/CompanyDocumentTypes';
 
-const ID = '11111111-1111-4111-8111-111111111111';
-const page = () => renderApp(<Routes><Route path="/companies/:id" element={<CompanyRecords />} /></Routes>, { route: `/companies/${ID}` });
+const ID = '5b0c1d4e-0000-4000-8000-000000000001';
+const page = () => renderApp(<Routes><Route path="/companies/:id" element={<CompanyPage />} /></Routes>, { route: `/companies/${ID}?tab=documents` });
 beforeEach(() => resetCompanies());
 
 describe('company contacts and documents (0745)', () => {
