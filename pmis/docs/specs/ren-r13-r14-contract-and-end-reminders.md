@@ -7,3 +7,4 @@ Migration 1460 (number is a placeholder, re-scan at push). Reuses the Expiry Rad
 - Every recipient must be active, not deleted, not break-glass, and in scope. No right is created. Notice carries register, label, field, date and a link.
 - One notice per source and step (sent-log `contractor_alerts_sent`). Called from inside `expiry_radar_notify()` (patched in place), so no new grant. Next payment date is filled from contract start plus the cycle when empty; a typed date wins.
 - Not covered: Matrix step for R14 (no Matrix row for identity sources). Expiry tab UI belongs to REN-1.
+- Item 15: `group_members.ends_on` (date, optional). Group membership end reminders use the same `delegation_ends` setting (key `groups`, default on when the setting is on). The date only drives a reminder; it removes nobody. Setting the date needs a guarded writer (`idm_group_set_member_end`), not built: its EXECUTE grant to the app role needs Ahmed's yes.

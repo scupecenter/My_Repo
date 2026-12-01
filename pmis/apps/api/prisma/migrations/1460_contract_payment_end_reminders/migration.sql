@@ -19,6 +19,8 @@ SELECT set_config('app.region_ids', '*', true);
 
 ALTER TABLE external_party_contracts ADD COLUMN IF NOT EXISTS payment_every_months smallint;
 ALTER TABLE external_party_contracts ADD COLUMN IF NOT EXISTS next_payment_date date;
+-- Item 15: an optional end date on a group membership. The date only drives the end reminder; it does not remove the member. Writes stay with pmis_definer (existing grants on the table are unchanged).
+ALTER TABLE group_members ADD COLUMN IF NOT EXISTS ends_on date;
 ALTER TABLE external_party_contracts ADD COLUMN IF NOT EXISTS payment_note text;
 DO $$
 BEGIN
@@ -169,6 +171,10 @@ BEGIN
         SELECT 'role'::text, a.id, a.user_id, (a.valid_to AT TIME ZONE 'Africa/Tripoli')::date, 'A role assignment'::text
           FROM public.user_role_assignments a
          WHERE coalesce((c ->> 'roles')::boolean, true) IS TRUE AND a.valid_to IS NOT NULL AND a.valid_to > now()
+        UNION ALL
+        SELECT 'group'::text, md5(gm2.group_id::text || gm2.user_id::text)::uuid, gm2.user_id, gm2.ends_on, 'A group membership'::text
+          FROM public.group_members gm2 JOIN public.groups g2 ON g2.id = gm2.group_id AND g2.is_active
+         WHERE coalesce((c ->> 'groups')::boolean, true) IS TRUE AND gm2.ends_on IS NOT NULL AND gm2.ends_on >= d
       LOOP
         days_left := rec.dt - d;
         IF days_left < 0 OR days_left > leads[array_length(leads, 1)] THEN CONTINUE; END IF;
@@ -191,7 +197,7 @@ BEGIN
         v_body := days_left::text || ' day(s) left. ' || rec.what || ' ends on ' || to_char(rec.dt, 'YYYY-MM-DD') || '. This is a reminder only: nothing is extended or removed.';
         FOREACH u IN ARRAY targets LOOP
           INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-          VALUES (u, 'in_app', 'expiry_radar', v_title, v_body, CASE WHEN rec.src = 'role' THEN '/admin/users/' || rec.person::text ELSE '/absence' END);
+          VALUES (u, 'in_app', 'expiry_radar', v_title, v_body, CASE WHEN rec.src IN ('role', 'group') THEN '/admin/users/' || rec.person::text ELSE '/absence' END);
           n := n + 1;
         END LOOP;
       END LOOP;
