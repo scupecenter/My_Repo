@@ -10524,6 +10524,7 @@
     "who_working": "زملاء يحرّرون سجلات هذا المسجَّل",
     "field_record": "السجل",
     "field_since": "منذ",
+    "field_editing": "يحرّر",
     "away": "بعيد",
     "open_record": "افتح السجل الذي يحرّره {{name}}: {{record}}"
   },

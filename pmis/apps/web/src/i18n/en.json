@@ -10432,6 +10432,7 @@
     "who_working": "Colleagues editing records of this register",
     "field_record": "Record",
     "field_since": "Since",
+    "field_editing": "Editing",
     "away": "Away",
     "open_record": "Open the record {{name}} is editing: {{record}}"
   },

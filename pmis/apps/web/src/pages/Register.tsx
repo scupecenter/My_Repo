@@ -76,6 +76,7 @@ import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
 import { RegisterPresence } from "@/components/RegisterPresence";
+import { useEditPresence } from "@/api/presence";
 import {
   ALL_CAP,
   BY_STATE,
@@ -294,6 +295,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
+  // 0.15.1381 (Who is working, the field-level phase): a grid cell edit pings the presence with the field, so the
+  // register roster can show who is on which cell. A drawer edit keeps its whole-record ping from EditingNotice.
+  const editFieldCode = editing?.col.startsWith("f:") ? editing.col.slice(2) : null;
+  useEditPresence("record", editing?.id ?? null, !!editing && !!editFieldCode, editFieldCode);
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
   const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
@@ -764,7 +769,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
 
   return (
     <div data-testid={`page-register-${key}`}>
-      <PageHeader title={name} context={<RegisterPresence registerKey={key} onOpen={setRecord} />} />
+      <PageHeader title={name} context={<RegisterPresence registerKey={key} onOpen={setRecord} fieldLabel={(code) => label(`f:${code}`)} />} />
       {OWNER_NOTE[key] && (
         <p className="mb-3 text-mute" data-testid="register-owner-note">
           {t(OWNER_NOTE[key])}

@@ -430,6 +430,7 @@ info:
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1372 (2026-12-01): Who is working, batch 1 (spec `docs/plans/specs/who-is-working.md`; migration 1372, mirror `db/sql/1372_who_working.sql`). Additive and advisory only. New `GET /presence/editing/register` (query `key`; the editors are `EditPresenceRegisterEditor`: the fresh editors of one register's records, each with the record they have open, its label, since when, and `away` when they have been idle inside the presence window; only records the caller may already read, the caller never listed). `UiFeatures` and `UiFeaturesPatch` gain the section `presence` (`UiPresence`: `registers`, `record`; booleans, default on) - the per-surface switch of Settings > Screens > Interface. No grant, role, permission, visibility or audit change.
+    - 0.15.1381 (2026-12-01): Who is working, the field-level phase (spec `docs/plans/specs/who-is-working.md`; migration 1381, mirror `db/sql/1381_presence_field.sql`). Additive and advisory only. `EditPresencePing` gains the optional `field` (the field code the editor is on; a register grid cell edit sends it, a drawer edit stays whole-record); `EditPresenceEditor` and `EditPresenceRegisterEditor` return `field` (null = the whole record). No grant, role, permission, visibility or audit change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -36217,20 +36218,22 @@ components:
       properties:
         kind: {type: string, enum: [record, task], description: 'register records and workflow tasks.'}
         entity_id: {type: string, format: uuid}
+        field: {type: string, pattern: '^[A-Za-z0-9_]{1,64}$', description: '0.15.1381: the field the editor is on (a register grid cell edit sends it); omit for a whole-record edit.'}
     EditPresenceEditor:
       type: object
-      description: '0.15.246: another current editor of the entity (migration 0345).'
-      required: [id, display_name, employee_id, since]
+      description: '0.15.246: another current editor of the entity (migration 0345). 0.15.1381: `field` is the field they are on (null = the whole record).'
+      required: [id, display_name, employee_id, since, field]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
         display_name: {type: string}
         employee_id: {type: [string, 'null']}
         since: {type: string, format: date-time, description: When this editing spell began.}
+        field: {type: [string, 'null'], description: 'The field the editor is on (0.15.1381); null = the whole record.'}
     EditPresenceRegisterEditor:
       type: object
       description: '0.15.1372: a current editor of one register''s records (migration 1372): who, on which record, since when, and away when idle. Only records the caller may already read.'
-      required: [id, display_name, employee_id, record_id, record_label, since, away]
+      required: [id, display_name, employee_id, record_id, record_label, since, away, field]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
@@ -36240,6 +36243,7 @@ components:
         record_label: {type: string, description: The label of that record (the register list''s own label).}
         since: {type: string, format: date-time, description: When this editing spell began.}
         away: {type: boolean, description: No real activity inside the presence window (the same window as Online now).}
+        field: {type: [string, 'null'], description: 'The field the editor is on (0.15.1381); null = the whole record.'}
     HomeViewPin:
       type: object
       description: '0.15.245: one pinned home view (migration 0344). The card''s counter is computed by the screen''s own list endpoint for the caller.'
