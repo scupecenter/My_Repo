@@ -8719,7 +8719,7 @@
     "rule_files": "The files of the deleted rows are moved to a quarantine folder inside the document store, never deleted.",
     "rule_expiry": "A request expires after {{minutes}} minutes; either admin can cancel it.",
     "admin_only": "Only a System Admin acting without delegation can see this screen.",
-    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (infra/scripts/reset-project-data.sh).",
+    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (tools/data-reset/reset-project-data.sh).",
     "storage_s3": "The documents are stored in S3/MinIO: this screen moves files on local disk only, so the run is refused. Use the operator procedure in docs/ops/data-reset.md.",
     "script_running": "The operator script is running a reset on the server.",
     "backup": "Database backup",
