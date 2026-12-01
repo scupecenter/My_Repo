@@ -84,7 +84,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-ops-loading" />
+      <LoadingSkeleton rows={3} testid="dash-ops-loading" height={443} />
     );
   const pr = ops.procurement;
   if (!pr.available) {

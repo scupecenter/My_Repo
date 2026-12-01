@@ -19,7 +19,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const { t, i18n } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-approvals-loading" />
+      <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />
     );
   const a: Approvals = ops.approvals;
   return (

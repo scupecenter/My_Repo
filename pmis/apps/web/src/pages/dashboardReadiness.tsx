@@ -76,7 +76,7 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-readiness-loading" />
+      <LoadingSkeleton rows={3} testid="dash-readiness-loading" height={246} />
     );
   const g = ops.gecol_hlc;
   return (

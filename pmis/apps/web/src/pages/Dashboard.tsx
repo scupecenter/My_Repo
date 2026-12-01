@@ -152,7 +152,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <LoadingSkeleton rows={3} testid="dash-counters-loading" />
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {
@@ -281,7 +281,7 @@ function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <LoadingSkeleton rows={3} testid="dash-f13-loading" />
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -2962,7 +2962,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <LoadingSkeleton rows={3} testid="dash-region-health-loading" />
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

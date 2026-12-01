@@ -7,10 +7,11 @@ import { errText } from './FormDialog';
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?: number; testid?: string }) {
+/** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
+export function LoadingSkeleton({ rows = 5, testid = 'state-loading', height }: { rows?: number; testid?: string; height?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} className="space-y-2 p-4">
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
       {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
     </div>
   );

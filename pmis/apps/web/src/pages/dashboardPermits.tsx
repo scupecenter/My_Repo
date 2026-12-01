@@ -18,7 +18,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-permits-loading" />
+      <LoadingSkeleton rows={3} testid="dash-permits-loading" height={230} />
     );
   const p: Permits = ops.permits_hse;
   if (!p.available) {

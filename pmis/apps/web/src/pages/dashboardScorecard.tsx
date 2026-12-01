@@ -29,7 +29,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-scorecard-loading" />
+      <LoadingSkeleton rows={3} testid="dash-scorecard-loading" height={210} />
     );
   const s: Scorecard = ops.contractor_scorecard;
   return (

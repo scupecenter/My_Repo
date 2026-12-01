@@ -17,7 +17,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-changes-loading" />
+      <LoadingSkeleton rows={3} testid="dash-changes-loading" height={276} />
     );
   const c: Changes = ops.changes_meetings;
   return (

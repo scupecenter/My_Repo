@@ -63,7 +63,7 @@ export function PinnedViewsCard() {
   return (
     <Card title={t("dash.pins.title")} testid="dash-pinned-views" basisNote={t("dash.pins.hint")}>
       {pins.isLoading ? (
-        <LoadingSkeleton rows={3} testid="dash-pins-loading" />
+        <LoadingSkeleton rows={3} testid="dash-pins-loading" height={48} />
       ) : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-pins-empty">{t("dash.pins.empty")}</p>
       ) : (
