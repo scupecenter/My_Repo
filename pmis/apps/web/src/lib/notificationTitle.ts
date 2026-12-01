@@ -62,6 +62,7 @@ const EXACT: Record<string, string> = {
   "You are exempt from the GSDN Workspace MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
   "Your MFA exemption was revoked": "t_your_mfa_exemption_was_revoked",
   "Your upload was approved by a System Admin": "t_your_upload_was_approved_by_a_system_admin",
+  "Your upload was reverted": "t_your_upload_was_reverted",
   "Rows of your upload were returned": "t_rows_of_your_upload_were_returned",
   "Rows of your upload were decided": "t_rows_of_your_upload_were_decided",
   "Your email change was approved": "t_your_email_change_was_approved",
@@ -79,7 +80,8 @@ const EXACT: Record<string, string> = {
   "A company document has expired": "t_a_company_document_has_expired",
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
-  "Your photo export is ready": "t_your_photo_export_is_ready"
+  "Your photo export is ready": "t_your_photo_export_is_ready",
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
 };
 
 const PATTERNS: [RegExp, string][] = [
