@@ -8,7 +8,7 @@ import { resetDailyPlanMock } from '@/mocks/handlers.dailyPlan';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** ENG-4 (contract 0.15.1450): the copy of the previous plan is a Settings option under Documents, Search, off by default, with its own reason and audit. */
+/** ENG-4 (contract 0.15.1473): the copy of the previous plan is a Settings option under Documents, Search, off by default, with its own reason and audit. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/daily-plan' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 

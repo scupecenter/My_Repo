@@ -631,7 +631,7 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 export const settingsHandlers = [
-  // ------------------------------------------------------------------ 0.15.1450: copy the previous working day's plan (off by default)
+  // ------------------------------------------------------------------ 0.15.1473: copy the previous working day's plan (off by default)
   http.get(`${B}/settings/daily-plan/copy-previous`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...dpcState }, tag(dpcState.version)); }),
   http.put(`${B}/settings/daily-plan/copy-previous`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

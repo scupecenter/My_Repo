@@ -6293,8 +6293,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Copy the previous working day's plan into this day as a draft (0.15.1450)
-         * @description 0.15.1450. Needs the Settings option on (409 `invalid_transition` while off, the default) and the same L1 right that adds a site, on an unlocked day. Adds the sites of the previous working day of the region (its frozen rows when that day is locked) as rows added by hand, with their Reason and Remark. The manual column values are not copied. Sites already in the day, a site removed from this day, and sites no longer active or in another region are skipped. Nothing is locked or sent. Audited `daily_plan.copied_previous` with the counts.
+         * Copy the previous working day's plan into this day as a draft (0.15.1473)
+         * @description 0.15.1473. Needs the Settings option on (409 `invalid_transition` while off, the default) and the same L1 right that adds a site, on an unlocked day. Adds the sites of the previous working day of the region (its frozen rows when that day is locked) as rows added by hand, with their Reason and Remark. The manual column values are not copied. Sites already in the day, a site removed from this day, and sites no longer active or in another region are skipped. Nothing is locked or sent. Audited `daily_plan.copied_previous` with the counts.
          */
         post: operations["copyPreviousDailyPlan"];
         delete?: never;
@@ -6311,13 +6311,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The copy-previous-day option, on or off (0.15.1450)
-         * @description 0.15.1450. The setting `daily_plan.copy_previous` (default off). Any signed-in person may read it (the Daily Plan screen shows the button from it). `version` is 0 until the first save (the ETag).
+         * The copy-previous-day option, on or off (0.15.1473)
+         * @description 0.15.1473. The setting `daily_plan.copy_previous` (default off). Any signed-in person may read it (the Daily Plan screen shows the button from it). `version` is 0 until the first save (the ETag).
          */
         get: operations["getDailyPlanCopy"];
         /**
          * Save the copy-previous-day option (reason, If-Match, audited)
-         * @description 0.15.1450. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `dp_copy_update` with before and after values and the reason.
+         * @description 0.15.1473. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `dp_copy_update` with before and after values and the reason.
          */
         put: operations["setDailyPlanCopy"];
         post?: never;
@@ -22519,7 +22519,7 @@ export interface components {
              */
             company_party_id?: string | null;
         };
-        /** @description 0.15.1450. The setting daily_plan.copy_previous (default off). */
+        /** @description 0.15.1473. The setting daily_plan.copy_previous (default off). */
         DailyPlanCopy: components["schemas"]["DailyPlanCopyInput"] & {
             version: number;
             /** Format: date-time */

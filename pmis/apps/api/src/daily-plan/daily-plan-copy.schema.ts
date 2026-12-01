@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** PUT /settings/daily-plan/copy-previous body (contract 0.15.1450). The database checks the same rule again. */
+/** PUT /settings/daily-plan/copy-previous body (contract 0.15.1473). The database checks the same rule again. */
 export const dailyPlanCopyPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),

@@ -6,7 +6,7 @@ import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /**
- * Settings, My Work, Daily Plan: the button that copies the previous working day's plan into a day as a draft (contract 0.15.1450, ENG-4). Off by default. This switch is only the option; the copy
+ * Settings, My Work, Daily Plan: the button that copies the previous working day's plan into a day as a draft (contract 0.15.1473, ENG-4). Off by default. This switch is only the option; the copy
  * is allowed to the people who already add sites to a plan. Own save, reason and audit row.
  */
 export function DailyPlanCopyOption() {

@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { DailyPlanCopyService } from "./daily-plan-copy.service";
 
-/** ENG-4 (contract 0.15.1450): the Settings option that allows copying the previous working day's plan. */
+/** ENG-4 (contract 0.15.1473): the Settings option that allows copying the previous working day's plan. */
 @Controller("settings/daily-plan/copy-previous")
 export class DailyPlanCopyController {
   constructor(private readonly svc: DailyPlanCopyService) {}

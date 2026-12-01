@@ -15,7 +15,7 @@ interface FlagJson {
 }
 
 /**
- * ENG-4 (contract 0.15.1450): the option to copy the previous working day's plan into a day as a reviewable draft (setting daily_plan.copy_previous), off by default. This service holds only the
+ * ENG-4 (contract 0.15.1473): the option to copy the previous working day's plan into a day as a reviewable draft (setting daily_plan.copy_previous), off by default. This service holds only the
  * option; the copy itself is POST /daily-plans/{date}/regions/{region_id}/copy-previous. The read is open to any signed-in person (it is one on/off value the Daily Plan screen needs to show the button); the write goes through admin_save_dp_copy (admin.settings edit for all regions, reason,
  * If-Match, audited). The copy is allowed to the people who may already add sites to the plan (L1 of the region), never by this option.
  */

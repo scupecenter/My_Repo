@@ -1,4 +1,4 @@
-# ENG-4: copy the previous working day's plan (migration 1450, contract 0.15.1450)
+# ENG-4: copy the previous working day's plan (migration 1473, contract 0.15.1473)
 
 Owner decision 2026-12-01 16:40 (engine reuse, ENG-4; confirmed by Ahmed's own message at 16:40:27 and relayed by Main). The design answers B (what recurs) and C (trigger) are still open; this step is the daily-plan part only and is a button, no timer.
 

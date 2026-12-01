@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
-/** Migration 1450, contract 0.15.1450 (ENG-4): the option that includes the copy of the previous plan. Off by default; admin only; reason, If-Match and audit. */
+/** Migration 1473, contract 0.15.1473 (ENG-4): the option that includes the copy of the previous plan. Off by default; admin only; reason, If-Match and audit. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
