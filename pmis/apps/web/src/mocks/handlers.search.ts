@@ -70,4 +70,21 @@ export const searchHandlers = [
     const site = (id: string) => { const r = RECORDS.find((x) => x.id === id)!; return { id: r.id, site_code: r.title.split(' - ')[0]!, name: r.title.split(' - ')[1]!, region_id: r.region_id! }; };
     return HttpResponse.json({ ok: true, keep: site(b.keep), duplicate: site(b.duplicate), moved: [{ table: 'register_records', rows: 12 }], stays: [{ table: 'task_instances', rows: 40 }] });
   }),
+  http.get(`${B}/settings/company-merge/preview`, ({ request }) => {
+    const u = new URL(request.url);
+    const k = RECORDS.find((r) => r.id === u.searchParams.get('keep')), d = RECORDS.find((r) => r.id === u.searchParams.get('duplicate'));
+    const party = (r: typeof RECORDS[number] | undefined) => r ? { id: r.id, name: r.title, type: r.subtitle } : undefined;
+    const conflicts: { code: string }[] = [];
+    if (k && d && k.id === d.id) conflicts.push({ code: 'same_party' });
+    if (k && d && k.subtitle !== d.subtitle) conflicts.push({ code: 'different_type' });
+    const clashes = k && d ? [{ table: 'company_contacts', key: 'primary', label: 'Primary contact', method: 'keep', winner: 'keep', needs_choice: false }] : [];
+    return HttpResponse.json({ ok: conflicts.length === 0, keep: party(k), duplicate: party(d), moves: [{ table: 'company_contacts', rows: 3 }, { table: 'company_documents', rows: 5 }, { table: 'external_party_contracts', rows: 1 }], stays: [{ table: 'company_onboarding (item on both)', rows: 2 }], clashes, conflicts });
+  }),
+  http.post(`${B}/settings/company-merge`, async ({ request }) => {
+    const b = (await request.json()) as { keep: string; duplicate: string; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return HttpResponse.json({ type: 'validation_failed', title: 'Validation failed', status: 422, errors: [{ path: '/reason', code: 'required' }] }, { status: 422 });
+    const party = (id: string) => { const r = RECORDS.find((x) => x.id === id)!; return { id: r.id, name: r.title, type: r.subtitle }; };
+    return HttpResponse.json({ ok: true, keep: party(b.keep), duplicate: party(b.duplicate), moved: [{ table: 'company_contacts', rows: 3 }], stays: [{ table: 'company_onboarding (item on both)', rows: 2 }] });
+  }),
 ];
+

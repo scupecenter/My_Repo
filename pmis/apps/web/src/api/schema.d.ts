@@ -5129,6 +5129,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/company-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate company into the one that stays (read only)
+         * @description 0.15.1084 (migration 1084, extra item 6, companies part). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, the primary-contact clash, and the conflicts (`same_party`, `unknown_party`, `different_type`, `system_party`, `keep_hidden`, `duplicate_already_hidden`).
+         */
+        get: operations["getCompanyMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/company-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate company into the one that stays (reason, audited)
+         * @description 0.15.1084. System Admin. Moves the rows of the duplicate (contacts, documents, contracts, teams, onboarding items the one that stays lacks, score adjustments, records, tasks, delay periods and plan rows that name it) to the company that stays in one transaction, hides the duplicate (`merged_into_party_id`), and writes the counts to the audit log (`company_merge`). A team with the same name and an onboarding item both companies have stay on the hidden duplicate. When both companies have an active primary contact the admin picks (default keep); the losing contact is not deleted, it moves as a normal contact. The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+         */
+        post: operations["mergeCompanies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links": {
         parameters: {
             query?: never;
@@ -15897,6 +15937,59 @@ export interface components {
             clashes?: components["schemas"]["SiteMergeClash"][];
             moved: components["schemas"]["SiteMergeCount"][];
             stays: components["schemas"]["SiteMergeCount"][];
+        };
+        CompanyMergeParty: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
+        CompanyMergeCount: {
+            table: string;
+            rows: number;
+        };
+        CompanyMergeChoice: {
+            /** @enum {string} */
+            table: "company_contacts";
+            key: string;
+            /** @enum {string} */
+            choice: "keep" | "duplicate";
+        };
+        CompanyMergeClash: {
+            /** @enum {string} */
+            table: "company_contacts";
+            key: string;
+            label: string;
+            /** Format: uuid */
+            keep_row?: string;
+            /** Format: uuid */
+            duplicate_row?: string;
+            /** @enum {string} */
+            method: "keep" | "duplicate";
+            /** @enum {string} */
+            winner: "keep" | "duplicate";
+            needs_choice: boolean;
+        };
+        CompanyMergePreview: {
+            clashes?: components["schemas"]["CompanyMergeClash"][];
+            ok: boolean;
+            keep?: components["schemas"]["CompanyMergeParty"];
+            duplicate?: components["schemas"]["CompanyMergeParty"];
+            moves?: components["schemas"]["CompanyMergeCount"][];
+            stays?: components["schemas"]["CompanyMergeCount"][];
+            conflicts: {
+                code: string;
+                table?: string;
+                rows?: number;
+            }[];
+        };
+        CompanyMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["CompanyMergeParty"];
+            duplicate: components["schemas"]["CompanyMergeParty"];
+            clashes?: components["schemas"]["CompanyMergeClash"][];
+            moved: components["schemas"]["CompanyMergeCount"][];
+            stays: components["schemas"]["CompanyMergeCount"][];
         };
         RecordTemplateValue: string | number | boolean | string[] | null;
         RecordTemplate: {
@@ -38606,6 +38699,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+                /** @description JSON array of {table, key, choice}; the one clash is the primary contact (choice keep, duplicate; default keep). */
+                resolutions?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    keep: string;
+                    /** Format: uuid */
+                    duplicate: string;
+                    reason: string;
+                    resolutions?: components["schemas"]["CompanyMergeChoice"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyMergeResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];

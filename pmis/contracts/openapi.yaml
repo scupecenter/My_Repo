@@ -429,6 +429,7 @@ info:
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1084 (2026-12-01): a duplicate company (external party) can be merged into the one that stays (GET /settings/company-merge/preview, POST /settings/company-merge, System Admin, reason, audited `company_merge`, migration 1084, mirror `db/sql/1084_merge_companies.sql`; extra item 6, companies part, same pattern as the sites part 0823). Contacts, documents, contracts, teams, onboarding items the one that stays lacks, score adjustments, and the records, tasks, delay periods and plan rows that name the duplicate move to the one that stays; a team with the same name and an onboarding item both companies have stay on the hidden duplicate; when both companies have an active primary contact the admin picks (default keep) and the losing contact moves as a normal contact. The duplicate is hidden with `merged_into_party_id`, nothing is deleted and the audit log is not rewritten. Refused on the same party, an unknown party, different types, a GECOL or HLC party, a hidden one that stays, or an already hidden or merged duplicate.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -8019,6 +8020,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SiteMergeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/company-merge/preview:
+    get:
+      tags: [settings]
+      operationId: getCompanyMergePreview
+      summary: Preview the merge of a duplicate company into the one that stays (read only)
+      description: 0.15.1084 (migration 1084, extra item 6, companies part). System Admin (`admin.settings` edit). Lists the rows that would move per table, what stays on the duplicate, the primary-contact clash, and the conflicts (`same_party`, `unknown_party`, `different_type`, `system_party`, `keep_hidden`, `duplicate_already_hidden`).
+      parameters:
+      - {name: keep, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: duplicate, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: resolutions, in: query, required: false, description: 'JSON array of {table, key, choice}; the one clash is the primary contact (choice keep, duplicate; default keep).', schema: {type: string}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/company-merge:
+    post:
+      tags: [settings]
+      operationId: mergeCompanies
+      summary: Merge a duplicate company into the one that stays (reason, audited)
+      description: |
+        0.15.1084. System Admin. Moves the rows of the duplicate (contacts, documents, contracts, teams, onboarding items the one that stays lacks, score adjustments, records, tasks, delay periods and plan rows that name it) to the company that stays in one transaction, hides the duplicate (`merged_into_party_id`), and writes the counts to the audit log (`company_merge`). A team with the same name and an onboarding item both companies have stay on the hidden duplicate. When both companies have an active primary contact the admin picks (default keep); the losing contact is not deleted, it moves as a normal contact. The audit log is not rewritten. Refused with 422 `merge_refused` when the preview has a conflict.
+      x-db-path: admin_merge_companies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keep, duplicate, reason]
+              properties:
+                keep: {type: string, format: uuid}
+                duplicate: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                resolutions: {type: array, items: {$ref: '#/components/schemas/CompanyMergeChoice'}}
+      responses:
+        '200':
+          description: Merged.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyMergeResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/register-links:
@@ -24540,6 +24588,67 @@ components:
         clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
         moved: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
         stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+    CompanyMergeParty:
+      type: object
+      required: [id, name, type]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        type: {type: string}
+    CompanyMergeCount:
+      type: object
+      required: [table, rows]
+      properties:
+        table: {type: string}
+        rows: {type: integer}
+    CompanyMergeChoice:
+      type: object
+      required: [table, key, choice]
+      properties:
+        table: {type: string, enum: [company_contacts]}
+        key: {type: string}
+        choice: {type: string, enum: [keep, duplicate]}
+    CompanyMergeClash:
+      type: object
+      required: [table, key, label, method, needs_choice]
+      properties:
+        table: {type: string, enum: [company_contacts]}
+        key: {type: string}
+        label: {type: string}
+        keep_row: {type: string, format: uuid}
+        duplicate_row: {type: string, format: uuid}
+        method: {type: string, enum: [keep, duplicate]}
+        winner: {type: string, enum: [keep, duplicate]}
+        needs_choice: {type: boolean}
+    CompanyMergePreview:
+      type: object
+      required: [ok, conflicts]
+      properties:
+        clashes: {type: array, items: {$ref: '#/components/schemas/CompanyMergeClash'}}
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/CompanyMergeParty'}
+        duplicate: {$ref: '#/components/schemas/CompanyMergeParty'}
+        moves: {type: array, items: {$ref: '#/components/schemas/CompanyMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/CompanyMergeCount'}}
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string}
+              table: {type: string}
+              rows: {type: integer}
+    CompanyMergeResult:
+      type: object
+      required: [ok, keep, duplicate, moved, stays]
+      properties:
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/CompanyMergeParty'}
+        duplicate: {$ref: '#/components/schemas/CompanyMergeParty'}
+        clashes: {type: array, items: {$ref: '#/components/schemas/CompanyMergeClash'}}
+        moved: {type: array, items: {$ref: '#/components/schemas/CompanyMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/CompanyMergeCount'}}
     RecordTemplateValue:
       oneOf:
         - {type: string, maxLength: 2000}
