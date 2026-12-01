@@ -325,6 +325,7 @@ export interface AiConfig {
   global_daily: number;
   keep_text: boolean;
   redact: string[];
+  retention_days: number;
 }
 export interface AiState extends AiConfig {
   enabled: boolean;

@@ -33,6 +33,7 @@ const configBody = z.object({
   global_daily: z.number().int().min(1).max(100000),
   keep_text: z.boolean(),
   redact: z.array(z.string().min(1).max(100)).max(50),
+  retention_days: z.number().int().min(7).max(3650),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();

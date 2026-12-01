@@ -32,6 +32,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1662 (2026-12-02): AI audit retention (migration 1662, mirror `db/sql/1662_ai_retention.sql`). `AiConfig` gains `retention_days` (7..3650, default 365 while unconfigured); the daily scheduler sweep `ai_retention` (job_registry, switched off in Settings like every tick) deletes `ai_calls` rows older than that. Additive, no new table, no permission change.
     - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -27016,7 +27017,7 @@ components:
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
     AiConfig:
       type: object
-      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact]
+      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
       properties:
         access: { type: string, enum: [off, read, read_write], description: 'The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).' }
         provider: { type: string, enum: [local, external], description: 'The active provider.' }
@@ -27040,6 +27041,7 @@ components:
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

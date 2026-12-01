@@ -18245,6 +18245,8 @@ export interface components {
             keep_text: boolean;
             /** @description Literal texts never sent to the model. */
             redact: string[];
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
+            retention_days: number;
         };
         /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {

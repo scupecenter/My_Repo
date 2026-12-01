@@ -24,7 +24,7 @@ const CFG = {
   providers: { local: { ...PROV }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } },
   external_allowed: false, fallback: true,
   features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false },
-  per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [],
+  per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365,
 };
 const OFF = { ...CFG, access: 'off' };
 
@@ -89,7 +89,7 @@ describe('GET and PUT /settings/ai', () => {
       { ...body, providers: { ...CFG.providers, external: { endpoint_url: 'http://api.example.com/v1', models: [], default_model: '', timeout_ms: 30000 } } },
       { ...body, providers: { ...CFG.providers, local: { ...PROV, default_model: 'not-in-list' } } },
       { ...body, providers: { ...CFG.providers, local: { ...PROV, timeout_ms: 100 } } },
-      { ...body, per_user_daily: 0 }, { ...body, features: { ...CFG.features, nope: true } }, { ...body, reason: 'ab' }, { ...body, extra: 1 },
+      { ...body, per_user_daily: 0 }, { ...body, retention_days: 3 }, { ...body, features: { ...CFG.features, nope: true } }, { ...body, reason: 'ab' }, { ...body, extra: 1 },
     ]) expect((await put(admin, bad, tag)).status, JSON.stringify(bad)).toBe(422);
   });
 
@@ -135,6 +135,21 @@ describe('the call doors', () => {
     expect(calls.status).toBe(200);
     expect(calls.body.items).toMatchObject([{ id, feature: 'draft_text', provider: 'local', status: 'ok' }]);
     expect((await viewer.api.call('get', '/settings/ai/calls')).status).toBe(403);
+  });
+});
+
+describe('the retention sweep (1662)', () => {
+  it('ai_retention_tick deletes only the audit rows older than retention_days', async () => {
+    await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)));
+    await beginAs(db, aiUser.user.id);
+    await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status, created_at)
+                    VALUES ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '40 days'), ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '2 days')`, [aiUser.user.id]);
+    const n = await db.query(`SELECT ai_retention_tick() AS n`);
+    expect(Number(n.rows[0]!.n)).toBe(1);
+    const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
+    expect(left.length).toBe(1);
+    const reg = await q<{ code: string; cadence: string }>(db, `SELECT code, cadence FROM job_registry WHERE code = 'ai_retention'`);
+    expect(reg).toEqual([{ code: 'ai_retention', cadence: 'daily' }]);
   });
 });
 
