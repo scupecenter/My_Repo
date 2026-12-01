@@ -1,5 +1,5 @@
--- 1593_recently_removed_switch: the OFF-by-default switch of the "Recently removed" index (WH-29 item A; contract 0.15.1593).
--- Mirror: db/sql/1593_recently_removed_switch.sql (kept identical to prisma/migrations/1593_recently_removed_switch/migration.sql).
+-- 1603_recently_removed_switch: the OFF-by-default switch of the "Recently removed" index (WH-29 item A; contract 0.15.1603).
+-- Mirror: db/sql/1603_recently_removed_switch.sql (kept identical to prisma/migrations/1603_recently_removed_switch/migration.sql).
 --
 --   1. Setting recently_removed {version, enabled}, OFF by default: the index (0.15.1515) reads nothing and the page
 --      offers the enable control until a System Admin turns it on. Read by every signed-in user
@@ -13,7 +13,7 @@
 -- 1. The setting recently_removed and its door
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('recently_removed', '{"version":0,"enabled":false}'::jsonb, 'Whether the read-only Recently removed index of retired or deactivated admin objects is listed on Settings > Registers > Recycle bin (migration 1593).', NULL, now())
+  VALUES ('recently_removed', '{"version":0,"enabled":false}'::jsonb, 'Whether the read-only Recently removed index of retired or deactivated admin objects is listed on Settings > Registers > Recycle bin (migration 1603).', NULL, now())
   ON CONFLICT (key) DO NOTHING;
 
 -- GET /settings/recently-removed: {enabled, version, can_edit, items}
@@ -44,7 +44,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/enabled', 'required', 'true or false.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-    VALUES ('recently_removed', '{"version":0,"enabled":false}'::jsonb, 'Whether the read-only Recently removed index of retired or deactivated admin objects is listed on Settings > Registers > Recycle bin (migration 1593).', NULL, now())
+    VALUES ('recently_removed', '{"version":0,"enabled":false}'::jsonb, 'Whether the read-only Recently removed index of retired or deactivated admin objects is listed on Settings > Registers > Recycle bin (migration 1603).', NULL, now())
     ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'recently_removed' FOR UPDATE;
   cur := public.recently_removed_json();
@@ -73,7 +73,7 @@ CREATE TRIGGER b_settings_recrem_delete BEFORE DELETE ON settings FOR EACH ROW
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('recently_removed_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'recently_removed'),
-        'The OFF-by-default switch of the Recently removed index (migration 1593, contract 0.15.1593).');
+        'The OFF-by-default switch of the Recently removed index (migration 1593, contract 0.15.1603).');
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. Rights
