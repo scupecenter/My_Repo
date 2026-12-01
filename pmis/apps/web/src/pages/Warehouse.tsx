@@ -1,3 +1,4 @@
+import { EntityQrButton, entityLink } from '@/components/EntityQr';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
@@ -127,6 +128,7 @@ function Items() {
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    { id: 'qr', label: t('entity_qr.column'), w: 70, action: true, text: () => '', cell: (x) => <EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? ''].filter(Boolean) }]} /> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>

@@ -104,6 +104,7 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
+import { EntityQrButton, entityLink, type QrLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -1478,6 +1479,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_set")}
             </button>
+            <EntityQrButton
+              testid="register-labels"
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t))}
+              trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
+            />
             <button
               type="button"
               className="btn"
@@ -1635,6 +1641,19 @@ export function RegisterRecordPage() {
   return <RegisterRecordView key={`${key}:${id}`} def={def} id={id} />;
 }
 
+/** Item 4: the QR label of a register record: its first listed value as the code, the register name, the site and the state. */
+function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: string, t: (k: string) => string): QrLabel {
+  const first = def.fields.find((x) => x.in_list);
+  const shown = first ? showValue(first, r.data[first.code], lang, t as never) : "";
+  const regName = (lang === "ar" && def.name_ar) || def.name_en;
+  return {
+    url: entityLink("register_record", { key: def.register_key, id: r.id }),
+    code: shown && shown !== "—" ? shown : r.id.slice(0, 8),
+    name: regName,
+    lines: [r.site_code ?? "", r.state ?? ""].filter(Boolean),
+  };
+}
+
 function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }) {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
@@ -1642,9 +1661,12 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t)]} />}
+      </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">

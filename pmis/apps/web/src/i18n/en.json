@@ -5704,6 +5704,17 @@
     "lock_note": "The register stays readable. New records and changes (screen, upload, workflow step) are refused until it is unlocked; System Admins are exempt.",
     "restore_note": "The register is available again with all its records."
   },
+  "entity_qr": {
+    "title": "Label {{code}}",
+    "title_many": "{{count}} labels",
+    "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
+    "qr_label": "QR code that opens {{code}}",
+    "scan": "Scan to open",
+    "button_hint": "QR label (print or copy the link)",
+    "copy_hint": "Copy the address",
+    "bulk": "QR labels",
+    "column": "QR"
+  },
   "siteqr": {
     "title": "QR code of site {{code}}",
     "note": "Print this sheet and put it on the site cabinet or gate. Scanning opens the site page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",
