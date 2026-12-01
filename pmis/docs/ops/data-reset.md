@@ -620,7 +620,7 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 The preview of a chosen scope lists `dangling_links`: records of a part that is NOT in the scope and that point at records of a part that is (today the Procurement link,
 `data ->> 'procurement_record_id'`). The closure of the parts already takes the parts that depend on a chosen part (invoices, advances and car bookings after a procurement
 reset), so what is listed here is what the closure leaves outside (for example an Issue Log record that names an order). `data_reset_dangling_links(parts)` is read only
-(`SECURITY DEFINER`, same grants as the other read doors) and is called by `data_reset_plan_json`, patched in place. It never blocks and changes neither the closure nor the
+(`SECURITY DEFINER`, same grants as the other read doors) and is called by `data_reset_plan_json`, redefined in full. It never blocks and changes neither the closure nor the
 `scope_hash`; the screen offers "Add this part to the scope", which only changes the chosen parts, and counts again. With a narrowing the number is an upper bound (it counts the
 links to any record of the part, not only the selected ones). Everything and the identity parts list nothing.
 
