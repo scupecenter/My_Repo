@@ -14,7 +14,7 @@ const applyLater = new Map<string, { reads: number; run: Partial<MasterImportRun
 
 const B = API_BASE;
 
-interface State { runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: Record<'region' | 'role' | 'site' | 'contractor' | 'user', ImportAlias[]> }
+interface State { runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: { region: ImportAlias[]; role: ImportAlias[] } }
 const states = new WeakMap<object, State>();
 const now = () => new Date().toISOString();
 
@@ -25,7 +25,7 @@ const seedFields = (): TemplateTaskField[] => [
   { id: 'f-b10-as', task_code: 'B10', field_key: 'actual_start', label: 'Actual Start', field_type: 'date', master_col: 'BL', master_header: 'CW Installation Status / Actual Start Date', read_only: false, is_active: true, scenarios: null, projection: 'earliest' },
   { id: 'f-b7-sub', task_code: 'B7', field_key: 'submitted_date', label: 'CW DN Submitted', field_type: 'date', master_col: 'AT', master_header: 'CW DN / Submitted Date', read_only: true, is_active: true, scenarios: null, projection: null },
 ];
-const alias = (kind: 'region' | 'role' | 'site' | 'contractor' | 'user', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
+const alias = (kind: 'region' | 'role', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
   ({ kind, alias: label.toLowerCase(), label, target, target_name, status, is_active: true, note, updated_at: '2026-11-04T08:00:00Z' });
 
 /** 0.14.6: one chunk of the background sends of an applied run (25 rows). */
@@ -46,7 +46,7 @@ function st(): State {
       summary: { rows: 3, sites_matched: 2, sites_unknown: 1, cells_compared: 220, matches: 214, diffs: 3, missing_in_pmis: 1, missing_in_master: 0, exceptions: 2, applicable: 2, staff_mapped: 0, staff_rows: 2 },
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
       apply_reason: null, apply_mode: null, group_id: null, outcome: null, has_file: true, version: 1,
-      // 0.15.73: the mock's System Admin may create the sites of the file that are not in the workspace
+      // 0.15.73: the mock's System Admin may create the sites of the file that are not in GSDN Workspace
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
     const d = (id: string, o: Partial<MasterImportDiff>): MasterImportDiff => ({ id, sheet: 'Master', row_no: 5, source_ref: 'Master!5', site_code: 'TR-0001', site_id: null, region_id: 1,
@@ -64,9 +64,6 @@ function st(): State {
       aliases: {
         region: [alias('region', 'Tripoli Area', '1', 'Tripoli', 'mapped'), alias('region', 'Benghazi Area', '5', 'Benghazi', 'mapped')],
         role: [alias('role', 'Team Lead (CW)', null, null, 'unmapped', 'proposal: CW Team Lead (awaiting owner approval, Q8)'), alias('role', 'Site Engineer', null, null, 'ambiguous', 'CW or TE is not known (Q8)')],
-        site: [alias('site', 'tripoli central', 'TRP-001', 'Tripoli Central', 'mapped')],
-        contractor: [],
-        user: [],
       },
     };
     states.set(key, s);
@@ -180,7 +177,7 @@ export const masterImportHandlers = [
         ...(big ? { queued: true, job_id: uid('job'), rows: rowsToSend } : {}) }] as Record<string, unknown>[], skipped: [] as Record<string, unknown>[],
       registers: false, register_notes: [] as Record<string, unknown>[],
       reapply, discarded: (reapply ? [{ id: uid('batch'), stream_code: 'CW', register_key: null, status_before: 'in_approval', rows_rejected: 1, rows_sent_open: 0 }] : []) as Record<string, unknown>[],
-      // 0.15.73: the Site ID of the file that is not in the workspace (XX-9999, row 7) is created first
+      // 0.15.73: the Site ID of the file that is not in GSDN Workspace (XX-9999, row 7) is created first
       ...(body.create_sites ? { create_sites: { batch_id: uid('batch'), created: [{ row_no: 7, site_code: 'XX-9999', site_id: uid('site'), region_id: 1, self_approval: true }], skipped: [],
         created_count: 1, skipped_count: 0 } } : {}) };
     if (body.historical_load?.registers && !draft) {
@@ -270,14 +267,13 @@ export const masterImportHandlers = [
 
   http.get(`${B}/import-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
-    const k = new URL(request.url).searchParams.get('kind') ?? 'region';
-    const kind = (['role', 'site', 'contractor', 'user'].includes(k) ? k : 'region') as keyof State['aliases'];
+    const kind = new URL(request.url).searchParams.get('kind') === 'role' ? 'role' : 'region';
     return HttpResponse.json({ items: st().aliases[kind], can_edit: isAdmin() });
   }),
   http.put(`${B}/import-aliases`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
-    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
+    const b = await request.json() as { kind: 'region' | 'role'; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
     const list = st().aliases[b.kind];
     const key = b.alias.trim().toLowerCase();

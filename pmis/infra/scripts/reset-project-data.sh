@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (scope of 2026-11-23).
+# GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
 # The contract (every table, KEEP / DELETE / MIXED, with the reason) is docs/ops/data-reset.md; the database part is reset-project-data.sql, a
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
 # Run as root on the server:
 #   sudo bash pmis/infra/scripts/reset-project-data.sh                       dry run (the default): counts per table, changes nothing
-#   sudo bash pmis/infra/scripts/reset-project-data.sh --execute --reason "Start the real data load"
+#   sudo bash pmis/infra/scripts/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
 #   sudo bash pmis/infra/scripts/reset-project-data.sh --parts issues,risks        dry run of a chosen scope (migration 0152)
 #
 # --parts a,b,c resets only the chosen parts (codes of data_reset_parts(), docs/ops/data-reset.md "Parts"); the database adds every part that depends

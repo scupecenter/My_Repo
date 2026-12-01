@@ -28,7 +28,6 @@ export type StatusUpdate = S['StatusUpdate'];
 export type StatusUpdateInput = S['StatusUpdateInput'];
 export type StatusHealth = S['StatusHealth'];
 export type RegionHealth = S['RegionHealth'];
-export type SiteWeeklyStatusDraft = S['SiteWeeklyStatusDraft'];
 export type RegionHealthBoard = S['RegionHealthBoard'];
 export type TransitionResult = S['TransitionResult'];
 export type Page<T> = { items: T[]; page: S['PageInfo'] };
@@ -51,7 +50,6 @@ export type DocumentFile = S['DocumentFile'];
 export type WorkflowStep = S['WorkflowStep'];
 export type RegisterRecordStep = S['RegisterRecordStep'];
 export type Comment = S['Comment'];
-export type CommentThreadSettings = S['CommentThreadSettings'];
 export type Matrix = S['Matrix'];
 export type MatrixCell = S['MatrixCell'];
 export type MatrixCoverage = S['MatrixCoverage'];
@@ -109,12 +107,9 @@ export type TemplateChangeNotice = S['TemplateChangeNotice'];
 export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
 export type OpsLimits = S['OpsLimits'];
-export type TrainingMode = S['TrainingMode'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
-export type GuestAccessSetting = S['GuestAccessSetting'];
-export type Guest = S['Guest'];
 export type NewDeviceCodeSetting = S['NewDeviceCodeSetting'];
 export type PasskeySetting = S['PasskeySetting'];
 export type PasskeyItem = S['PasskeyItem'];
@@ -125,10 +120,13 @@ export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
 export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
+export type CapacityPlanSettings = S['CapacityPlanSettings'];
+export type CapacityPlan = S['CapacityPlan'];
+export type CapacityCell = S['CapacityCell'];
+export type CapacityPeople = S['CapacityPeople'];
+export type CapacityHoursCell = S['CapacityHoursCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
-export type LoginPageInput = Omit<S['LoginPageInput'], never>;
-export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
 export type NavHeadingT = S['NavHeading'];
@@ -157,10 +155,6 @@ export type GecolHlcCounts = S['GecolHlcCounts'];
 export type ContractorPerformanceReport = S['ContractorPerformanceReport'];
 export type ContractorPerformanceRow = S['ContractorPerformanceRow'];
 export type ContractorPerformanceThresholds = S['ContractorPerformanceThresholds'];
-export type FinanceBudgetsSetting = S['FinanceBudgetsSetting'];
-export type FinanceBudgets = S['FinanceBudgets'];
-export type FinanceBudgetReport = S['FinanceBudgetReport'];
-export type FinanceBudgetReportLine = S['FinanceBudgetReportLine'];
 export type ContractorPerformanceSettings = S['ContractorPerformanceSettings'];
 export type SlaTaskItem = S['SlaTaskItem'];
 export type SlaTaskList = S['SlaTaskList'];
@@ -269,7 +263,7 @@ export type ImportBatchOutcome = S['ImportBatchOutcome'];
 /** A batch answered by a send or a decision carries what the call did. */
 export type ImportBatchResult = ImportBatch & { outcome?: ImportBatchOutcome };
 export type UploadWarning = S['UploadWarning'];
-/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what the workspace ignored or skipped (`warnings`). */
+/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what GSDN Workspace ignored or skipped (`warnings`). */
 export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: UploadWarning[] };
 /** The path of the review screen of a batch: a stream batch has no register. */
 /** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-MASTER file) opens under Templates. */
@@ -289,10 +283,5 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
-export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
-export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
-
-export type SiteStageTimes = S['SiteStageTimes'];
-export type StageTimesReport = S['StageTimesReport'];

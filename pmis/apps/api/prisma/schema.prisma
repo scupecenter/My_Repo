@@ -1,4 +1,4 @@
-// Workspace - Prisma schema (PostgreSQL 16)
+// GSDN Workspace - Prisma schema (PostgreSQL 16)
 // Migrations only: never hand-edit the database. Raw SQL (append-only trigger, RLS) lives in db/sql/ and is
 // applied through a Prisma migration (prisma migrate dev --create-only, then paste the SQL file).
 // Field names are snake_case on purpose: they match db/sql, the importer mapping.csv and the API contract.
@@ -1579,7 +1579,7 @@ model RegionAlias {
   @@map("region_aliases")
 }
 
-// Q8 (0060): a Master StaffRole value and the workspace role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
+// Q8 (0060): a Master StaffRole value and GSDN Workspace role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
 model RoleAlias {
   alias      String   @id
   label      String
@@ -1591,23 +1591,6 @@ model RoleAlias {
   updated_at DateTime @default(now()) @db.Timestamptz(6)
 
   @@map("role_aliases")
-}
-
-// DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
-model EntityAlias {
-  kind       String
-  alias      String
-  label      String
-  target_id  String   @db.Uuid
-  source     String   @default("manual")
-  is_active  Boolean  @default(true)
-  note       String?
-  updated_by String?  @db.Uuid
-  updated_at DateTime @default(now()) @db.Timestamptz(6)
-
-  @@id([kind, alias])
-  @@index([kind, target_id])
-  @@map("entity_aliases")
 }
 
 // Q1 / Q211 (0060): one upload of the real Site Master through the admin-only legacy path. Written only by mi_stage_run and mi_apply_run.
@@ -1957,7 +1940,7 @@ model SiteScopeException {
   @@map("site_scope_exceptions")
 }
 
-// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and the workspace task that measures each.
+// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and GSDN Workspace task that measures each.
 model SlaMasterColumn {
   seq            Int     @id
   master_column  String  @unique
@@ -2476,7 +2459,6 @@ model WarehouseItem {
   name       String
   unit       String?
   serialised Boolean           @default(false)
-  expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
   serials    WarehouseSerial[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger

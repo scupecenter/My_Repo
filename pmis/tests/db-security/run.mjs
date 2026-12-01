@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Workspace: database security suite (P1-QA-02).
+// GSDN Workspace: database security suite (P1-QA-02).
 //
 // Builds a scratch database, applies the migrations and the grants, loads synthetic fixtures, then runs every negative
 // case as the application role pmis_app and checks the outcome. Zero dependencies: it drives the psql client.

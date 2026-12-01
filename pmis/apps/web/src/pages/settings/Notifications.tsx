@@ -66,7 +66,7 @@ export function Notifications() {
             </label>))}
         </div>
       </section>
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('np.matrix')}>
+      <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
         <table className="w-full text-sm">

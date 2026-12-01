@@ -14,12 +14,7 @@ const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
 }).strip();
-// N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
-// precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
-const saveBody = z.object({
-  links: z.array(linkBody).max(300), reason: z.string().trim().min(3).max(1000),
-  version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
-}).strict();
+const saveBody = z.object({ links: z.array(linkBody).max(300), reason: z.string().trim().min(3).max(1000) }).strict();
 
 /**
  * Migration 0713: Settings > Register links, on the D60 table `register_links`. Every signed-in user reads it (the record form needs it to draw
@@ -51,7 +46,7 @@ export class RegisterLinksService {
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');
-    const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
+    const v = ifMatch === undefined || ifMatch.trim() === '' ? null : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_register_link_catalogue_save(${JSON.stringify(b.links)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
   }
 }

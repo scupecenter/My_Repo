@@ -64,19 +64,19 @@ describe('SMTP settings from the environment', () => {
   });
 
   it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
-    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.aljeel.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'GSDN Workspace <pmis@example.test>', APP_BASE_URL: 'https://pmis.aljeel.local/' });
-    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.aljeel.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
-      fromHeader: 'GSDN Workspace <pmis@example.test>', rejectUnauthorized: true });
+    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.aljeel.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'GSDN Workspace <pmis@aljeel.ly>', APP_BASE_URL: 'https://pmis.aljeel.local/' });
+    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.aljeel.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@aljeel.ly',
+      fromHeader: 'GSDN Workspace <pmis@aljeel.ly>', rejectUnauthorized: true });
     expect(c.appBaseUrl).toBe('https://pmis.aljeel.local');
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@aljeel.ly' }).mail).toMatchObject({ tls: 'tls', port: 465 });
   });
 
   it('refuses a half or unsafe configuration with one readable error', () => {
     expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <pmis@example.test>' })).toThrow(/SMTP_FROM/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@aljeel.ly', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@aljeel.ly', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@aljeel.ly', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <pmis@aljeel.ly>' })).toThrow(/SMTP_FROM/);
   });
 });
 

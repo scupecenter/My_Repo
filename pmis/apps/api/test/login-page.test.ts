@@ -21,11 +21,6 @@ let allDelegate: Actor;
 let regDelegate: Actor;
 const REASON = 'Owner request 2026-11-26';
 const DEFAULT = { announcement_en: '', announcement_ar: '', announcement_kind: 'info', animation: true, default_locale: null, support_links: [] };
-/** 0658: the render-only card fields and their defaults (a body without them keeps the current values). */
-const CARD = { show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '' };
-// 0828: the screen fields of the sign-in page. The stored value carries them with their defaults; the public door adds the image list (empty by default).
-const SCREEN_DEF = { layout: 'split', panel_side: 'start', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [], panel_bullets_ar: [], bg_mode: 'graphic', bg_transition: 'fade', bg_interval_s: 8, overlay_color: 'default', overlay_opacity: 40, frozen: false, frozen_until: null, frozen_contact_url: '' };
-const PUB = { ...SCREEN_DEF, bg_images: [] };
 const SAMPLE = {
   announcement_en: 'Planned maintenance on Sunday 02:00-04:00.', announcement_ar: 'صيانة مجدولة يوم الأحد من 02:00 إلى 04:00.',
   announcement_kind: 'maintenance', animation: false, default_locale: 'ar',
@@ -62,9 +57,9 @@ describe('the public door: GET /settings/login-page/public', () => {
     const r = await pub();
     expect(r.status).toBe(200);
     expect(r.headers['cache-control']).toContain('max-age=30');
-    expect(r.body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD, ...PUB });
+    expect(r.body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [] });
     // nothing else leaks: no version, no audit data, nothing about users
-    expect(Object.keys(r.body).sort()).toEqual(['animation', 'announcement', 'default_locale', 'support_links', ...Object.keys(CARD), ...Object.keys(PUB)].sort());
+    expect(Object.keys(r.body).sort()).toEqual(['animation', 'announcement', 'default_locale', 'support_links']);
     expect(JSON.stringify(r.body)).not.toMatch(/version|updated_|can_edit|0\.15/);
   });
 });
@@ -116,7 +111,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ ...SAMPLE, updated_by: { id: admin.user.id }, can_edit: true });
     expect(etag(ok)).not.toBe(etag(cur));
-    expect(await value()).toEqual({ ...SAMPLE, ...CARD, ...SCREEN_DEF }); // the stored value now carries the card fields (0658)
+    expect(await value()).toEqual(SAMPLE);
     const a = await audits();
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: DEFAULT, after: SAMPLE });
@@ -125,7 +120,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     expect(p.status).toBe(200);
     expect(p.body).toEqual({
       announcement: { en: SAMPLE.announcement_en, ar: SAMPLE.announcement_ar, kind: 'maintenance' },
-      animation: false, default_locale: 'ar', support_links: SAMPLE.support_links, ...CARD, ...PUB,
+      animation: false, default_locale: 'ar', support_links: SAMPLE.support_links,
     });
     const same = await put(admin, { ...SAMPLE, reason: REASON }, etag(ok));
     expect(same.status).toBe(409);
@@ -134,68 +129,6 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
     // back to the default; the banner hides again
     const back = await put(admin, { ...DEFAULT, reason: REASON }, etag(ok));
     expect(back.status).toBe(200);
-    expect((await pub()).body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [], ...CARD, ...PUB });
-  });
-});
-
-describe('card display fields (0658)', () => {
-  it('are written with the page, validated, kept when a body omits them, and shown by the public door', async () => {
-    const cur = await read(admin);
-    const card = { show_remember: false, show_help: false, welcome_title_en: 'Welcome back', welcome_title_ar: 'أهلاً بعودتك', welcome_subtitle_en: 'Sign in to GSDN', welcome_subtitle_ar: 'سجّل الدخول' };
-    const ok = await put(admin, { ...DEFAULT, ...card, reason: REASON }, etag(cur));
-    expect(ok.status).toBe(200);
-    expect((await pub()).body).toMatchObject({ ...CARD, ...card });
-    for (const bad of [{ show_remember: 'no' }, { welcome_title_en: 'x'.repeat(81) }, { welcome_subtitle_ar: 'x'.repeat(161) }, { welcome_title_ar: 5 }]) {
-      expect((await put(admin, { ...DEFAULT, ...bad, reason: REASON }, etag(ok))).status).toBe(422);
-    }
-    // a body without the card keys keeps them
-    const kept = await put(admin, { ...DEFAULT, animation: false, reason: REASON }, etag(ok));
-    expect(kept.status).toBe(200);
-    expect((await pub()).body).toMatchObject({ ...CARD, ...card, animation: false });
-  });
-});
-
-describe('screen fields and background images (0828)', () => {
-  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
-  const SCREEN = { layout: 'single', panel_side: 'end', panel_title_en: 'Site delivery', panel_bullets_en: ['One place for every site'], bg_mode: 'images', bg_transition: 'zoom', bg_interval_s: 12, overlay_color: 'teal', overlay_opacity: 55, frozen: true, frozen_contact_url: 'mailto:it@example.test' };
-  const upload = (who: Actor, slot: number, tag?: string) => {
-    const t = who.api.call('put', `/settings/login-page/background/${slot}`).field('reason', REASON).attach('file', PNG, { filename: 'bg.png', contentType: 'image/png' });
-    return tag === undefined ? t : t.set('If-Match', tag);
-  };
-  afterAll(async () => {
-    await db.query(`DELETE FROM ui_assets WHERE key LIKE 'login_bg_%'`);
-  });
-
-  it('the screen fields are written with the page, validated, and shown by the public door', async () => {
-    const cur = await read(admin);
-    const ok = await put(admin, { ...DEFAULT, ...SCREEN, reason: REASON }, etag(cur));
-    expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject(SCREEN);
-    expect((await pub()).body).toMatchObject({ layout: 'single', panel_side: 'end', bg_mode: 'images', overlay_opacity: 55, frozen: true });
-    for (const bad of [{ layout: 'triple' }, { bg_interval_s: 2 }, { bg_interval_s: 61 }, { overlay_opacity: 81 }, { overlay_color: 'pink' }, { panel_bullets_en: ['1', '2', '3', '4', '5'] }, { frozen_contact_url: 'javascript:alert(1)' }]) {
-      expect((await put(admin, { ...DEFAULT, ...bad, reason: REASON }, etag(ok))).status).toBe(422);
-    }
-    const back = await put(admin, { ...DEFAULT, layout: 'split', panel_side: 'start', bg_mode: 'graphic', frozen: false, reason: REASON }, etag(ok));
-    expect(back.status).toBe(200);
-  });
-
-  it('an admin uploads an image into a slot (audited), hides it and shows it again; hide never deletes; the bytes are public only while images are the background', async () => {
-    const first = await upload(admin, 1);
-    expect(first.status).toBe(200);
-    expect(first.body.bg_slots).toEqual([expect.objectContaining({ slot: 1, enabled: true })]);
-    const tag = String(first.body.bg_slots[0].version);
-    expect((await upload(admin, 1, '99')).status).toBe(412);
-    expect((await upload(admin, 7)).status).toBeGreaterThanOrEqual(400);
-    const hid = await admin.api.call('patch', '/settings/login-page/background/1', { enabled: false, reason: REASON }, { 'If-Match': tag });
-    expect(hid.status).toBe(200);
-    expect(hid.body.bg_slots[0]).toMatchObject({ slot: 1, enabled: false });
-    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ui_assets WHERE key = 'login_bg_1'`))[0]?.n).toBe(1);
-    expect((await new Api(app).raw('get', '/settings/login-page/background/1')).status).toBe(404);
-  });
-
-  it('a user without the settings right cannot upload or hide', async () => {
-    expect((await upload(plain, 2)).status).toBe(403);
-    expect((await plain.api.call('patch', '/settings/login-page/background/1', { enabled: true, reason: REASON }, { 'If-Match': '1' })).status).toBe(403);
-    expect((await upload(noStep, 2)).status).toBeGreaterThanOrEqual(400);
+    expect((await pub()).body).toEqual({ announcement: null, animation: true, default_locale: null, support_links: [] });
   });
 });

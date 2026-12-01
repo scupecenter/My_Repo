@@ -35,13 +35,13 @@ afterAll(async () => {
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/table-display', body, tag === undefined ? {} : { 'If-Match': tag });
-const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false };
+const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false };
 
 describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
@@ -69,23 +69,6 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect((await plain.api.call('get', '/settings/table-display')).body.defaults).toEqual(GOOD);
     // back to the seed so other suites see the default look
     const back = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true }, reason: 'Back to the default' }, etag(res));
-    expect(back.status).toBe(200);
-  });
-
-  it('N-054: rangeedit is optional in a PUT (an older client), reads as on when missing, and must be true or false', async () => {
-    const cur = await admin.api.call('get', '/settings/table-display');
-    expect(cur.body.defaults.rangeedit).toBe(true);
-    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
-    const bad = await put(admin, { defaults: { ...base, rangeedit: 'yes' }, reason: 'Bad value' }, etag(cur));
-    expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(['/defaults/rangeedit:invalid']);
-    const old = await put(admin, { defaults: base, reason: 'Older client without rangeedit' }, etag(cur));
-    expect(old.status).toBe(200);
-    expect(old.body.defaults.rangeedit).toBe(true);
-    const off = await put(admin, { defaults: { ...base, rangeedit: false }, reason: 'Range editing off' }, etag(old));
-    expect(off.status).toBe(200);
-    expect(off.body.defaults.rangeedit).toBe(false);
-    const back = await put(admin, { defaults: { ...base, rangeedit: true }, reason: 'Back to the default' }, etag(off));
     expect(back.status).toBe(200);
   });
 

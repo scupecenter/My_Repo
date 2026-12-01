@@ -53,7 +53,7 @@ const setAsyncRows = (n: number) => db.query(`UPDATE settings SET value = to_jso
 
 interface Col { header: string; kind: string; type: string; derived?: boolean; options?: string[] }
 
-/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet the workspace does not know. */
+/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet GSDN Workspace does not know. */
 async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
   const tv = await q<{ columns: { kind: string; sheet: string; columns: Col[] }[] }>(db,
     `SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-MASTER' AND v.is_current`);
@@ -310,7 +310,7 @@ describe('a big one-template upload (a single batch) is staged in the background
   it('New sites with more rows than the threshold: 202 parsing, then the batch of every row (no "column reference kind is ambiguous")', async () => {
     await setAsyncRows(10);
     const n = 45;
-    const rows = Array.from({ length: n }, (_, i) => ({ 'Site ID': `NS${TAG}${String(i).padStart(3, '0')}`, Region: 'Sebha', 'Site Name (EN)': `Big ${i}`, 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }));
+    const rows = Array.from({ length: n }, (_, i) => ({ 'Site ID': `NS${TAG}${String(i).padStart(3, '0')}`, Region: 'Sebha', 'Site Name (EN)': `Big ${i}`, 'Delivery Scenario': 'New Build' }));
     const file = await fillTemplate((await downloadTemplate(admin.api, 'TPL-NEW-SITES')).buffer, rows);
     const up = await uploadFile(admin.api, file);
     expect(up.status).toBe(202);

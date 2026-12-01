@@ -19,28 +19,11 @@ export function applyLocale(l: Locale) {
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   void i18n.changeLanguage(l);
 }
-/** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
-const FOLLOW_KEY = 'pmis.theme.system';
-const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-export const themeFollowsDevice = (): boolean => localStorage.getItem(FOLLOW_KEY) === '1';
-const paint = (t: 'light' | 'dark') => {
+export function applyTheme(t: 'light' | 'dark') {
+  localStorage.setItem('pmis.theme', t);
   if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
-};
-export function setThemeFollowsDevice(on: boolean) {
-  if (on) localStorage.setItem(FOLLOW_KEY, '1'); else localStorage.removeItem(FOLLOW_KEY);
-  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('pmis.theme', t); paint(t); }
-}
-/** An explicit light or dark choice (top-bar button, profile) ends the following. */
-export function applyTheme(t: 'light' | 'dark') {
-  localStorage.removeItem(FOLLOW_KEY);
-  localStorage.setItem('pmis.theme', t);
-  paint(t);
-}
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (themeFollowsDevice()) setThemeFollowsDevice(true); });
-  if (themeFollowsDevice()) setThemeFollowsDevice(true);
 }
 export const currentLocale = (): Locale => (i18n.language === 'ar' ? 'ar' : 'en');
-export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
+export const currentTheme = (): 'light' | 'dark' => (localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
 export default i18n;

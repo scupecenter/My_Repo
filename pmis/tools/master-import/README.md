@@ -1,4 +1,4 @@
-# fill-templates.py: fill workspace register templates from the Master
+# fill-templates.py: fill GSDN Workspace register templates from the Master
 
 An offline helper (gap G3 of `docs/plans/2026-11-04-master-template-data-load.md`). It copies the register sheets of the owner's Master workbook into the templates GSDN Workspace issued. It never uploads anything and never creates a template: GSDN Workspace still rejects any file without the embedded `_tpl` id and version, and every upload still becomes a batch that goes to L2.
 

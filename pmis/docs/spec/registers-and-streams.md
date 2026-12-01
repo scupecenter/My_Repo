@@ -1208,9 +1208,3 @@ Gaps found while tracing (each one is a question):
 - `ProcurementRecord.scope` must accept "CW Dismantle" and "TE Dismantle" (§3.16). The Dismantle table, the O&M role, the handover engineer field and write-through edits are not in the schema or the contract yet.
 - ADR 0008 checks formats by magic bytes; its allow-list needs entries for the e-mail formats of §3.19 (.eml, .msg, .html/.htm, .mht/.mhtml).
 - No stream entity exists in the seed or the contract yet. The stream mapping needs a table versioned with `workflow_definitions` (SR-R1).
-
-## Upload limits shown first (N-038)
-
-The template upload dialog shows the largest file size and the most data rows before a file is chosen. The numbers come from `GET /import-batches/limits`, the same values the upload is checked against (the row limit is the existing setting `import.max_rows` in Settings > Security > Limits). If the numbers cannot be read, the dialog shows its earlier general wording. Nothing about the checks changes.
-
-القيود قبل الاختيار: يعرض مربع رفع القالب أكبر حجم للملف وأكثر عدد من صفوف البيانات قبل اختيار الملف، وتأتي الأرقام من `GET /import-batches/limits`، وهي نفسها المستخدمة في فحص الرفع (حد الصفوف هو الإعداد القائم `import.max_rows` في الإعدادات > الأمان > الحدود). تبقى الفحوص كما هي.

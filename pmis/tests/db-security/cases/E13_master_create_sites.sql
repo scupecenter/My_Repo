@@ -1,4 +1,4 @@
--- The Master import creates the sites of its file that are not in the workspace, then enters their dates (migration 0155, owner request 2026-11-25, Q350;
+-- The Master import creates the sites of its file that are not in GSDN Workspace, then enters their dates (migration 0155, owner request 2026-11-25, Q350;
 -- contract 0.15.73). The option is for a System Admin (never a delegate) or the holder of both L1 and L2 of the Matrix row site_creation; the database
 -- decides it (mcs_offer, mcs_rights) at the request, in the background and on every row. The staging, the creation, the finish and the rights check are
 -- internal (owner pmis_definer, PUBLIC revoked, nothing granted to pmis_app); the only doors are mi_apply_run (8 arguments) and mcs_offer. The new columns

@@ -44,29 +44,6 @@ interface RuleRow {
   link: string | null; enabled: boolean; locked: boolean; version: number; created_at: string; updated_at: string;
 }
 
-/**
- * 0.15.473 (migration 0614): the ready-made rules of the Automation centre. A template only fills the existing alert rule form: the admin reviews it,
- * gives a code and a reason and saves it through the same create call, so every check, the audit row and the notifications-only limit are those of the rules.
- * The closed list lives here (no table); `params` and `audience` are exactly what admin_alert_rule_save accepts.
- */
-const TEMPLATES = [
-  { id: 'weekly-status', kind: 'weekly_status_missing', params: {}, audience: { type: 'system_admin' }, link: '/status-updates',
-    title_en: 'Weekly status missing: {{region}}', title_ar: 'التحديث الأسبوعي غير مسلّم: {{region}}',
-    body_en: 'No weekly status update for {{region}} for the week of {{week}}.', body_ar: 'لا يوجد تحديث أسبوعي للمنطقة {{region}} لأسبوع {{week}}.' },
-  { id: 'issue-stuck', kind: 'record_idle', params: { register_key: 'issues', state: 'entry', days: 7 }, audience: { type: 'system_admin' }, link: null,
-    title_en: 'Issue idle for {{days}} days: {{record}}', title_ar: 'مشكلة بلا حركة منذ {{days}} أيام: {{record}}',
-    body_en: '{{record}} has been {{state}} for at least {{days}} days.', body_ar: '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.' },
-  { id: 'advance-unsettled', kind: 'advance_unsettled', params: {}, audience: { type: 'system_admin' }, link: null,
-    title_en: 'Advance not settled: {{record}}', title_ar: 'سلفة غير مسوّاة: {{record}}',
-    body_en: '{{record}} is {{state}} and has been open for {{days}} days.', body_ar: '{{record}} في حالة {{state}} ومفتوحة منذ {{days}} أيام.' },
-  { id: 'invoice-due', kind: 'invoice_due_soon', params: { days: 7 }, audience: { type: 'system_admin' }, link: null,
-    title_en: 'Invoice due soon: {{record}}', title_ar: 'فاتورة تستحق قريباً: {{record}}',
-    body_en: 'Invoice {{record}} is due on {{due}} ({{days}} days left).', body_ar: 'الفاتورة {{record}} تستحق في {{due}} (متبقي {{days}} أيام).' },
-  { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
-    title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
-    body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
-] as const;
-
 @Injectable()
 export class AlertRulesService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
@@ -81,9 +58,6 @@ export class AlertRulesService {
     const rules = (await this.db.tx.$queryRaw<{ j: RuleRow[] }[]>(Prisma.sql`SELECT alert_rules_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
-    const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
-      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
-       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
     const kpis = (await this.db.tx.$queryRaw<{ k: { code: string; label_en: string; label_ar: string; unit: string; direction: string }[] }[]>(Prisma.sql`
       SELECT dashboard_settings_catalogue() -> 'kpis' AS k`))[0]!.k;
     return {
@@ -96,30 +70,13 @@ export class AlertRulesService {
           { kind: 'advance_unsettled', params: ['days'] },
           { kind: 'invoice_due_soon', params: ['days'] },
           { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] },
-          { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] },
-          { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] },
-          { kind: 'dlp_ending', params: ['days_before'] },
-          { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field'] },
-          { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
-          { kind: 'stock_below_reorder', params: ['draft_pr'] },
-          { kind: 'region_progress_drop', params: ['points', 'days'] },
-          { kind: 'stuck_site', params: ['days'] },
-          { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
-        templates: TEMPLATES,
         registers,
-        date_fields,
         modules: [...MODULES, ...(await customModuleDefs(this.db, true))].map((m) => ({ key: m.key, name_en: m.name_en })),
       },
     };
-  }
-
-  /** GET /settings/alert-rules/runs (0.15.473, migration 0614): the last runs of the rules, written by the system (audit action alert_rule_run, no actor). System Admin. */
-  async runs() {
-    await this.requireAdmin();
-    return { runs: (await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT alert_rule_runs_json(50) AS j`))[0]!.j };
   }
 
   /** GET /settings/alert-rules/link-orphans (0.15.510, migration 0650): the dangling-link report with example ids, System Admin. */

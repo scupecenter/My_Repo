@@ -1,4 +1,4 @@
-# Workspace installer (Ubuntu)
+# GSDN Workspace installer (Ubuntu)
 
 `install-ubuntu.sh` installs or upgrades GSDN Workspace on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
 runs the installer again with every answer taken from the last run. Answers are kept in `/etc/gsdn-pmis/install.conf`

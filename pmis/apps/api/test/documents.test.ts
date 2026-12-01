@@ -74,7 +74,7 @@ describe('the slots of a task', () => {
     expect((await slots(f.e.api, f.taskId))[0]!.status).toBe('not_required');
     expect((await f.e.api.call('get', `/tasks/${f.taskId}`)).body.missing_for_submit).toEqual([]);
 
-    // A3: the civil aviation permit depends on a site field the workspace does not hold: Data Entry says it applies
+    // A3: the civil aviation permit depends on a site field GSDN Workspace does not hold: Data Entry says it applies
     const g = await docFlow(app, db, 'A3');
     expect((await slots(g.e.api, g.taskId)).map((s) => `${s.doc_code}:${s.status}`)).toEqual(['A3:missing', 'A3_CAA:not_required']);
     const add = await g.e.api.call('post', `/tasks/${g.taskId}/slots`, { doc_code: 'A3_CAA' });

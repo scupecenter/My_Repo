@@ -1,6 +1,4 @@
-import { Body, Controller, Get, Headers, Param, ParseIntPipe, Patch, Put, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
+import { Body, Controller, Get, Headers, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -36,35 +34,5 @@ export class LoginPageController {
     const r = await this.svc.set(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
-  }
-
-  /** 0828: upload a background image into slot 1 to 6 (multipart `file` + `reason`); same types and size as the workspace logo. */
-  @Put('background/:slot')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 262144 + 4096, files: 1, fields: 5, parts: 8 } }))
-  async putBackground(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Param('slot', ParseIntPipe) slot: number, @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined, @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response): Promise<LoginPageDto> {
-    const r = await this.svc.putBackground(auth, ifMatch, slot, file, body?.reason);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  /** 0828: show or hide a background image (hide never delete). */
-  @Patch('background/:slot')
-  async setBackgroundEnabled(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Param('slot', ParseIntPipe) slot: number, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<LoginPageDto> {
-    const r = await this.svc.setBackgroundEnabled(auth, ifMatch, slot, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  /** 0828: the bytes of an enabled background image (no session), only while the images are the chosen background. */
-  @Public()
-  @Get('background/:slot')
-  async background(@Param('slot', ParseIntPipe) slot: number, @Req() req: Request, @Res() res: Response): Promise<void> {
-    const a = await this.svc.publicBackground(slot, req.ip ?? null);
-    res.setHeader('Content-Type', a.mime);
-    res.setHeader('ETag', etagHeader(a.version));
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (a.mime === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-    res.end(a.bytes);
   }
 }

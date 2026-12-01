@@ -77,8 +77,7 @@ export const importLocalViews = (screen: string, items: LocalView[]) =>
 
 // ---------------------------------------------------------------------------------------------------------------- drafts (Q115)
 const dpath = (key: string) => `/me/drafts/${key}`;
-// N-031: `optional=true` answers 204 for a draft that is not there, so no 404 shows in the browser console; a 404 (target no longer readable) still maps to null.
-export const getDraft = (key: string) => api.get<Draft | undefined>(dpath(key), { query: { optional: 'true' } }).then((d) => d ?? null).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+export const getDraft = (key: string) => api.get<Draft>(dpath(key)).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
 export const saveDraft = (key: string, payload: Record<string, unknown>, base: number | null) => api.put<Draft>(dpath(key), { body: { payload, base_version: base } });
 export const discardDraft = (key: string) => api.del<void>(dpath(key));
 

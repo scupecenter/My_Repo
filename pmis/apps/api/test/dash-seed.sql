@@ -1,4 +1,4 @@
--- Synthetic sites for the dashboard suites (fictional data only). Open tasks get their document slots. Run as the superuser, outside the application.
+-- Synthetic sites for the dashboard suites (fictional data only). Run as the superuser, outside the application.
 -- dash_seed_sites(n, prefix): n sites spread over the 7 regions, each with every task of workflow v1 at a different progress level (0 to 10 milestones
 -- done), baselines, a few issues, snags and blocked gates. Triggers are off while it loads (the calculation layer is not under test here).
 -- All dates are relative to cal_today(), so the data never depends on the weekday of the run.
@@ -63,8 +63,6 @@ BEGIN
     IF i % 17 = 0 AND lvl BETWEEN 2 AND 8 THEN
       INSERT INTO site_gate_state (site_id, gate_code, is_open, since) VALUES (sid, 'G' || (lvl + 1), false, now() - make_interval(days => i % 20));
     END IF;
-    -- document slots: each open task gets the slots its placements define, the same way the app does when a task opens (N-039)
-    PERFORM doc_sync_task_slots_core(ti.id) FROM task_instances ti WHERE ti.site_id = sid AND ti.state IN ('open', 'entry');
     n := n + 1;
   END LOOP;
   RETURN n;

@@ -117,11 +117,8 @@ export class SavedViewsController {
   }
 
   @Get('me/drafts/:key')
-  async getDraft(@Auth() auth: AuthContext, @Param('key') key: string, @Query('optional') optional: string | undefined, @Res({ passthrough: true }) res: Response) {
-    // N-031: with ?optional=true a missing draft is 204, not 404, so the browser console stays clean for a draft that is simply not there yet.
-    const d = await this.svc.getDraft(auth, key, optional === 'true');
-    if (d === null) res.status(204);
-    return d ?? undefined;
+  getDraft(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.svc.getDraft(auth, key);
   }
 
   @Put('me/drafts/:key')

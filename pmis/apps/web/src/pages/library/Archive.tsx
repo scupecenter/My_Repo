@@ -247,7 +247,7 @@ export function ArchiveList() {
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
-      <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
+      <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
           {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}

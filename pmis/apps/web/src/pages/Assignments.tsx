@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BulkError, useAssignments, useEndByRole, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
-import { AccessGuide } from '@/components/AccessGuide';
 import { AssignDialog } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
@@ -37,7 +36,6 @@ export function Assignments() {
         <button className="btn btn-accent" data-testid="assignments-assign" disabled={!roleId} onClick={() => setDlg('assign')}><UserPlus size={16} />{t('assign.assign_to_role')}</button>
         <button className="btn" data-testid="assignments-end" disabled={!chosen.length} onClick={() => { end.reset(); setDlg('end'); }}><UserMinus size={16} />{t('assign.end_submit')} ({chosen.length})</button>
       </div>
-      <AccessGuide />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <select className="input w-auto" data-testid="assignments-role" aria-label={t('users.role')} value={roleId} onChange={(e) => { setRoleId(e.target.value); setSel(new Set()); }}>
           <option value="">{t('assign.all_roles')}</option>

@@ -92,7 +92,7 @@ sequenceDiagram
 - **حد معروف:** حتى الآن يعرّف الخادم هوية الفاعل بإعداد جلسة؛ فتحمي هذه الطبقة من أخطاء الخادم ومن الكتابة المباشرة لكنها لا تحمي من حقن SQL أو من خادم مخترق كلياً. الحل المعتمد (سياق جلسة موقّع بـHMAC) **يُنفَّذ في P1 قبل التجربة**، والتجربة لا تبدأ قبله، والبيانات اصطناعية حتى ذلك الحين. (ADR 0003 §6)
 - **جانب تنفيذي معلّق:** مناطق مختلفة لكل وحدة (B3) مقرر في التصميم لكنه غير منفّذ بعد في قاعدة البيانات اليوم (اتحاد مناطق واحد لكل مستخدم). (CHANGELOG)
 
-## 5. كيانات البيانات الرئيسية (141 نموذجاً في Prisma بتاريخ 2026-11-28؛ المذكور هنا الكيانات الرئيسية)
+## 5. كيانات البيانات الرئيسية (75 نموذجاً في Prisma)
 
 المصدر: `db/erd.md` وPrisma. أسماء الحقول snake_case ومشتركة مع مخطط استيراد الـMaster (187 عموداً).
 
@@ -247,7 +247,7 @@ sequenceDiagram
 - **Known limit:** today the server states the actor's identity through a session setting; this layer protects against server bugs and direct table writes, but not against SQL injection or a fully compromised server. The approved fix (an HMAC-signed session context) is **implemented in P1 before the pilot**; the pilot does not start before it, and data is synthetic until then. (ADR 0003 §6)
 - **Pending implementation:** per-module region sets (B3) are decided in the design but not yet implemented in the database (today it uses one region union per user). (CHANGELOG)
 
-## 5. Main data entities (141 Prisma models on 2026-11-28; the main ones are described here)
+## 5. Main data entities (75 Prisma models)
 
 Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the Master import mapping (187 columns).
 

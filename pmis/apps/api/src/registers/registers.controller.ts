@@ -25,11 +25,6 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
-  @Get(':key/duplicate-check')
-  duplicateCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
-    return this.registers.duplicateCheck(auth, key, q);
-  }
-
   @Get(':key/records')
   records(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     return this.registers.listRecords(auth, key, q);

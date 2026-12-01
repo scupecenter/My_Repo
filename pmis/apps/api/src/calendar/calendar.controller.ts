@@ -81,16 +81,6 @@ export class CalendarController {
     return r;
   }
 
-  @Get('calendar/reminder-days')
-  reminderDays() {
-    return this.calendar.reminderDays();
-  }
-
-  @Put('calendar/reminder-days')
-  setReminderDays(@Body() body: unknown) {
-    return this.calendar.setReminderDays(body);
-  }
-
   @Put('weekend-days')
   async weekend(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.calendar.setWeekend(auth, body);

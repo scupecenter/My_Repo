@@ -9,16 +9,9 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 type Tab = 'progress' | 'tomorrow';
-interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
+interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string }
 const toForm = (c: Cfg): Form => ({
   progress: [...c.columns.progress], tomorrow: [...c.columns.tomorrow], scope: c.default_region_scope, lock: c.auto_lock_time ?? '', hour: c.reminder_hour === null || c.reminder_hour === undefined ? '' : String(c.reminder_hour),
-  discipline: c.discipline_view?.enabled ?? true,
-  gateProc: c.request_gate?.procurement ?? true, gateAccess: c.request_gate?.access ?? true,
-});
-const bodyOf = (f: Form, q: { version: number }, reason: string) => ({
-  version: q.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope,
-  auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour), discipline_view: { enabled: f.discipline },
-  request_gate: { procurement: f.gateProc, access: f.gateAccess },
 });
 
 /** The visible columns of one tab and their order: a checkbox per known column, up and down for the shown ones. Site ID is always shown. */
@@ -97,33 +90,16 @@ export function DailyPlanSettings() {
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
-          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
-          {t('dailyPlanSettings.discipline_view')}
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
-        </label>
-        <fieldset className="space-y-1" data-testid="dps-gate">
-          <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
-          <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
-            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
-            {t('dailyPlanSettings.gate_procurement')}
-          </label>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
-            {t('dailyPlanSettings.gate_access')}
-          </label>
-          <FieldErr errs={errs} path="/request_gate" />
-        </fieldset>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
-      <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope, auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour) }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dps-dialog" title={t('dailyPlanSettings.title')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
+          onSubmit={(reason) => set.mutate({ version: q.data.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope,
+            auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour) }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
       )}
     </section>
   );

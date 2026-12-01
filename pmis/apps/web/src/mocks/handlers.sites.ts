@@ -6,7 +6,6 @@ import { canAct, canEditTask, db, save, slotsOf, STAFF, stepUpValid, toDetail, v
 import { find, guard, ifMatch, page, problem, recordStep, stepUp } from './handlers';
 import { uid } from './ids';
 import { resolveMentions } from './handlers.x';
-import { threadFields } from './commentThreads';
 import { rejectReason } from './handlers.documents';
 import { qcSiteDetail } from './handlers.qc';
 import { pipelineVariant } from './handlers.dashboard';
@@ -100,25 +99,6 @@ export const siteHandlers = [
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
   }),
 
-  // 0.15.825 (B5): the weekly status draft of one site, read only
-  http.get(`${B}/sites/:id/weekly-status-draft`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const i = siteIndex(params.id as string);
-    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
-    const m = siteMeta(i);
-    return HttpResponse.json({
-      site: { id: m.id, site_code: m.code, name: m.name, name_ar: null, region_id: m.region_id },
-      week_start: '2026-11-22', week_end: '2026-11-28',
-      milestone_current: { code: 'MS2', name_en: 'Civil works', name_ar: 'الأعمال المدنية', stream_code: null },
-      milestone_next: { code: 'MS3', name_en: 'Telecom installation', name_ar: null, stream_code: null },
-      progress: { done_tasks: 5, total_tasks: 10, progress_pct: 50 },
-      open_issues: [{ id: '90000000-0000-4000-8000-000000000099', title: 'Power outage at the site', status: 'open', raised_date: '2026-11-20', age_days: 8, owner: null }],
-      stopped_at: null,
-      text_en: 'Weekly status\nSite: ' + m.code + '\nMilestone: Civil works\nProgress: 50%',
-      text_ar: 'الحالة الأسبوعية\nالموقع: ' + m.code,
-    });
-  }),
-
   http.patch(`${B}/tasks/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const t = find(params.id as string);
@@ -205,11 +185,9 @@ export const siteHandlers = [
     const g = guard(); if (g) return g;
     const t = find(params.id as string), v = viewer()!;
     if (!t) return problem(404, 'not_found', 'Task not found');
-    const { body, mention_user_ids, parent_id, cell_key } = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
+    const { body, mention_user_ids } = (await request.json()) as { body?: string; mention_user_ids?: string[] };
     if (!body?.trim()) return invalid('/body', 'required');
-    const tf = threadFields({ parent_id, cell_key }, t.comments ?? []);
-    if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Comment not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
-    const c = { id: crypto.randomUUID(), author: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? undefined }, body: body.trim(), mentions: resolveMentions(body, mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
+    const c = { id: crypto.randomUUID(), author: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? undefined }, body: body.trim(), mentions: resolveMentions(body, mention_user_ids), created_at: new Date().toISOString() };
     t.comments = [...(t.comments ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });

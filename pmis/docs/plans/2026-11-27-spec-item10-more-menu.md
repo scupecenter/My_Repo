@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Item 10 More menu icon grid with search
 
-Source: the owner via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Definition from the owner own text; main confirmed 7:21 PM.
+Source: Ahmed via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Definition from Ahmed own text; main confirmed 7:21 PM.
 
 ## Agreed requirements
 - The More menu becomes an icon grid with a search box.

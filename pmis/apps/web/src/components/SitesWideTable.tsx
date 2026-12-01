@@ -8,7 +8,6 @@ import { WideTable, type WideCell, type WideColumn, type WideInput } from '@/com
 import type { Display } from '@/lib/tablePrefs';
 import { optionsOf } from '@/lib/siteBulkEdit';
 import { fmtDate } from '@/lib/time';
-import { useFixedListCodes } from '@/api/lists';
 
 export type { WideInput } from '@/components/WideTable';
 export interface WideRow { site_id: string; site_code: string; row_no?: number | null; values: Record<string, string | null>; cells?: Record<string, SiteMasterCellTarget> }
@@ -25,8 +24,7 @@ export function inputOf(target: SiteMasterCellTarget, raw: string): WideInput {
   return target.field || /^\d{4}-\d{2}-\d{2}$/.test(raw) ? 'date' : 'text';
 }
 
-// 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
-const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
+const STATUSES = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
 type Row = WideRow & { id: string; code: string; rowNo?: number | null };
 
 /**
@@ -45,7 +43,6 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
   /** the selected sites (Site IDs) for the bulk bar: a checkbox in the frozen # cell of each row and a select-all in its header */
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
 }) {
-  const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   // # (ord 1) and Site ID (ord 2) are the two frozen columns; every other column of the menu follows in Master order
   const cols: WideColumn[] = [...menu.columns].filter((c) => c.ord !== 1 && c.ord !== 2).sort((a, b) => a.ord - b.ord)

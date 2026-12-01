@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
+# GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
-#   - PostgreSQL 16 with the workspace database, the pmis_app role and every migration not applied yet
+#   - PostgreSQL 16 with GSDN Workspace database, the pmis_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service gsdn-pmis-api: local sign-in, users and groups
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
@@ -459,14 +459,14 @@ RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations"
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
   echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
+  for d in "$MIGRATIONS_DIR"/0*/; do
     n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
     psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
 APPLIED=0
 APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/[0-9]*/; do
+for d in "$MIGRATIONS_DIR"/0*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
@@ -506,7 +506,7 @@ npm ci --no-audit --no-fund
 npx prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made /var/lib/gsdn-pmis 0700 root, so the API (the service user) could not
-# reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the the workspace data root is
+# reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the GSDN Workspace data root is
 # made traversable (0755: it only holds the service folders, each 0700/0750 and owned by the service user), and the service user must be able to
 # write it before the installer goes on.
 service_dir() {
@@ -627,7 +627,7 @@ KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
-# they are on every update; a first install writes them empty (mail off: the workspace records what it would have sent). See tools/install/README.md.
+# they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/pmis.env" || true )
 grep -q '^SMTP_HOST=' <<<"$MAIL_LINES" || MAIL_LINES="${MAIL_LINES:+$MAIL_LINES
 }SMTP_HOST=
@@ -641,7 +641,7 @@ ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/gsdn-pmis/log-anchors}
 service_dir "$ANCHOR_DIR" 750
 umask 027
 cat > "$CONF_DIR/pmis.env" <<EOF
-# The workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
+# GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
 NODE_ENV=production
 APP_URL=$APP_URL
 HOST=127.0.0.1
@@ -859,24 +859,6 @@ server {
   location /assets/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /sw.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /manifest.webmanifest {
-    add_header Cache-Control "no-cache";
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;

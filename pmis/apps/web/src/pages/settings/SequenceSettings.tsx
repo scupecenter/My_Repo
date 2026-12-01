@@ -2,7 +2,6 @@ import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useWorkflowVersions } from '@/api/workflowEditor';
-import { RoadmapSection } from '@/components/RoadmapSection';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -17,7 +16,6 @@ export function SequenceSettings() {
   if (!q.data) return <section className="card p-4" data-testid="page-sequence"><QueryFallback queries={[q]} testid="seq-loading" /></section>;
   const mode = (m: string | undefined) => (m === 'open' ? t('studio.lock_open') : t('studio.lock_strict'));
   return (
-    <>
     <section className="card space-y-3 p-4" data-testid="page-sequence">
       <h2 className="flex items-center gap-2 font-bold"><Lock size={18} aria-hidden />{t('studio.seq_title')}</h2>
       <p className="text-sm text-mute">{t('studio.seq_note')}</p>
@@ -39,7 +37,5 @@ export function SequenceSettings() {
       </ul>
       <p className="text-sm text-mute">{t('studio.seq_site_note')}</p>
     </section>
-    <RoadmapSection />
-    </>
   );
 }

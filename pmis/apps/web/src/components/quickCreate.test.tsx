@@ -14,12 +14,6 @@ describe('top bar quick create', () => {
     expect(await screen.findByTestId('qc-message')).toBeInTheDocument();
     expect(screen.getByTestId('qc-status')).toBeInTheDocument();
   });
-  it('N-119: the + keeps its menu when more than one entry is allowed (a direct open only for a single entry)', async () => {
-    await signIn('pm');
-    renderApp(<App />, { route: '/my-work' });
-    const b = await screen.findByTestId('topbar-quick-create');
-    expect(b).not.toHaveAttribute('data-direct');
-  });
   it('the user menu has an Appearance entry', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/my-work' });

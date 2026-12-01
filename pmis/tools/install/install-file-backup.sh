@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Workspace: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
+# GSDN Workspace: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
 # and runnable on its own:   sudo bash pmis/tools/install/install-file-backup.sh
 #
 # Why restic: it encrypts the repository, deduplicates, keeps snapshots with a retention policy in one command (14 daily, 8 weekly, 12 monthly)

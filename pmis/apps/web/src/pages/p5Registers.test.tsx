@@ -81,9 +81,6 @@ describe('Meetings: structured fields and the conversion of the old text (Q12, Q
     await u.click(screen.getByTestId('reg-field-action_items_list-add'));
     expect(screen.getByTestId('reg-field-action_items_list-0-description')).toBeInTheDocument();
     expect(screen.getByTestId('reg-field-action_items_list-0-status')).toHaveTextContent('Open');
-    // F3 (0883): an action can name the issue and the risk it belongs to, like its task
-    expect(screen.getByTestId('reg-field-action_items_list-0-issue_id')).toBeInTheDocument();
-    expect(screen.getByTestId('reg-field-action_items_list-0-risk_id')).toBeInTheDocument();
     // the old free text is not offered on a new record
     expect(screen.queryByTestId('reg-field-attendees')).toBeNull();
     // a person is picked by name and shown as a chip

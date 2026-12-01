@@ -1,10 +1,7 @@
 import { Languages, Moon, ShieldCheck, Sun, Eye, EyeOff, Network, Radio, MapPinned, Info, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoginCfg, useLoginPreview } from '@/lib/loginCfg';
 import { useLoginPagePublic } from '@/api/settings';
-import { AuthBackgroundImages } from './AuthBackgroundImages';
-import { FrozenGate } from './FrozenNotice';
 import { LoginLogo } from './PublicLogo';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 
@@ -13,19 +10,16 @@ export function AuthToolbar() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState(currentTheme());
   const lang = currentLocale();
-  // 0658: the admin may hide either switch (render only); both show until the settings load.
-  const cfg = useLoginCfg();
-  const showLang = cfg?.show_language_switch ?? true, showTheme = cfg?.show_theme_switch ?? true;
   return (
     <div className="flex items-center gap-2">
-      {showLang && <button type="button" className="btn gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar')} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
+      <button type="button" className="btn gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar')} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
         <Languages size={16} aria-hidden /> {lang === 'ar' ? 'English' : 'العربية'}
-      </button>}
-      {showTheme && <button type="button" className="btn gap-1" data-testid="auth-theme" aria-pressed={theme === 'dark'} aria-label={`${t('auth.switch_theme')}: ${theme === 'dark' ? t('auth.light') : t('auth.dark')}`}
+      </button>
+      <button type="button" className="btn gap-1" data-testid="auth-theme" aria-pressed={theme === 'dark'} aria-label={`${t('auth.switch_theme')}: ${theme === 'dark' ? t('auth.light') : t('auth.dark')}`}
         onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }}>
         {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
         <span className="hidden sm:inline">{theme === 'dark' ? t('auth.light') : t('auth.dark')}</span>
-      </button>}
+      </button>
     </div>
   );
 }
@@ -68,7 +62,7 @@ function AuthBackdrop() {
 /** The admin announcement of the sign-in page (Settings > Screens > Login page); nothing renders while none is set. */
 function AuthAnnouncement() {
   const { t, i18n } = useTranslation();
-  const cfg = { data: useLoginCfg() };
+  const cfg = useLoginPagePublic();
   const ann = cfg.data?.announcement ?? null;
   if (!ann) return null;
   const ar = i18n.language === 'ar';
@@ -87,9 +81,8 @@ function AuthAnnouncement() {
 /** Under the form: a generic availability dot (no backend detail) and the admin support links (0197). */
 function AuthFooter() {
   const { t, i18n } = useTranslation();
-  const q = useLoginPagePublic();
-  const cfg = { data: useLoginCfg() };
-  const state = cfg.data ? 'available' : q.isError ? 'unavailable' : 'checking';
+  const cfg = useLoginPagePublic();
+  const state = cfg.isSuccess ? 'available' : cfg.isError ? 'unavailable' : 'checking';
   const links = cfg.data?.support_links ?? [];
   const ar = i18n.language === 'ar';
   return (
@@ -114,54 +107,43 @@ function AuthFooter() {
 
 /** Split layout: a brand panel (hidden on small screens) and the form side. Logical CSS keeps it correct in RTL. */
 export function AuthShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  const { t, i18n } = useTranslation();
-  const cfg = { data: useLoginCfg() };
-  const preview = useLoginPreview();
+  const { t } = useTranslation();
+  const cfg = useLoginPagePublic();
   const anim = cfg.data?.animation ?? true;
-  const split = (cfg.data?.layout ?? 'split') === 'split';
-  const endSide = cfg.data?.panel_side === 'end';
-  const imgs = cfg.data?.bg_mode === 'images' && (cfg.data?.bg_images.length ?? 0) > 0;
-  const ar = i18n.language === 'ar';
-  const pick = (en?: string, a?: string) => ((ar ? a || en : en || a) ?? '').trim();
-  const panelTitle = pick(cfg.data?.panel_title_en, cfg.data?.panel_title_ar);
-  const panelText = pick(cfg.data?.panel_text_en, cfg.data?.panel_text_ar);
-  const bullets = (ar ? cfg.data?.panel_bullets_ar?.length ? cfg.data.panel_bullets_ar : cfg.data?.panel_bullets_en : cfg.data?.panel_bullets_en?.length ? cfg.data.panel_bullets_en : cfg.data?.panel_bullets_ar) ?? [];
   // The admin default language of the signed-out pages (0197) applies only until the visitor picks one.
   useEffect(() => {
     const d = cfg.data?.default_locale;
-    if (!preview && d && !localStorage.getItem('pmis.locale')) applyLocale(d);
-  }, [cfg.data?.default_locale, preview]);
+    if (d && !localStorage.getItem('pmis.locale')) applyLocale(d);
+  }, [cfg.data?.default_locale]);
   return (
-    <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
-      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel">
+    <div className="auth-shell relative grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-testid="auth-shell" data-anim={anim ? '1' : '0'}>
+      <aside className="relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between" aria-hidden>
         <div className="auth-brand-art pointer-events-none absolute inset-0" aria-hidden><NetworkArt className="h-full w-full" /></div>
         <div className="auth-enter relative flex items-center gap-3 text-xl font-bold">
           <LoginLogo className="h-10 w-10 rounded-lg bg-white/15 object-contain p-0.5" fallback={<span className="grid h-10 w-10 place-items-center rounded-lg bg-white/15 text-lg">G</span>} />{t('app.name')}
         </div>
         <div className="relative space-y-6">
-          <h2 className="auth-enter auth-enter-d1 text-3xl font-bold leading-tight" data-testid="auth-panel-title">{panelTitle || t('auth.brand.title')}</h2>
-          {panelText && <p className="auth-enter auth-enter-d1 opacity-90" data-testid="auth-panel-text">{panelText}</p>}
-          {bullets.length > 0 && <ul className="space-y-3" data-testid="auth-panel-bullets">{bullets.map((b, i) => <li key={i} className="auth-enter auth-enter-d2 flex items-start gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/80" aria-hidden /><span>{b}</span></li>)}</ul>}
-          {bullets.length === 0 && <ul className="space-y-4">
+          <h2 className="auth-enter auth-enter-d1 text-3xl font-bold leading-tight">{t('auth.brand.title')}</h2>
+          <ul className="space-y-4">
             {POINTS.map(({ icon: Icon, key }) => (
               <li key={key} className="auth-enter auth-enter-d2 flex items-start gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-white/15"><Icon size={18} /></span><span>{t(key)}</span></li>
             ))}
-          </ul>}
+          </ul>
         </div>
         <p className="auth-enter auth-enter-d2 relative flex items-center gap-2 text-sm opacity-90"><ShieldCheck size={16} />{t('auth.brand.secure')}</p>
         <div className="pointer-events-none absolute -bottom-24 -end-24 h-72 w-72 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -top-16 -end-10 h-40 w-40 rounded-full bg-white/10" />
-      </aside>}
+      </aside>
       <main className="relative flex min-h-screen flex-col p-4 sm:p-6">
-        {imgs ? <AuthBackgroundImages /> : <AuthBackdrop />}
+        <AuthBackdrop />
         <div className="relative flex items-center justify-between gap-2">
-          <div className={`flex items-center gap-2 font-bold ${split ? 'lg:invisible' : ''}`}><LoginLogo className="h-8 w-8 rounded-md object-contain" fallback={<span className="grid h-8 w-8 place-items-center rounded-md bg-accent text-accentInk">G</span>} />{t('app.name')}</div>
+          <div className="flex items-center gap-2 font-bold lg:invisible"><LoginLogo className="h-8 w-8 rounded-md object-contain" fallback={<span className="grid h-8 w-8 place-items-center rounded-md bg-accent text-accentInk">G</span>} />{t('app.name')}</div>
           <AuthToolbar />
         </div>
         <div className="relative grid flex-1 place-items-center py-6">
           <div style={{ width: `min(${wide ? 520 : 440}px, 100%)` }}>
             <AuthAnnouncement />
-            <FrozenGate>{children}</FrozenGate>
+            {children}
           </div>
         </div>
         <AuthFooter />

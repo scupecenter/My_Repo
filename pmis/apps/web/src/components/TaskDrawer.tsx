@@ -1,5 +1,4 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { EntityRelated } from './EntityRelated';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,7 +15,6 @@ import { EditingNotice } from './EditingNotice';
 import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
-import { TaskChecklistPanel } from './TaskChecklist';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -35,8 +33,7 @@ function Comments({ task }: { task: TaskDetail }) {
   const react = useCommentReaction(['task-comments', task.id]), resolve = useCommentResolved(['task-comments', task.id]);
   return (
     <CommentsPanel items={c.data?.items} loaded={c.isSuccess} pending={add.isPending} error={add.isError ? errText(add.error, t) : null}
-      cells={[{ key: 'actual_date', label: t('comment.cell_actual_date') }, { key: 'due_date', label: t('comment.cell_due_date') }]}
-      onSend={(body, ids, o) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
+      onSend={(body, ids) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}) })}
       onReact={(commentId, emoji, on) => react.mutate({ commentId, emoji, on })}
       onToggleResolved={(commentId, resolved) => resolve.mutate({ commentId, resolved })} />
   );
@@ -91,17 +88,6 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   // Q115: unsaved dates are kept as a server-side draft of this user (never a save of the task), with a last-saved time and an optional restore
   const dr = useDraft(`task.${task.id}`, draft, dirty.length > 0, edit);
   const save = () => date.mutate({ task, patch: { ...Object.fromEntries(dirty.map((k) => [k, draft[k] || null])), ...(layoutDirty ? { values: { layout_submitted_date: layout || null } } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('drawer.saved')); }, onError: fail });
-  /* A5: the actual date is mandatory to submit, so a task that has none shows today (the submit date) as the default, editable, until a date is typed or saved. Nothing is saved until Submit. */
-  const d0 = new Date();
-  const todayIso = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
-  const suggestActual = !!submit && edit && !msAuto && task.actual_date === null && !draft.actual_date;
-  const missingFields = (task.missing_for_submit ?? []).filter((f) => !(suggestActual && f === 'actual_date'));
-  const submitNow = () => {
-    const patch = { ...Object.fromEntries(dirty.map((k) => [k, draft[k] || null])), ...(suggestActual ? { actual_date: todayIso } : {}) };
-    if (!Object.keys(patch).length) { run('submit'); return; }
-    // the dates are saved first, then the submit goes with the new version of the task
-    date.mutate({ task, patch }, { onSuccess: (d) => { dr.clear(); op.mutate({ task: d, op: 'submit' }, { onSuccess: () => toast(t('approvals.done')), onError: fail }); }, onError: fail });
-  };
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   const final = (a?: { final?: boolean }) => !!a?.final;
   const review = act('review'), approve = act('approve'), start = act('start'), claim = act('claim'), release = act('release');
@@ -117,7 +103,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <Link className="btn px-2 py-1 text-xs" data-testid="drawer-open-site" to={`/sites/${task.site_id}`}><ExternalLink size={12} />{t('drawer.open_site')}</Link>
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="drawer-close"><X size={16} /></button></Dialog.Close>
       </header>
-      <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }, { id: 'checklist', label: t('tchk.tab') }]} />
+      <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }]} />
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
@@ -148,8 +134,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           {([['planned_date', 'plan', 'grid.plan'], ['actual_start', 'start', 'drawer.actual_start'], ['actual_date', 'actual', 'grid.actual']] as const).map(([f, id, label]) => (
             <div key={f}>
               <label className="block"><span className="text-mute">{t(label)}</span>
-                <DateInput className="input mono" data-testid={`drawer-${id}-date`} disabled={!edit || (f === 'actual_date' && msAuto)} value={f === 'actual_date' && msAuto ? (task.actual_date ?? '') : f === 'actual_date' && suggestActual ? todayIso : draft[f]} onChange={(e) => setDraft((d) => ({ ...d, [f]: e.target.value }))} />
-                {f === 'actual_date' && suggestActual && <span className="mt-1 block rounded-md bg-openBg px-2 py-1 text-xs font-semibold text-openInk" data-testid="drawer-actual-default">{t('drawer.actual_default')}</span>}
+                <DateInput className="input mono" data-testid={`drawer-${id}-date`} disabled={!edit || (f === 'actual_date' && msAuto)} value={f === 'actual_date' && msAuto ? (task.actual_date ?? '') : draft[f]} onChange={(e) => setDraft((d) => ({ ...d, [f]: e.target.value }))} />
                 {f === 'actual_date' && msAuto && <span className="block text-xs text-mute" data-testid="drawer-ms-auto-date">{t('drawer.ms_auto_date')}</span>}
               </label>
               <FieldHistory entityType="task" entityId={task.id} field={f} label={t(label)} />
@@ -182,23 +167,21 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <h3 className="mb-1 font-semibold">{t('approvals.documents', { count: task.slots.length })}</h3>
           <DocSlots task={task} edit={edit} />
         </section>
-        <EntityRelated kind="task" id={task.id} />
         <div {...panelProps('comments', tab)}><Comments task={task} /></div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
-        <div {...panelProps('checklist', tab)}>{tab === 'checklist' && <TaskChecklistPanel taskId={task.id} />}</div>
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {intended && <p role="status" className="rounded-md bg-accentSoft p-2 text-sm" data-testid="drawer-intent">{t('board.intent', { action: t(`board.action_${intended}`) })}</p>}
         {submit && (final(submit) || submit.will_skip_to) && <p className="text-sm text-waitInk" data-testid="drawer-skip-note">{final(submit) ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: submit.will_skip_to })}</p>}
-        {submit && (missing || !!missingFields.length) && <p className="text-sm text-mute" data-testid="drawer-missing">{missing ? t('drawer.slots_missing') : t('taskErrors.mandatory_fields_missing_list', { list: missingFields.join(', ') })}</p>}
+        {submit && (missing || !!task.missing_for_submit?.length) && <p className="text-sm text-mute" data-testid="drawer-missing">{missing ? t('drawer.slots_missing') : t('taskErrors.mandatory_fields_missing_list', { list: task.missing_for_submit?.join(', ') })}</p>}
         <div className="flex gap-2">
           {start && <button className="btn" data-testid="drawer-start" disabled={op.isPending} onClick={() => run('start')}><Play size={16} />{t('drawer.start')}</button>}
           {claim && <button className="btn" data-testid="drawer-claim" disabled={op.isPending} onClick={() => run('claim')}><HandMetal size={16} />{t('drawer.claim')}</button>}
           {release && <button className="btn" data-testid="drawer-release" disabled={op.isPending} onClick={() => run('release')}><UserMinus size={16} />{t('drawer.release')}</button>}
           {(act('reject')) && <button className="btn btn-danger" data-testid="drawer-reject" disabled={op.isPending} onClick={() => setRejecting(true)}><Undo2 size={16} />{t('approvals.reject')}</button>}
-          {submit && <button className="btn btn-primary ms-auto" ref={intended === 'submit' ? intentBtn : undefined} data-testid="drawer-submit" disabled={missing || !!submit.disabled_reason || op.isPending || date.isPending} onClick={submitNow}><Check size={16} />{final(submit) ? t('drawer.submit_final') : t('drawer.submit')}</button>}
+          {submit && <button className="btn btn-primary ms-auto" ref={intended === 'submit' ? intentBtn : undefined} data-testid="drawer-submit" disabled={missing || !!submit.disabled_reason || op.isPending} onClick={() => run('submit')}><Check size={16} />{final(submit) ? t('drawer.submit_final') : t('drawer.submit')}</button>}
           {review && <button className="btn btn-primary ms-auto" ref={intended === 'review' ? intentBtn : undefined} data-testid="drawer-review" disabled={op.isPending} onClick={() => run('review')}><Check size={16} />{t('approvals.pass')}</button>}
           {approve && <button className="btn btn-primary ms-auto" ref={intended === 'approve' ? intentBtn : undefined} data-testid="drawer-approve" disabled={op.isPending} onClick={() => run('approve')}><Check size={16} />{t('approvals.approve')}</button>}
         </div>
@@ -213,7 +196,7 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const { t } = useTranslation();
   const q = useTask(taskId);
   return (
-    <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
+    <DrawerFrame name="task" testid="task-drawer" open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
       {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
     </DrawerFrame>
   );

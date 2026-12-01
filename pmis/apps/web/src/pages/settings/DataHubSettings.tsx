@@ -42,11 +42,6 @@ export function DataHubSettings() {
           <input type="checkbox" disabled={!can} data-testid="dh-badge" checked={v.badge} onChange={(e) => setF({ ...v, badge: e.target.checked })} />
           {t('dhs.badge')}
         </label>
-        <label className="block text-sm font-semibold">{t('dhs.change_days')}
-          <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="dh-change-days" value={v.change_days ?? 45} onChange={(e) => setF({ ...v, change_days: Number(e.target.value) })} />
-          <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
-          <FieldErr errs={errs} path="/sections/data_hub/change_days" />
-        </label>
       </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('dhs.views_title')}</h2><p className="text-sm text-mute">{t('dhs.views_note')}</p></div>

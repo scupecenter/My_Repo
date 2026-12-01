@@ -6,7 +6,6 @@ import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentFileDto, DocumentSlotDto, DocumentsService } from '../documents/documents.service';
-import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { OverrideDto, OverrideJson, overrideDtos } from './override-dto';
 import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, UserRefDto, levelCode, taskSelect } from './task-view.service';
 
@@ -131,8 +130,7 @@ export class TaskDetailService {
     const fields = row.actual_date === null ? ['actual_date'] : [];
     const s = await this.db.tx.$queryRaw<{ m: string[] }[]>(Prisma.sql`SELECT wf_missing_slots(${row.id}::uuid) AS m`);
     const slots = s[0]?.m ?? [];
-    const photos = photoGapLabels(await blockingPhotoGaps(this.db.tx, row.id));
-    return { fields, slots: [...slots, ...photos], all: [...fields, ...slots, ...photos] };
+    return { fields, slots, all: [...fields, ...slots] };
   }
 
   private async approvalPath(auth: AuthContext, row: TaskRow): Promise<ApprovalPathLevelDto[]> {

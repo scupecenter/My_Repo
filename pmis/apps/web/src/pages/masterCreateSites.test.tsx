@@ -11,9 +11,9 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
 /**
- * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in the workspace from the Master" of the Master import apply
+ * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in GSDN Workspace from the Master" of the Master import apply
  * dialog. Offered by the server (`create_sites_offer`), disabled with its reason otherwise; it sends `create_sites`; the outcome lists the created and skipped
- * sites; the background apply shows the creation phase with its progress; the "Not in the workspace" rows name the option.
+ * sites; the background apply shows the creation phase with its progress; the "Not in GSDN Workspace" rows name the option.
  */
 const stepUpDone = () => api.post('/__mock/step-up');
 const page = () => renderApp(<Routes><Route path="/templates/master-import" element={<ReconciliationPage />} /></Routes>, { route: '/templates/master-import' });

@@ -27,7 +27,6 @@ const photoRules = z
     formats: z.array(z.enum(['JPG', 'PNG', 'HEIC'])).max(3).optional(),
     max_size_mb: z.number().int().min(1).max(200).optional(),
     camera_only: z.boolean().optional(),
-    blocks_send: z.boolean().optional(),
   })
   .strict();
 const f = {

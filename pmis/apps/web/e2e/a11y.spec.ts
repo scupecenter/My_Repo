@@ -36,9 +36,6 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
   });
 
   test(`a11y: main screens (${c.locale}/${c.theme})`, async ({ page }) => {
-    // One test walks four screens against a dev server that compiles each screen on first visit; on a busy runner that takes 25 s or more,
-    // so the shared 30 s limit of the suite is too tight for this one test. Each step keeps its own checks.
-    test.setTimeout(120_000);
     await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     const found: string[] = [];

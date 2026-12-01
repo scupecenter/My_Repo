@@ -22,15 +22,15 @@ const PHOTO_FORMATS = ['JPG', 'PNG', 'HEIC'] as const;
 interface Draft {
   code: string; kind: (typeof KINDS)[number]; form_kind: string; name_en: string; name_ar: string; placements: { target: 'task' | 'qc' | 'register'; ref: string }[];
   mandatory: boolean; rule: string; formats: string; max_size_mb: string; min_files: string; max_files: string; expiry: boolean; active: boolean;
-  photo_min: string; photo_formats: string[]; camera_only: boolean; blocks_send: boolean;
+  photo_min: string; photo_formats: string[]; camera_only: boolean;
 }
 
-const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
+const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false });
 const fromDoc = (d: DocumentType): Draft => ({
   code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref })),
   mandatory: d.mandatory ?? true, rule: d.condition_rule ? JSON.stringify(d.condition_rule) : '', formats: (d.formats ?? []).join(', '), max_size_mb: String(d.max_size_mb ?? 20), min_files: String(d.min_files ?? 1),
   max_files: d.max_files == null ? '' : String(d.max_files), expiry: !!d.expiry_tracked, active: d.is_active ?? true,
-  photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only, blocks_send: !!(d.photo_rules as { blocks_send?: boolean } | null)?.blocks_send,
+  photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only,
 });
 
 /** The body the contract wants, or the field that is wrong. */
@@ -44,7 +44,7 @@ function toBody(d: Draft): { ok: true; body: Omit<DocumentTypeInput, 'reason' | 
   if (maxF !== null && (!Number.isInteger(maxF) || maxF < Math.max(1, min))) return { ok: false, path: '/max_files' };
   const placements = d.placements.filter((p) => p.ref.trim()).map((p) => ({ target: p.target, ref: p.ref.trim() }));
   if (placements.length === 0) return { ok: false, path: '/placements' };
-  const photo = d.kind === 'photo' ? { ...(d.photo_min.trim() ? { min_count: Number(d.photo_min) } : {}), ...(d.photo_formats.length ? { formats: d.photo_formats as ('JPG' | 'PNG' | 'HEIC')[] } : {}), ...(d.camera_only ? { camera_only: true } : {}), ...(d.blocks_send && d.photo_min.trim() ? { blocks_send: true } : {}) } : null;
+  const photo = d.kind === 'photo' ? { ...(d.photo_min.trim() ? { min_count: Number(d.photo_min) } : {}), ...(d.photo_formats.length ? { formats: d.photo_formats as ('JPG' | 'PNG' | 'HEIC')[] } : {}), ...(d.camera_only ? { camera_only: true } : {}) } : null;
   return {
     ok: true,
     body: {
@@ -123,8 +123,6 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
             <label>{t('docs.lib.photo_min')}<input type="number" className="input ms-2 w-20" data-testid="doc-photo-min" value={d.photo_min} onChange={(e) => up('photo_min', e.target.value)} /></label>
             {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} />{f}</label>)}
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-camera-only" checked={d.camera_only} onChange={(e) => up('camera_only', e.target.checked)} />{t('docs.lib.camera_only')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-blocks-send" checked={d.blocks_send} onChange={(e) => up('blocks_send', e.target.checked)} />{t('docs.lib.blocks_send')}</label>
-            <p className="basis-full text-xs text-mute">{t('docs.lib.blocks_send_note')}</p>
           </div>
         </fieldset>
       )}

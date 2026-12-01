@@ -246,8 +246,6 @@ describe('drafts (Q115)', () => {
 
     expect((await ann.api.call('delete', `/me/drafts/${key}`)).status).toBe(204);
     expect((await ann.api.call('get', `/me/drafts/${key}`)).status).toBe(404);
-    // N-031: optional=true answers 204 for a missing draft
-    expect((await ann.api.call('get', `/me/drafts/${key}?optional=true`)).status).toBe(204);
   });
 });
 

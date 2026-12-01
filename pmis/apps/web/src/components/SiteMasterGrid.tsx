@@ -1,11 +1,8 @@
 import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
-import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
-import { parseTsv, toTsv } from "@/lib/rangeClip";
-import { useExtra } from "@/lib/uiExtras";
-import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 
 export interface SiteMasterGridRow {
   id: string;
@@ -76,7 +73,7 @@ const PINNED = [1, 2, 4];
 /** The value checklist of a filter lists at most this many distinct values. */
 const MAX_FILTER_VALUES = 200;
 
-type SortState = SortKey[];
+type SortState = { ord: number; dir: "asc" | "desc" } | null;
 type CellPos = { r: number; c: number };
 
 /** A number read from a cell (commas allowed), or null when the text is not a number. */
@@ -106,7 +103,6 @@ export function SiteMasterGrid({
   onEditCell,
   onSelectRows,
   onOpenCell,
-  rangeEdit = false,
 }: {
   menu: SiteMasterMenuItem;
   rows: SiteMasterGridRow[];
@@ -121,8 +117,6 @@ export function SiteMasterGrid({
   onSelectRows?: (rows: SiteMasterGridRow[]) => void;
   /** A click on one Master cell (not #): the page shows the cell's source (0.15.35, P1 Master). */
   onOpenCell?: (row: SiteMasterGridRow, ord: number) => void;
-  /** N-054 (Display option `rangeedit`): copy a range, paste text from Excel into it, fill down. Every pasted cell goes through onEditCell, the one-cell save with its validation. */
-  rangeEdit?: boolean;
 }) {
   const { i18n, t } = useTranslation();
   const ar = i18n.language === "ar";
@@ -137,9 +131,7 @@ export function SiteMasterGrid({
   const [collapsed, setCollapsed] = useState<number[]>([]);
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [hidden, setHidden] = useState<number[]>([]);
-  const tableOpts = useExtra("table_options");
-  const [sort, setSort] = useState<SortState>([]);
-  const [pinnedRows, setPinnedRows] = useState<string[]>([]);
+  const [sort, setSort] = useState<SortState>(null);
   const [filters, setFilters] = useState<Record<number, string[]>>({});
   const [menuOrd, setMenuOrd] = useState<number | null>(null);
   const [filterSearch, setFilterSearch] = useState("");
@@ -162,15 +154,6 @@ export function SiteMasterGrid({
   const visibleSet = new Set(visibleOrds);
 
   // Drag a header edge to resize the column; the pointer listeners live only while a drag runs.
-  useEffect(() => {
-    const onPin = (e: Event) => {
-      const code = (e as CustomEvent<string>).detail;
-      if (code) setPinnedRows((p) => (p.includes(code) ? p.filter((x) => x !== code) : [...p, code]));
-    };
-    window.addEventListener("row-pin", onPin);
-    return () => window.removeEventListener("row-pin", onPin);
-  }, []);
-
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const d = dragRef.current;
@@ -260,10 +243,19 @@ export function SiteMasterGrid({
       allowed.includes(value(ord, index, row)),
     );
   }
-  if (sort.length || pinnedRows.length) {
-    shown = [...shown].sort(
-      compareRows(sort, (ord, it: (typeof indexed)[number]) => value(ord, it.index, it.row), numeric, pinnedRows.length ? (it) => pinnedRows.includes(it.row.site_code) : undefined),
-    );
+  if (sort) {
+    const mul = sort.dir === "asc" ? 1 : -1;
+    shown = [...shown].sort((a, b) => {
+      const va = value(sort.ord, a.index, a.row);
+      const vb = value(sort.ord, b.index, b.row);
+      if (va === vb) return 0;
+      if (va === "") return 1;
+      if (vb === "") return -1;
+      const na = numeric(va);
+      const nb = numeric(vb);
+      if (na !== null && nb !== null) return (na - nb) * mul;
+      return va.localeCompare(vb, undefined, { numeric: true }) * mul;
+    });
   }
 
   const distinctValues = (ord: number): string[] => {
@@ -288,7 +280,7 @@ export function SiteMasterGrid({
 
   const hideColumn = (ord: number) => {
     setHidden((h) => (h.includes(ord) ? h : [...h, ord]));
-    setSort((s) => removeSort(s, ord));
+    setSort((s) => (s?.ord === ord ? null : s));
     setMenuOrd(null);
   };
 
@@ -396,57 +388,31 @@ export function SiteMasterGrid({
             role="menuitem"
             data-testid={`${testid}-sort-asc-${letter}`}
             onClick={() => {
-              setSort((k) => applySort(k, { ord, dir: "asc" }, false));
+              setSort({ ord, dir: "asc" });
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
           >
             {t("siteMaster.sort_asc")}
           </button>
-          {tableOpts && (
-            <button
-              type="button"
-              role="menuitem"
-              data-testid={`${testid}-then-asc-${letter}`}
-              onClick={() => {
-                setSort((k) => applySort(k, { ord, dir: "asc" }, true));
-                setMenuOrd(null);
-              }}
-              className="text-start hover:underline"
-            >
-              {t("siteMaster.then_asc")}
-            </button>)}
           <button
             type="button"
             role="menuitem"
             data-testid={`${testid}-sort-desc-${letter}`}
             onClick={() => {
-              setSort((k) => applySort(k, { ord, dir: "desc" }, false));
+              setSort({ ord, dir: "desc" });
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
           >
             {t("siteMaster.sort_desc")}
           </button>
-          {tableOpts && (
-            <button
-              type="button"
-              role="menuitem"
-              data-testid={`${testid}-then-desc-${letter}`}
-              onClick={() => {
-                setSort((k) => applySort(k, { ord, dir: "desc" }, true));
-                setMenuOrd(null);
-              }}
-              className="text-start hover:underline"
-            >
-              {t("siteMaster.then_desc")}
-            </button>)}
           <button
             type="button"
             role="menuitem"
             data-testid={`${testid}-sort-clear-${letter}`}
             onClick={() => {
-              setSort(sortRank(sort, ord) ? removeSort(sort, ord) : []);
+              setSort(null);
               setMenuOrd(null);
             }}
             className="text-start hover:underline"
@@ -526,7 +492,7 @@ export function SiteMasterGrid({
         const c = byOrd.get(ord)!;
         const pinned = PINNED.includes(ord);
         const sorted =
-          sortRank(sort, ord) ? `${sort.find((k) => k.ord === ord)!.dir === "asc" ? " ▲" : " ▼"}${sort.length > 1 ? sortRank(sort, ord) : ""}` : "";
+          sort?.ord === ord ? (sort.dir === "asc" ? " ▲" : " ▼") : "";
         return (
           <th
             key={ord}
@@ -662,61 +628,6 @@ export function SiteMasterGrid({
       }
     }
   }
-  // N-054: copy, paste and fill-down of the selected range. A pasted or filled cell goes through onEditCell (the one-cell save and its validation); a
-  // cell that is not editable is skipped and counted, never written.
-  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
-  const cellText = (r: number, c: number): string => {
-    const item = shown[r], ord = visibleOrds[c];
-    return item && ord !== undefined ? (value(ord, item.index, item.row) ?? "") : "";
-  };
-  const writeCell = (r: number, c: number, text: string): boolean => {
-    const item = shown[r], ord = visibleOrds[c];
-    if (!item || ord === undefined) return false;
-    const target = item.row.cells?.[String(ord)];
-    if (!target?.editable || !onEditCell) return false;
-    if (text !== (value(ord, item.index, item.row) ?? "")) onEditCell({ row: item.row, ord, target, value: text });
-    return true;
-  };
-  const copyRange = (e: ClipboardEvent<HTMLElement>) => {
-    if (!rangeEdit || !rect || editing) return;
-    const out: string[][] = [];
-    for (let r = rect.r0; r <= rect.r1; r++) {
-      const line: string[] = [];
-      for (let c = rect.c0; c <= rect.c1; c++) line.push(cellText(r, c));
-      out.push(line);
-    }
-    e.clipboardData.setData("text/plain", toTsv(out));
-    e.preventDefault();
-  };
-  const pasteRange = (e: ClipboardEvent<HTMLElement>) => {
-    if (!rangeEdit || !rect || editing) return;
-    const grid = parseTsv(e.clipboardData.getData("text/plain"));
-    if (grid.length === 0) return;
-    e.preventDefault();
-    let done = 0, skipped = 0;
-    const single = grid.length === 1 && grid[0]!.length === 1;
-    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
-    const rows = single ? rect.r1 - rect.r0 + 1 : grid.length;
-    const cols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
-    for (let i = 0; i < rows; i++)
-      for (let j = 0; j < cols; j++) {
-        const r = rect.r0 + i, c = rect.c0 + j;
-        if (r >= shown.length || c >= visibleOrds.length) continue;
-        const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? "");
-        if (writeCell(r, c, text)) done++; else skipped++;
-      }
-    setRangeNote({ done, skipped });
-    if (!single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(shown.length - 1, rect.r0 + rows - 1), c: Math.min(visibleOrds.length - 1, rect.c0 + cols - 1) } });
-  };
-  const fillDown = () => {
-    if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
-    let done = 0, skipped = 0;
-    for (let c = rect.c0; c <= rect.c1; c++) {
-      const top = cellText(rect.r0, c);
-      for (let r = rect.r0 + 1; r <= rect.r1; r++) { if (writeCell(r, c, top)) done++; else skipped++; }
-    }
-    setRangeNote({ done, skipped });
-  };
   const hiddenCount = hidden.length;
   // Report the rows of the selection to the toolbar; keyed by the rectangle and the view, so it runs on change only.
   const selKey = rect ? `${rect.r0}:${rect.r1}:${rect.c0}:${rect.c1}` : "";
@@ -744,21 +655,7 @@ export function SiteMasterGrid({
           </button>
         </div>
       ) : null}
-      <div
-        className="overflow-auto"
-        style={{ maxHeight: 560 }}
-        tabIndex={rangeEdit ? 0 : undefined}
-        data-range-edit={rangeEdit ? "true" : undefined}
-        data-testid={`${testid}-scroll`}
-        onCopy={copyRange}
-        onPaste={pasteRange}
-        onKeyDown={(e) => {
-          if (rangeEdit && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !editing) {
-            e.preventDefault();
-            fillDown();
-          }
-        }}
-      >
+      <div className="overflow-auto" style={{ maxHeight: 560 }}>
         <table
           className="w-max border-separate border-spacing-0 text-xs"
           role="table"
@@ -775,9 +672,6 @@ export function SiteMasterGrid({
                 key={row.id}
                 data-testid={`${testid}-row-${row.site_code}`}
                 className="h-7 hover:bg-hover"
-                data-pinnable={tableOpts ? "" : undefined}
-                data-pinned={pinnedRows.includes(row.site_code) ? "true" : undefined}
-                data-pin-code={row.site_code}
               >
                 {visibleOrds.map((ord, c) => {
                   const col = byOrd.get(ord)!;
@@ -905,23 +799,6 @@ export function SiteMasterGrid({
                       maximumFractionDigits: 2,
                     }),
                   })}
-                  {rangeEdit && rect.r1 > rect.r0 ? (
-                    <button
-                      type="button"
-                      className="btn ms-3 px-2 py-0 text-xs"
-                      data-testid={`${testid}-fill-down`}
-                      title={t("siteMaster.fill_down_tip")}
-                      aria-label={t("siteMaster.fill_down")}
-                      onClick={fillDown}
-                    >
-                      {t("siteMaster.fill_down")}
-                    </button>
-                  ) : null}
-                  {rangeNote ? (
-                    <span className="ms-3 text-mute" role="status" data-testid={`${testid}-range-note`}>
-                      {t("siteMaster.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}
-                    </span>
-                  ) : null}
                 </td>
               </tr>
             ) : null}

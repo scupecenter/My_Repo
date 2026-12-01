@@ -28,9 +28,6 @@ type J = Record<string, any>;
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASH as string });
   db = await superDbDash();
-  // this suite's hand-computed project figures predate 0593 site-complexity weighting; pin it off
-  await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('dashboard.site_complexity_weighting', 'false'::jsonb, now())
-    ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb, updated_at = now()`);
   const x = await makeUser(db, { assigned: true });
   const y = await makeUser(db, { assigned: true });
   await db.query(`UPDATE users SET display_name = 'Owner X' WHERE id = $1`, [x.id]);
@@ -522,7 +519,7 @@ describe('the database', () => {
 
 /**
  * The site map (OV-12, SC-10; contract 0.14.5): one row per visible site with the current stream and milestone of its own workflow version, On-Air reached,
- * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside the country, the others empty.
+ * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside Libya, the others empty.
  */
 describe('site map (OV-12, 0.14.5)', () => {
   const MAP = '/dashboard/site-map';
@@ -607,72 +604,4 @@ describe('site map (OV-12, 0.14.5)', () => {
     const d = await tripoliSites.api.call('get', `/sites/${fx.site.T1!.id}`);
     expect(d.body).toMatchObject({ tower_owner: 'Synthetic TowerCo', tower_type: 'Monopole', tower_height_m: 30, latitude: 32.887 });
   });
-});
-
-// 0.15.368: the phase quick filter narrows the dashboard set, and Project Status groups by phase.
-describe('Dashboard phase filter and group_by=phase', () => {
-  it('narrows sites_total to the phase, lists the phases in filters and groups Project Status by phase', async () => {
-    await db.query(`UPDATE sites SET project_phase = 'Phase 1' WHERE site_code IN ('DASH-T1', 'DASH-T2', 'DASH-T3', 'DASH-T4', 'DASH-T6')`);
-    await db.query(`UPDATE sites SET project_phase = 'Phase 2' WHERE site_code IN ('DASH-B1', 'DASH-B2', 'DASH-B3')`);
-    const d = await get(admin, '?project_phase=Phase 1');
-    expect(d.headline.sites_total).toBe(5);
-    // Phase 1 is exactly the active Tripoli sites, so its figure equals the region-1 one: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87
-    expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
-    expect(d.filters.phases).toEqual(['Phase 1', 'Phase 2']);
-    const byPhase = (await admin.api.call('get', '/project-status?group_by=phase')).body as J;
-    expect(byPhase.rows.map((r: J) => r.key)).toEqual(['Phase 1', 'Phase 2']);
-    expect(byPhase.rows[0].progress_pct).toBeCloseTo(45.695, 2);
-    const filtered = (await admin.api.call('get', '/project-status?project_phase=Phase 1')).body as J;
-    expect(filtered.progress_pct).toBeCloseTo(45.695, 2);
-  });
-
-  it('rejects a malformed project_phase and an unknown group_by', async () => {
-    expect((await admin.api.call('get', `${DASH}?project_phase=${'x'.repeat(61)}`)).status).toBe(422);
-    expect((await admin.api.call('get', '/project-status?group_by=weird')).status).toBe(422);
-  });
-});
-
-/**
- * Migration 1360: the dashboard calculation reads the setting "partial credit" once per call (a scalar sub-select) instead of once per task row. The result must be
- * identical. Inside one rolled-back transaction the same dash_overview call is made with the migrated functions and again with the old text put back, with the
- * setting off and on, and the two results are compared (the meta block, which holds the time of the call, is left out).
- */
-describe('dash_overview reads partial credit once, with the same result (1360)', () => {
-  const OLD = 'public.progress_partial_credit()';
-  const NEW = '(SELECT public.progress_partial_credit())';
-  const callers = `SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f'
-    AND p.prosrc LIKE '%progress_partial_credit()%' AND p.proname NOT IN ('progress_partial_credit', 'progress_partial_credit_json', 'admin_save_progress_partial_credit')`;
-  const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
-  const strip = (r: J): string => JSON.stringify({ ...r, meta: undefined });
-
-  it('the migrated functions call it once per statement and nothing else calls it per row', async () => {
-    const fns = await db.query(callers);
-    expect(fns.rows.length).toBeGreaterThan(0);
-    for (const f of fns.rows) {
-      const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
-      expect(def.split(NEW).length, 'wrapped calls').toBeGreaterThan(1);
-      expect(def.split(OLD).length - def.split(NEW).length, 'bare calls').toBe(0);
-    }
-  });
-
-  for (const enabled of [false, true]) {
-    it(`the result is identical to the one of the old text, partial credit ${enabled ? 'on' : 'off'}`, async () => {
-      await db.query('BEGIN');
-      try {
-        await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('progress.partial_credit', jsonb_build_object('enabled', $1::boolean), now())
-          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [enabled]);
-        await beginAs(db, admin.user.id);
-        const after = (await db.query(overview)).rows[0].r as J;
-        for (const f of (await db.query(callers)).rows) {
-          const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
-          await db.query(def.split(NEW).join(OLD));
-        }
-        const before = (await db.query(overview)).rows[0].r as J;
-        expect(Object.keys(after).length).toBeGreaterThan(5);
-        expect(strip(after)).toBe(strip(before));
-      } finally {
-        await db.query('ROLLBACK');
-      }
-    });
-  }
 });

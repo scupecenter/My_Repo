@@ -5,5 +5,5 @@ import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); });
 afterAll(() => server.close());

@@ -326,7 +326,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto" tabIndex={0}>
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>
@@ -461,7 +461,6 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <input
                         type="checkbox"
                         data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
                         disabled={!draft}
                         checked={!!r.pending_confirmation}
                         onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
@@ -716,7 +715,7 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
+      <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">

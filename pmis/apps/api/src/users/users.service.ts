@@ -18,7 +18,6 @@ import { MailMessage, MailPort } from '../mail/mail.port';
 import { MailService } from '../mail/mail.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { EffectiveDto, MeService } from '../me/me.service';
 import { notifyByMail, PROFILE_MAIL } from '../me/profile.service';
 import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from './users.repo';
 
@@ -126,7 +125,6 @@ export class UsersService {
     private readonly securityLog: SecurityLogService,
     private readonly mailer: MailService,
     private readonly filters: FilterCatalogService,
-    private readonly meService: MeService,
   ) {}
 
   async list(auth: AuthContext, q: Query): Promise<{ items: UserDto[]; page: { limit: number; next_cursor: string | null; total: number } }> {
@@ -189,20 +187,6 @@ export class UsersService {
     const d = await this.detail(id);
     if (!d) throw problems.notFound();
     return d;
-  }
-
-  /**
-   * N-040: the final result for one person, read-only: what role + profile + regions + modules + delegations give today. It reuses the
-   * same union the person's own session uses (MeService.effective), so the two can never disagree. Nothing is stored or changed.
-   */
-  async effectiveAccess(auth: AuthContext, id: string): Promise<{ user_id: string; effective: EffectiveDto; assignments: AssignmentDto[] }> {
-    await this.access.requireModuleView(auth, 'admin.users');
-    const user = await this.repo.find(id);
-    if (!user) throw problems.notFound();
-    const assignments = await this.repo.assignmentsOf(id);
-    const state = await this.states.get(id, user.email, user.status);
-    const target = { ...auth, user: { ...auth.user, id: user.id, email: user.email, status: user.status }, state } as AuthContext;
-    return { user_id: id, effective: await this.meService.effective(target, assignments), assignments };
   }
 
   async create(raw: unknown): Promise<{ user: UserDto; temporary_password: string }> {
@@ -448,7 +432,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only the workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only GSDN Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {

@@ -1,6 +1,5 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useCreateDelegation, useDelegations, useGroups, useRevokeDelegation, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
@@ -75,9 +74,7 @@ export function Delegation() {
   const toast = useToast();
   const [state, setState] = useState('active');
   const list = useDelegations(state), revoke = useRevokeDelegation();
-  const [params, setParams] = useSearchParams();
-  const [dlg, setDlgState] = useState<null | 'grant' | string>(params.get('grant') === '1' ? 'grant' : null);
-  const setDlg = (v: null | 'grant' | string) => { setDlgState(v); if (params.has('grant')) { params.delete('grant'); setParams(params, { replace: true }); } };
+  const [dlg, setDlg] = useState<null | 'grant' | string>(null);
   return (
     <div data-testid="page-delegation">
       <div className="mb-4 flex items-center gap-3">

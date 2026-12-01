@@ -10,12 +10,10 @@ import {
   bucketAges,
   receivePct,
   scorecardSummary,
-  compareContractors,
   approvalsByRole,
   changesSummary,
   actionsSummary,
   financeSummary,
-  invoiceAges,
   firstPassPct,
   meanDays,
   ScorecardItem,
@@ -290,25 +288,6 @@ describe("item 9 rules: restricted financial summary (0.15.206)", () => {
     expect(r.achievement.disbursed_on_open_work).toBe(800);
   });
 
-  it("ages the open invoices from the invoice date and counts those past their due date (Paid and Cancelled are left out)", () => {
-    const r = invoiceAges([
-      { state: "Received", days_since_invoice: 5, days_past_due: -10 },
-      { state: "Approved", days_since_invoice: 40, days_past_due: 3 },
-      { state: "Paid", days_since_invoice: 90, days_past_due: 60 },
-      { state: "Cancelled", days_since_invoice: 70, days_past_due: 20 },
-      { state: null, days_since_invoice: null, days_past_due: null },
-    ]);
-    expect(r.open).toBe(3);
-    expect(r.overdue).toBe(1);
-    expect(r.aging.total).toBe(2);
-    expect(r.aging.oldest_days).toBe(40);
-  });
-
-  it("has no invoice figures without invoice records", () => {
-    expect(financeSummary([adv({})]).invoices).toBeNull();
-    expect(financeSummary([adv({})], [{ state: "Received", days_since_invoice: 1, days_past_due: null }]).invoices?.open).toBe(1);
-  });
-
   it("counts a record with hidden amounts but adds no amount of it", () => {
     const r = financeSummary([adv({ amounts_hidden: true, disbursed: 9999 }), adv({})]);
     expect(r.advances.hidden_amounts).toBe(1);
@@ -348,25 +327,5 @@ describe('target in force (0.15.367)', () => {
     expect(targetInForce(true, null, 8)).toEqual({ value: 8, source: 'derived' });
     expect(targetInForce(true, 0, 8)).toEqual({ value: 8, source: 'derived' });
     expect(targetInForce(false, null, null)).toEqual({ value: null, source: 'derived' });
-  });
-});
-
-describe('compareContractors (0.15.207, item 10)', () => {
-  const it1 = (n: string, over: Record<string, unknown> = {}) => ({
-    party_id: n, name: n, type: 'contractor', delay_days: 3, issues_open: 0,
-    snags: { total: 10, open: 4, overdue: 2, returned: 1 }, quality: { total: 20, failed: 1 }, level: 'amber' as const, ...over,
-  });
-  it('keeps the report order, shows the figures and no amounts', () => {
-    const r = compareContractors([it1('A'), it1('B', { quality: { total: 0, failed: 0 } })]);
-    expect(r.map((x) => x.name)).toEqual(['A', 'B']);
-    expect(r[0]).toMatchObject({ snags_open: 4, snags_overdue: 2, quality_failed: 1, quality_fail_pct: 5 });
-    expect(r[1]?.quality_fail_pct).toBeNull();
-    expect(Object.keys(r[0] ?? {}).some((k) => /amount|value|cost/.test(k))).toBe(false);
-  });
-  it('is capped at the limit', () => {
-    const many = Array.from({ length: 15 }, (_, i) => it1(`P${i}`));
-    expect(compareContractors(many)).toHaveLength(10);
-    expect(compareContractors(many, 3)).toHaveLength(3);
-    expect(compareContractors([])).toEqual([]);
   });
 });

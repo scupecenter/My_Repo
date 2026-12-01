@@ -22,24 +22,6 @@ describe('Settings > Screens > Login page', () => {
     expect(screen.getByTestId('settings-section-screens-login')).toBeInTheDocument();
   });
 
-  it('card display (0658): hides parts of the card and sets a welcome text, saved with a reason and a step-up, shown by the public door', async () => {
-    await signIn('pm');
-    await api.post('/__mock/step-up');
-    const u = userEvent.setup();
-    page();
-    await screen.findByTestId('page-login-settings');
-    await u.click(screen.getByTestId('lp-show_remember'));
-    await u.click(screen.getByTestId('lp-show_theme_switch'));
-    await u.type(screen.getByTestId('lp-welcome-title-en'), 'Welcome back');
-    await u.type(screen.getByTestId('lp-welcome-title-ar'), 'أهلاً بعودتك');
-    await u.click(screen.getByTestId('lp-save'));
-    await u.type(await screen.findByTestId('lp-dialog-reason'), 'Owner request 2026-11-28');
-    await u.click(screen.getByTestId('lp-dialog-submit'));
-    await waitFor(async () => expect((await api.get<LoginPage>('/settings/login-page')).show_remember).toBe(false));
-    const pub = await api.get<Record<string, unknown>>('/settings/login-page/public');
-    expect(pub).toMatchObject({ show_remember: false, show_theme_switch: false, show_language_switch: true, show_help: true, welcome_title_en: 'Welcome back', welcome_title_ar: 'أهلاً بعودتك' });
-  });
-
   it('saves the announcement, the default language, the animation and a support link with a reason and a step-up (audited)', async () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
@@ -111,65 +93,5 @@ describe('Settings > Screens > Login page', () => {
     page();
     expect(await screen.findByTestId('loginpage-loading-error')).toHaveAttribute('role', 'alert');
     expect(screen.getByTestId('loginpage-loading-error-retry')).toBeInTheDocument();
-  });
-
-  it('screen (0828): one column, a panel text, the frozen notice and the opacity are saved with a reason and shown by the public door', async () => {
-    await signIn('pm');
-    await api.post('/__mock/step-up');
-    const u = userEvent.setup();
-    page();
-    await screen.findByTestId('page-login-settings');
-    await u.click(screen.getByTestId('lp-layout-single'));
-    expect(screen.queryByTestId('lp-panel')).toBeNull();
-    await u.click(screen.getByTestId('lp-layout-split'));
-    await u.type(screen.getByTestId('lp-panel-title-en'), 'Site delivery');
-    await u.click(screen.getByTestId('lp-panel_bullets_en-add'));
-    await u.type(screen.getByTestId('lp-panel_bullets_en-0'), 'One place for every site');
-    await u.click(screen.getByTestId('lp-side-end'));
-    await u.click(screen.getByTestId('lp-frozen-on'));
-    await u.click(screen.getByTestId('lp-save'));
-    await u.type(await screen.findByTestId('lp-dialog-reason'), 'Owner request 2026-11-29');
-    await u.click(screen.getByTestId('lp-dialog-submit'));
-    await waitFor(async () => expect((await api.get<LoginPage>('/settings/login-page')).frozen).toBe(true));
-    const pub = await api.get<Record<string, unknown>>('/settings/login-page/public');
-    expect(pub).toMatchObject({ layout: 'split', panel_side: 'end', panel_title_en: 'Site delivery', panel_bullets_en: ['One place for every site'], frozen: true });
-  });
-
-  it('screen (0828): the interval and the contact link are checked before Save, and the preview and reset open', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    page();
-    await screen.findByTestId('page-login-settings');
-    await u.click(screen.getByTestId('lp-bgmode-images'));
-    const iv = screen.getByTestId('lp-bg-interval');
-    await u.clear(iv);
-    await u.type(iv, '1');
-    expect(screen.getByTestId('lp-save')).toBeDisabled();
-    await u.clear(iv);
-    await u.type(iv, '10');
-    expect(screen.getByTestId('lp-save')).toBeEnabled();
-    await u.click(screen.getByTestId('lp-preview-open'));
-    expect(await screen.findByTestId('lp-prev-frame')).toBeInTheDocument();
-    await u.click(screen.getByTestId('lp-prev-theme-dark'));
-    expect(screen.getByTestId('lp-prev-frame')).toHaveAttribute('data-theme', 'dark');
-    await u.click(screen.getByTestId('lp-prev-device-mobile'));
-    expect(screen.getByTestId('lp-prev-frame')).toHaveAttribute('data-device', 'mobile');
-  });
-
-  it('screen (0828): a background image is uploaded into a slot with a reason and hidden again, never deleted', async () => {
-    await signIn('pm');
-    await api.post('/__mock/step-up');
-    const u = userEvent.setup();
-    page();
-    await screen.findByTestId('page-login-settings');
-    await u.click(screen.getByTestId('lp-bgmode-images'));
-    await u.upload(screen.getByTestId('lp-slot-1-file'), new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'bg.svg', { type: 'image/svg+xml' }));
-    await u.type(await screen.findByTestId('lp-slot-dialog-reason'), 'Owner request 2026-11-29');
-    await u.click(screen.getByTestId('lp-slot-dialog-submit'));
-    await waitFor(async () => expect((await api.get<LoginPage>('/settings/login-page')).bg_slots.length).toBe(1));
-    await u.click(await screen.findByTestId('lp-slot-1-toggle'));
-    await u.type(await screen.findByTestId('lp-slot-dialog-reason'), 'Owner request 2026-11-29');
-    await u.click(screen.getByTestId('lp-slot-dialog-submit'));
-    await waitFor(async () => expect((await api.get<LoginPage>('/settings/login-page')).bg_slots[0]?.enabled).toBe(false));
   });
 });

@@ -12,14 +12,6 @@ type Memory = { pins: RecRef[]; recent: RecRef[]; seen: Record<string, string> }
 const K = { pins: 'pmis.records.pins', recent: 'pmis.records.recent', seen: 'pmis.records.seen' };
 export const RECENT_RECORDS_MAX = 6;
 export const PINNED_RECORDS_MAX = 8;
-/** 0.15.849 (B-025): the live cap, the setting ui.features records.recent_max (RECENT_RECORDS_MAX until it loads). */
-let recentMax = RECENT_RECORDS_MAX;
-export function setRecentRecordsMax(n: number): void {
-  const v = Math.max(1, Math.min(50, Math.floor(n) || RECENT_RECORDS_MAX));
-  if (v === recentMax) return;
-  recentMax = v;
-  if (mem.recent.length > recentMax) commit({ ...mem, recent: mem.recent.slice(0, recentMax) });
-}
 const SEEN_MAX = 60;
 
 const read = (): Memory => ({ pins: loadPref<RecRef[]>(K.pins, []), recent: loadPref<RecRef[]>(K.recent, []), seen: loadPref<Record<string, string>>(K.seen, {}) });
@@ -39,7 +31,7 @@ export function siteSignature(s: { overall_status?: string; current_milestone?: 
 /** Open a record: moves it to the top of the recent list and remembers what it looked like. */
 export function visitRecord(ref: RecRef, signature: string): void {
   if (mem.seen[ref.id] === signature && mem.recent[0]?.id === ref.id && mem.recent[0].name === ref.name) return;
-  const recent = [ref, ...mem.recent.filter((r) => r.id !== ref.id)].slice(0, recentMax);
+  const recent = [ref, ...mem.recent.filter((r) => r.id !== ref.id)].slice(0, RECENT_RECORDS_MAX);
   const pins = mem.pins.map((p) => (p.id === ref.id ? ref : p));
   const keep = new Set([...recent, ...pins].map((r) => r.id));
   const seen = Object.fromEntries(Object.entries({ ...mem.seen, [ref.id]: signature }).filter(([k]) => keep.has(k)).slice(-SEEN_MAX));
