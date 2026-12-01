@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
-import { useRecordFiles, type FileOwnerKind, type RecordFile } from '@/api/recordFiles';
+import { Download } from 'lucide-react';
+import { downloadRecordFile, useRecordFiles, type FileOwnerKind, type RecordFile } from '@/api/recordFiles';
+import type { ApiError } from '@/api/client';
+import { useToast } from '@/components/Toast';
+import { useDownloadGate } from '@/lib/downloadGate';
 import { fmtDateTime } from '@/lib/time';
 
 const size = (n: number) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
 
-function Rows({ items, hidden }: { items: RecordFile[]; hidden: number }) {
+function Rows({ items, hidden, ownerId }: { items: RecordFile[]; hidden: number; ownerId: string }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const gate = useDownloadGate();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   return (
     <>
@@ -19,6 +25,10 @@ function Rows({ items, hidden }: { items: RecordFile[]; hidden: number }) {
             <span className="text-mute" dir="ltr">{size(f.size_bytes)}</span>
             <span className="text-mute">{fmtDateTime(f.uploaded_at, lang)}</span>
             <span className={`chip ${f.scan_status === 'infected' ? 'bg-state-locked-bg text-state-locked-fg' : ''}`} data-testid={`record-file-scan-${f.id}`}>{t(`recordfiles.scan_${f.scan_status}`)}</span>
+            {f.scan_status !== 'infected' && (
+              <button type="button" className="btn px-2 py-1" aria-label={t('recordfiles.download')} data-testid={`record-file-download-${f.id}`} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)}
+                onClick={() => void downloadRecordFile(f, ownerId).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button>
+            )}
           </li>
         ))}
       </ul>
@@ -37,7 +47,7 @@ export function RecordFiles({ kind, id }: { kind: FileOwnerKind; id: string }) {
   return (
     <section aria-label={t('recordfiles.title')} data-testid={`record-files-${kind}`} className="my-3 space-y-2 text-sm">
       <h3 className="font-semibold">{t('recordfiles.title')}</h3>
-      <Rows items={items} hidden={q.data?.hidden ?? 0} />
+      <Rows items={items} hidden={q.data?.hidden ?? 0} ownerId={id} />
     </section>
   );
 }
@@ -48,7 +58,7 @@ function Body({ kind, id }: { kind: FileOwnerKind; id: string }) {
   if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
   if (q.isError) return <p className="text-mute" data-testid="record-files-error">{t('recordfiles.error')}</p>;
   if (!q.data?.items.length && !q.data?.hidden) return <p className="text-mute" data-testid="record-files-empty">{t('recordfiles.empty')}</p>;
-  return <div className="text-sm"><Rows items={q.data.items} hidden={q.data.hidden} /></div>;
+  return <div className="text-sm"><Rows items={q.data.items} hidden={q.data.hidden} ownerId={id} /></div>;
 }
 
 /** A "Files" button for a row of a list (snag, document): read only when opened, so a list does not fire one call per row. */

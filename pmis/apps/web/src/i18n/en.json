@@ -9152,6 +9152,7 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "recordfiles": {
+    "download": "Download",
     "title": "Files",
     "open": "Files",
     "empty": "No files are stored on this record.",
