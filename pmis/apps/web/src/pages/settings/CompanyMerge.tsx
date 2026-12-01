@@ -12,7 +12,6 @@ import { useToast } from '@/components/Toast';
  * moves the rows, hides the duplicate and audits the counts. Nothing is deleted. System Admin only.
  */
 function PartyPicker({ label, testid, party, onPick }: { label: string; testid: string; party?: CompanyMergeParty; onPick: (p: CompanyMergeParty | undefined) => void }) {
-  const { t } = useTranslation();
   const [q, setQ] = useState('');
   const hits = useGlobalSearch(q);
   const companies = hits.data?.groups.find((g) => g.type === 'contractors')?.items ?? [];
