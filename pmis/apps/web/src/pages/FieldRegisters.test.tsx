@@ -9,7 +9,7 @@ import { entryProblems, entrySupported } from '@/lib/fieldRegisters';
 import { apiSender, syncOutbox } from '@/lib/fieldSync';
 import { renderApp, signIn } from '@/test/utils';
 
-/** Offline register entry in Field mode (migration 1044, contract 0.15.1044). */
+/** Offline register entry in Field mode (migration 1502, contract 0.15.1502). */
 const F = (code: string, type: RegisterField['type'], extra: Partial<RegisterField> = {}): RegisterField => ({ code, label_en: code, type, ...extra }) as RegisterField;
 const DEF = { register_key: 'procurement', name_en: 'Procurement', module_key: 'procurement', site_scoped: true, approval_levels: 2, fields: [F('title', 'text', { required: true }), F('qty', 'number')] } as unknown as RegisterDefinition;
 const HARD = { ...DEF, register_key: 'hard', name_en: 'Hard', fields: [F('owner', 'user', { required: true })] } as unknown as RegisterDefinition;

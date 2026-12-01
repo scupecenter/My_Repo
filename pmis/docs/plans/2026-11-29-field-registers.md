@@ -1,6 +1,6 @@
 # Offline register entry in Field mode
 
-Migration 1044 (db/sql/1044_field_registers.sql, byte-identical mirror), contract 0.15.1044. Additive. No table, no endpoint, no permission change.
+Migration 1502 (db/sql/1501_field_registers.sql, byte-identical mirror), contract 0.15.1502. Additive. No table, no endpoint, no permission change.
 
 - **Checked first**: Field mode (0411) already queues snag photos and fixes, and #599 adds offline forms (`form_submit`). This adds one more action kind, `register_entry`, to the same queue, sync rules and wipe-on-sign-out.
 - **New**: `ui.features` section `field_registers` {keys} (Settings > Screens > Field mode; up to 20 registers, default none), `lib/fieldRegisters.ts` (which fields and registers can be filled offline), `components/FieldRegistersPanel.tsx` (pick, fill, queue, change a not yet submitted entry).

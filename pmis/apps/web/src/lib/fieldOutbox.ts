@@ -36,7 +36,7 @@ export interface FieldAction {
   answers?: Record<string, unknown>;
   signature?: string | null;
   signerName?: string | null;
-  // register entry (0.15.1044): a new record (no recordId) or a change of one (recordId and the version it was read at) of an allowed register
+  // register entry (0.15.1502): a new record (no recordId) or a change of one (recordId and the version it was read at) of an allowed register
   registerKey?: string;
   recordId?: string;
   baseVersion?: number;

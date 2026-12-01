@@ -44,6 +44,18 @@ export function FieldPwaSettings() {
           <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
           {t('fps.enabled')}
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
+          {t('fps.show_distance')}
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t('fps.distance_unit')}</span>
+          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+            <option value="km">{t('fps.unit_km')}</option>
+            <option value="mi">{t('fps.unit_mi')}</option>
+          </select>
+          <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
+        </label>
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${n.key}`)}</span>
@@ -74,11 +86,13 @@ export function FieldPwaSettings() {
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="fps-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="fps-discard" disabled={!dirty} onClick={() => { setF(null); setFk(null); }}>{t('common.cancel')}</button>
+
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />
+
       )}
     </div>
   );

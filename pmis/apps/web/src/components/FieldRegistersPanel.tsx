@@ -9,7 +9,7 @@ import { Tip } from './Tip';
 export type EntryDraft = { registerKey: string; registerLabel: string; data: Record<string, unknown>; recordId?: string; baseVersion?: number };
 
 /**
- * Field mode > Register entry (0.15.1044): the person picks one of the registers an admin opened for offline entry, fills the simple fields and queues the entry.
+ * Field mode > Register entry (0.15.1502): the person picks one of the registers an admin opened for offline entry, fills the simple fields and queues the entry.
  * An entry still in state "entry" can be changed again; the change is sent with the version it was read at, and a record someone else changed meanwhile is
  * shown as "needs attention" with the server's words, never overwritten. The server checks the rights again when the action is sent.
  */
