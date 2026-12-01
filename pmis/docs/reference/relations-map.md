@@ -309,3 +309,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard number size (DB-P2, web only).** `dashPrefs.number_size` (browser storage, with density) sets `data-dash-numsize` on the Dashboard page; `appearance.css` scales the `tnum` figures of cards. No API, table, setting or permission.
 
 **Dashboard TV mode (DB-P3, web only).** `dashPrefs.tv_zoom`, `tv_rotate`, `tv_rotate_seconds` (browser storage) drive the `?tv=1` zoom in Shell and the tab rotation in Dashboard.tsx. No API, table, setting or permission.
+
+**Dashboard saved view look and layout (DB-P4, web only).** A `dashboard` saved view keeps `filters.tab`, `density`, `number_size` and `layout` (`order`, `hidden`) as free keys of `saved_views.filters`; applying it saves the layout through the reader's own layout write (`useMyDashboardWidgetOps`). No API, table, setting or permission change.
