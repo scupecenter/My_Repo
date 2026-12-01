@@ -11,8 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Administration > Settings > Screens > Site scope: the site scope of each role (all sites of its regions, or only the sites assigned in the Daily Plan; the Site Engineer roles default to assigned) and
- * how many days around the plan date a site stays visible. Saved with a reason, If-Match and an audit row (ui.features, section site_scope).
+ * Administration > Settings > Screens > Site scope: the site scope of each role (all sites of its regions, or only the sites assigned in the Daily Plan; the Site Engineer roles default to assigned) . Saved with a reason, If-Match and an audit row (ui.features, section site_scope).
  */
 export function SiteScopeSettings() {
   const { t, i18n } = useTranslation();
@@ -28,14 +27,6 @@ export function SiteScopeSettings() {
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const saved = q.data.sections as unknown as { site_scope?: Partial<UiSiteScope> };
   const v: UiSiteScope = f ?? { ...SITE_SCOPE_SEED, ...saved.site_scope };
-  const num = (k: 'window_days_back' | 'window_days_ahead', min: number, max: number) => (
-    <label className="block text-sm font-semibold">{t(`sscope.${k}`)}
-      <input type="number" min={min} max={max} disabled={!can} className="input mt-1 w-28 font-normal" data-testid={`sscope-${k}`} value={v[k]}
-        onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })} />
-      <span className="block text-xs font-normal text-mute">{t('rules.range', { min, max })}</span>
-      <FieldErr errs={errs} path={`/sections/site_scope/${k}`} />
-    </label>
-  );
   return (
     <section className="card space-y-3 p-4" data-testid="page-sscope">
       <div><h2 className="font-bold">{t('sscope.title')}</h2><p className="text-sm text-mute">{t('sscope.note')}</p></div>
@@ -54,8 +45,6 @@ export function SiteScopeSettings() {
         ))}
         <FieldErr errs={errs} path="/sections/site_scope/role_modes" />
       </fieldset>
-      {num('window_days_back', 0, 30)}
-      {num('window_days_ahead', 0, 60)}
       {can ? (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="sscope-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>

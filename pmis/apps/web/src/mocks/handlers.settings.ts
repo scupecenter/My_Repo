@@ -2092,10 +2092,9 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'site_scope') {
-        for (const k of Object.keys(o)) if (!['role_modes', 'window_days_back', 'window_days_ahead'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['role_modes'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const rm = o.role_modes;
         if (rm !== undefined && (rm === null || typeof rm !== 'object' || Array.isArray(rm) || Object.values(rm as object).some((m) => m !== 'all' && m !== 'assigned'))) errs.push({ path: `${path}/role_modes`, code: 'invalid' });
-        for (const [k, hi] of [['window_days_back', 30], ['window_days_ahead', 60]] as const) if (o[k] !== undefined && (!Number.isInteger(o[k]) || (o[k] as number) < 0 || (o[k] as number) > hi)) errs.push({ path: `${path}/${k}`, code: 'out_of_range' });
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
