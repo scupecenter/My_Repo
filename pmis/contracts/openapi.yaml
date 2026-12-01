@@ -11564,7 +11564,10 @@ paths:
           application/json:
             schema:
               allOf:
-                - $ref: '#/components/schemas/VersionedReasonUpdate'
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { $ref: '#/components/schemas/Reason' }
                 - type: object
                   required: [fields]
                   properties:
@@ -11587,10 +11590,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/InvalidTransition' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/log-retention:
@@ -30913,9 +30916,9 @@ components:
           type: array
           maxItems: 200
           items: { $ref: '#/components/schemas/MaskedFieldItem' }
-        updated_at: { $ref: '#/components/schemas/UpdatedAt' }
+        updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
-        version: { $ref: '#/components/schemas/SettingVersion' }
+        version: { type: integer }
         can_edit: { type: boolean, description: Whether the caller may write (a System Admin). }
     BiFeedSetting:
       type: object
