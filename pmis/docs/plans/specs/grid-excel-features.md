@@ -4,9 +4,11 @@ Owner request 2026-12-01 (Ahmed): bring Excel's table/rule features into the sys
 complexity. From the read-only survey of the same day, approved for build (Ahmed's pick: the ones that cause no problems for the
 system), in this order: (1) server-side multi-column sort on register grids, (2) a per-column value-checklist filter in the same
 header menu, (3) an opt-in totals row + (8) the existing number format applied to grid numeric cells, then (5) color scales and data
-bars in conditional formatting. **Not approved**: range copy/paste on registers (later), calculated columns (deferred), row grouping
-(deferred). Nothing in this spec changes permissions, visibility or stored data: every piece is read-side and advisory, computed
-server-side inside the read scope the caller already has.
+bars in conditional formatting. Range copy/paste on registers (4) was approved 2026-12-01 once the read-side
+chain was delivered (S5 below, batches c1-c3). **Not approved**: calculated columns (deferred), row grouping (deferred). Nothing
+in S1-S4 changes permissions, visibility or stored data: every piece is read-side and advisory, computed server-side inside the
+read scope the caller already has. S5's paste and fill-down write only through the register's existing one-cell edit, with its
+validation, audit and edit right, so they add no permission either.
 
 ## Principles
 
@@ -61,6 +63,31 @@ server-side inside the read scope the caller already has.
   `databar` (an in-cell bar with a chosen tone). Per-person rules in the Layout panel Formatting section, saved with views, display
   only, `MAX_RULES` unchanged. No server change, no migration, no contract change.
 
+## S5 - Range copy, paste and fill-down on register grids (XL-4)
+
+Approved 2026-12-01 after the read-side chain. Brings the spreadsheet editing of N-054 (`lib/rangeClip`, the selection footer)
+to the register grid, on the register save path.
+
+- **Reuse, on the register save path.** The selection model, the clipboard text shape (tab and line separated) and the selection
+  footer come from N-054. A written cell goes through the register's own one-cell save (`useUpdateRecord`): its per-field
+  validation, version check, audit and edit right apply to every pasted or filled cell exactly as to a typed one.
+- **Copy is read-side.** Click, then shift-click, selects a rectangular range of the loaded rows; Ctrl+C or the footer Copy puts
+  it on the clipboard as tab/line text, the values as displayed (the grid number format of b3), so it lands in Excel or Sheets.
+  The selection lives on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
+- **Paste writes through the one-cell save.** Ctrl+V starts a block at the top-left cell of the selection; one value pasted on a
+  multi-cell range fills the range. A cell the person cannot edit - no edit right on the record or the field, a locked row or
+  column (0.15.22, a System Admin excepted), a computed field, a non-field column (site, state, record_type, the dates) - is
+  skipped, never written; the footer says how many cells saved and how many skipped. Numbers, dates and list values parse from
+  the displayed format and from the raw form; a value that fails validation is skipped and counted.
+- **Fill down.** Ctrl+D or the footer button copies the top cell of each selected column into the cells below it, same save
+  path, same skip rules.
+- **Settings: the existing switch, no new one.** The `table.display` key `rangeedit` (the org default in Settings > Screens >
+  Tables, audited with a reason and a version, default on since 0832) already names exactly this behavior and its seed is
+  global, so the registers inherit it; the personal Layout panel > Display "Spreadsheet editing" option (per screen, saved with
+  the views) shows on the register grids too. No migration, no contract change, no new permission: every write is an update the
+  caller could already make cell by cell.
+- **EN/AR**, RTL included; the footer buttons have tips and aria-labels.
+
 ## Rollout
 
 - Every register grid gets S1-S3 at once: they all render through `pages/Register.tsx` (built-in and custom registers, and the pages
@@ -76,6 +103,12 @@ server-side inside the read scope the caller already has.
   rows they may read.
 - **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1375.
 - **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
+- **c1** (S5): the range selection and the copy of a register grid (read-side), the Display option on register screens (the
+  0832 org switch reused; no migration, no contract change). Web vitest + Playwright EN/AR.
+- **c2** (S5): paste through the register one-cell save: the block, the single-value fill, the displayed-format parsing, the
+  skip rules and the saved/skipped footer. Customer doc. Web vitest + Playwright EN/AR (a read-only user pastes nothing).
+- **c3** (S5): fill down (Ctrl+D / footer button), same save path. Web vitest + Playwright EN/AR.
 
-Each batch: HANDOVER row, relations-map entry, plan doc, changelog fragment, vitest + Playwright EN/AR; README bullet with b1, the
-customer doc with b3.
+Each batch (b and c alike): HANDOVER row, relations-map entry when the schema changes, plan doc, changelog fragment, vitest +
+Playwright EN/AR; README bullet with b1 and c1, the customer doc with b3 and c2.
+- 2026-12-01: XL-4 (range copy, paste and fill-down on registers) approved once the read-side chain was delivered; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
