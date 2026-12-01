@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** FINAL-S2 / migration 1111 (contract 0.15.1111): the rest of the default auto-fill rules are loaded into the engine of 0857. */
+/** FINAL-S2 / migration 1761 (contract 0.15.1761): the rest of the default auto-fill rules are loaded into the engine of 0857. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -30,7 +30,7 @@ describe('auto-fill rule seeds (FINAL-S2)', () => {
       { register_key: 'financial_advances', field: 'parent_advance_id', from_field: 'custodian_user_id', to_field: 'custodian_user_id', enabled: true },
       { register_key: 'financial_advances', field: 'parent_advance_id', from_field: 'engineer_user_id', to_field: 'engineer_user_id', enabled: true },
       { register_key: 'hlc', field: 'procurement_record_id', from_field: 'team_id', to_field: 'team_id', enabled: true },
-      // the first set (1094) is untouched
+      // the first set (1760) is untouched
       { register_key: 'dismantle', field: 'closing_rn_id', from_field: 'doc_no', to_field: 'closing_rn_ref', enabled: true },
     ]));
   });

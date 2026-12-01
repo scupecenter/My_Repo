@@ -1,7 +1,7 @@
-# Auto-fill rules: the rest of the default set (FINAL-S2, migration 1111)
+# Auto-fill rules: the rest of the default set (FINAL-S2, migration 1761)
 
 The auto-fill engine (0857, L1: guarded setting `registers.link_derive`, the door `admin_save_link_derive`, the Settings screen) got its
-first default set in 1094 (FINAL-R2). This migration loads the rest of the agreed default set, ON (`enabled`), editable afterwards in
+first default set in 1760 (FINAL-R2). This migration loads the rest of the agreed default set, ON (`enabled`), editable afterwards in
 Settings with a reason and audit, same as the first set.
 
 - An extension booking starts with the engineer, the driver and the guard of the booking it continues
@@ -17,7 +17,7 @@ Already ON, not seeded here on purpose:
 
 - contractor and PR/PO into gecol, hlc, car_dispatcher, financial_advances, warehouse, quality and issues: the SHOW derive rules of
   0363 (gecol extended by 1090), read from the order, never stored or typed;
-- team into quality, PR/PO into invoices and warehouse, the RN number into dismantle: the first set (1094).
+- team into quality, PR/PO into invoices and warehouse, the RN number into dismantle: the first set (1760).
 
 Not covered: approval fills (0772, automation 9) stay seeded empty - none of the agreed themes has a target field on the pointed
 record.
