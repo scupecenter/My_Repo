@@ -204,6 +204,11 @@ BEGIN
   END IF;
 END $$;
 
+-- The screen in the side menu (Work > Timesheet): its key in the catalogue that validates a saved menu layout (0081). Additive; shown only while the setting is on.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('timesheet', 'work', 96, '1452')
+ON CONFLICT (key) DO NOTHING;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('time_tracking_applied', 'workflow', NULL, jsonb_build_object('tables', jsonb_build_array('time_entries', 'timesheet_weeks'), 'ui_features', 'section time_tracking added'),
         'ENG-12 (migration 1452): weekly timesheets, default off.');
