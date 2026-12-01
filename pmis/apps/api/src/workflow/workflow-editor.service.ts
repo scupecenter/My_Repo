@@ -201,14 +201,14 @@ export class WorkflowEditorService {
     return this.one(Prisma.sql`SELECT admin_wf_task_closing(${version}::int, ${etag}::int, ${task}::text, ${b.closing}::boolean, ${b.reason}::text) AS r`);
   }
 
-  /** Migration 1148: a task type can be flagged repeatable (several tasks of that type inside one site). Draft versions only; default OFF. */
+  /** Migration 1779: a task type can be flagged repeatable (several tasks of that type inside one site). Draft versions only; default OFF. */
   async setRepeatable(auth: AuthContext, version: number, task: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(repeatableBody, raw);
     const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
     return this.one(Prisma.sql`SELECT admin_wf_task_repeatable(${version}::int, ${etag}::int, ${task}::text, ${b.repeatable}::boolean, ${b.reason}::text) AS r`);
   }
 
-  /** Migration 1148: add instance n+1 of a repeatable task type on a site (refused for a type that is not repeatable). */
+  /** Migration 1779: add instance n+1 of a repeatable task type on a site (refused for a type that is not repeatable). */
   async addTaskInstance(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(addInstanceBody, raw);
     await this.access.requireAdmin('task_definitions', 'edit');

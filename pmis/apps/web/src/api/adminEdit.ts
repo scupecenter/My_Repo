@@ -35,7 +35,7 @@ export function useRevertOverride(siteId: string, taskId?: string) {
   });
 }
 
-/** Migration 1148: add the next task of a repeatable task type on the site (reason and step-up like any admin write). */
+/** Migration 1779: add the next task of a repeatable task type on the site (reason and step-up like any admin write). */
 export function useAddTaskInstance(siteId: string) {
   const qc = useQueryClient();
   return useMutation<{ task_id: string }, ApiError, { task_def_id: string; reason: string }>({

@@ -52,12 +52,12 @@ export type TaskDetailDto = TaskSummaryDto & {
   overrides: OverrideDto[];
   /** Migration 0088: the caller may override a date of this task (a System Admin; the task is not N/A or skipped). */
   can_override: boolean;
-  /** Migration 1148: the task type of this task and its number inside the site (1 unless the type is repeatable). */
+  /** Migration 1779: the task type of this task and its number inside the site (1 unless the type is repeatable). */
   task_def_id: string;
   instance_no: number;
-  /** Migration 1148: the task type is repeatable (several tasks of the type inside one site). */
+  /** Migration 1779: the task type is repeatable (several tasks of the type inside one site). */
   repeatable: boolean;
-  /** Migration 1148: the caller may add the next task of this repeatable type on the site (a System Admin; the server checks the real right). */
+  /** Migration 1779: the caller may add the next task of this repeatable type on the site (a System Admin; the server checks the real right). */
   can_add_instance: boolean;
 };
 

@@ -4212,7 +4212,7 @@ export interface paths {
         get?: never;
         /**
          * Allow or stop several tasks of this task type inside one site
-         * @description Migration 1148. Draft versions only (a published version answers 409 `invalid_transition`). Default OFF: with the flag OFF a site has one task of the type and nothing changes.
+         * @description Migration 1779. Draft versions only (a published version answers 409 `invalid_transition`). Default OFF: with the flag OFF a site has one task of the type and nothing changes.
          *     Needs `task_definitions.edit` (all regions), a reason, a step-up and `If-Match`. Answers 409 `freeze_active` during the structural freeze, 409 `invalid_transition` when nothing changes.
          */
         put: operations["setTaskRepeatable"];
@@ -4234,7 +4234,7 @@ export interface paths {
         put?: never;
         /**
          * Add the next task of a repeatable task type on a site
-         * @description Migration 1148. Adds instance n+1 (the existing tasks keep their number). Refused with 422 when the task type is not repeatable. The new task starts locked and is released at once when its
+         * @description Migration 1779. Adds instance n+1 (the existing tasks keep their number). Refused with 422 when the task type is not repeatable. The new task starts locked and is released at once when its
          *     predecessors are done and no gate holds it. Needs `task_definitions.edit` within the site's region (the existing check), a reason and a step-up. No permission is widened.
          */
         post: operations["addTaskInstance"];
@@ -18797,7 +18797,7 @@ export interface components {
             site_id: string;
             site_code: string;
             region_id?: components["schemas"]["RegionId"];
-            /** @description Migration 1148: 1 for the task of a task type at a site; 2, 3, ... for the extra tasks of a repeatable task type. */
+            /** @description Migration 1779: 1 for the task of a task type at a site; 2, 3, ... for the extra tasks of a repeatable task type. */
             instance_no?: number;
             task_code: string;
             name_en: string;
@@ -19020,12 +19020,12 @@ export interface components {
             can_override?: boolean;
             /**
              * Format: uuid
-             * @description Migration 1148: the task type (definition) of this task.
+             * @description Migration 1779: the task type (definition) of this task.
              */
             task_def_id?: string;
-            /** @description Migration 1148: the task type is repeatable (several tasks of the type inside one site). */
+            /** @description Migration 1779: the task type is repeatable (several tasks of the type inside one site). */
             repeatable?: boolean;
-            /** @description Migration 1148: the task type is repeatable and the caller is a System Admin. `POST /workflow/task-instances` adds the next task. */
+            /** @description Migration 1779: the task type is repeatable and the caller is a System Admin. `POST /workflow/task-instances` adds the next task. */
             can_add_instance?: boolean;
             /** Format: date */
             baseline_date?: string | null;
@@ -19620,7 +19620,7 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             is_milestone_task?: boolean;
-            /** @description Migration 1148: the task type may have several tasks inside one site. Default false. */
+            /** @description Migration 1779: the task type may have several tasks inside one site. Default false. */
             repeatable?: boolean;
             has_documents?: boolean;
             task_version?: number;

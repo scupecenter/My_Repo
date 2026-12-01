@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 1148: repeatable task types inside one site. Everything runs in a transaction that is rolled back. */
+/** Migration 1779: repeatable task types inside one site. Everything runs in a transaction that is rolled back. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });

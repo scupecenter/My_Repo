@@ -7,5 +7,5 @@ A task type (task definition) can be marked **repeatable** in the workflow edito
 - Every existing lookup of "the task of this type at this site" reads instance 1 (29 stored functions and the two Site master views), so the workflow engine, gates, SLA, kanban, reports, imports and the dashboards behave as before. Instances above 1 are listed as rows of their own and follow their own state; they do not satisfy or block the predecessors of other tasks.
 - Site merge: instances above 1 clash by their own number (`<task type>/<n>`).
 - A copied workflow draft keeps the flag.
-- Migration 1148 patches the stored text of each function in place (anchored, run twice safely, error when the anchor is missing). The mirror is `pmis/db/sql/1147_repeatable_tasks.sql`.
+- Migration 1779 patches the stored text of each function in place (anchored, run twice safely, error when the anchor is missing). The mirror is `pmis/db/sql/1779_repeatable_tasks.sql`.
 - No new table, so nothing is added to the data reset plan. No permission change.

@@ -871,7 +871,7 @@ model TaskDefinition {
   condition_rule          Json? // scope-flag / scenario applicability rule
   default_external_party  ExternalPartyType?
   is_active               Boolean            @default(true)
-  repeatable              Boolean            @default(false) // several tasks of this type inside one site (migration 1148)
+  repeatable              Boolean            @default(false) // several tasks of this type inside one site (migration 1779)
   // versioning (bumped by trigger on every change; before/after values go to audit_log)
   version                 Int                @default(1)
   effective_from          DateTime           @default(now()) @db.Date
