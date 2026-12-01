@@ -21,9 +21,3 @@ export function SiteIdRestoreWarning({ code, activeSiteId, canChangeCode, onChan
     </section>
   );
 }
-
-/** The note shown while a new site is added with a Site ID that a cancelled site holds. Never a block. */
-export function CancelledCodeNote({ code }: { code: string }) {
-  const { t } = useTranslation();
-  return <p className="text-xs text-mute" role="status" data-testid="cancelled-code-note">{t('siteIdRestore.note_cancelled_exists', { code })}</p>;
-}
