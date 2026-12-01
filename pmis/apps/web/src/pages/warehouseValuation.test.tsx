@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
-/** 1361: serial lookup (item 8) and valuation (item 9) on the Stock tab. The valuation is off by default and a System Admin turns it on. */
+/** 1497: serial lookup (item 8) and valuation (item 9) on the Stock tab. The valuation is off by default and a System Admin turns it on. */
 const show = (locale: 'en' | 'ar' = 'en') => renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse?tab=stock', locale });
 
 describe('Warehouse serial lookup and valuation', () => {

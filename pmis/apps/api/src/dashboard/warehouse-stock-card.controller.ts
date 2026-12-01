@@ -33,7 +33,7 @@ export class WarehouseStockCardController {
         Prisma.sql`SELECT wh_stock_summary(${q.from ?? null}::date, ${q.to ?? null}::date, ${regs}::int[]) AS r`,
       );
       const out = r[0]!.r as { totals: Record<string, unknown>; groups: { group: string; [k: string]: unknown }[] };
-      // 1361: with the warehouse valuation on, the stock value (average unit cost times on hand, costed items only; null when none is costed)
+      // 1497: with the warehouse valuation on, the stock value (average unit cost times on hand, costed items only; null when none is costed)
       if ((await valuationState(this.db)).enabled) {
         const v = await stockValueTotals(this.db);
         out.totals.stock_value = v.total;

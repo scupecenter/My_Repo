@@ -356,7 +356,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
 }
 
 /**
- * Serial lookup (1361, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
+ * Serial lookup (1497, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
  * Tools & Equipment record with the same Serial No. (stock and custody in one scan). Reads GET /warehouse/serials/{serial}; no second record is kept.
  */
 function SerialPanel() {
@@ -398,7 +398,7 @@ function SerialPanel() {
   );
 }
 
-/** The valuation switch (1361, item 9): off by default; a System Admin turns it on with a reason. */
+/** The valuation switch (1497, item 9): off by default; a System Admin turns it on with a reason. */
 function ValuationSwitch({ enabled, version }: { enabled: boolean; version: number }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -433,7 +433,7 @@ function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine
   );
 }
 
-/** Receive stock (1361): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
+/** Receive stock (1497): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
 function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();

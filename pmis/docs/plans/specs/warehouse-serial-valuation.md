@@ -1,4 +1,4 @@
-# Warehouse serial control and valuation (items 8 and 9), migration 1361, contract 0.15.1361
+# Warehouse serial control and valuation (items 8 and 9), migration 1497, contract 0.15.1497
 
 Source: the consolidated proposals of Dec 1 2026 (items 8 and 9). Scope: Warehouse only.
 

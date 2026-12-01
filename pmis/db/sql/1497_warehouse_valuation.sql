@@ -13,10 +13,10 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 ALTER TABLE wh_movement_lines ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(14,4) CHECK (unit_cost IS NULL OR unit_cost >= 0);
-COMMENT ON COLUMN wh_movement_lines.unit_cost IS '1361: optional price of one unit on a receipt line (PL / OPEN). Written only by wh_create_movement while the setting warehouse.valuation is on.';
+COMMENT ON COLUMN wh_movement_lines.unit_cost IS '1497: optional price of one unit on a receipt line (PL / OPEN). Written only by wh_create_movement while the setting warehouse.valuation is on.';
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1361): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
+VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1497): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_wh_valuation ON settings;
@@ -60,7 +60,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_enabled IS NULL THEN PERFORM public.wfe_err1('/enabled', 'required', 'Say whether the valuation is on.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1361): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
+  VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1497): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'warehouse.valuation' FOR UPDATE;
   cur := public.wh_valuation_state();

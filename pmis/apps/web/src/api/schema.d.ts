@@ -13173,13 +13173,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Whether unit costs and the stock value are on (0.15.1361)
-         * @description 0.15.1361. Needs `warehouse.view`. Off until a System Admin turns it on.
+         * Whether unit costs and the stock value are on (0.15.1497)
+         * @description 0.15.1497. Needs `warehouse.view`. Off until a System Admin turns it on.
          */
         get: operations["getWarehouseValuation"];
         /**
-         * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1361)
-         * @description 0.15.1361. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.
+         * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1497)
+         * @description 0.15.1497. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.
          */
         put: operations["setWarehouseValuation"];
         post?: never;
@@ -13197,8 +13197,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One serial with its status, history and Tools & Equipment record (0.15.1361)
-         * @description 0.15.1361. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.
+         * One serial with its status, history and Tools & Equipment record (0.15.1497)
+         * @description 0.15.1497. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.
          */
         get: operations["getWarehouseSerial"];
         put?: never;
@@ -24820,7 +24820,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.1361. The warehouse valuation setting (`warehouse.valuation`, migration 1361). */
+        /** @description 0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497). */
         WarehouseValuation: {
             /** @description false until a System Admin turns it on. */
             enabled: boolean;
@@ -24834,7 +24834,7 @@ export interface components {
         WarehouseValuationInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
         };
-        /** @description 0.15.1361. One serial: its status, its history and its Tools & Equipment record. */
+        /** @description 0.15.1497. One serial: its status, its history and its Tools & Equipment record. */
         SerialLookup: {
             serial_no: string;
             /**
@@ -25731,7 +25731,7 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
-            /** @description 0.15.1361. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
+            /** @description 0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
             stock_value?: number | null;
         };
         DashboardWarehouseStock: {
@@ -26538,9 +26538,9 @@ export interface components {
             quarantine?: number;
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
             quarantine_pending?: number;
-            /** @description 0.15.1361. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed. */
+            /** @description 0.15.1497. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed. */
             avg_unit_cost?: number | null;
-            /** @description 0.15.1361. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
+            /** @description 0.15.1497. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
             stock_value?: number | null;
         };
         /**
@@ -26687,7 +26687,7 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
-            /** @description 0.15.1361. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
+            /** @description 0.15.1497. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
             unit_cost?: number | null;
         };
         StockMovement: {
@@ -53837,7 +53837,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
-                        /** @description 0.15.1361. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
+                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
                         valuation?: {
                             enabled: boolean;
                             total_value: number | null;

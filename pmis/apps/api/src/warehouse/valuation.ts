@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import type { DbService } from '../db/db.service';
 
 /**
- * Warehouse valuation (migration 1361, contract 0.15.1361). Off by default (setting warehouse.valuation, read through wh_valuation_state).
+ * Warehouse valuation (migration 1497, contract 0.15.1497). Off by default (setting warehouse.valuation, read through wh_valuation_state).
  * The value is read, never stored: the weighted average unit cost of the posted receipt lines that carry a cost, times the stock on hand
  * (wh_stock_levels, the figure of Warehouse > Stock). An item with no costed receipt has no value (null), it is not counted as zero.
  */

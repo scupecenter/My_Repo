@@ -87,7 +87,7 @@ export const useAddGateLog = () => {
 export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
 
-/** 1361: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
+/** 1497: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
 export const useValuation = () => useQuery({ queryKey: ['wh-valuation'], queryFn: () => api.get<WarehouseValuation>('/warehouse/valuation') });
 export function useSetValuation() {
   const qc = useQueryClient();

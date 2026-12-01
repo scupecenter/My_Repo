@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { superDb } from "./helpers";
 
 /**
- * Migration 1361: warehouse valuation. Database level checks of what the migration adds: the setting is off by default, the settings doors are the only
+ * Migration 1497: warehouse valuation. Database level checks of what the migration adds: the setting is off by default, the settings doors are the only
  * functions pmis_app may run, the cost column refuses a negative value, and the line helper refuses a cost on a non-receipt or while the setting is off.
  * (Written without a local database: it was not run when it was committed.)
  */
@@ -15,7 +15,7 @@ afterAll(async () => {
   await db?.end();
 });
 
-describe("warehouse valuation (1361)", () => {
+describe("warehouse valuation (1497)", () => {
   it("is off by default and guarded like the other settings", async () => {
     const r = await db.query(`SELECT value FROM settings WHERE key = 'warehouse.valuation'`);
     expect(r.rows[0].value).toEqual({ enabled: false });

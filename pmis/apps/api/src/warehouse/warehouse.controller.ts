@@ -181,7 +181,7 @@ export class WarehouseController {
     return this.wh.deleteItem(auth, id, ifMatch, reason);
   }
 
-  // 1361: the valuation switch and the serial lookup.
+  // 1497: the valuation switch and the serial lookup.
   @Get("valuation")
   async valuation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.wh.getValuation(auth);

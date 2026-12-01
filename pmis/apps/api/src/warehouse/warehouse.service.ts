@@ -182,7 +182,7 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
-    // 1361: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
+    // 1497: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
     unit_cost: z.number().min(0).max(999999999).nullable().optional(),
   })
   .strict();
@@ -588,7 +588,7 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    // 1361: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    // 1497: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
     const val = await valuationState(this.db);
     const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
     const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
@@ -607,7 +607,7 @@ export class WarehouseService {
     };
   }
 
-  // ------------------------------------------------------------------ valuation (1361)
+  // ------------------------------------------------------------------ valuation (1497)
   /** GET /warehouse/valuation: whether unit costs and the stock value are on (any user of the Warehouse module). */
   async getValuation(auth: AuthContext): Promise<ValuationState> {
     await this.access.requireModuleView(auth, "warehouse");
@@ -629,7 +629,7 @@ export class WarehouseService {
     );
   }
 
-  // ------------------------------------------------------------------ serial lookup (1361)
+  // ------------------------------------------------------------------ serial lookup (1497)
   /**
    * GET /warehouse/serials/{serial}: one serial with its status, its per-serial history (every non-cancelled document that names it, from the movement lines
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.

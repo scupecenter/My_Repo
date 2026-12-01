@@ -15,7 +15,7 @@ const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
-/** 1361: the valuation setting of the mock (off by default). */
+/** 1497: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
@@ -161,7 +161,7 @@ export const warehouseHandlers = [
     it.is_active = false; it.version += 1;
     return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
   }),
-  // 1361: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
+  // 1497: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
   http.get(`${B}/warehouse/valuation`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin() }, tag(VAL.v));
