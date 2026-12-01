@@ -1,6 +1,6 @@
 # Library retention, generated-form search, stored checksum (items 18 and 21)
 
-Source: the consolidated proposals list of 2026-12-01, items 18 and 21 (first four parts), approved for build.
+Source: the consolidated proposals list of 2026-12-01, items 18 and 21 (first four parts).
 Migrations: 1385 (settings and columns), 1386 (read functions and their EXECUTE grants). Contract 0.15.1385.
 
 ## Built
