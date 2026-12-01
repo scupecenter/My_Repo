@@ -16524,6 +16524,11 @@ export interface components {
         };
         NotificationPrefs: {
             version: number;
+            /**
+             * @description default keeps the daily digest and the weekly summary (0.15.1009).
+             * @enum {string}
+             */
+            digest_frequency?: "default" | "daily" | "weekly" | "off";
             types: {
                 code: string;
                 kind: string;
@@ -30774,6 +30779,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    digest_frequency?: "default" | "daily" | "weekly" | "off";
                     types?: {
                         [key: string]: {
                             in_app?: boolean;
