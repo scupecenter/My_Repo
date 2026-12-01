@@ -1,0 +1,29 @@
+# AI write through the link (spec-first; nothing built, no activation)
+
+Status: **design only**. Owner request 2026-12-02: the AI link may include WRITE as well as read, with settings sufficient to guarantee protection and lock; switching it on is admin-only. **Read-only stays the default.** This document is the whole PR: no migration, no table, no permission key, no code. Every new table, RLS policy and permission key below is an open owner question (end of this file), not a decision taken here. Stacked on the AI foundation (migration 1661, `docs/spec/ai-foundation.md`): it reuses `ai.config`, the Settings > AI page, the kill switch, the daily caps and the `ai_calls` audit.
+
+## What "write" means here
+The model never writes. As with the read side, the model only *proposes*: a write is a structured request (action kind + payload) that the API validates and executes through the **existing audited doors** of the module it touches (the same functions a person clicking the button would call), as the calling user, with that user's own rights. Row security, workflow rules and validations apply exactly as if the person had done it by hand. If the user's right or a rule refuses, the write is refused.
+
+## Rules
+1. **Read-only by default.** Write is off until a System Admin turns it on; each scope (below) is off individually too. Switching any of it on is admin-only (`ai` edit, all regions), with reason, step-up and If-Match, like the rest of Settings > AI.
+2. **Separate write token per scope.** A write-capable connection uses its own provider key, stored per scope (encrypted, write-only, same envelope as the read key). A scope without its own key cannot write, even if the read key exists.
+3. **Per-action scopes.** Writes are grouped into closed scopes, each its own switch and token, for example: `draft_records` (create or edit register/task fields the user could edit), `comments` (post a comment as the user), `status_moves` (submit a workflow action the user holds), `documents` (attach a generated document). The list is fixed in code; admins only switch scopes on or off. No scope ever covers permissions, roles, grants, assignments, settings, security or lock keys: **the link can never change security or permissions**, by design, with no switch to allow it.
+4. **Kill switch and lock.** The foundation master switch stops reads and writes at once. A separate `write_enabled` switch stops only writes instantly. Both are one click in Settings > AI and audited.
+5. **Audit of every write.** Each write request is one audit row: who, scope, action kind, target, the proposed payload, the result (executed, refused, dry-run), and the model's text. Nothing is written without a row.
+6. **Rate limit.** Writes count toward the daily caps of the foundation, plus a separate, stricter daily write cap per person and global.
+7. **Dry-run / approval step.** Every write runs as a dry-run first: the API validates the payload against the target door and returns what *would* change, without changing it. Risky writes (anything that moves a workflow state, touches money, stock or dates, or writes more than one record) stay proposals until a person with the right clicks approve; the approval is recorded with the write. Admin can mark a scope "approval always required".
+8. **No silent retries, no background writes.** Writes happen only inside a user's request, one at a time, idempotent by a client id like the field outbox.
+
+## How it would be built (after the owner answers)
+- `ai.config` gains `write: {enabled, scopes: {<scope>: {enabled, approval_required}}, per_user_daily_writes, global_daily_writes}` — same guarded door, no new setting key.
+- One write token per scope: rows beside `ai_provider` (scope, key_enc) — **owner question**.
+- Write requests and their approvals: one audit table beside `ai_calls` — **owner question**.
+- The execution path calls only existing `*_submit` / `admin_*`-style doors; no new bypass, no SECURITY DEFINER shortcut, no permission change.
+
+## Owner questions (nothing built before the answers)
+1. New table `ai_write_keys` (one encrypted write token per scope; RLS door table, KEEP in reset, pmis_reset_owner grant) — yes/no?
+2. New table `ai_write_requests` (the write audit: who, scope, action, target, payload, dry-run result, approval, outcome; RLS door table, KEEP, pmis_reset_owner) — yes/no?
+3. New permission `ai.write` (or reusing module `ai`, action `edit`) for *requesting* a write, default off for every role — which do you want?
+4. The four scopes above (draft_records, comments, status_moves, documents) — this set, or fewer for the first step?
+5. Approval-always-required as the default for every scope at first (writes only execute after a person's click)?
