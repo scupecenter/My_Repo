@@ -39,7 +39,7 @@ Settings > Documents > Legal holds: the list of active (and released) holds with
 ## Tests
 `apps/api/test/legal-hold.test.ts` (file hold blocks the withdrawal and release lifts it; site hold; permissions and validation; audit rows).
 
-# Item 20: document classification (built, migration 1371)
+# Item 20: document classification (built, migration 1902)
 
 the mapping below, and that L2 approvers and Site Engineers of a task keep downloading restricted files of their own tasks; no new table and no new grant.
 

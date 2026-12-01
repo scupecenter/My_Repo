@@ -184,7 +184,7 @@ export class ZipService implements OnApplicationBootstrap {
       tmp = join(tmpdir(), `pmis-zip-${jobId}.zip`);
       const result = await this.inContext(userId, admin, async () => {
         const regions = admin ? null : await this.access.regions(SITE_DOCS, 'download_documents');
-        // Item 20 (1371): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
+        // Item 20 (1902): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
         const dview = admin ? null : await this.access.regions('document_types', 'view');
         const allRows = await this.db.tx.$queryRaw<{
           cls_ok: boolean; id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;

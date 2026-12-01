@@ -26561,7 +26561,7 @@ export interface components {
             /** @description Deactivate instead of delete. */
             is_active?: boolean;
             /**
-             * @description Item 20 (1371). `internal` (default) is the behaviour before this field existed. The files of a `restricted` type open only for the System Admin, the uploader, the holders of the task of the file (any level) and holders of `document_types` view in the region of the file (403 `restricted_document` otherwise); a zip leaves restricted files out for anyone else but the admin, the uploader and those viewers. Every file download audit row carries the level.
+             * @description Item 20 (1902). `internal` (default) is the behaviour before this field existed. The files of a `restricted` type open only for the System Admin, the uploader, the holders of the task of the file (any level) and holders of `document_types` view in the region of the file (403 `restricted_document` otherwise); a zip leaves restricted files out for anyone else but the admin, the uploader and those viewers. Every file download audit row carries the level.
              * @enum {string}
              */
             classification?: "public" | "internal" | "restricted";
