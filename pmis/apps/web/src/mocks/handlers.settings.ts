@@ -1981,6 +1981,11 @@ export const settingsHandlers = [
           if (!['enabled', 'banner'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'dash_compare_all') {
+        for (const k of Object.keys(o)) {
+          if (!['all_cards', 'remember'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
