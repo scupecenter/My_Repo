@@ -18,3 +18,6 @@ No migration, no API change, web only. The Field queue (0.15.340) was keyed by s
 - The server checks the rights of the person again on every tick; a refused tick needs attention with the server words and holds the later actions of that task.
 - The migration only adds the key to the interface features seed and validation. No new table, role, grant or permission.
 - Not in this step: adding or removing checklist items.
+
+## Step 4: snag status (not built)
+- No queue kind for a snag state change. Submit is already queued as `snag_submit`. Approve and reject stay online only, as the Field screen states. Nothing changes in the Field rule.
