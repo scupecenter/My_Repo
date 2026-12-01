@@ -15,6 +15,7 @@ import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { StandardTable } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 
@@ -126,88 +127,32 @@ export function Lists() {
         </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="lists-table">
-            <thead className="text-mute">
-              <tr>
-                <th className="p-2 text-start">{t("lists.code")}</th>
-                <th className="p-2 text-start">{t("lists.name")}</th>
-                <th className="p-2 text-start">{t("lists.status")}</th>
-                <th className="p-2 text-end">{t("lists.values")}</th>
-                <th className="p-2 text-start">{t("lists.used_by")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((c) => (
-                <tr
-                  key={c.code}
-                  className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
-                  data-testid={`lists-row-${c.code}`}
-                  onClick={() => setSel(c.code)}
-                >
-                  <td className="p-2 mono">{c.code}</td>
-                  <td className="p-2">{nameOf(c, lang)}</td>
-                  <td className="p-2">
-                    <span
-                      className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                      data-testid={`lists-status-${c.code}`}
-                    >
+          <StandardTable screen="lists-catalogues" testid="lists-table" ariaLabel={t("lists.title")} noun="items" exportName="lists"
+            onOpen={(c) => setSel(c.code)} activeId={sel}
+            rowClass={(c) => (c.is_active ? '' : 'opacity-60')}
+            cols={[
+              { id: 'code', label: t("lists.code"), w: 160, pinned: true, text: (c) => c.code, cell: (c) => <span className="mono">{c.code}</span> },
+              { id: 'name', label: t("lists.name"), w: 220, text: (c) => nameOf(c, lang), cell: (c) => nameOf(c, lang) },
+              { id: 'status', label: t("lists.status"), w: 320, multi: true, text: (c) => t(`lists.status_${c.status}`),
+                cell: (c) => (
+                  <>
+                    <span className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`} data-testid={`lists-status-${c.code}`}>
                       {t(`lists.status_${c.status}`)}
                     </span>
-                    {c.critical && (
-                      <span
-                        className="chip ms-1 bg-lateBg text-lateInk"
-                        data-testid={`lists-critical-${c.code}`}
-                      >
-                        {t("lists.critical")}
-                      </span>
-                    )}
-                    {c.allow_other && (
-                      <span className="chip ms-1 bg-card2">
-                        {t("lists.allow_other")}
-                      </span>
-                    )}
-                    {(c.value_type ?? "text") !== "text" && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-type-${c.code}`}
-                      >
-                        {t(`lists.type_${c.value_type}`)}
-                      </span>
-                    )}
-                    {c.multi_select && (
-                      <span className="chip ms-1 bg-card2">
-                        {t("lists.multi_select")}
-                      </span>
-                    )}
-                    {c.parent_catalogue && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-parent-${c.code}`}
-                      >
-                        {t("lists.depends_on", { code: c.parent_catalogue })}
-                      </span>
-                    )}
-                    {!c.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
-                        {t("lists.inactive")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-2 text-end mono">
-                    {c.values.filter((v) => v.is_active).length}
-                  </td>
-                  <td className="p-2 text-mute">
-                    {c.used_by
-                      .map(
-                        (u) =>
-                          `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`,
-                      )
-                      .join(", ") || "-"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    {c.critical && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`lists-critical-${c.code}`}>{t("lists.critical")}</span>}
+                    {c.allow_other && <span className="chip ms-1 bg-card2">{t("lists.allow_other")}</span>}
+                    {(c.value_type ?? "text") !== "text" && <span className="chip ms-1 bg-card2" data-testid={`lists-type-${c.code}`}>{t(`lists.type_${c.value_type}`)}</span>}
+                    {c.multi_select && <span className="chip ms-1 bg-card2">{t("lists.multi_select")}</span>}
+                    {c.parent_catalogue && <span className="chip ms-1 bg-card2" data-testid={`lists-parent-${c.code}`}>{t("lists.depends_on", { code: c.parent_catalogue })}</span>}
+                    {!c.is_active && <span className="chip ms-1 bg-lockBg text-lockInk">{t("lists.inactive")}</span>}
+                  </>
+                ) },
+              { id: 'values', label: t("lists.values"), w: 90, text: (c) => String(c.values.filter((v) => v.is_active).length),
+                cell: (c) => <span className="block text-end mono">{c.values.filter((v) => v.is_active).length}</span> },
+              { id: 'used_by', label: t("lists.used_by"), w: 260, multi: true, text: (c) => c.used_by.map((u) => `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`).join(", "),
+                cell: (c) => <span className="text-mute">{c.used_by.map((u) => `${u.register_key}.${u.field_code}${u.column ? `.${u.column}` : ""}`).join(", ") || "-"}</span> },
+            ]}
+            rows={items} rowId={(c) => c.code} rowTestId={(c) => `lists-row-${c.code}`} />
         </div>
       </div>
 
@@ -276,87 +221,40 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
-          <table className="w-full text-sm" data-testid="lists-values">
-            <thead className="text-mute">
-              <tr>
-                <th className="p-2 text-start">{t("lists.code")}</th>
-                <th className="p-2 text-start">{t("lists.label_en")}</th>
-                <th className="p-2 text-start">{t("lists.label_ar")}</th>
-                <th className="p-2 text-start">{t("lists.aliases")}</th>
-                <th className="p-2 text-start">{t("lists.groups")}</th>
-                <th className="p-2 text-start">{t("lists.colour")}</th>
-                <th className="p-2 text-start">{t("lists.parent_value")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {cur.values.map((v) => (
-                <tr
-                  key={v.id}
-                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""}`}
-                  data-testid={`lists-value-${v.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }}
-                  onDrop={() => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }}
-                  onDragEnd={() => setDrag(null)}
-                >
-                  <td className="p-2 mono">
-                    {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
+          <StandardTable screen={`lists-values-${cur.code}`} testid="lists-values" ariaLabel={t("lists.values")} noun="items" exportName={`lists-${cur.code}`} empty={t("lists.no_values")}
+            rowClass={(v) => `${v.is_active ? '' : 'opacity-60'} ${drag === v.id ? 'bg-hover' : ''}`}
+            rowHandlers={(v) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }, onDragEnd: () => setDrag(null) })}
+            cols={[
+              { id: 'code', label: t("lists.code"), w: 200, pinned: true, multi: true, text: (v) => v.code,
+                cell: (v) => (
+                  <span className="mono">
+                    {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const row = e.currentTarget.closest('[role="row"]'); if (row) e.dataTransfer.setDragImage?.(row as HTMLElement, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
                     {v.code}
-                    {!v.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
-                        {t("lists.inactive")}
-                      </span>
-                    )}
-                    {v.is_default && (
-                      <span
-                        className="chip ms-1 bg-card2"
-                        data-testid={`lists-default-${v.code}`}
-                      >
-                        {t("lists.default")}
-                      </span>
-                    )}
-                  </td>
-                  {rowEd?.id === v.id ? (
-                    <>
-                      <td className="p-2">
-                        <input className="input w-full" data-testid={`lists-row-en-${v.code}`} aria-label={t("lists.label_en")} value={rowEd.label_en} onChange={(e) => setRowEd({ ...rowEd, label_en: e.target.value })} />
-                      </td>
-                      <td className="p-2" dir="rtl">
-                        <input className="input w-full" data-testid={`lists-row-ar-${v.code}`} aria-label={t("lists.label_ar")} value={rowEd.label_ar} onChange={(e) => setRowEd({ ...rowEd, label_ar: e.target.value })} />
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="p-2">{v.label_en}</td>
-                      <td className="p-2" dir="rtl">
-                        {v.label_ar ?? "-"}
-                      </td>
-                    </>
-                  )}
-                  <td className="p-2 text-mute">
-                    {v.aliases.join(", ") || "-"}
-                  </td>
-                  <td className="p-2 text-mute">
-                    {v.groups.join(", ") || "-"}
-                  </td>
-                  <td className="p-2">
-                    {v.colour ? (
-                      <span className="inline-flex items-center gap-1 mono">
-                        <span
-                          className="inline-block h-3 w-3 rounded-full border border-line"
-                          style={{ background: v.colour }}
-                          aria-hidden="true"
-                        />
-                        {v.colour}
-                      </span>
-                    ) : (
-                      ", "
-                    )}
-                  </td>
-                  <td className="p-2 mono text-mute">
-                    {v.parent_code ?? "-"}
-                  </td>
-                  <td className="p-2 text-end whitespace-nowrap">
+                    {!v.is_active && <span className="chip ms-1 bg-lockBg text-lockInk">{t("lists.inactive")}</span>}
+                    {v.is_default && <span className="chip ms-1 bg-card2" data-testid={`lists-default-${v.code}`}>{t("lists.default")}</span>}
+                  </span>
+                ) },
+              { id: 'label_en', label: t("lists.label_en"), w: 200, action: true, text: () => '',
+                cell: (v) => (rowEd?.id === v.id
+                  ? <input className="input w-full" data-testid={`lists-row-en-${v.code}`} aria-label={t("lists.label_en")} value={rowEd.label_en} onChange={(e) => setRowEd({ ...rowEd, label_en: e.target.value })} />
+                  : v.label_en) },
+              { id: 'label_ar', label: t("lists.label_ar"), w: 200, action: true, text: () => '',
+                cell: (v) => (rowEd?.id === v.id
+                  ? <span dir="rtl"><input className="input w-full" data-testid={`lists-row-ar-${v.code}`} aria-label={t("lists.label_ar")} value={rowEd.label_ar} onChange={(e) => setRowEd({ ...rowEd, label_ar: e.target.value })} /></span>
+                  : <span dir="rtl">{v.label_ar ?? "-"}</span>) },
+              { id: 'aliases', label: t("lists.aliases"), w: 180, text: (v) => v.aliases.join(", "), cell: (v) => <span className="text-mute">{v.aliases.join(", ") || "-"}</span> },
+              { id: 'groups', label: t("lists.groups"), w: 160, text: (v) => v.groups.join(", "), cell: (v) => <span className="text-mute">{v.groups.join(", ") || "-"}</span> },
+              { id: 'colour', label: t("lists.colour"), w: 120, text: (v) => v.colour ?? '',
+                cell: (v) => (v.colour ? (
+                  <span className="inline-flex items-center gap-1 mono">
+                    <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: v.colour }} aria-hidden="true" />
+                    {v.colour}
+                  </span>
+                ) : ", ") },
+              { id: 'parent', label: t("lists.parent_value"), w: 130, text: (v) => v.parent_code ?? '', cell: (v) => <span className="mono text-mute">{v.parent_code ?? "-"}</span> },
+              { id: 'actions', label: '', w: 340, multi: true, action: true, text: () => '',
+                cell: (v) => (
+                  <span className="block text-end whitespace-nowrap">
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
@@ -370,46 +268,14 @@ export function Lists() {
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-quick-${v.code}`} aria-label={t("lists.quick_edit", { code: v.code })} onClick={() => setRowEd({ id: v.id, label_en: v.label_en, label_ar: v.label_ar ?? "", is_active: v.is_active, reason: "" })}><Type size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-up-${v.code}`} aria-label={t("lists.move_up", { code: v.code })} disabled={cur.values[0]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) - 1)}><ArrowUp size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-down-${v.code}`} aria-label={t("lists.move_down", { code: v.code })} disabled={cur.values[cur.values.length - 1]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) + 1)}><ArrowDown size={14} /></button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost p-1"
-                          data-testid={`lists-value-edit-${v.code}`}
-                          aria-label={t("lists.edit_value", { code: v.code })}
-                          onClick={() =>
-                            setDlg({ kind: "edit-value", list: cur, value: v })
-                          }
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost p-1"
-                          data-testid={`lists-value-delete-${v.code}`}
-                          aria-label={t("lists.delete_value", { code: v.code })}
-                          onClick={() =>
-                            setDlg({
-                              kind: "delete-value",
-                              list: cur,
-                              value: v,
-                            })
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-edit-${v.code}`} aria-label={t("lists.edit_value", { code: v.code })} onClick={() => setDlg({ kind: "edit-value", list: cur, value: v })}><Pencil size={14} /></button>
+                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-delete-${v.code}`} aria-label={t("lists.delete_value", { code: v.code })} onClick={() => setDlg({ kind: "delete-value", list: cur, value: v })}><Trash2 size={14} /></button>
                       </>
                     )}
-                  </td>
-                </tr>
-              ))}
-              {!cur.values.length && (
-                <tr>
-                  <td colSpan={8} className="p-2 text-mute">
-                    {t("lists.no_values")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  </span>
+                ) },
+            ]}
+            rows={cur.values} rowId={(v) => v.id} rowTestId={(v) => `lists-value-${v.code}`} />
         </div>
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
