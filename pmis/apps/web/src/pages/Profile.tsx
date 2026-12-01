@@ -14,6 +14,7 @@ import {
 import { errText } from '@/components/FormDialog';
 import { NotificationPrefsSection } from '@/components/NotificationPrefsSection';
 import { CalendarFeedSection } from '@/components/CalendarFeedSection';
+import { CalendarSyncSection } from '@/components/CalendarSyncSection';
 import { PushSection } from '@/components/PushSection';
 import { PageHeader } from '@/components/PageHeader';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -75,6 +76,7 @@ export function Profile() {
         <NotificationPrefsSection />
         <PushSection />
         <CalendarFeedSection />
+        <CalendarSyncSection />
         <DefaultViewsSection />
       </div>
     </div>

@@ -179,8 +179,40 @@ const npHandlers = [
 ];
 /** D4: the mock feed of the signed-in person (one link at a time, like the real one). */
 const FEED: { token: string | null; at: string; n: number } = { token: null, at: '', n: 0 };
+/** N-087 (contract 0.15.1620): the mock calendar sync. Off by default; no provider is called, the consent address is a placeholder. */
+const SYNC = { enabled: false, poll_minutes: 15, push: true, pull: true, pull_days: 60, version: 0, apps: { google: null as string | null, microsoft: null as string | null }, accounts: [] as { provider: 'google' | 'microsoft'; label: string; status: 'active'; connected_at: string }[] };
+const syncState = () => ({ enabled: SYNC.enabled, locked: false, poll_minutes: SYNC.poll_minutes, push: SYNC.push, pull: SYNC.pull, pull_days: SYNC.pull_days, version: SYNC.version, redirect_uri: 'https://workspace.example.test/api/v1/me/calendar-sync/callback',
+  apps: (['google', 'microsoft'] as const).map((p) => ({ provider: p, configured: SYNC.apps[p] !== null, client_id: SYNC.apps[p] })) });
+const mySync = () => ({ enabled: SYNC.enabled, providers: (['google', 'microsoft'] as const).map((p) => ({ provider: p, configured: SYNC.apps[p] !== null })), accounts: SYNC.accounts });
+const syncHandlers = [
+  http.get(`${B}/settings/calendar-sync`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(syncState(), { headers: { ETag: `"${SYNC.version}"` } }); }),
+  http.put(`${B}/settings/calendar-sync`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled: boolean; poll_minutes: number; push: boolean; pull: boolean; pull_days: number; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is needed.');
+    Object.assign(SYNC, { enabled: b.enabled, poll_minutes: b.poll_minutes, push: b.push, pull: b.pull, pull_days: b.pull_days, version: SYNC.version + 1 });
+    return HttpResponse.json(syncState(), { headers: { ETag: `"${SYNC.version}"` } });
+  }),
+  http.put(`${B}/settings/calendar-sync/apps/:provider`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { client_id: string; client_secret: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is needed.');
+    SYNC.apps[params.provider as 'google' | 'microsoft'] = b.client_id;
+    return HttpResponse.json(syncState());
+  }),
+  http.get(`${B}/me/calendar-sync`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mySync()); }),
+  http.get(`${B}/me/calendar-sync/events`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/me/calendar-sync/:provider/connect`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!SYNC.enabled || SYNC.apps[params.provider as 'google' | 'microsoft'] === null) return problem(404, 'not_found', 'Calendar sync is not turned on for this provider.');
+    SYNC.accounts = [...SYNC.accounts.filter((a) => a.provider !== params.provider), { provider: params.provider as 'google' | 'microsoft', label: 'mock', status: 'active', connected_at: new Date().toISOString() }];
+    return HttpResponse.json({ url: 'about:blank' });
+  }),
+  http.delete(`${B}/me/calendar-sync/:provider`, ({ params }) => { const g = guard(); if (g) return g; SYNC.accounts = SYNC.accounts.filter((a) => a.provider !== params.provider); return HttpResponse.json(mySync()); }),
+];
 export const profileHandlers = [
   ...npHandlers,
+  ...syncHandlers,
   http.get(`${B}/me/sessions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MY_SESSIONS }); }),
   http.post(`${B}/me/sessions/revoke-others`, () => { const g = guard(); if (g) return g; const n = MY_SESSIONS.filter((s) => !s.is_current).length; MY_SESSIONS = MY_SESSIONS.filter((s) => s.is_current); return HttpResponse.json({ revoked_count: n }); }),
   http.post(`${B}/me/sessions/:id/revoke`, ({ params }) => { const g = guard(); if (g) return g; MY_SESSIONS = MY_SESSIONS.filter((s) => s.session_id !== params.id || s.is_current); return HttpResponse.json({ revoked_count: 1 }); }),
