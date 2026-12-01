@@ -16,6 +16,8 @@ import {
   Table2,
   TableProperties,
   Unlock,
+  ChevronDown,
+  ChevronRight,
   Warehouse as WarehouseIcon,
   Ruler,
   FileSpreadsheet,
@@ -41,6 +43,7 @@ import {
   useRegisterRecord,
   useRegisterRecords,
   useRegisterTotals,
+  useRegisterGroups,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
@@ -133,6 +136,8 @@ import {
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
 import { useUiFeatures } from "@/api/uiFeatures";
+import { useGridGroups } from "@/api/uiGridGroups";
+import { buildGroupEntries, formatGroup, groupedSort, groupKeyOf, parseGroup, pathKey, rowGroupValue, type GroupEntry } from "@/lib/registerGroups";
 import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
@@ -223,6 +228,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const sortParam = sp.get("sort") ?? "";
   const sortKeys = parseSort(sortParam);
   const menus = useUiFeatures().grid_menus;
+  // 0.15.1413 (XL-7 g2): row grouping of the list layout (Settings switch, default off); the keys live in the URL beside `sort`.
+  const gg = useGridGroups();
   // 0.15.1376 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
   const numFmt = useDashNumberFormatSettings();
   setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
@@ -300,10 +307,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]
         : [];
   const tab = f.record_type;
+  const groupOptions = [
+    { key: "site_code", label: t("sites.code") },
+    { key: "record_type", label: t("registers.record_type") },
+    { key: "state", label: t("registers.state") },
+    ...def.fields.filter((x) => x.in_list && groupKeyOf(`f:${x.code}`, x.type)).map((x) => ({ key: x.code, label: fieldLabel(x, i18n.language) })),
+  ].filter((o) => o.key !== "record_type" || !!def.record_types?.length);
+  const grp = parseGroup(sp.get("grp") ?? "").filter((k) => groupOptions.some((o) => o.key === k));
+  const grouped = gg.enabled && view === "vertical" && layout === "list" && grp.length > 0;
   const list = useRegisterRecords(key, {
     ...f,
     record_type: tab,
-    ...(menus?.sort !== false && sortParam ? { sort: sortParam } : {}),
+    ...(grouped ? { sort: groupedSort(grp, sortKeys) } : menus?.sort !== false && sortParam ? { sort: sortParam } : {}),
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
@@ -439,6 +454,85 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     .map((c) => c.id.slice(2))
     .filter((code) => fieldCols.some((x) => x.code === code && ["number", "currency", "percentage"].includes(x.type)));
   const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
+  // XL-7 g2 (spec docs/plans/specs/register-row-grouping.md): the group headers. Counts and subtotals come from the server (the whole filtered
+  // scope, not the loaded page); the rows are the list itself, sorted by the group keys, with a header drawn where the group changes.
+  const groupsQ = useRegisterGroups(key, grp, totalCols, { ...f, filter: encodeFilter(advTree) }, grouped);
+  const [foldMap, setFoldMap] = useState<Record<string, string[]>>(() => {
+    try { return JSON.parse(localStorage.getItem(`reg-group:${key}`) ?? "{}") as Record<string, string[]>; } catch { return {}; }
+  });
+  const closed = new Set(foldMap[formatGroup(grp)] ?? []);
+  const setClosed = (next: Set<string>) => {
+    const m = { ...foldMap, [formatGroup(grp)]: [...next] };
+    setFoldMap(m);
+    try { localStorage.setItem(`reg-group:${key}`, JSON.stringify(m)); } catch { /* private mode: the fold lasts for this visit */ }
+  };
+  const [wantOpen, setWantOpen] = useState<Set<string>>(new Set());
+  const rowEntries: GroupEntry<RegisterRecord>[] = grouped
+    ? buildGroupEntries(items, grp, groupsQ.data?.groups, closed, !!hasNextPage)
+    : items.map((r, i) => ({ kind: "row" as const, row: r, index: i }));
+  // unfolding a group the loaded rows have not reached yet loads the next pages until its first row shows
+  useEffect(() => {
+    if (!grouped || !wantOpen.size || !hasNextPage || isFetchingNextPage) return;
+    const reached = new Set(items.map((r) => pathKey([rowGroupValue(r, grp[0]!)])));
+    if ([...wantOpen].some((k) => !reached.has(k))) void fetchNextPage();
+  }, [grouped, wantOpen, hasNextPage, isFetchingNextPage, items.length, fetchNextPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groupText = (level: number, v: string | null): string => {
+    if (v === null) return t("registers.group_blank");
+    const k = grp[level];
+    return k === "state" ? t(`regState.${v}`, { defaultValue: v }) : k === "record_type" ? v.toUpperCase() : v;
+  };
+  const toggleGroup = (h: Extract<GroupEntry<RegisterRecord>, { kind: "head" }>) => {
+    const next = new Set(closed);
+    if (!h.reached) { setWantOpen(new Set([...wantOpen, h.key])); return; }
+    if (next.has(h.key)) next.delete(h.key); else next.add(h.key);
+    setClosed(next);
+  };
+  const groupHead = (h: Extract<GroupEntry<RegisterRecord>, { kind: "head" }>) => {
+    const name = groupText(h.level, h.path[h.level] ?? null);
+    const subCols = tbl.cols.map((c) => (c.id.startsWith("f:") ? h.group?.cols[c.id.slice(2)] : undefined));
+    const firstSub = subCols.findIndex((x) => !!x);
+    const span = Math.max(1, firstSub < 0 ? tbl.cols.length : firstSub);
+    return (
+      <div
+        key={`g-${h.key}`}
+        role="listitem"
+        data-testid="reg-group-head"
+        data-group-level={h.level}
+        data-group-open={h.open}
+        style={{ gridTemplateColumns: tracks(tbl.cols, true) }}
+        className="grid w-full items-center border-b border-line bg-accentSoft/40 text-start text-sm font-semibold"
+      >
+        <div className="sticky start-0 z-10 bg-inherit" />
+        <button
+          type="button"
+          className="flex min-w-0 items-center gap-1 px-2 py-1.5 text-start"
+          style={{ gridColumn: `2 / span ${span}`, paddingInlineStart: `${0.5 + h.level * 1.25}rem` }}
+          aria-expanded={h.open}
+          aria-label={t("registers.group_toggle", { name })}
+          title={h.reached ? undefined : t("registers.group_unloaded")}
+          data-testid={`reg-group-toggle-${h.level}`}
+          onClick={() => toggleGroup(h)}
+        >
+          {h.open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden className="rtl:rotate-180" />}
+          <span className="truncate">{name}</span>
+          {h.group && <span className="chip bg-card text-ink tabular-nums" data-testid="reg-group-count" title={t("registers.group_rows", { count: h.group.count })}>{fmtNum(h.group.count)}</span>}
+        </button>
+        {tbl.cols.map((c, ci) => {
+          if (ci < span) return null;
+          const sub = subCols[ci];
+          return (
+            <div key={c.id} data-col={c.id} className="min-w-0 px-2 tabular-nums">
+              {sub && (
+                <span data-testid={`reg-group-sum-${c.id.slice(2)}`} title={t("registers.totals_tip", { count: sub.count, sum: sub.sum === null ? "—" : fmtNum(sub.sum), avg: sub.avg === null ? "—" : fmtNum(sub.avg) })}>
+                  {sub.sum === null ? <Empty /> : fmtNum(sub.sum)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -876,7 +970,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
 
   // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
   // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
-  const rangeEdit = tbl.display.rangeedit;
+  const rangeEdit = tbl.display.rangeedit && !grouped; // ranges stay off while rows are grouped (spec: no range across a group header)
   const rect: CellRect | null = sel
     ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) }
     : null;
@@ -1177,6 +1271,36 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}
                   </select>
                 </label>
+              </>
+            ) : view === "vertical" && layout === "list" && gg.enabled ? (
+              <>
+                {[0, 1].map((lv) => (
+                  <label key={lv} className="flex items-center gap-2 text-sm"><span className="text-mute">{t(lv === 0 ? "registers.group_by" : "registers.group_then")}</span>
+                    <select
+                      className="input w-auto py-1"
+                      data-testid={`register-group-${lv}`}
+                      disabled={lv === 1 && !grp[0]}
+                      value={grp[lv] ?? ""}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        const next = lv === 0 ? (v ? [v, ...grp.slice(1).filter((x) => x !== v)] : []) : [grp[0]!, ...(v && v !== grp[0] ? [v] : [])];
+                        setParams({ grp: formatGroup(next) });
+                      }}
+                    >
+                      <option value="">{t("registers.group_none")}</option>
+                      {groupOptions.filter((o) => lv === 0 || o.key !== grp[0]).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                    </select>
+                  </label>
+                ))}
+                {grouped && (
+                  <span className="flex items-center gap-2">
+                    <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-group-collapse"
+                      onClick={() => setClosed(new Set((groupsQ.data?.groups ?? []).flatMap((g) => [pathKey([g.value]), ...(g.children ?? []).map((c) => pathKey([g.value, c.value]))])))}>
+                      {t("registers.group_collapse")}
+                    </button>
+                    <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-group-expand" onClick={() => setClosed(new Set())}>{t("registers.group_expand")}</button>
+                  </span>
+                )}
               </>
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
@@ -1558,7 +1682,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 role="list"
                 style={{ minWidth: W }}
               >
-                {items.map((r, i) => {
+                {rowEntries.map((en) => {
+                  if (en.kind === "head") return groupHead(en);
+                  const r = en.row, i = en.index;
                   const tmp = r.id.startsWith("tmp-"),
                     on = picked.has(r.id),
                     cur = recordId === r.id;

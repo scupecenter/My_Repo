@@ -40,6 +40,7 @@
 | [register-grid-sort.md](register-grid-sort.md) | ترتيب متعدد الأعمدة في جداول السجلات | Multi-column sort on register grids |
 | [register-grid-totals.md](register-grid-totals.md) | صف الإجماليات في جداول السجلات | Totals row on register grids |
 | [register-range-paste.md](register-range-paste.md) | اللصق من Excel في جداول السجلات | Paste from Excel on register grids |
+| [register-row-grouping.md](register-row-grouping.md) | تجميع الصفوف في جداول السجلات | Register row grouping |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
