@@ -76,4 +76,13 @@ describe('expiry radar screen', () => {
     expect([p?.enabled, p?.recipients, p?.repeat_days]).toEqual([true, 'both', 5]);
     expect(saved.registers.find((r) => r.register_key === 'tools_equipment')?.enabled).toBe(false);
   });
+
+  it('shows the safety certificate and holiday reminders read-only with links to where they are set', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('other-safety-cert')).toHaveTextContent('30');
+    expect(screen.getByTestId('other-safety-cert-open')).toHaveAttribute('href', '/admin/settings/registers/contractors');
+    expect(await screen.findByTestId('other-calendar')).toBeInTheDocument();
+    expect(screen.getByTestId('other-calendar-open')).toHaveAttribute('href', '/admin/settings/sla/calendar');
+  });
 });

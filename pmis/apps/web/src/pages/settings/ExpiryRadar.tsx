@@ -8,6 +8,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { OtherReminders } from './OtherReminders';
 
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
@@ -127,6 +128,7 @@ export function ExpiryRadar() {
           {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
         </div>
       </section>
+      <OtherReminders />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="radar-dialog" title={t('radar.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: q.data.version, enabled: v.enabled, registers: v.rows, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setDraft({}); } })} />
