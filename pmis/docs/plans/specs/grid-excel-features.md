@@ -61,7 +61,9 @@ validation, audit and edit right, so they add no permission either.
 
 - `lib/condFormat.ts` gains two rule kinds beside the discrete ops: `scale` (a two-tone gradient across the column's value range) and
   `databar` (an in-cell bar with a chosen tone). Per-person rules in the Layout panel Formatting section, saved with views, display
-  only, `MAX_RULES` unchanged. No server change, no migration, no contract change.
+  only, `MAX_RULES` unchanged. No migration and no permission change; one additive contract widening (0.15.1380): the saved-view
+  rules enum whitelists the ops and the server validates it, so "saved with views" required the two new kinds there, plus the
+  optional `tone2` of a scale rule. (Written as "no contract change" first; corrected when the whitelist surfaced in b4.)
 
 ## S5 - Range copy, paste and fill-down on register grids (XL-4)
 
@@ -101,14 +103,22 @@ to the register grid, on the register save path.
   sort menu. API tests (order, nulls last, whitelist 422, tie-break) + web vitest + Playwright EN/AR.
 - **b2** (S2): the values endpoint + checklist in the menu, contract 0.15.1374. Scope test: a region-limited user sees only values of
   rows they may read.
-- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1375.
-- **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
+- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1376.
+- **b4** (S4): scale + databar rule kinds in `condFormat`; the saved-view rules enum widened for them (contract 0.15.1380, additive, no migration).
 - **c1** (S5): the range selection and the copy of a register grid (read-side), the Display option on register screens (the
-  0832 org switch reused; no migration, no contract change). Web vitest + Playwright EN/AR.
 - **c2** (S5): paste through the register one-cell save: the block, the single-value fill, the displayed-format parsing, the
-  skip rules and the saved/skipped footer. Customer doc. Web vitest + Playwright EN/AR (a read-only user pastes nothing).
 - **c3** (S5): fill down (Ctrl+D / footer button), same save path. Web vitest + Playwright EN/AR.
 
 Each batch (b and c alike): HANDOVER row, relations-map entry when the schema changes, plan doc, changelog fragment, vitest +
 Playwright EN/AR; README bullet with b1 and c1, the customer doc with b3 and c2.
+
+## Status
+
+- 2026-12-01: batch 1 (the multi-column sort) delivered - server `sort` on `GET /registers/{register_key}/records` (whitelisted columns, blanks last, offset cursor), the header menu of every register list, the `grid_menus` switches in Settings > Screens > Tables (migration 1373, contract 0.15.1373). Batches 2 to 4 open.
 - 2026-12-01: XL-4 (range copy, paste and fill-down on registers) planned after the read-side chain; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
+- 2026-12-01: batch 2 (the value checklist) delivered - `GET /registers/{register_key}/columns/{col}/values` (top 50 by count inside the current filters and the read scope, the blanks as null, `more` flag) and the checklist in the header menu of every register list (search box, counts, blanks row; Apply writes an `in`/`empty` or-subgroup into the filter tree in the URL); the `grid_menus.filter` switch is live. Batches 3 to 4 open.
+- 2026-12-01: batch 3 (the totals row + the number format) delivered - `GET /registers/{register_key}/records/totals` (per column `{count, sum, avg}` over the permitted + filtered rows, up to 20 columns, 422 `/cols`) and the opt-in footer of every register list (Layout panel > Display, per device, off by default; first cell = filtered row count, sum per visible numeric column, count/sum/avg in the tooltip); grid number cells render with `fmtNum` (dash_number_format); the `grid_menus.totals` switch is live. The customer doc `docs/customer/register-grid-totals.md` is in. Also fixed: the Layout panel popover now scrolls (`max-h-[85vh] overflow-y-auto`) - on the register page its twelve view options pushed the lower Display options below the viewport. Batch 4 open.
+- 2026-12-01: batch 4 (the color scales and data bars) delivered - `scale` and `databar` rule kinds in the conditional formatting of every register list (Layout panel > Formatting, personal, saved with the views, display only; a matching discrete rule wins over the gradient). Contract 0.15.1380 (additive widening of the saved-view rules enum + `tone2`; no migration, no permission change). The grid Excel spec is complete.
+- 2026-12-01: batch c1 (the range selection and copy) delivered - click/shift-click selects a rectangle of the loaded page of every register list; Ctrl+C or the footer Copy writes it as tab/line text with the displayed values (the b3 number format included); the 0832 `rangeedit` Display option governs the registers (no migration, no contract change). Batches c2 (paste) and c3 (fill down) open.
+- 2026-12-01: batch c2 (the paste) delivered - Ctrl+V writes through the register one-cell save (one save per record); block from the top left cell, one value fills the range; displayed-format parsing (grouped and Arabic-Indic numbers, ISO dates, list value or label, free text of an option-less or other-accepting list); uneditable or unparseable cells skipped and counted in the footer; a read-only user pastes nothing. Customer doc `docs/customer/register-range-paste.md`. Batch c3 (fill down) open.
+- 2026-12-01: batch c3 (fill down) delivered, closing batch c - Ctrl+D or the footer Fill down button copies each column's top selected cell into the rows below through the same one-cell save; uneditable or empty cells skipped and counted in the footer; a read-only user fills nothing. XL-4 (range copy, paste, fill down on registers) complete.
