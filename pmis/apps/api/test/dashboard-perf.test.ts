@@ -148,8 +148,10 @@ describe('1000 sites', () => {
       await db.query("SET auto_explain.log_level = notice");
       await inTx(db, async () => { await db.query(overview); });
       db.off('notice', onNotice);
-      log(`auto_explain statements over 40 ms: ${plans.length}`);
-      for (const p of plans.slice(0, 12)) log(`plan: ${p.slice(0, 6000)}`);
+      const real = plans.filter((m) => m.startsWith('duration:'));
+      log(`auto_explain statements over 40 ms: ${real.length} (notices: ${plans.length})`);
+      // The statement of dash_sec_delay (starts with WITH wm AS) is shown in full; the others only their first lines.
+      for (const m of real) log(`plan: ${m.includes('WITH wm AS') ? m.slice(0, 16000) : m.slice(0, 1500)}`);
     } catch (e) { log(`auto_explain: failed ${String(e).slice(0, 200)}`); }
   }, 180_000);
 });
