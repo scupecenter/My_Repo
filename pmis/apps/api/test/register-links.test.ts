@@ -71,7 +71,7 @@ describe('register links (migration 0409)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('warns, never blocks, about a link value that fails the catalogue (1001)', async () => {
+  it('warns, never blocks, about a link value that fails the catalogue (1003)', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const w = async (data: object) => (await db.query(`SELECT register_link_warnings('invoices', $1::jsonb, NULL) AS j`, [JSON.stringify(data)])).rows[0].j as { path: string; code: string }[];
@@ -168,6 +168,18 @@ describe('extra register links (migration 0596, L10)', () => {
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id')) AND required = false`);
     expect(fields.rows[0].c).toBe(3);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('GECOL procurement link (migration 1080)', () => {
+  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
     await db.query('ROLLBACK');
   });
 });

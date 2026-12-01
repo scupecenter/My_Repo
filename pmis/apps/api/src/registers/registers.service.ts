@@ -837,7 +837,7 @@ export class RegistersService {
       }
       d.warnings = warnings;
     }
-    // LH-4 (migration 1001): a link value that no longer matches its catalogue entry is a warning, never a block (the `enforce` switch is unchanged)
+    // LH-4 (migration 1003): a link value that no longer matches its catalogue entry is a warning, never a block (the `enforce` switch is unchanged)
     const linkable = out.filter((d) => d.data && typeof d.data === 'object');
     if (linkable.length) {
       const rows = await this.db.tx.$queryRaw<{ i: number; w: unknown }[]>(Prisma.sql`

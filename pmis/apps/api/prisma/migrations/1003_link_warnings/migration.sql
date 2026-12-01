@@ -1,4 +1,4 @@
--- 1001_link_warnings (LH-4): a NON-BLOCKING warning for a link value that does not match its catalogue entry (table register_links).
+-- 1003_link_warnings (LH-4): a NON-BLOCKING warning for a link value that does not match its catalogue entry (table register_links).
 -- register_link_warnings(register, data, site) returns one warning per active link whose value is not a current record of the target register in the declared
 -- state (and type, filters, site rule) that the caller can see. It uses the same test as the check of migration 0410 (register_link_rules), but it only reports:
 -- a field the database fills (register_fields.derived) is skipped, since nobody typed it; it never raises, never changes a row, and the `enforce` switch stays as it is (off unless an admin turns it on). SECURITY INVOKER, so it reads exactly what the
