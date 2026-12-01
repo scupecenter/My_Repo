@@ -1,6 +1,6 @@
 # Issues by cause dashboard card
 
-Dashboard card `ops_issue_causes` (dashboard decision 6, item 2; Ahmed approved on WhatsApp 2026-11-29 20:58).
+Dashboard card `ops_issue_causes` (dashboard decision 6, item 2).
 
 - Data: `GET /issues/stage-causes` (read only, computed, nothing stored). Every in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) with an open task gets one row. Its cause is the stopped task when something is late (SLA red) or blocked (rejected or suspended): the latest such task in workflow order, the same rule as `GET /issues/stopped-rows`. Otherwise its cause is its current task, the first open task in workflow order, state `on_track`. Sites with no open task are not counted.
 - One source of categories: the category and reason of a task come from the existing map `issue_task_map` (Settings), whose values are the Settings lists IssueCategory and BlockerReason, the same lists the manual Issues register uses. Labels come from those lists. Open manual Issues register records are counted per category beside the computed count (`manual`). Renaming a category in Settings changes both.
