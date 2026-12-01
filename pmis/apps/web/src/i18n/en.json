@@ -9786,6 +9786,7 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "lu": {"updated": "Updated {{when}}", "now": "just now", "refresh": "Refresh the data on this page"},
   "ui": {
     "behaviour_title": "Refresh and display",
     "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
@@ -9811,6 +9812,8 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
+    "extra_last_updated": "Last-updated note and refresh",
+    "extra_last_updated_hint": "Shows a note like Updated 3 min ago with a refresh button in the page header.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",

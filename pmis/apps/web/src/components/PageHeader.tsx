@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import type { ScreenKey } from '@/lib/screenSettings';
 import { ICONS } from '@/lib/icons';
+import { LastUpdated } from './LastUpdated';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
 
@@ -36,7 +37,7 @@ export function PageHelp({ title, hasSettings, lines }: { title: string; hasSett
 export function PageHeader({ title, subtitle, context, testid, settings, help }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[] }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><LastUpdated /><ScreenSettingsLink screen={settings} /></span>}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );
