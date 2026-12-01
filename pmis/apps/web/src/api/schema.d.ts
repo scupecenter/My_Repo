@@ -4863,6 +4863,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Planned versus actual cost per site and per contractor (0.15.673)
+         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+         */
+        get: operations["getFinanceBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -5015,6 +5035,33 @@ export interface paths {
         /** Settings visible to the caller (admin sees all keys) */
         get: operations["listSettings"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fill rules of the register links, with the declared links and the fields to pick from
+         * @description 0.15.648 (migration 0772, automation item 9). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+         */
+        get: operations["getLinkFills"];
+        /**
+         * Save link fill rules (reason, If-Match, audited)
+         * @description 0.15.648. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+         *     "when a record of this register gets its final approval, copy this field of it into that field of the record it links to". Only a linked record still in entry is filled,
+         *     only an empty field, never over a value a person typed, and each fill is audited (`register_link_fill`). Seeded empty.
+         *     Field errors: `unknown_link`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+         */
+        put: operations["setLinkFills"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6442,6 +6489,30 @@ export interface paths {
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/finance-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planned budgets (0.15.673)
+         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceBudgets"];
+        /**
+         * Save the planned budgets (reason, If-Match, audited)
+         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+         */
+        put: operations["setFinanceBudgets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -15558,6 +15629,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LinkFillField: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            field_type: string;
+        };
+        LinkFill: {
+            register_key: string;
+            link_field: string;
+            target_field: string;
+            source_field: string;
+            sort_order: number;
+            is_active: boolean;
+        };
+        LinkFills: {
+            rows: components["schemas"]["LinkFill"][];
+            links: {
+                register_key: string;
+                link_field: string;
+                target_register: string;
+                source_fields: components["schemas"]["LinkFillField"][];
+                target_fields: components["schemas"]["LinkFillField"][];
+            }[];
+            version: number;
+            can_edit: boolean;
+        };
+        LinkFillsInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                link_field: string;
+                target_field: string;
+                source_field: string;
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -21145,6 +21253,59 @@ export interface components {
             snag_return_pct: components["schemas"]["PerfPair"];
             quality_fail_pct: components["schemas"]["PerfPair"];
             contract_expiry_days: components["schemas"]["PerfPair"];
+        };
+        FinanceBudgetLine: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /**
+             * Format: uuid
+             * @description The site id (scope site) or the external party id (scope party).
+             */
+            ref: string;
+            planned: number;
+            note?: string;
+        };
+        FinanceBudgets: {
+            currency: string;
+            lines: components["schemas"]["FinanceBudgetLine"][];
+        };
+        FinanceBudgetsSetting: {
+            budgets: components["schemas"]["FinanceBudgets"];
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        FinanceBudgetReportLine: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            label: string;
+            note?: string | null;
+            planned: number;
+            actual: number;
+            paid: number;
+            open: number;
+            variance: number;
+            used_pct: number | null;
+            invoices: number;
+            over: boolean;
+        };
+        FinanceBudgetTotals: {
+            planned: number;
+            actual: number;
+            paid: number;
+        };
+        FinanceBudgetReport: {
+            available: boolean;
+            currency: string;
+            lines: components["schemas"]["FinanceBudgetReportLine"][];
+            totals: {
+                site: components["schemas"]["FinanceBudgetTotals"];
+                party: components["schemas"]["FinanceBudgetTotals"];
+            } | null;
         };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];
@@ -37751,6 +37912,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getFinanceBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listExportSchedules: {
         parameters: {
             query?: never;
@@ -38015,6 +38197,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getLinkFills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLinkFills: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkFillsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSiteMergePreview: {
         parameters: {
             query: {
@@ -38074,7 +38311,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
@@ -40761,6 +40997,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    budgets: components["schemas"]["FinanceBudgets"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getContractorPerformanceThresholds: {
