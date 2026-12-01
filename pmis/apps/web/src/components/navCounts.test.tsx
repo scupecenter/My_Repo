@@ -48,6 +48,15 @@ describe('Register menu counters (ENG-17, 0.15.1459)', () => {
     expect(screen.getByTestId('gecol-badge').textContent).toBe('2');
   });
 
+  it('shows the warehouse counter on its /warehouse menu entry (item 27)', async () => {
+    turn(true);
+    SEEN_REGISTERS.clear();
+    await signIn('pm');
+    renderApp(<App />, { route: '/my-work' });
+    await screen.findByTestId('gecol-badge');
+    await waitFor(() => expect(screen.getByTestId('warehouse-badge').textContent).toBe('2'));
+  });
+
   it('highlights the changed rows as new until the register is marked seen (item 27)', async () => {
     turn(true);
     SEEN_REGISTERS.clear();
