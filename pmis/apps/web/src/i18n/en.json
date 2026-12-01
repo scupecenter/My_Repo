@@ -7767,6 +7767,19 @@
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
   },
+  "portal": {
+    "welcome": "Welcome, {{name}}",
+    "intro": "A read-only view of the data shared with you on the Telecom Site Delivery Workspace.",
+    "until": "Your access ends on {{date}}.",
+    "readonly": "Read only: nothing here can be changed, exported or downloaded.",
+    "regions": "Regions shared with you",
+    "modules": "Modules shared with you",
+    "sites": "Sites ({{count}})",
+    "registers": "Registers ({{count}})",
+    "records": "{{count}} records",
+    "empty_sites": "No sites are shared with you yet.",
+    "empty_registers": "No registers are shared with you yet."
+  },
   "guestaccess": {
     "title": "Guest access",
     "note": "Give a person outside the staff a view-only account for a short time. It is off until you turn it on. A guest sees only the regions and modules you choose, can change nothing, cannot download or export, and is signed out at the end date. You can end it at any time and nothing is deleted.",

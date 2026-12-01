@@ -22,6 +22,7 @@ export const ACCOUNTS: Record<string, { employee_id: string | null; name: string
   newbie: { employee_id: null, name: 'New Employee', email: 'new.employee@example.com', status: 'pending_assignment', nav: [] },
   engineer: { employee_id: '1204', name: 'Sami Nuri', email: 'sami.nuri@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'approvals', 'sites', 'status_updates', 'absence', 'messages'] },
   pending: { employee_id: '1211', name: 'Wael Saadi', email: 'wael.saadi@example.com', status: 'pending_assignment', nav: [] },
+  guest: { employee_id: null, name: 'Guest Visitor', email: 'guest.visitor@example.com', status: 'active', nav: ['sites', 'dashboard', 'reports'] },
 };
 
 /** Demo passwords for the synthetic accounts (README). Local sign-in only; never real secrets. */
@@ -234,7 +235,12 @@ export function meBody(): Me {
     user: { id: uid(v.employee_id ?? '9999'), display_name: db().profiles?.[v.key]?.display_name ?? v.name, employee_id: v.employee_id, email: db().profiles?.[v.key]?.email ?? v.email, status: v.status, locale: db().profiles?.[v.key]?.locale ?? 'en', theme: db().profiles?.[v.key]?.theme ?? 'light',
       ui_brand: db().profiles?.[v.key]?.ui_brand ?? null, brand: effectiveBrand(db().profiles?.[v.key]?.ui_brand),
       ui_prefs: db().profiles?.[v.key]?.ui_prefs ?? {}, appearance: effectivePrefs(db().profiles?.[v.key]?.ui_prefs), version: db().profiles?.[v.key]?.version ?? 1 },
-    assignments: [], is_system_admin: v.key === 'pm',
+    assignments: v.key === 'guest' ? [{
+      id: uid('8801'), user: { id: uid('9999'), display_name: v.name },
+      role: { id: uid('8802'), code: 'GUEST', name_en: 'Guest', name_ar: 'ضيف' },
+      permission_level: 'view' as const, region_ids: [1, 3], module_keys: ['sites', 'dashboard', 'reports'],
+      profile_ids: ['guest_view'], valid_from: '2026-11-28T00:00:00Z', valid_to: '2027-01-15T00:00:00Z', is_active_now: true, version: 1,
+    }] : [], is_system_admin: v.key === 'pm',
     effective: { grants: [...v.nav.map((m) => ({ module_key: m, action: 'view' as const, region_ids: 'all' as const })), ...(v.key === 'engineer' ? [{ module_key: 'sites', action: 'create' as const, region_ids: 'all' as const }] : []), ...(v.key === 'auditor' ? [{ module_key: 'admin.security_log', action: 'view_security_log' as const, region_ids: 'all' as const }, { module_key: 'audit', action: 'view_audit' as const, region_ids: 'all' as const }] : [])], nav: v.nav, dashboard_tabs: ['pmo', 'cw', 'te'] },
   };
 }

@@ -332,7 +332,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
-      WarehouseStockCardController, // 0.15.593 (own line)
+      WarehouseStockCardController, // 0.15.673 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
@@ -370,7 +370,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
-      FinanceBudgetController, // 0.15.593 (0673): budget and cost tracking
+      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
@@ -427,7 +427,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceOrdersService, // 0.15.1066 (FINAL-H1)
-      FinanceBudgetService, // 0.15.593 (0673)
+      FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
