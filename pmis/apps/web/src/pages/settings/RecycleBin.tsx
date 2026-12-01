@@ -119,6 +119,7 @@ function Documents() {
 
 const REMOVED_LINK: Record<string, (ref: string) => string | null> = {
   user: (ref) => `/admin/users/${ref}`,
+  saved_view: () => null,
   matrix_cell: () => '/admin/matrix',
   form_template: () => '/library/forms',
   register_field: () => null,
@@ -131,7 +132,7 @@ function RecentlyRemoved() {
   if (!q.data) return null;
   const ar = i18n.language.startsWith('ar');
   const items = q.data.items;
-  const kinds = ['user', 'matrix_cell', 'form_template', 'register_field'];
+  const kinds = ['user', 'saved_view', 'matrix_cell', 'form_template', 'register_field'];
   return (
     <div className="space-y-2 border-t border-line pt-3" data-testid="rb-removed">
       <h3 className="font-semibold" title={t('recycleBin.removed_hint')}>{t('recycleBin.removed_title')}</h3>

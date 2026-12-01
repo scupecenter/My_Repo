@@ -2,10 +2,10 @@
 -- Mirror: db/sql/1486_recycle_bin_removed.sql (kept identical).
 --
 -- One reader, recycle_bin_removed_json(), lists what was removed inside the retention window of the existing setting recycle_bin.settings (30 to 730 days, default 90):
--- deleted users (users.deleted_at), and, from the audit log rows that already exist, deleted matrix cells (matrix_cell_delete), retired library form templates
+-- deleted users (users.deleted_at), deactivated saved views (saved_views.deactivated_at) and, from the audit log rows that already exist, deleted matrix cells (matrix_cell_delete), retired library form templates
 -- (library_form_template_retire) and deleted register columns (register_field_delete). Newest first, at most 500. Each item carries its kind, the audit before-image
 -- name when there is one, who removed it and when. It changes no table, column, grant on data or row level security policy; the only grant is EXECUTE on the reader.
--- Alert rules and saved views write no delete audit row today, so they are not listed.
+-- and deactivated saved views (saved_views.deactivated_at). Alert rules are never deleted (a rule is only switched off with `enabled`), so none are listed.
 
 CREATE OR REPLACE FUNCTION recycle_bin_removed_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -18,6 +18,10 @@ BEGIN
     SELECT 'user'::text AS kind, u.id::text AS ref, u.display_name AS name, NULL::text AS name_ar, u.deleted_at AS removed_at, u.deleted_by AS removed_by, d.display_name AS removed_by_name, NULL::text AS reason
     FROM public.users u LEFT JOIN public.users d ON d.id = u.deleted_by
     WHERE u.deleted_at IS NOT NULL AND u.deleted_at >= now() - make_interval(days => days)
+    UNION ALL
+    SELECT 'saved_view', v.id::text, v.name, NULL, v.deactivated_at, v.deactivated_by, d.display_name, NULL
+    FROM public.saved_views v LEFT JOIN public.users d ON d.id = v.deactivated_by
+    WHERE NOT v.is_active AND v.deactivated_at IS NOT NULL AND v.deactivated_at >= now() - make_interval(days => days)
     UNION ALL
     SELECT CASE a.action WHEN 'matrix_cell_delete' THEN 'matrix_cell' WHEN 'library_form_template_retire' THEN 'form_template' ELSE 'register_field' END,
       a.entity_id,

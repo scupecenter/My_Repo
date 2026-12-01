@@ -9403,7 +9403,7 @@
   },
   "recycleBin": {
     "removed_title": "Recently removed",
-    "removed_hint": "One list of what was recently removed elsewhere: deleted users, deleted matrix cells, retired form templates and deleted register columns. Read only. Alert rules and saved views are not listed because their deletes are not recorded yet.",
+    "removed_hint": "One list of what was recently removed elsewhere: deleted users, deactivated saved views, deleted matrix cells, retired form templates and deleted register columns. Read only. Alert rules are never deleted, only switched off, so they are not listed.",
     "removed_note": "Removed in the last {{days}} days. Read only.",
     "removed_none": "Nothing was removed inside the retention window.",
     "removed_what": "Item",
@@ -9411,6 +9411,7 @@
     "removed_when": "Removed",
     "removed_reason": "Reason",
     "removed_kind_user": "Users",
+    "removed_kind_saved_view": "Saved views",
     "removed_kind_matrix_cell": "Matrix cells",
     "removed_kind_form_template": "Form templates",
     "removed_kind_register_field": "Register columns",

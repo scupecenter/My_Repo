@@ -10537,7 +10537,7 @@ export interface paths {
         };
         /**
          * The recently removed users, matrix cells, form templates and register columns, read only (0.15.1486)
-         * @description 0.15.1486. System Admin only (403 otherwise). Read only index: deleted users, deleted matrix cells, retired library form templates and deleted register columns inside the retention window of the existing recycle bin setting, newest first, at most 500, with the count per kind. Alert rules and saved views are not listed (their deletes write no audit row yet).
+         * @description 0.15.1486. System Admin only (403 otherwise). Read only index: deleted users, deleted matrix cells, retired library form templates and deleted register columns inside the retention window of the existing recycle bin setting, newest first, at most 500, with the count per kind. Saved views are listed when deactivated; alert rules are never deleted, so none are listed.
          */
         get: operations["listRecycleBinRemoved"];
         put?: never;
@@ -16433,7 +16433,7 @@ export interface components {
             };
             items: {
                 /** @enum {string} */
-                kind: "user" | "matrix_cell" | "form_template" | "register_field";
+                kind: "user" | "saved_view" | "matrix_cell" | "form_template" | "register_field";
                 ref: string;
                 name: string;
                 name_ar?: string | null;

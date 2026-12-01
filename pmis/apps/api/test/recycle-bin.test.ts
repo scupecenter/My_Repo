@@ -110,6 +110,6 @@ describe('recycle bin', () => {
     expect(r.status).toBe(200);
     expect(r.body.retention_days).toBeGreaterThanOrEqual(30);
     expect(Array.isArray(r.body.items)).toBe(true);
-    for (const i of r.body.items) expect(['user', 'matrix_cell', 'form_template', 'register_field']).toContain(i.kind);
+    for (const i of r.body.items) expect(['user', 'saved_view', 'matrix_cell', 'form_template', 'register_field']).toContain(i.kind);
   });
 });
