@@ -1,3 +1,5 @@
+import { useWarehouseBins } from '@/api/warehouseBins';
+import { ItemBinsButton } from '@/components/ItemBins';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
@@ -69,6 +71,10 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
+  // item 10 (migration 1447): the bin per store, only while the setting is on
+  const allBins = useWarehouseBins();
+  const binsOn = allBins.data?.enabled === true;
+  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -127,6 +133,7 @@ function Items() {
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`} className="flex items-center gap-1">{binText(x.id) || '—'}<ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} /></span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
