@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
-import type { DocumentSlot } from '@/api/documents';
+import type { DocumentSlot, DocumentVerifyResult } from '@/api/documents';
 import { SlotList } from './DocSlots';
 
-const verify = vi.fn(async () => ({ status: 'match' as const, detail: null, recorded_sha256: 'a'.repeat(64) }));
+const verify = vi.fn(async (_id?: string): Promise<DocumentVerifyResult> => ({ status: 'match', detail: null, recorded_sha256: 'a'.repeat(64) }));
 const toast = vi.fn();
 vi.mock('@/api/documents', () => ({
   downloadDocument: vi.fn(),
@@ -15,9 +15,10 @@ vi.mock('@/api/documents', () => ({
   useAddSlot: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSlotUpload: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useWithdrawFile: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  verifyDocument: (...a: unknown[]) => verify(...(a as [])),
+  verifyDocument: (id: string) => verify(id),
 }));
 vi.mock('./Toast', () => ({ useToast: () => toast }));
+vi.mock('./LabelPicker', () => ({ LabelPicker: () => null }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 
 const slot = {

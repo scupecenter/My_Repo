@@ -14,6 +14,7 @@ let db: PgClient;
 let admin: Actor;
 let withDocs: Actor;
 let namesOnly: Actor;
+let otherRegion: Actor;
 const R = 5;
 const U = randomUUID().slice(0, 8);
 const WORD = `zzgrounding${U}`;
@@ -39,7 +40,8 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  withDocs = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('sites.documents', 'view')], regions: [R], modules: null });
+  withDocs = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('sites.documents', 'view', 'download_documents')], regions: [R], modules: null });
+  otherRegion = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('sites.documents', 'view', 'download_documents')], regions: [1], modules: null });
   namesOnly = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [R], modules: null });
 });
 afterAll(async () => {
@@ -98,7 +100,7 @@ describe('WH-21: generated forms, templates and the verify action', () => {
     const tpl = await db.query(
       `INSERT INTO library_form_templates (code, version, name_en, doc_type_id, trigger_task_code, numbering_pattern, numbering_reset, html, sha256, status, created_by)
        VALUES ($1, 1, 'Grounding form', $2, 'B1', 'FRM-{YYYY}-{####}', 'never', $3, $4, 'approved', $5) RETURNING id`,
-      [`FRM${U}`, dt.rows[0].id, `<p>The ${WORD} template body</p>`, 'a'.repeat(64), admin.user.id]);
+      [`FRM-${U.toUpperCase()}`, dt.rows[0].id, `<p>The ${WORD} template body</p>`, 'a'.repeat(64), admin.user.id]);
     const taskId = await makeTask(db, site, 'B1');
     const gen = await db.query(
       `INSERT INTO library_generated_docs (template_id, number, site_id, region_id, task_id, doc_type_id, data, html, generated_by)
@@ -128,7 +130,8 @@ describe('WH-21: generated forms, templates and the verify action', () => {
     const ok = await withDocs.api.call('post', `/files/${file.rows[0].id}/verify`);
     expect(ok.status).toBe(200);
     expect(ok.body.status).toBe('unverifiable');
-    expect((await namesOnly.api.call('post', `/files/${file.rows[0].id}/verify`)).status).toBe(404);
+    expect((await otherRegion.api.call('post', `/files/${file.rows[0].id}/verify`)).status).toBe(404);
+    expect((await namesOnly.api.call('post', `/files/${file.rows[0].id}/verify`)).status).toBe(403);
     const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'document_file_verify' AND entity_id = $1`, [file.rows[0].id]);
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(1);
   });
