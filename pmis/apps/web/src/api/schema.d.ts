@@ -9701,6 +9701,66 @@ export interface paths {
         patch: operations["patchEntityKind"];
         trace?: never;
     };
+    "/link-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of link kept between records (0.15.922)
+         * @description 0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listLinkTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-types/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of a link type (reason, If-Match, audited)
+         * @description 0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchLinkType"];
+        trace?: never;
+    };
+    "/record-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Both directions of the links of one record (0.15.922)
+         * @description 0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+         */
+        get: operations["listRecordLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -26088,6 +26148,55 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        LinkType: {
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            from_kind: string;
+            to_kind: string;
+            /** @enum {string} */
+            source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            link_count: number;
+        };
+        LinkTypeList: {
+            items: components["schemas"]["LinkType"][];
+        };
+        LinkTypePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        RecordLink: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar?: string | null;
+            /** @enum {string} */
+            direction: "out" | "in";
+            /** @description Where the link is kept, e.g. `invoices.procurement_record_id`. */
+            source_ref: string;
+            /** @description Kind of the record at the other end. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            label: string | null;
+            state?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            register_key?: string | null;
+            href?: string | null;
+        };
+        RecordLinkList: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["RecordLink"][];
+            hidden: number;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -47415,6 +47524,91 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listLinkTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTypeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    patchLinkType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["LinkTypePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkType"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRecordLinks: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listEntityRelated: {
