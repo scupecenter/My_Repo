@@ -324,3 +324,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Report Center join.** `ReportsService.joinRun` runs the right source with `runBase` (its own `RegistersService.listRecords` read: module grant, regions, row rules of the caller) and `joinRuns` matches rows in memory; no database join, no new read path. The result then takes the layout (calculated columns, colours) like any run.
 **Report Center saved designs.** `report_designs` (1670, owner users.id) holds options only; its three functions are the only way in. A shared design is listed to every signed-in user, but opening one only fills the page's options in: the run (`/reports/{key}/run`) reads the register under the reader's own grants, regions and row rules. Data reset: KEEP.
+
+**Report Center canvas.** `applyCanvas` (report-layout.ts) runs after `joinRun` and `applyLayout` and only reorders, hides and sizes `ReportRun.columns` (`available_columns` keeps the full list); PDF/Word (`WIDTH_PX`), Excel (`WIDTH_CHARS`) and CSV read the placed columns. No read, grant or export-lock code is touched.

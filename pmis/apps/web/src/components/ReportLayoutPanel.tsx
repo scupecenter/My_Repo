@@ -7,7 +7,8 @@ import { Tip } from './Tip';
 export type Calc = NonNullable<ReportRunInput['calc']>[number];
 export type Rule = NonNullable<ReportRunInput['colours']>[number];
 export type Join = NonNullable<ReportRunInput['join']>;
-export interface Layout { calc: Calc[]; colours: Rule[]; join?: Join }
+export type Canvas = NonNullable<ReportRunInput['canvas']>;
+export interface Layout { calc: Calc[]; colours: Rule[]; join?: Join; canvas?: Canvas }
 export const EMPTY_LAYOUT: Layout = { calc: [], colours: [] };
 export const CELL_BG: Record<Rule['colour'], string> = { red: '#fde2e2', amber: '#fff1cc', green: '#dff5e1' };
 
@@ -15,10 +16,10 @@ export const CELL_BG: Record<Rule['colour'], string> = { red: '#fde2e2', amber: 
 export function loadLayout(key: string): Layout {
   try {
     const v = JSON.parse(localStorage.getItem(`rc-layout-${key}`) ?? 'null') as Layout | null;
-    return v && Array.isArray(v.calc) && Array.isArray(v.colours) ? { calc: v.calc.slice(0, 5), colours: v.colours.slice(0, 10), ...(v.join && typeof v.join.source === 'string' ? { join: v.join } : {}) } : EMPTY_LAYOUT;
+    return v && Array.isArray(v.calc) && Array.isArray(v.colours) ? { calc: v.calc.slice(0, 5), colours: v.colours.slice(0, 10), ...(v.join && typeof v.join.source === 'string' ? { join: v.join } : {}), ...(Array.isArray(v.canvas) && v.canvas.length ? { canvas: v.canvas.slice(0, 40) } : {}) } : EMPTY_LAYOUT;
   } catch { return EMPTY_LAYOUT; }
 }
-export const layoutParams = (l: Layout): Pick<ReportRunInput, 'calc' | 'colours' | 'join'> => ({ ...(l.join ? { join: l.join } : {}), ...(l.calc.length ? { calc: l.calc } : {}), ...(l.colours.length ? { colours: l.colours } : {}) });
+export const layoutParams = (l: Layout): Pick<ReportRunInput, 'calc' | 'colours' | 'join' | 'canvas'> => ({ ...(l.canvas?.length ? { canvas: l.canvas } : {}), ...(l.join ? { join: l.join } : {}), ...(l.calc.length ? { calc: l.calc } : {}), ...(l.colours.length ? { colours: l.colours } : {}) });
 
 export function ReportLayoutPanel({ layout, onChange, numbers, columns, sources = [] }: { layout: Layout; onChange: (l: Layout) => void; numbers: { code: string; label: string }[]; columns: { code: string; label: string }[]; sources?: { key: string; label: string }[] }) {
   const { t } = useTranslation();
