@@ -73,6 +73,12 @@ export function mapWfError(message: string): ProblemException | null {
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
         extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
       });
+    case 'legal_hold':
+      // 1370: a file or a site under a legal hold cannot be withdrawn, moved or voided until the hold is released
+      return new ProblemException(409, 'legal_hold', { detail: detail ?? 'This is under a legal hold.', extra: typeof extra.hold_id === 'string' ? { hold_id: extra.hold_id } : undefined });
+    case 'restricted_document':
+      // 1371: a restricted file opens for its uploader, the holders of its task, document_types viewers and the System Admin only
+      return new ProblemException(403, 'restricted_document', { detail: detail ?? 'This document is restricted.' });
     case 'register_locked':
       // 0103 (0.15.22): a locked register record or column: only a System Admin changes it until it is unlocked
       return new ProblemException(403, 'register_locked', { detail: detail ?? 'This is locked: only a System Admin can change it.', extra: typeof extra.field === 'string' ? { field: extra.field } : undefined });
