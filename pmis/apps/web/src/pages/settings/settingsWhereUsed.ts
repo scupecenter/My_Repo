@@ -64,6 +64,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
   'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
+  'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
   'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
