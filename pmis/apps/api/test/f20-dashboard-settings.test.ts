@@ -314,6 +314,40 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
+  it("tab activities (contract 0.15.1220): reads the defaults, admin-only write, code rules, audit, and the CW tab figure follows the list", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/tab-activities");
+    expect(cur.status).toBe(200);
+    expect(cur.body.cw).toEqual(["A2", "A4"]);
+    expect(cur.body.te).toEqual(["A5", "A6", "A7"]);
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/tab-activities", b, h);
+    const ok = { cw: ["A2"], te: ["A5", "A6"], reason: "Owner narrowed the tabs" };
+    expect((await g.entry.api.call("put", "/settings/dashboard/tab-activities", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/tab-activities", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ ...ok, cw: [] })).status).toBe(422);
+    expect((await put({ ...ok, te: ["A5", "A5"] })).status).toBe(422);
+    expect((await put({ ...ok, cw: ["a2"] })).status).toBe(422);
+    expect((await put({ ...ok, extra: 1 })).status).toBe(422);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.cw).toEqual(["A2"]);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'dash_tab_activities_update' AND entity_id = 'dashboard.tab_activities'`);
+      expect(au.length).toBeGreaterThan(0);
+      const cw = await admin.api.call("get", "/dashboard?view=CW");
+      expect(cw.status).toBe(200);
+      const acts = (cw.body.headline.project_status.activities ?? []) as { code: string }[];
+      expect(acts.every((a) => a.code === "A2")).toBe(true);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/tab-activities");
+      await admin.api.call("put", "/settings/dashboard/tab-activities", { cw: ["A2", "A4"], te: ["A5", "A6", "A7"], reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
   it("progress figure colours (contract 0.15.432): nothing on by default, admin-only write, order and range rules, audit, the 10-KPI catalogue untouched", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);

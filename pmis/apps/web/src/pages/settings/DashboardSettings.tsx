@@ -23,6 +23,7 @@ import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
+import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { IndexTexts } from "./IndexTexts";
 import { CustomWidgets } from "./CustomWidgets";
@@ -163,6 +164,7 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <TabActivities />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />

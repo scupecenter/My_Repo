@@ -5,18 +5,22 @@ import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
-import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
+import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
+import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashKeyboardSettings } from "@/api/dashKeyboard";
+import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
+import { useDashCompareAllSettings } from "@/api/dashCompareAll";
 import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -45,6 +49,7 @@ import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -634,6 +639,19 @@ export function Dashboard() {
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
+  const dashKb = useDashKeyboardSettings();
+  useDashCardKeys(dashKb.card_keys);
+  useDashStill(dashKb.still);
+  // DB-P10: the one period of the filter bar also shows its change on the other cards (option all_cards), and can be remembered (option remember)
+  const cmpAll = useDashCompareAllSettings();
+  const cmpChip = (testid: string, cur: number | null | undefined, prev: number | null | undefined, unit = "", goodUp?: boolean) =>
+    cmpAll.all_cards && cmp ? (
+      <>
+        {" "}
+        <ChangeChip testid={testid} mode={cmp} unit={unit} goodUp={goodUp} delta={changeOf(cur, prev)} />
+      </>
+    ) : null;
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -654,7 +672,11 @@ export function Dashboard() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
   }, [shareOpen]);
   // Q116: a local preview of the other pipeline style; the style in force is the setting (meta.pipeline_variant)
-  const [preview, setPreview] = useState<"A" | "B" | null>(null);
+  const [preview, setPreview] = useState<PipeStyle | null>(null);
+  // DB-M: the style shown is a preview if one is chosen, else List on a phone, else the setting in force (Rings by default)
+  const pipeSetting: "A" | "B" = d?.meta.pipeline_variant === "B" ? "B" : "A";
+  const pipeDefault = effectivePipeStyle(null, pipeSetting, isPhoneWidth());
+  const pipeStyle: PipeStyle = preview ?? pipeDefault;
   const canExport =
     !!me.data &&
     (!!me.data.is_system_admin ||
@@ -678,6 +700,13 @@ export function Dashboard() {
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); window.addEventListener("storage", f); return () => window.removeEventListener("storage", f); }, []);
+  const cmpKey = `dash.compare.${userId ?? ""}`;
+  useEffect(() => {
+    if (!cmpAll.remember || !userId || sp.get("cmp")) return;
+    const v = parseCompare(loadPref<string>(cmpKey, ""));
+    if (v) setParam({ cmp: v });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmpAll.remember, userId]);
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
@@ -987,6 +1016,8 @@ export function Dashboard() {
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
 
+  if (dash.isLoading && !d) return <DashboardSkeleton />;
+
   if (dash.isError && !d) {
     return (
       <div data-testid="page-dashboard">
@@ -1071,6 +1102,7 @@ export function Dashboard() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>
                   {" "}
@@ -1254,7 +1286,7 @@ export function Dashboard() {
             }
           />
         </label>
-        <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
         <DashViewMenu />
         <button
           type="button"
@@ -1580,8 +1612,6 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
-              sites_treemap: <SitesTreemapCard d={d} />,
-              pipeline_funnel: <PipelineFunnelCard d={d} />,
               hub_cards: <HubCardsCard ops={ops.data} />,
 
               kpi_disciplines: (
@@ -1755,6 +1785,7 @@ export function Dashboard() {
                           >
                             {d.headline.sites_total}
                           </Link>
+                          {cmpChip("dash-sites-total-change", d.headline.sites_total, pd?.headline.sites_total)}
                           <div className="mt-2 flex flex-wrap gap-1">
                             {STATUSES.map((s) => (
                               <Link
@@ -1794,6 +1825,7 @@ export function Dashboard() {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
                             })}
+                            {cmpChip("dash-kpi-onair-change", d.headline.on_air.done_pct, pd?.headline.on_air?.done_pct, " pt", true)}
                             {(d.headline.on_air.plan ?? 0) > 0 && (
                               <>
                                 {" "}
@@ -1829,6 +1861,7 @@ export function Dashboard() {
                             closed: fc?.sites_closed ?? 0,
                             base: fc?.sites_total ?? 0,
                           })}
+                          {cmpChip("dash-kpi-closure-change", fc?.closed_pct, pd?.headline.final_closure?.closed_pct, " pt", true)}
                           <div>
                             {t("dash.kpi.fac_cw")}:{" "}
                             <b data-testid="dash-fac-cw">
@@ -1889,9 +1922,8 @@ export function Dashboard() {
                           className="inline-flex overflow-hidden rounded-md border border-line"
                           data-testid="dash-pipe-preview"
                         >
-                          {(["A", "B"] as const).map((v) => {
-                            const on =
-                              (preview ?? d.meta.pipeline_variant ?? "A") === v;
+                          {PIPE_STYLES.map((v) => {
+                            const on = pipeStyle === v;
                             return (
                               <button
                                 key={v}
@@ -1901,11 +1933,7 @@ export function Dashboard() {
                                 data-testid={`dash-pipe-variant-${v}`}
                                 className={`px-2 py-1 text-xs ${on ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
                                 onClick={() =>
-                                  setPreview(
-                                    v === (d.meta.pipeline_variant ?? "A")
-                                      ? null
-                                      : v,
-                                  )
+                                  setPreview(v === pipeDefault ? null : v)
                                 }
                               >
                                 {t(`dash.pipeline.variant_${v}`)}
@@ -1917,7 +1945,7 @@ export function Dashboard() {
                     }
                   >
                     {preview &&
-                      preview !== (d.meta.pipeline_variant ?? "A") && (
+                      preview !== pipeSetting && (
                         <p
                           className="mb-2 text-xs text-waitInk"
                           role="note"
@@ -1931,9 +1959,10 @@ export function Dashboard() {
                     {nodes.length === 0 ? (
                       <p className="text-mute">{t("dash.empty")}</p>
                     ) : (
-                      <Pipeline
+                      <PipelineByStyle
+                        style={pipeStyle}
+                        d={d}
                         nodes={nodes}
-                        variant={preview ?? d.meta.pipeline_variant ?? "A"}
                         label={(m) => {
                           const n = byCode.get(m.code);
                           return `${ar && m.name_ar ? m.name_ar : m.name_en}: ${n ? t("dash.pipeline.done_of", { done: n.completed, app: n.sites_total }) : ""}`;
@@ -2411,6 +2440,7 @@ export function Dashboard() {
                           data-testid="dash-gates-total"
                         >
                           {d.gates.blocked_total ?? na()}
+                          {cmpChip("dash-gates-total-change", d.gates.blocked_total, pd?.gates.blocked_total, "", false)}
                         </span>
                       }
                     >
@@ -2844,7 +2874,7 @@ export function Dashboard() {
                 </>
               ),
 
-              region_health: <RegionHealthCard />,
+              region_health: <RegionHealthCard d={d} />,
             },
           )}
         </>
@@ -2856,14 +2886,40 @@ export function Dashboard() {
 const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-function RegionHealthCard() {
+function RegionHealthCard({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
+  // DB-M: the treemap of sites by region and status is a style of this card
+  const [style, setStyle] = useState<"list" | "treemap">("list");
   const q = useRegionHealth();
   const regions = useRegions();
   const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
   return (
-    <Card title={t("dash.region_health.title")} testid="dash-region-health">
-      {!q.data ? (
+    <Card
+      title={t("dash.region_health.title")}
+      testid="dash-region-health"
+      aside={
+        <span role="radiogroup" aria-label={t("dash.region_health.style")} className="inline-flex overflow-hidden rounded-md border border-line" data-testid="dash-region-health-style">
+          {(["list", "treemap"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={style === v}
+              data-testid={`dash-region-health-style-${v}`}
+              className={`px-2 py-1 text-xs ${style === v ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
+              onClick={() => setStyle(v)}
+            >
+              {t(`dash.region_health.style_${v}`)}
+            </button>
+          ))}
+        </span>
+      }
+    >
+      {style === "treemap" ? (
+        <div data-testid="dash-treemap">
+          <SitesTreemapBody d={d} />
+        </div>
+      ) : !q.data ? (
         <p className="text-mute" role="status" data-testid="dash-region-health-loading">
           {t("common.loading")}
         </p>
@@ -2952,4 +3008,26 @@ function delayName(t: TFunction, r: DelayItem): string {
   if (r.kind === "period" && !r.external_party_id && r.period_party)
     return t(`dash.delay.period.${r.period_party}`, { defaultValue: r.party });
   return r.party;
+}
+
+/** DB-M: the body of the Pipeline card in the chosen style. Rings and Track are the Pipeline component; the others are in dashboardPipelineStyles. */
+function PipelineByStyle({
+  style,
+  d,
+  nodes,
+  label,
+  onSelect,
+  stats,
+}: {
+  style: PipeStyle;
+  d: Dash;
+  nodes: ComponentProps<typeof Pipeline>["nodes"];
+  label: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => string;
+  onSelect: (code: string) => void;
+  stats: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => ReactNode;
+}) {
+  if (style === "funnel") return <PipelineFunnelBody d={d} />;
+  if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }
