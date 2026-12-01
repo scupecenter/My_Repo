@@ -216,6 +216,10 @@ jobs:
         working-directory: pmis
         run: bash tools/check-neutral-docs.sh
 
+      - name: No new state-tone maps (FR-4)
+        working-directory: pmis
+        run: bash tools/check-tone-maps.sh
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
