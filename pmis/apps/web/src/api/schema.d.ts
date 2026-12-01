@@ -22115,6 +22115,14 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1576: one daily digest of expiry, SLA and due date notices, off by default (Settings > Notifications > Digest). `manager` adds a regional digest for Team Leads. */
+        UiAlertsDigest: {
+            enabled?: boolean;
+            expiry?: boolean;
+            sla?: boolean;
+            due?: boolean;
+            manager?: boolean;
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -22171,6 +22179,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22192,6 +22201,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
