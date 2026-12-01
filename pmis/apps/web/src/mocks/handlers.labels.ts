@@ -74,10 +74,11 @@ export const labelsHandlers = [
     const l = own(String(params.id));
     if (!l) return problem(404, 'not_found', 'Not found');
     const b = (await request.json()) as { kind?: string; ref_id?: string; context?: string };
-    if (!LABEL_KINDS.includes(b.kind ?? '') || !b.ref_id) return bad('/kind');
+    const kind = b.kind ?? '';
+    if (!LABEL_KINDS.includes(kind) || !b.ref_id) return bad('/kind');
     const st = S();
-    st.links = st.links.filter((k) => !(k.label_id === l.id && k.kind === b.kind && k.ref_id === b.ref_id));
-    if (op === 'assign') st.links.push({ label_id: l.id, kind: b.kind, ref_id: b.ref_id, context: b.context ?? null });
-    return HttpResponse.json({ label_id: l.id, kind: b.kind, ref_id: b.ref_id, on: op === 'assign', context: b.context ?? null });
+    st.links = st.links.filter((k) => !(k.label_id === l.id && k.kind === kind && k.ref_id === b.ref_id));
+    if (op === 'assign') st.links.push({ label_id: l.id, kind, ref_id: b.ref_id, context: b.context ?? null });
+    return HttpResponse.json({ label_id: l.id, kind, ref_id: b.ref_id, on: op === 'assign', context: b.context ?? null });
   })),
 ];
