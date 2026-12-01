@@ -28,7 +28,8 @@ export function useQuarantineExit() {
   });
 }
 /** A reversal of a posted DN or RN: a new document of the counterpart type with the same lines, through the existing POST /warehouse/movements; it waits for the normal approval. */
-export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; store_id?: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+// store_id: the reversal goes to the store of the posted document, so the stock per store stays right (1594).
 export function useReverseMovement() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReversalBody>({
