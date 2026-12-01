@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { actor, makeSite, makeTask } from './wf-helpers';
+import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
  * ENG-12 (0.15.1452, migration 1452): the weekly timesheet. Off by default (404 everywhere), then a person logs minutes on a task they can see, the daily
@@ -39,7 +39,7 @@ describe('ENG-12 time tracking', () => {
   it('logs minutes, keeps them per task and day, refuses over the daily maximum, and locks a submitted week', async () => {
     const s = await makeSite(db, REGION);
     const tid = await makeTask(db, s, 'A1', 'open');
-    const admin = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null, admin: true });
+    const admin = await plainAdmin(app, db);
     const on = await setting(admin, { enabled: true, max_hours_per_day: 2 });
     expect(on.status).toBe(200);
     const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
