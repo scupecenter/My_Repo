@@ -730,3 +730,14 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// 0.15.1420 (FINAL-S5): approval limits per register, role, level and amount
+export type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
+export type ApprovalLimitRow = import('./schema').components['schemas']['ApprovalLimitRow'];
+export const useApprovalLimits = () => useQuery({ queryKey: ['approval-limits'], retry: false, queryFn: () => api.get<ApprovalLimitsDoc>('/settings/approvals/limits') });
+export const useSetApprovalLimits = () => {
+  const qc = useQueryClient();
+  return useMutation<ApprovalLimitsDoc, ApiError, { version: number; reason: string; rows: ApprovalLimitRow[] }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/approvals/limits', { version, body }), onSettled: () => refresh(qc, 'approval-limits'),
+  });
+};
