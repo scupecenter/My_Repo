@@ -958,6 +958,31 @@ export class WarehouseService {
     return { items };
   }
 
+  /**
+   * 1595: GET /warehouse/movements/{id}/pick-list - read-only. The lines of an issue (or an adjustment that takes stock out) in walking order: by the bin text of the item
+   * (bins on, warehouse_item_bins, the stores the caller may see), items without a bin last. Writes nothing.
+   */
+  async pickList(auth: AuthContext, rawId: string): Promise<Record<string, unknown>> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound("The movement does not exist or is not visible to you.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT m.id::text AS movement_id, m.record_type, m.kind, m.status, m.site_id::text AS site_id, s.site_code, m.store_id::text AS store_id, st.code AS store_code,
+        (SELECT r.data ->> 'doc_no' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1) AS doc_no,
+        public.wh_bins_enabled() AS bins_enabled,
+        coalesce((SELECT jsonb_agg(x ORDER BY x.sort_bin NULLS LAST, x.item_code) FROM (
+          SELECT w.item_code, w.name AS description, w.unit AS uom, l.qty::float8 AS qty, l.item_id::text AS item_id,
+            (SELECT min(b.bin_location) FROM public.warehouse_item_bins b WHERE b.item_id = l.item_id AND public.wh_bins_enabled()) AS sort_bin,
+            CASE WHEN public.wh_bins_enabled() THEN coalesce((SELECT jsonb_agg(jsonb_build_object('site_code', bs.site_code, 'bin_location', b.bin_location) ORDER BY bs.site_code)
+              FROM public.warehouse_item_bins b JOIN public.sites bs ON bs.id = b.site_id WHERE b.item_id = l.item_id), '[]'::jsonb) ELSE '[]'::jsonb END AS bins
+          FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id
+          WHERE l.movement_id = m.id AND (m.kind = 'issue' OR l.qty < 0)) x), '[]'::jsonb) AS lines
+      FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id LEFT JOIN wh_stores st ON st.id = m.store_id
+      WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)}`);
+    if (!rows[0]) throw problems.notFound("The movement does not exist or is not visible to you.");
+    return rows[0];
+  }
+
   async createMovement(
     auth: AuthContext,
     raw: unknown,

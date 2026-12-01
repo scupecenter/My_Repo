@@ -305,6 +305,12 @@ export class WarehouseController {
     return r;
   }
 
+  // Contract 0.15.1595: read-only pick list of a movement.
+  @Get("movements/:id/pick-list")
+  pickList(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.pickList(auth, id);
+  }
+
   @Post("movements/:id/cancel")
   @HttpCode(200)
   async cancel(

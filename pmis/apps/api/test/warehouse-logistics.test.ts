@@ -111,3 +111,15 @@ describe("Stock per store (1594)", () => {
   });
 });
 
+describe("Pick list (contract 0.15.1595)", () => {
+  it("is read-only, lists the lines that take stock out and is not found for an unknown document", async () => {
+    const made = await admin.api.call("post", "/warehouse/movements", { record_type: "adj", reason: "Count", lines: [{ item_id: itemId, qty: 1 }] });
+    expect(made.status).toBe(201);
+    const none = await admin.api.call("get", `/warehouse/movements/${made.body.id}/pick-list`);
+    expect(none.status).toBe(200);
+    expect(none.body.lines).toEqual([]);
+    expect(typeof none.body.bins_enabled).toBe("boolean");
+    expect((await admin.api.call("get", "/warehouse/movements/00000000-0000-4000-8000-000000000000/pick-list")).status).toBe(404);
+    expect((await viewer.api.call("get", `/warehouse/movements/${made.body.id}/pick-list`)).status).toBe(200);
+  });
+});
