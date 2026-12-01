@@ -1,0 +1,1 @@
+F4 files, step 2: a read-only Files panel shows the stored files of a company, a snag or a document slot in one place, read from the file sources catalogue (`GET /files`). Web only; no migration, no contract change, no permission change. Opening, downloading and replacing files are unchanged.
