@@ -278,6 +278,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],
+  ['get', '/settings/alert-rules/:id/dry-run'],
+  ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
@@ -801,6 +803,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/outbound/deliveries'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/warranty-default-months'],
+  ['put', '/settings/warranty-default-months'],
+  ['get', '/warranty-dlp/default-months'],
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],
