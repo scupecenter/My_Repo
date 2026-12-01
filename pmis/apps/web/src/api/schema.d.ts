@@ -5062,6 +5062,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may merge duplicate sites (imports.merge)
+         * @description 0.15.1632. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         */
+        get: operations["getImportsMerge"];
+        /**
+         * Change who may merge duplicate sites (reason, If-Match, audited)
+         * @description 0.15.1632. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsMerge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of site merges
+         * @description 0.15.1632. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
+         */
+        get: operations["getSiteMergeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-fills": {
         parameters: {
             query?: never;
@@ -24389,6 +24433,37 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        /** @description 0.15.1632. The setting `imports.merge`. */
+        ImportsMerge: {
+            templates_owner: boolean;
+            default: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_merge: boolean;
+        };
+        ImportsMergeInput: {
+            templates_owner: boolean;
+            reason: string;
+        };
+        SiteMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_code: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_code: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
             auto: number;
@@ -39206,6 +39281,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getLinkFills: {

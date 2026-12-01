@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
@@ -25,11 +24,11 @@ function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> 
 
 /**
  * Extra item 6 (migration 0823): merge a duplicate site into the site that stays. The preview is read only (counts of what moves and what stays, and the conflicts that
- * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin only.
+ * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin, or a holder of templates edit while imports.merge allows it (1632).
  */
 @Injectable()
 export class SiteMergeService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT site_merge`;
@@ -46,14 +45,25 @@ export class SiteMergeService {
     }
   }
 
+  /** 1632: the System Admin, or a holder of templates edit while the setting imports.merge allows it (merge_allowed). */
+  private async allow(): Promise<void> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT merge_allowed() AS ok`);
+    if (r[0]?.ok !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Merging sites needs the System Admin or, when the setting allows it, templates edit.' });
+  }
+
+  /** GET /settings/site-merge/log (1632): who merged which duplicate into which site, and when. */
+  async log(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT site_merge_log(50) AS r`);
+  }
+
   async preview(_auth: AuthContext, q: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allow();
     const b = parse(pair, q);
     return this.door(Prisma.sql`SELECT site_merge_preview(${b.keep}::uuid, ${b.duplicate}::uuid, ${JSON.stringify(queryResolutions(b.resolutions))}::jsonb) AS r`);
   }
 
   async merge(raw: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allow();
     const b = parse(body, raw);
     return this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
   }
