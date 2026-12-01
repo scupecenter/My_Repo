@@ -40,11 +40,12 @@ export class BiFeedService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer, ${auth.apiToken?.id ?? null}::uuid)`);
   }
 
-  async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number }> {
+  async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number; daily_budget: number; daily_used: number }> {
     const cap = await this.gate();
     const datasets = await this.source.list(auth);
     await this.audit(auth, 'datasets', datasets.length, 1);
-    return { datasets, row_cap: cap };
+    const b = await this.db.tx.$queryRaw<{ b: { budget: number; used: number } }[]>(Prisma.sql`SELECT bi_feed_budget() AS b`);
+    return { datasets, row_cap: cap, daily_budget: b[0]?.b?.budget ?? 0, daily_used: b[0]?.b?.used ?? 0 };
   }
 
   async rows(auth: AuthContext, key: string, rawQuery: unknown): Promise<BiRows> {

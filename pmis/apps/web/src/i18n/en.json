@@ -7840,6 +7840,8 @@
     "enable": "Switch the BI feed on",
     "enable_note": "While off, every call to the feed is refused. While on, only the named owner accounts reach it.",
     "row_cap": "Row cap per page",
+    "daily_calls": "Daily call budget per owner",
+    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "owners": "Owner accounts",
     "owners_note": "Only these accounts read the feed, and a token with the scope reports:bi_read can be made only by one of them while the feed is on.",
     "save": "Save the BI feed setting",

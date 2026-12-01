@@ -778,12 +778,12 @@ export const useRevokeApiToken = () => {
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
-export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
 export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
-  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
   });
 };

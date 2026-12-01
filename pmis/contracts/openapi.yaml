@@ -10284,8 +10284,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasets
-      summary: The datasets of the BI feed (0.15.1702)
-      description: 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      summary: The datasets of the BI feed (0.15.1705)
+      description: 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The datasets.
@@ -10293,9 +10293,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [datasets, row_cap]
+                required: [datasets, row_cap, daily_budget, daily_used]
                 properties:
                   row_cap: {type: integer}
+                  daily_budget: {type: integer, description: 'The daily call budget per owner over the UTC day; 0 = no budget.'}
+                  daily_used: {type: integer, description: 'The reads already counted against the budget today (UTC).' }
                   datasets:
                     type: array
                     items:

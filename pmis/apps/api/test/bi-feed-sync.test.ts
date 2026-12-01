@@ -41,6 +41,24 @@ describe('BI feed changed-since watermark', () => {
     await expect(s.rows(auth, 'sites', { since: 'yesterday' })).rejects.toThrow();
   });
 
+  it('answers the daily budget standing with the datasets list', async () => {
+    let n = 0;
+    const audits: unknown[] = [];
+    const source: BiDatasetSource = {
+      async list() { return [{ key: 'sites', group: 'g', title_en: 'Sites', title_ar: 'مواقع' }]; },
+      async read() { return { as_of: '2026-12-02T00:00:00Z', truncated: false, columns: [], rows: [] }; },
+    };
+    const db = {
+      tx: {
+        $queryRaw: async () => (++n === 1 ? [{ cap: 1000 }] : [{ b: { budget: 500, used: 12 } }]),
+        $executeRaw: async (q: unknown) => { audits.push(q); return 1; },
+      },
+    };
+    const s = new BiFeedService(db as never, source);
+    const r = await s.datasets(auth);
+    expect(r).toEqual({ datasets: [{ key: 'sites', group: 'g', title_en: 'Sites', title_ar: 'مواقع' }], row_cap: 1000, daily_budget: 500, daily_used: 12 });
+  });
+
   it('still reads the full dataset with no since', async () => {
     const { s, reads } = svc();
     const r = await s.rows(auth, 'sites', {});
