@@ -1,4 +1,4 @@
--- 0932 (data intake DI-3, contract 0.15.1629): the staging table and the review queue of the data intake. Depends on 0930 (entity_aliases, alias_norm) and 0931 (data_match).
+-- 1629 (data intake DI-3, contract 0.15.1629): the staging table and the review queue of the data intake. Depends on 0930 (entity_aliases, alias_norm) and 0931 (data_match).
 --
 -- A name a file wrote for a site, a contractor or a person is staged (intake_stage): the match engine scores it, and the row waits in the queue. Nothing is linked
 -- by staging. A row the engine calls a match is pre-selected; a review or no match is not. There is no automatic acceptance: a reviewer accepts the rows
