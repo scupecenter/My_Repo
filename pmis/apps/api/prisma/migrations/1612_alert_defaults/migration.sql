@@ -8,7 +8,7 @@
 --              Link default /sites?data_gaps=with.
 --   alert_rules_seed_defaults()  puts the default rules in place once: one record_idle rule for each main register that exists and is enabled (a record
 --              in the entry state for 14 days), audience = the register's module, and one data_gaps rule for the sites. A default is a normal alert
---              rule: an admin switches it off or edits it in the Automation centre and the change is kept (a rule that exists is never touched). It runs at the
+--              rule, created SWITCHED OFF: an admin switches it on, edits it in the Automation centre and the change is kept (a rule that exists is never touched). It runs at the
 --              start of alert_rules_run() and does nothing until a System Admin exists (the rule needs an author).
 --
 -- The kind list of the table, alert_rule_params_errs() and alert_rules_run() are accumulating objects: each is patched in place and idempotently (the stored
@@ -68,7 +68,7 @@ BEGIN
       INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, created_by, updated_by)
       VALUES (c, 'record_idle', jsonb_build_object('register_key', d.register_key, 'state', 'entry', 'days', 14), jsonb_build_object('type', 'module', 'module', d.module_key),
               d.name_en || ' record idle for {{days}} days: {{record}}', coalesce(d.name_ar, d.name_en) || ': سجل بلا حركة منذ {{days}} أيام: {{record}}',
-              '{{record}} has been {{state}} for at least {{days}} days.', '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.', NULL, true, author, author);
+              '{{record}} has been {{state}} for at least {{days}} days.', '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.', NULL, false, author, author);
       n := n + 1;
     END IF;
   END LOOP;
@@ -77,7 +77,7 @@ BEGIN
     VALUES ('data-completeness-weekly', 'data_gaps', '{}'::jsonb, '{"type":"module","module":"sites"}'::jsonb,
             'Data to complete: {{region}}', 'بيانات تحتاج استكمالاً: {{region}}',
             '{{count}} site(s) in {{region}} have missing data for the week of {{week}}. Open the sites with data gaps and complete them.',
-            '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.', '/sites?data_gaps=with', true, author, author);
+            '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.', '/sites?data_gaps=with', false, author, author);
     n := n + 1;
   END IF;
   RETURN n;
