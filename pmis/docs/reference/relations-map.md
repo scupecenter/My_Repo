@@ -5,6 +5,7 @@ Where a link is missing or typed by hand, section 4 lists it as a proposal (the 
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
 
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
+2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
 
 ## 1. Two kinds of link
 
@@ -59,6 +60,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Field trip booking (Car Dispatcher) / advance (Financial Advances) | The site and the origin plan step | register link (0824) | `field_trip_ref`, `visit_reason`, `origin_task_code`, `site_id` (the booking keeps it in `data`, the advance on the record) | derived, written by `field_trip_request()` |
 | Assignment letter slot | The trip's booking and the site's Documents tab | document slot (0824) | `register_entity_id` = the booking entity, `site_id` on the slot itself (dispatcher records are global) | derived, claimed for the site by `field_trip_request()` |
 | Plan-row request dots | The trip's booking / advance / letter slot | read door (0824) | `field_trip_status(site_id)`; escalation `field_trip_escalate(record)` one matrix level up | derived |
+| Plan-row warning mark and Create-plan chips | The site's procurement and access records | read door (1077) | `trip_blockers(site_id)` inside `field_trip_status()` and `dp_needs_action()`; the switches `daily_plan.settings.request_gate` | derived |
 | Register records | Tasks (`task_instances`) | register link (`register_records.task_id`, 0019) | rows of `register_task_sources`, editable in Settings (0770) | the task takes the record's date at final approval; open tasks only |
 | Company onboarding statuses | Contractor company (`external_parties`) and onboarding items (`company_onboarding_items`, Settings) | foreign key (0746) | `party_id`, `item_code` | chosen; approver and date recorded; "applies to" company types seeded empty |
 | Company templates (contacts, documents, checklist) | Contractor company, contacts, documents, statuses | template import and export | TPL-COMPANY-CONTACTS, -DOCUMENTS, -ONBOARDING | filled by the template; a refused row refuses the file |
@@ -282,6 +284,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Map empty state (SUP-15).** Display only: the site map component shows a status line when no site of `GET /dashboard/site-map` has coordinates. No data, endpoint or permission link.
 **Dashboard empty state (Settings > Screens > Dashboard, migration 1072).** No table or column. `ui.features.dash_empty_state` {`na_label`, `empty_actions`} is display only. `na()` replaces the dash in `dashboardBits`, `dashboardPsTable`, `dashboardScurve` and `Dashboard.tsx`; the zero-sites state of the dashboard offers Clear filters when filters are active.
+| Snags, inspections, orders, SLA tasks, access permits, issue delay days | Company score custom factors (K8, 1180) | measure of a closed list, computed on read | setting `company_score_custom` through definer functions | derived |
 
 **Dashboard default filter (Settings > Screens > Dashboard, migration 1073).** No table or column. `ui.features.dash_default_filter` {`enabled`, `banner`} is display only. The saved filter is a view choice of the browser (like the personal card layout) and the dashboard endpoints still apply the person's row security to it.
 **Dashboard card width and no-access line (1290, DB-R, DB-N).** `dash_user_layouts.half` sits beside `card_order` and `hidden` (0717), with the same row level security, version check and Reset; `dash_my_layout_save` gets a form with `half` and `dash_my_layouts()` returns it. Card codes come from the same catalogue as the F20 layout and the personal widgets. No-access is display only: it reads the `available` flags the dashboard already returns and adds nothing to who can read what.
