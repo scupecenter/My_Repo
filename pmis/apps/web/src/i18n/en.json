@@ -8975,6 +8975,8 @@
     "back": "All document types",
     "search_docs": "Site ID, number or file name",
     "include_superseded": "Older versions",
+    "only_site": "Only site {{site}}",
+    "only_site_clear": "Show all sites",
     "zip": "Download as zip",
     "zip_started": "The zip is being prepared. It will download when ready.",
     "zip_failed": "The zip could not be made.",
