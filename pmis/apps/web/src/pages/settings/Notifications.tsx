@@ -1,4 +1,5 @@
 import { Lock } from 'lucide-react';
+import { LastChangedBy } from '@/components/LastChangedBy';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +43,7 @@ export function Notifications() {
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
   return (
     <div className="space-y-4" data-testid="page-notifications">
+      <LastChangedBy settingKey="notifications.policy" />
       <section className="card space-y-3 p-4">
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" data-testid="np-enabled" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />{t('np.enabled')}</label>
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
