@@ -76,6 +76,7 @@ info:
     - 0.15.731 (2026-11-28): prefill of a new record from the site's latest record (B3; migration 0776, mirror `db/sql/775_prefill_from_last.sql`). Additive. `register_fields` gains `prefill_from_last` (false = off; seeded true on the team columns `external_team`): on a NEW record the register form fills a flagged column from the latest record of the chosen site and marks it prefilled, exactly like an admin default - a convenience of the screen only, editable, never applied by the server (a template import or an API call stays as sent), and a changed site re-reads its latest record. The contractor of the record (`external_party_id`) follows the same rule on the registers whose form picks it. New `PUT /registers/{register_key}/fields/{code}/prefill-from-last` (`setRegisterFieldPrefill`, System Admin or a delegate of `fields.edit`, reason, optional If-Match, audited `register_field_prefill`); `RegisterField` and `RegisterColumn` gain `prefill_from_last`. The `site` / `site_code` URL parameters of a new record now work on every register (they were a Procurement-shortage special case) and the site page offers a New record menu of the site-scoped registers. Setting the flag never changes a record. No permission, visibility or grant change.
     - 0.15.1004 (2026-11-28): the outstanding-advances money tile of the Finance hub (B4; migration 0816, mirror `db/sql/816_finance_hub_outstanding.sql`). Additive and read only. New `GET /finance-hub/outstanding` (`getFinanceHubOutstanding`): the open (unsettled) advances grouped by custodian and site, one row each with the count and the money still in the field; the counted rows are the rows the register screen would show the caller, and each row's amount covers only the advances whose amounts `fin_amounts_visible` shows the caller (null when none), so no amount leaks. The `finance_hub` section of ui.features gains the widget `outstanding` (seeded on); Settings > Screens > Finance hub switches it. No table, no permission, visibility or grant change.
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
+    - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
@@ -10349,6 +10350,59 @@ paths:
         '200': {description: Saved.}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-score/freeze:
+    post:
+      tags: [registers]
+      operationId: freezeCompanyScore
+      summary: Freeze the score of every active company as one month
+      description: K7 (migration 1181). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
+      x-db-path: admin_company_score_freeze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period, reason]
+              properties:
+                period: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: 'Frozen: `period`, `written`, `skipped`.'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistoryOfMonth
+      summary: The ranking as frozen for one month
+      description: K7 (migration 1181). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
+      parameters:
+      - {name: period, in: query, required: true, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
+      responses:
+        '200':
+          description: The frozen ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{party_id}/score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistory
+      summary: Frozen monthly scores of one company with the trend
+      description: K7 (migration 1181). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: months, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 60, default: 24}}
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/company-score:
     get:
       tags: [settings]
