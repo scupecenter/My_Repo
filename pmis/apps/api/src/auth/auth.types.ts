@@ -36,6 +36,8 @@ export interface UserState {
   mustChange: boolean;
   /** pending_assignment, or active without an active assignment and not a System Admin. */
   pending: boolean;
+  /** Set for a guest account (migration 0872): its end date and whether an admin ended it. Null for everyone else. */
+  guest: { expiresAt: Date; ended: boolean } | null;
 }
 
 export interface AuthContext {
@@ -44,6 +46,8 @@ export interface AuthContext {
   state: UserState;
   ip: string | null;
   live: boolean;
+  /** Set when the request came with a personal API token (migration 0890) instead of a session: the token id and its scopes. */
+  apiToken?: { id: string; scopes: string[] };
 }
 
 declare module 'express-serve-static-core' {
