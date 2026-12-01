@@ -44,7 +44,7 @@ describe('data quality settings (0476)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('accepts the register checks of the board (1637) and gives the review queue counts only', async () => {
+  it('accepts the register checks of the board (1640) and gives the review queue counts only', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const st = (await db.query('SELECT data_quality_state() AS j')).rows[0].j;

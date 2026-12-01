@@ -1,4 +1,4 @@
--- 1637 (data intake DI-8, contract 0.15.1637): the data quality board covers every register. The read-only report of 0476 (Settings > Data > Quality) gets two more checks
+-- 1640 (data intake DI-8, contract 0.15.1640): the data quality board covers every register. The read-only report of 0476 (Settings > Data > Quality) gets two more checks
 -- from the same closed list, switched on in the same Settings card (setting data_quality.report, changed only through admin_set_data_quality):
 --   register_required_empty: a submitted or approved register record whose required field (register_fields.required, the rule that submit checks) has no value. All registers, one rule.
 --   intake_waiting: the names of a file that wait in the review queue (DI-3), counted per kind; counts only, no names.
