@@ -246,3 +246,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 
 - 2026-12-01 (R7, migration 1575, contract 0.15.1575): `outbound_event_kinds()` patched in place with the SLA, due date and expiry radar kinds; `OUTBOUND_EVENT_KINDS` in `outbound.schema.ts`, EN/AR labels `outbound.event_*`. Nothing is sent until a destination lists a kind. No risk kind exists yet (nothing writes one).
+- 2026-12-01 (R7 add-on, migration 1601, contract 0.15.1601): `outbound_event_kinds()` patched in place with `team_safety_cert`, `alert_rule`, `snag_raised`, `snag_closed`; `OUTBOUND_EVENT_KINDS`, EN/AR labels. Risk records have no notification kind; they go out as `record_created` / `record_status_changed` with the register filter "risks". Nothing is sent until a destination picks a kind.

@@ -6520,6 +6520,10 @@
     "event_sla_task_overdue": "تأخر اتفاقية الخدمة لخطوة",
     "event_due_date": "اقتراب موعد استحقاق",
     "event_expiry_radar": "رادار الانتهاء",
+    "event_team_safety_cert": "شهادة السلامة",
+    "event_alert_rule": "قاعدة تنبيه (اقتراب موعد، تجاوز SLA)",
+    "event_snag_raised": "تسجيل ملاحظة",
+    "event_snag_closed": "إغلاق ملاحظة",
     "registers": "السجلات (الفارغ يعني الكل)",
     "registers_hint": "أحداث السجلات تحمل فقط المعرّفات ومفتاح السجل والوقت ومسار الرابط. لا تخرج أي قيم حقول من النظام."
   },

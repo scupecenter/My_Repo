@@ -28,6 +28,10 @@ export const OUTBOUND_EVENT_KINDS = [
   "sla_task_overdue",
   "due_date",
   "expiry_radar",
+  "team_safety_cert",
+  "alert_rule",
+  "snag_raised",
+  "snag_closed",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);

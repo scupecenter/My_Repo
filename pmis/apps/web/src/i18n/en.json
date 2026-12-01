@@ -6476,6 +6476,10 @@
     "event_sla_task_overdue": "Step SLA overdue",
     "event_due_date": "Due date approaching",
     "event_expiry_radar": "Expiry radar",
+    "event_team_safety_cert": "Safety certificate",
+    "event_alert_rule": "Alert rule (date approaching, SLA breach)",
+    "event_snag_raised": "Issue raised",
+    "event_snag_closed": "Issue closed",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
