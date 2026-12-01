@@ -18,7 +18,7 @@
 -- No table, no permission change. Additive.
 SELECT set_config('app.region_ids', '*', true);
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+GRANT SELECT ON settings TO pmis_definer;  -- INSERT and UPDATE on settings were granted to pmis_definer by earlier migrations (0045, 0056, 0075 and others); this migration adds nothing wider
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('security.mfa_admins', '{"enabled": false}'::jsonb,
@@ -102,7 +102,10 @@ BEGIN
   IF public.idm_mfa_exempt_now(p_user) THEN RETURN false; END IF;
   IF coalesce(public.log_setting('require_mfa', 'false'::jsonb) = 'true'::jsonb, false) THEN RETURN true; END IF;
   -- 0908 (S-1): the two-factor policy for System Admin accounts.
-  RETURN coalesce((public.mfa_admins_value() ->> 'enabled')::boolean, false)
+  -- Same reading as mfa_admins_value(): a wrong shape or a non-boolean reads as off.
+  RETURN coalesce(CASE WHEN jsonb_typeof(public.log_setting('security.mfa_admins', '{}'::jsonb)) = 'object'
+                        AND jsonb_typeof(public.log_setting('security.mfa_admins', '{}'::jsonb) -> 'enabled') = 'boolean'
+                       THEN (public.log_setting('security.mfa_admins', '{}'::jsonb) ->> 'enabled')::boolean END, false)
      AND coalesce(public.app_user_is_system_admin(p_user), false);
 END $$;
 
@@ -146,10 +149,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION mfa_admins_state(), admin_set_mfa_admins(boolean, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION mfa_admins_value() FROM pmis_app;
   END IF;
-  -- auth_mfa_required (owner pmis_identity_owner since 0143) reads the switch; the app role still cannot.
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
-    GRANT EXECUTE ON FUNCTION mfa_admins_value() TO pmis_identity_owner;
-  END IF;
+  -- auth_mfa_required (owner pmis_identity_owner since 0143) reads the switch through log_setting(), which that owner already may call;
+  -- no EXECUTE on mfa_admins_value() is granted to it.
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
