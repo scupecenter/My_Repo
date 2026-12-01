@@ -33,7 +33,8 @@ import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
-import { useRegisterLinks } from '@/api/p4c';
+import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
+import { fetchLinkDerive } from '@/api/registerLinks';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
@@ -260,8 +261,20 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
+  /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
+  const warnable = key === 'procurement' || key === 'dismantle';
+  const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // L1: when a record is picked for a declared link, copy the fields the Settings rules name into the fields that are still empty (the person can change them)
+  const fillDerived = async (field: string, entityId: string) => {
+    try {
+      const fills = await fetchLinkDerive(key, field, entityId);
+      if (fills.length === 0) return;
+      setData((d) => { const n = { ...d }; for (const x of fills) if (n[x.to_field] === undefined || n[x.to_field] === null || n[x.to_field] === '') n[x.to_field] = x.value; return n; });
+      setDirty(true);
+    } catch { /* a missing right or a network error only means nothing is filled */ }
+  };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
@@ -416,6 +429,13 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
         <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
         {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
+        {(saveWarn.data?.length ?? 0) > 0 && (
+          <div role="status" data-testid="reg-save-warnings" className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+            <p className="font-semibold">{t('p4c.save_warn_title')}</p>
+            <ul className="list-disc ps-5">{saveWarn.data?.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+            <p className="text-mute">{t('p4c.save_warn_note')}</p>
+          </div>
+        )}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">
@@ -471,7 +491,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => { set(f.code, v); if (v) void fillDerived(f.code, v); }} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
@@ -591,6 +611,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 }
 
 /** `recordId`: an id opens that record, 'new' opens an empty form, null is closed. `nav` = the ids of the list shown behind, for next/previous. */
+/** L2: the number typed in the record (a text field whose code ends in _no, _number or _ref) that the closest-record suggestion matches against. */
+function linkHint(data: Record<string, unknown>, except: string): string {
+  for (const [k, v] of Object.entries(data)) if (k !== except && /(_no|_number|_ref)$/.test(k) && typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 100);
+  return '';
+}
+
 export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[] }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';

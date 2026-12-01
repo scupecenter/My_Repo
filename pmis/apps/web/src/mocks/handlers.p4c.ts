@@ -80,6 +80,10 @@ export const p4cHandlers = [
   }),
 
   // D60: the declared links of a register and the generic picker (the demo declares none; a test overrides them)
+  http.get(`${B}/registers/links/health`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
   http.get(`${B}/registers/links/orphans`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [] });
@@ -91,6 +95,18 @@ export const p4cHandlers = [
     if (ORDER_LINKS[key]) items.push({ field: ORDER_LINKS[key]!, target_register: 'procurement', target_record_type: null, same_site: key !== 'car_dispatcher', enforce: false });
     if (key === 'financial_advances') items.push({ field: 'advance_id', target_register: 'financial_advances', target_record_type: 'advance', same_site: true, enforce: false });
     return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/registers/:key/link-derive/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ fills: [] });
+  }),
+  http.get(`${B}/registers/:key/save-warnings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ warnings: [] });
+  }),
+  http.get(`${B}/registers/:key/link-suggest/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
   }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;

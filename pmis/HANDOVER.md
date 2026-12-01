@@ -69,6 +69,10 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Range copy, paste and fill-down | `docs/plans/2026-11-29-range-edit.md` | Spreadsheet editing of a range on the Site Master grid, a Display option, default on (migration 0832, contract 0.15.832) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
+| Link health panel | `docs/specs/l3-link-health.md` | Per declared link: broken and empty links with one-click open (migration 1773, contract 0.15.1773) |
+| Suggested links | `docs/specs/l2-link-suggest.md` | The record form proposes the closest records for an empty link field (migration 1774, contract 0.15.1774) |
+| Save warnings | `docs/specs/l7-save-warnings.md` | The order form warns early about team/scope, contract and expired permit conflicts (migration 1776, contract 0.15.1776) |
+| Link auto-fill | `docs/specs/l1-link-derive.md` | Rules copy a field of the linked record into an empty field when the link is picked (migration 1775, contract 0.15.1775) |
 | Meeting actions linked to issue or risk (F3) | `docs/specs/f3-meeting-action-links.md` | Migration 0883: action items get issue and risk links like the task link; read-only follow-up function. |
 | Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
 | Site relations map | `docs/specs/l8-site-relations-map.md` | Read-only map of the declared links of a site with linked and broken counts (migration 0859, contract 0.15.859) |
