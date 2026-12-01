@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { Bookmark, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -232,7 +233,7 @@ function ShareDialog({ view, scope, manager, onClose, onSave, busy }: {
       onSubmit={(reason) => onSave({ everyone, user_ids: people.map((p) => p.id), role_ids: [...roles], group_ids: [...groups], region_ids: [...regions].sort((x, y) => x - y) }, reason)}>
       <p className="text-sm text-mute">{t('savedViews.share_hint')}</p>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" data-testid="views-share-everyone" checked={everyone} disabled={scope !== 'all' && !manager} onChange={(e) => setEveryone(e.target.checked)} />
+        <PlainInput type="yes_no" code="everyone" value={everyone ? 'true' : ''} disabled={scope !== 'all' && !manager} onChange={(v) => setEveryone(v === 'true')} extra={{ testid: 'views-share-everyone' }} />
         {t('savedViews.everyone')}
       </label>
       {scope !== 'all' && !manager && <p className="text-xs text-mute" data-testid="views-share-limited">{t('savedViews.limited_hint')}</p>}
