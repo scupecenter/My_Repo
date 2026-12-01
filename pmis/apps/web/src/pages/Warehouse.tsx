@@ -13,7 +13,7 @@ import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
@@ -381,8 +381,34 @@ function Stock() {
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
         extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
+      <StockLots />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
     </div>
+  );
+}
+
+/** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+function StockLots() {
+  const { t, i18n } = useTranslation();
+  const q = useStockLots();
+  const d = q.data;
+  if (!d || !d.enabled || d.items.length === 0) return null;
+  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <section className="card mt-3 p-3" data-testid="wh-lots">
+      <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
+      <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
+        <tbody>{d.items.map((l) => (
+          <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
+            <td><b className="mono">{l.item_code}</b> {l.item_name}</td><td className="mono">{l.lot_no}</td>
+            <td className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</td>
+            <td className="text-end">{l.on_hand.toLocaleString(i18n.language)}</td><td className="text-end">{l.reserved.toLocaleString(i18n.language)}</td><td className="text-end">{l.available.toLocaleString(i18n.language)}</td>
+          </tr>))}</tbody>
+      </table></div>
+    </section>
   );
 }
 
