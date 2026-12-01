@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * ENG-12 (0.15.1452, migration 1452): the weekly timesheet. Off by default (404 everywhere), then a person logs minutes on a task they can see, the daily
@@ -22,10 +23,8 @@ afterAll(async () => {
   await app.close();
 });
 
-const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) => {
-  const cur = (await a.api.call('get', '/settings/ui-features')).body;
-  return a.api.call('put', '/settings/ui-features', { sections: { time_tracking: tt }, reason: 'test' }, { version: cur.version });
-};
+const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) =>
+  putUiFeatures(a, { sections: { time_tracking: tt }, reason: 'test' });
 
 describe('ENG-12 time tracking', () => {
   it('is off by default: the week and an entry answer 404', async () => {
