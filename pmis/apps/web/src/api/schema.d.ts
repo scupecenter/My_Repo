@@ -13401,6 +13401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every open lock in one list (0.15.1446)
+         * @description System Admin only. Register locks (0103), entity locks (0565, 1444) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.
+         */
+        get: operations["getLocksOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks": {
         parameters: {
             query?: never;
@@ -54648,6 +54668,47 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLocksOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open locks, newest first (at most 1500). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            source: "register" | "entity" | "workflow";
+                            /** @enum {string} */
+                            scope: "record" | "column" | "site_open";
+                            kind: string;
+                            target_id?: string | null;
+                            field?: string | null;
+                            label?: string | null;
+                            reason: string;
+                            at: string;
+                            by?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not a System Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listEntityLocks: {

@@ -40,3 +40,8 @@ export function useEntityLockKindOn(kind: EntityLockKind): boolean {
   if (kind !== 'site' && kind !== 'document') return true;
   return q.data?.enabled?.[kind] === true;
 }
+
+export type LockOverviewItem = { source: 'register' | 'entity' | 'workflow'; scope: 'record' | 'column' | 'site_open'; kind: string; target_id?: string | null; field?: string | null; label?: string | null; reason: string; at: string; by?: string | null };
+
+/** Item 22 (0.15.1446): every open lock of the three systems in one list. System Admin only. */
+export const useLocksOverview = () => useQuery({ queryKey: ['entity-locks', 'overview'], queryFn: () => api.get<{ items: LockOverviewItem[] }>('/entity-locks/overview') });

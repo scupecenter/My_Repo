@@ -48,6 +48,12 @@ export class EntityLocksService {
     return r[0]!.j;
   }
 
+  /** Item 22 (migration 1446): every open lock of the register, entity and site-workflow systems in one list. System Admin only (the database decides). */
+  async overview(): Promise<{ items: unknown[] }> {
+    const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT locks_overview() AS j`);
+    return r[0]!.j;
+  }
+
   async setLock(auth: AuthContext, kindRaw: string, idRaw: string, rawBody: unknown, locked: boolean): Promise<{ kind: string; id: string; locked: boolean }> {
     const kind = parse(kindSchema, kindRaw);
     const id = parse(uuidSchema, idRaw);
