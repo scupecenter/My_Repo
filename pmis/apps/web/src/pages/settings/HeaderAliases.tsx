@@ -24,7 +24,7 @@ export function HeaderAliases() {
     <section className="card space-y-3 p-4" data-testid="page-header-aliases">
       <h2 className="font-bold">{t('headerAliases.title')}</h2>
       <p className="text-sm text-mute">{t('headerAliases.note')}</p>
-      <QueryFallback queries={[list]} testid="ha-loading" />
+      {!list.data && <QueryFallback queries={[list]} testid="ha-loading" />}
       {list.data && (
         <ul data-testid="ha-list">
           {list.data.items.map((x) => (
