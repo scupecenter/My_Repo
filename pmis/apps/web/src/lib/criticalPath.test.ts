@@ -18,6 +18,12 @@ describe('criticalPath', () => {
     expect(r.tasks.X!.critical).toBe(false);
     expect(r.criticalCodes).toEqual(['A', 'B', 'C']);
   });
+  it('slack counts working days only: Friday and Saturday are the weekend (item 28)', () => {
+    const r = criticalPath([n('A', '2026-12-01', '2026-12-03'), n('B', '2026-12-03', '2026-12-07'), n('X', '2026-12-03', '2026-12-03'), n('C', '2026-12-07', '2026-12-09')],
+      [{ from: 'A', to: 'B' }, { from: 'A', to: 'X' }, { from: 'B', to: 'C' }, { from: 'X', to: 'C' }]);
+    expect(r.tasks.X!.slack).toBe(2); // the 4 calendar days of the gap hold the Friday and the Saturday
+    expect(r.tasks.X!.critical).toBe(false);
+  });
   it('ties are all critical', () => {
     const r = criticalPath([n('A', '2026-12-01', '2026-12-03'), n('B', '2026-12-03', '2026-12-06'), n('X', '2026-12-03', '2026-12-06')],
       [{ from: 'A', to: 'B' }, { from: 'A', to: 'X' }]);

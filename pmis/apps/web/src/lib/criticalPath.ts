@@ -5,6 +5,17 @@ export interface CpTask { code: string; start: number; end: number; slack: numbe
 export interface CpConflict { from: string; to: string }
 export interface CpResult { tasks: Record<string, CpTask>; conflicts: CpConflict[]; projectEnd: number | null; criticalCodes: string[]; hasCycle: boolean }
 
+/** The working days from day `a` (excluded) to day `b` (included); the weekend is Friday and Saturday. Both are UTC day numbers. */
+export const workingDaysBetween = (a: number, b: number): number => {
+  if (b <= a) return 0;
+  let n = 0;
+  for (let d = a + 1; d <= b; d++) {
+    const wd = new Date(d * 86_400_000).getUTCDay();
+    if (wd !== 5 && wd !== 6) n++;
+  }
+  return n;
+};
+
 export const isoDay = (d?: string | null): number | null => {
   if (!d) return null;
   const t = Date.parse(`${d.slice(0, 10)}T00:00:00Z`);
@@ -50,7 +61,8 @@ export function criticalPath(nodes: CpNode[], edges: CpEdge[]): CpResult {
   }
   const tasks: Record<string, CpTask> = {};
   for (const c of order) {
-    const slack = Math.max(lf.get(c)! - ends.get(c)!, 0);
+    // item 28: slack is counted in working days (the weekend is Friday and Saturday), like the SLA clocks
+    const slack = workingDaysBetween(ends.get(c)!, Math.max(lf.get(c)!, ends.get(c)!));
     tasks[c] = { code: c, start: start.get(c)!, end: ends.get(c)!, slack, critical: slack === 0 };
   }
   return { tasks, conflicts, projectEnd, criticalCodes: order.filter((c) => tasks[c]!.critical), hasCycle: false };
