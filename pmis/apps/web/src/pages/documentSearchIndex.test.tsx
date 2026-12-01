@@ -31,3 +31,31 @@ describe('Settings > Documents > Search index', () => {
     expect(await screen.findByText('فهرس البحث في المستندات')).toBeInTheDocument();
   });
 });
+
+/** ENG-14 (contract 0.15.1445): the OCR counts and the OCR switch on the same page. Off by default. */
+describe('Settings > Documents > Search index > OCR', () => {
+  const ocr = { ...counts, ocr: 7, ocr_pending: 3, ocr_none: 1, ocr_settings: { enabled: false, langs: 'ara+eng', max_pages: 20, max_mb: 25, batch: 5, version: 0, updated_at: null, updated_by: null } };
+  it('shows the OCR counts, the state off and the limits', async () => {
+    server.use(http.get(`${API_BASE}/admin/document-search-index`, () => HttpResponse.json(ocr)));
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('ocr-card')).toBeInTheDocument();
+    expect(screen.getByTestId('dsi-ocr')).toHaveTextContent('7');
+    expect(screen.getByTestId('dsi-ocr_pending')).toHaveTextContent('3');
+    expect(screen.getByTestId('ocr-state')).toHaveTextContent('OFF');
+    expect(screen.getByTestId('ocr-limits')).toHaveTextContent('ara+eng');
+  });
+  it('shows no OCR card when the server sends no OCR settings, and renders in Arabic', async () => {
+    server.use(http.get(`${API_BASE}/admin/document-search-index`, () => HttpResponse.json(counts)));
+    await signIn('pm');
+    open();
+    await screen.findByTestId('settings-document-search-index');
+    expect(screen.queryByTestId('ocr-card')).not.toBeInTheDocument();
+  });
+  it('renders the card in Arabic', async () => {
+    server.use(http.get(`${API_BASE}/admin/document-search-index`, () => HttpResponse.json(ocr)));
+    await signIn('pm');
+    open('ar');
+    expect(await screen.findByText('التعرف الضوئي معطّل.')).toBeInTheDocument();
+  });
+});
