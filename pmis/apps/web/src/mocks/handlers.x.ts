@@ -8,6 +8,7 @@ import { tripoliToday } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
+import { threadFields } from './commentThreads';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -104,6 +105,7 @@ function workload(region: number | null) {
 /** Every comment of the mock, task threads and register threads together (PM item 18 actions address a comment by id alone). */
 const everyComment = (): Comment[] => [...db().tasks, ...db().extra].flatMap((t) => t.comments ?? []).concat(Object.values(db().x.regComments).flat());
 
+const planFreezes: { id: string; label: string; note: string | null; site_count: number; row_count: number; frozen_at: string; frozen_by_name: string }[] = [];
 export const xHandlers = [
   // ---- X1
   http.get(`${B}/notifications`, ({ request }) => { const g = guard(); if (g) return g; return inboxPage(new URL(request.url).searchParams); }),
@@ -172,12 +174,49 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const r = db().reg.records.find((x) => x.id === params.id && x.register_key === params.key);
     if (!r) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json()) as { body?: string; mention_user_ids?: string[] };
+    const b = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
     if (!b.body?.trim() || b.body.length > 4000) return invalid('/body');
-    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), created_at: new Date().toISOString() };
+    const tf = threadFields(b, db().x.regComments[r.entity_id] ?? []);
+    if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
+    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     db().x.regComments[r.entity_id] = [...(db().x.regComments[r.entity_id] ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
+  }),
+
+  // ---- 0.15.480: frozen plans (in memory)
+  http.get(`${B}/plan-freezes`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [...planFreezes].reverse(), can_freeze: true });
+  }),
+  http.post(`${B}/plan-freezes`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { label?: string; note?: string | null };
+    if (!b.label?.trim() || b.label.length > 120) return invalid('/label');
+    const f = { id: crypto.randomUUID(), label: b.label.trim(), note: b.note ?? null, site_count: 3, row_count: 12, frozen_at: new Date().toISOString(), frozen_by_name: 'Admin' };
+    planFreezes.push(f);
+    return HttpResponse.json({ id: f.id, sites: f.site_count, rows: f.row_count }, { status: 201 });
+  }),
+  http.delete(`${B}/plan-freezes/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = planFreezes.findIndex((f) => f.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    planFreezes.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/plan-freezes/:id/report`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const f = planFreezes.find((x) => x.id === params.id);
+    if (!f) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({
+      freeze: { id: f.id, label: f.label, note: f.note, frozen_at: f.frozen_at }, as_of: tripoliToday(),
+      totals: { rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 },
+      stages: [{ code: 'MS1', name_en: 'Site acquired', name_ar: null, rows: 6, done: 6, done_late: 1, open_overdue: 0, avg_days: 2, worst_days: 9 }, { code: 'MS2', name_en: 'Design approved', name_ar: null, rows: 6, done: 2, done_late: 2, open_overdue: 2, avg_days: 12, worst_days: 20 }],
+      regions: [{ region_id: 1, rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 }],
+      contractors: [{ contractor: 'Civil Co', rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5, worst_days: 20 }],
+      contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
+      worst: [{ site_id: crypto.randomUUID(), site_code: 'TRP-001', region_id: 1, code: 'MS2', base: '2026-10-01', actual: null, days: 20, open: true }],
+    });
   }),
 
   // ---- PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment (task or register record)
@@ -258,6 +297,27 @@ export const xHandlers = [
       ? [{ region_id: 1, group_key: 'execution', state: 'entry', count: 12, median_working_days: 2, p85_working_days: 5 }, { region_id: 2, group_key: 'execution', state: 'approve', count: 7, median_working_days: 1, p85_working_days: 3 }]
       : [{ region_id: 1, group_key: 'procurement', state: 'review', count: 9, median_working_days: 3, p85_working_days: 8 }];
     return HttpResponse.json({ entity_type: entity, items: rows.filter((r) => !region || String(r.region_id) === region) });
+  }),
+  http.get(`${B}/sites/:siteId/stage-times`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!/^[0-9a-f-]{36}$/i.test(String(params.siteId))) return problem(404, 'not_found', 'Site not found');
+    return HttpResponse.json({ site_id: params.siteId, site_code: 'TRP-0001', as_of: '2026-11-28', stages: [
+      { code: 'MS1', seq: 1, name_en: 'Acquisition', name_ar: 'الاستحواذ', state: 'done', started: '2026-08-01', finished: '2026-09-10', days: 40, planned_days: 30, over_plan_days: 10, tasks: 4, done: 4, rank: 1 },
+      { code: 'MS2', seq: 2, name_en: 'Design', name_ar: 'التصميم', state: 'done', started: '2026-09-11', finished: '2026-09-25', days: 14, planned_days: 14, over_plan_days: 0, tasks: 3, done: 3, rank: 3 },
+      { code: 'MS3', seq: 3, name_en: 'Civil works', name_ar: 'الأعمال المدنية', state: 'open', started: '2026-09-26', finished: null, days: 63, planned_days: 45, over_plan_days: 18, tasks: 6, done: 2, rank: 2 },
+      { code: 'MS4', seq: 4, name_en: 'Installation', name_ar: 'التركيب', state: 'not_started', started: null, finished: null, days: null, planned_days: null, over_plan_days: null, tasks: 5, done: 0, rank: null },
+    ] });
+  }),
+  http.get(`${B}/reports/stage-times`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');
+    const region = new URL(request.url).searchParams.get('region_id');
+    return HttpResponse.json({ as_of: '2026-11-28', region_id: region ? Number(region) : null,
+      stages: [
+        { code: 'MS3', seq: 3, name_en: 'Civil works', name_ar: 'الأعمال المدنية', finished: 22, avg_days: 51.5, p85_days: 80, worst_days: 120, open: 9, open_avg_days: 44, rank: 1 },
+        { code: 'MS1', seq: 1, name_en: 'Acquisition', name_ar: 'الاستحواذ', finished: 30, avg_days: 33, p85_days: 55, worst_days: 90, open: 3, open_avg_days: 20, rank: 2 },
+      ],
+      slowest_sites: [{ site_id: '00000000-0000-4000-8000-000000000001', site_code: 'TRP-0001', region_id: 1, code: 'MS3', name_en: 'Civil works', name_ar: 'الأعمال المدنية', days: 120, open: false }] });
   }),
   http.get(`${B}/reports/time-in-state`, ({ request }) => {
     const g = guard(); if (g) return g;

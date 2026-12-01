@@ -23,6 +23,12 @@ describe('Company page', () => {
     view(`/companies/${ID}?tab=performance`);
     expect(await screen.findByTestId('company-performance')).toBeInTheDocument();
   });
+  it('shows the contacts, documents and onboarding of the company as a tab', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=records`);
+    expect(await screen.findByTestId('company-records-body')).toBeInTheDocument();
+    expect(screen.getByTestId('company-tab-records')).toHaveAttribute('aria-selected', 'true');
+  });
   it('says so when the company does not exist', async () => {
     await signIn('pm');
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');
