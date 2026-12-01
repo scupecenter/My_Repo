@@ -1,6 +1,6 @@
--- 1390: the appearance dimensions gain `show_confirmations` and `confirm_countdown` (Settings redesign: personal "Show confirmations" switch and the
+-- 1621: the appearance dimensions gain `show_confirmations` and `confirm_countdown` (Settings redesign: personal "Show confirmations" switch and the
 -- length of the countdown on high-risk confirmations).
--- Mirror of this file: apps/api/prisma/migrations/1390_confirmation_prefs/migration.sql (kept byte-identical).
+-- Mirror of this file: apps/api/prisma/migrations/1621_confirmation_prefs/migration.sql (kept byte-identical).
 --
 -- WHY. Both choices were first saved per browser (lib/confirmPrefs.ts). The owner chose the server so they follow the person across devices and so the
 -- organization can set a default countdown. The personal appearance framework (users.ui_prefs, organization defaults, the admin personal-choice lock, the

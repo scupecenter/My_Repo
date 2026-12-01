@@ -406,7 +406,7 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
-  // 1390: the confirmation choices are two more appearance dimensions of the same framework (personal choice, organization default, lock, audit).
+  // 1621: the confirmation choices are two more appearance dimensions of the same framework (personal choice, organization default, lock, audit).
   it('show_confirmations and confirm_countdown: in the options, defaulted, chosen personally, validated, defaulted by the organization', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
