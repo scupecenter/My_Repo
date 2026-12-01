@@ -87,7 +87,7 @@ export function FinanceHubPage() {
               <div className="mt-1 border-t border-line pt-2">
                 <p className="mb-1 text-xs font-semibold text-mute">{t('fhub.inv_by_state')}</p>
                 {(['Received', 'UnderReview', 'Approved', 'Disputed'] as const).map((st) => (
-                  <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={s.invoices?.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
+                  <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={inv!.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
                 <Stat label={t('fhub.inv_age_first', { days: b0 })} value={inv!.aging.first} testid="fh-inv-age-first" />
