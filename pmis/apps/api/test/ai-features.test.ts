@@ -131,3 +131,23 @@ describe('POST /ai/doc-reading', () => {
     expect(noRight.status).toBe(403);
   });
 });
+
+describe('field masking on the AI side (privacy.masked_fields, migration 1843)', () => {
+  it('a masked field never enters the prompt; unmasking restores it', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', value -> 'fields' || jsonb_build_object('field', 'name', 'scope', 'ai', 'note_en', 'test', 'note_ar', 'test')) WHERE key = 'privacy.masked_fields'`);
+    const r = await draft(aiUser, { site_id: site.id });
+    expect(r.status).toBe(200);
+    const rows = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature = 'draft_text' AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 1`);
+    expect(rows[0]!.prompt_text).toContain(site.site_code);
+    expect(rows[0]!.prompt_text).not.toContain(site.name);
+    const masked = await q<{ r: string[] }>(db, `SELECT masked_fields_for('ai') AS r`);
+    expect(masked[0]!.r).toContain('name');
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f WHERE f ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
+    const r2 = await draft(aiUser, { site_id: site.id });
+    expect(r2.status).toBe(200);
+    const rows2 = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature = 'draft_text' AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 1`);
+    expect(rows2[0]!.prompt_text).toContain(site.name);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'false'::jsonb) WHERE key = 'ai.config'`);
+  });
+});

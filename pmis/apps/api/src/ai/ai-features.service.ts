@@ -89,15 +89,19 @@ export class AiFeaturesService {
   async draftText(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     const b = parse(draftBody, body);
     const site = await this.readSite(b.site_id);
+    const masked = await this.maskedAiFields();
     const prompt = [
       "You draft short site report text for a telecoms project management system. Use only the fields below; do not invent facts.",
-      `Site code: ${site.site_code}`,
-      `Name: ${site.name}${site.name_ar ? ` (${site.name_ar})` : ""}`,
-      `Region: ${site.region ?? "not set"}`,
-      `Overall status: ${site.overall_status}`,
-      `Current milestone: ${site.current_milestone ?? "none"}`,
-      `Next milestone: ${site.next_milestone ?? "none"}`,
-      `Last updated: ${site.updated_at.toISOString().slice(0, 10)}`,
+      ...this.unmaskedLines(masked, [
+        { code: "site_code", line: `Site code: ${site.site_code}` },
+        { code: "name", line: `Name: ${site.name}` },
+        { code: "name_ar", line: site.name_ar ? `Arabic name: ${site.name_ar}` : "" },
+        { code: "region", line: `Region: ${site.region ?? "not set"}` },
+        { code: "overall_status", line: `Overall status: ${site.overall_status}` },
+        { code: "current_milestone", line: `Current milestone: ${site.current_milestone ?? "none"}` },
+        { code: "next_milestone", line: `Next milestone: ${site.next_milestone ?? "none"}` },
+        { code: "updated_at", line: `Last updated: ${site.updated_at.toISOString().slice(0, 10)}` },
+      ].filter((p) => p.line !== "")),
       b.instruction ? `Instruction: ${b.instruction}` : "Write a brief status paragraph.",
     ].join("\n");
     const r = await this.ai.runFeature("draft_text", prompt);
@@ -169,12 +173,13 @@ export class AiFeaturesService {
       SELECT count(*)::int AS n FROM task_instances
       WHERE site_id = ${b.site_id}::uuid AND planned_date < current_date AND state IN ('open','entry','in_review','in_approval')`);
     const byState = Object.fromEntries(stats.map((r) => [r.state, r.n]));
+    const masked = await this.maskedAiFields();
     const prompt = [
       "Summarize the task status of one site in at most three short sentences. Use only the numbers below; do not invent facts.",
-      `Site: ${site.site_code} ${site.name}`,
+      `Site: ${this.siteLabel(site, masked)}`,
       `Tasks by state: ${Object.entries(byState).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
       `Overdue open tasks (planned date passed): ${overdue[0]?.n ?? 0}`,
-      recent.length ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : "Recently approved: none",
+      recent.length && !masked.has("name") ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : `Recently approved: ${recent.length} task${recent.length === 1 ? "" : "s"}`,
     ].join("\n");
     const r = await this.ai.runFeature("summarize", prompt);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
@@ -197,10 +202,11 @@ export class AiFeaturesService {
       SELECT id::text, site_code, name FROM sites WHERE latitude IS NULL OR longitude IS NULL ORDER BY site_code LIMIT 5`);
     const noSub = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`
       SELECT id::text, site_code, name FROM sites WHERE sub_region IS NULL OR btrim(sub_region) = '' ORDER BY site_code LIMIT 5`);
+    const masked = await this.maskedAiFields();
     const lines: string[] = [];
-    if (dupes.length) lines.push(`Possible duplicate names: ${dupes.map((d) => `${d.site_code} "${d.name}"`).join("; ")}`);
-    if (noCoords.length) lines.push(`Missing coordinates: ${noCoords.map((d) => `${d.site_code} ${d.name}`).join("; ")}${noCoords.length === 5 ? " (and possibly more)" : ""}`);
-    if (noSub.length) lines.push(`Missing sub-region: ${noSub.map((d) => `${d.site_code} ${d.name}`).join("; ")}${noSub.length === 5 ? " (and possibly more)" : ""}`);
+    if (dupes.length) lines.push(masked.has("name") ? `Possible duplicate codes (names masked): ${dupes.map((d) => d.site_code).join("; ")}` : `Possible duplicate names: ${dupes.map((d) => `${d.site_code} "${d.name}"`).join("; ")}`);
+    if (noCoords.length) lines.push(`Missing coordinates: ${noCoords.map((d) => this.siteLabel(d, masked)).join("; ")}${noCoords.length === 5 ? " (and possibly more)" : ""}`);
+    if (noSub.length) lines.push(`Missing sub-region: ${noSub.map((d) => this.siteLabel(d, masked)).join("; ")}${noSub.length === 5 ? " (and possibly more)" : ""}`);
     const sources: AiSource[] = [];
     const seen = new Set<string>();
     for (const d of [...dupes, ...noCoords, ...noSub]) {
@@ -234,6 +240,22 @@ export class AiFeaturesService {
     ].filter(Boolean).join("\n");
     const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
     return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
+  }
+
+  /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). Masked means the field never enters a prompt. */
+  private async maskedAiFields(): Promise<Set<string>> {
+    const rows = await this.db.tx.$queryRaw<{ r: string[] }[]>(Prisma.sql`SELECT masked_fields_for('ai') AS r`);
+    return new Set(rows[0]?.r ?? []);
+  }
+
+  /** Keeps the prompt lines whose field code is not masked; a masked field is left out entirely. */
+  private unmaskedLines(masked: Set<string>, pairs: { code: string; line: string }[]): string[] {
+    return pairs.filter((p) => !masked.has(p.code)).map((p) => p.line);
+  }
+
+  /** A site's short label inside a prompt: the name only while the admin has not masked it. */
+  private siteLabel(site: { site_code: string; name: string }, masked: Set<string>): string {
+    return masked.has("name") ? site.site_code : `${site.site_code} ${site.name}`;
   }
 
   /** One site row as the caller (RLS); a hidden or missing site is a 404. */
