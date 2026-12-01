@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -50,11 +50,13 @@ export class OutboundController {
   }
 
   @Post("destinations/:id/test")
+  @HttpCode(200)
   test(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.test(auth, id, body);
   }
 
   @Post("deliveries/:id/requeue")
+  @HttpCode(200)
   requeue(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.requeue(auth, id, body);
   }

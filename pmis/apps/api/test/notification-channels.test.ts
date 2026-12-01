@@ -88,7 +88,7 @@ describe("defaults and validation", () => {
     const row = (await db.query(`SELECT secret_enc FROM outbound_channels WHERE channel = 'telegram'`)).rows[0];
     expect(row.secret_enc.startsWith("v1:")).toBe(true);
     expect(row.secret_enc).not.toContain(token);
-    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY created_at DESC LIMIT 1`)).rows[0];
+    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY id DESC LIMIT 1`)).rows[0];
     expect(JSON.stringify(au)).not.toContain(token);
     expect(JSON.stringify(au)).not.toContain("secret_enc");
     expect((await putChannel("telegram", { clear_key: true })).status).toBe(200);
@@ -127,9 +127,15 @@ describe("the queue", () => {
       expect(q).toMatchObject({ status: "queued", channel: "mock", recipient_id: u.id });
       expect(JSON.stringify(q!.payload)).not.toContain(u.id);
       const before = mock.sent.length;
-      await app.get(OutboundService).processQueue();
+      const pq = await app.get(OutboundService).processQueue();
       const done = await delivery(dest, n);
-      expect(done).toMatchObject({ status: "sent", provider_message_id: expect.stringMatching(/^mock-/) });
+      let probe = "";
+      if (done?.status !== "sent") {
+        await db.query("BEGIN");
+        probe = await db.query("SELECT count(*) AS c FROM outbound_claim_channels(10)").then((r) => `claim ok ${r.rows[0].c}`, (e: Error) => `claim ERR ${e.message}`);
+        await db.query("ROLLBACK");
+      }
+      expect(done, JSON.stringify({ pq, probe, mock: mock.sent.length - before, a: done?.attempts, e: done?.last_error }) + JSON.stringify({ a: done?.attempts, e: done?.last_error, h: done?.held_since, n: done?.next_attempt_at })).toMatchObject({ status: "sent", provider_message_id: expect.stringMatching(/^mock-/) });
       expect(mock.sent.length).toBe(before + 1);
       expect(mock.sent.at(-1)).toMatchObject({ to: "mock-recipient-2", text: `New task: Hello ${seq} /tasks/1` });
       const st = await channel("mock");
