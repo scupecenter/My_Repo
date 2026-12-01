@@ -846,7 +846,8 @@ export class DocumentsService {
   }
 
   private async downloadBlank(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
-    void regions;
+    // A blank form has no site or region: it needs the download right on Documents in at least one region (second layer over row-level security).
+    if (regions !== null && regions.length === 0) throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot use documents.' });
     const rows = await this.db.tx.$queryRaw<{ id: string; doc_type_id: string; code: string; original_name: string; storage_key: string; mime_type: string; ext: string; size_bytes: bigint; sha256: string }[]>(Prisma.sql`
       SELECT b.id::text AS id, b.doc_type_id::text AS doc_type_id, dt.code, b.original_name, b.storage_key, b.mime_type, b.ext, b.size_bytes, b.sha256
       FROM document_blank_forms b JOIN document_types dt ON dt.id = b.doc_type_id WHERE b.id = ${id}::uuid`);
