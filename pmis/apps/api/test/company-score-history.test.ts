@@ -54,7 +54,11 @@ describe('company score history API', () => {
     expect(first.status).toBe(200);
     expect(first.body.written).toBeGreaterThanOrEqual(1);
     const again = await api.call('post', '/reports/company-score/freeze', { period: '2026-10', reason: 'test k7 again' });
-    expect(again.body.written).toBe(0);
+    // other test files share this database and may add a company between the two calls, which the second call then freezes: so the once-per-company check is on this company's own row
+    expect(again.body.skipped).toBeGreaterThanOrEqual(1);
+    const mine = await db.query('SELECT count(*)::int AS n, count(DISTINCT frozen_at)::int AS t FROM company_score_history WHERE party_id = $1 AND period = $2::date', [id, '2026-10-01']);
+    expect(mine.rows[0].n).toBe(1);
+    expect(mine.rows[0].t).toBe(1);
     const h = await api.call('get', `/companies/${id}/score/history`);
     expect(h.status).toBe(200);
     expect(h.body.items.map((r: { period: string }) => r.period)).toContain('2026-10');
