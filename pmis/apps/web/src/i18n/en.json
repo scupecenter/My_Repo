@@ -1699,6 +1699,7 @@
     "section_security_pages": "Pages access",
     "security_blocked": "The security settings are hidden from your role. A System Admin can allow a role under Settings, Security, Pages access.",
     "section_workflow_simulate": "Who approves?",
+    "section_workflow_levels": "Approval levels",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
@@ -8557,6 +8558,19 @@
     "sla_none": "No SLA",
     "filtered": "Showing only: {{label}}",
     "clear": "Show all"
+  },
+  "levelsOv": {
+    "title": "Approval levels",
+    "note": "Every task and register record is approved on {{n}} fixed levels. This is one read-only view of how each kind is set up. The rules are edited in the Responsibility Matrix.",
+    "kind": "Kind",
+    "entry": "Data Entry (L1)",
+    "approve": "Reviewer and Approver (L2)",
+    "tasks": "Workflow tasks",
+    "task_rows": "{{n}} tasks",
+    "any_one": "Any one",
+    "all_members": "All members",
+    "disabled": "(disabled)",
+    "edit_in_matrix": "Open the Responsibility Matrix to change who approves"
   },
   "threads": {
     "title": "Comment threads",
