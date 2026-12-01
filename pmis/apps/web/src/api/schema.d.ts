@@ -15566,46 +15566,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-        /** @description 0.15.731. A personal API token. The secret is never part of it. */
-        ApiToken: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            prefix: string;
-            scopes: string[];
-            /** Format: date-time */
-            expires_at: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            last_used_at?: string | null;
-            /** Format: date-time */
-            revoked_at?: string | null;
-            revoke_reason?: string | null;
-            owner?: components["schemas"]["UserRef"] | null;
-            /** @enum {string} */
-            state: "active" | "expired" | "revoked";
-        };
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        ApiTokenSetting: {
-            enabled: boolean;
-            max_days: number;
-            max_per_user: number;
-            scopes: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-    "/me/api-tokens/{token_id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         get?: never;
         put?: never;
         /**
@@ -15671,6 +15631,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.731. A personal API token. The secret is never part of it. */
+        ApiToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            prefix: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            owner?: components["schemas"]["UserRef"] | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+        };
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        ApiTokenSetting: {
+            enabled: boolean;
+            max_days: number;
+            max_per_user: number;
+            scopes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+    "/me/api-tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         StartChecklist: {
             done: number;
             total: number;
