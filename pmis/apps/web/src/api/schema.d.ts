@@ -15252,7 +15252,7 @@ export interface paths {
         get?: never;
         /**
          * Set or clear the bin of an item in one store (0.15.1602)
-         * @description Warehouse items admin right, a reason, audited; refused while the bins setting is off and for a locked item. An empty `bin_location` clears the row. Needs the EXECUTE grant of migration 1602 (held for the owner).
+         * @description Warehouse items admin right, a reason, audited; refused while the bins setting is off and for a locked item. An empty `bin_location` clears the row.
          */
         put: operations["saveWarehouseStoreBin"];
         post?: never;

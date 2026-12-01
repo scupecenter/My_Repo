@@ -4,7 +4,7 @@
 --      Written only by warehouse_item_store_bin_save (definer).
 --   2. warehouse_item_store_bin_save(item, store, bin, reason): Warehouse items admin right, reason, audit, setting warehouse.bins.enabled must be on, entity lock check, an empty bin clears the row.
 --   3. data_reset_plan() keep list patched in place (KEEP), like warehouse_item_bins.
--- GRANT BLOCK (held from merge until the owner says yes): EXECUTE on warehouse_item_store_bin_save(uuid, uuid, text, text) for pmis_app. pmis_app gets SELECT on the table.
+-- GRANT BLOCK: EXECUTE on warehouse_item_store_bin_save(uuid, uuid, text, text) for pmis_app. pmis_app gets SELECT on the table.
 -- Nothing else is granted.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -74,7 +74,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_store_bins FROM pmis_app;
     GRANT SELECT ON warehouse_item_store_bins TO pmis_app;
-    -- GRANT BLOCK (held from merge until the owner says yes): the writer for the app role.
+    -- GRANT BLOCK: the writer for the app role.
     GRANT EXECUTE ON FUNCTION warehouse_item_store_bin_save(uuid, uuid, text, text) TO pmis_app;
   END IF;
 END $$;
