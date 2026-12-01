@@ -1,4 +1,4 @@
--- 1576_alerts_digest: R11 (REN-1g) one digest for expiry, SLA and due items, plus a manager digest. Ahmed approved 2026-12-01 16:31:13; design = Instinct as tech lead. Off by default, notify only.
+-- 1576_alerts_digest: R11 (REN-1g) one digest for expiry, SLA and due items, plus a manager digest. design = Instinct as tech lead. Off by default, notify only.
 --   ui.features gains the section `alerts_digest`: {enabled, expiry, sla, due, manager}. One notification per person per day (kind `alerts_digest`), written by alerts_digest_notify(timestamptz),
 --   which is definer only (no grant, no table, no trigger) and is called by the hourly notif_policy_tick (patched in place) from the policy digest hour (notif_digest_due). It writes through the notifications table like every other notice, so the
 --   policy gate, the channel matrix, quiet time and the mail rules of the 1097 pipeline govern it; nothing is re-implemented here.
