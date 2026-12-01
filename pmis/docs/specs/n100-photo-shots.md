@@ -1,4 +1,4 @@
-# N-100 part 2: named shots of a photo document (migration 1222, contract 0.15.1222)
+# N-100 part 2: named shots of a photo document (migration 1611, contract 0.15.1611)
 
 The follow-up of the blocking photo minimum (0.15.875): a photo document type can name the shots a photo set needs,
 the uploader tags each photo with its shot, and the send gate can ask for every named shot.
@@ -17,7 +17,7 @@ the uploader tags each photo with its shot, and the send gate can ask for every 
 
 ## The tag (document_files.shot_type)
 
-- One nullable text column on `document_files` (migration 1222, mirror `db/sql/1221_doc_photo_shots.sql`). Null = untagged.
+- One nullable text column on `document_files` (migration 1611, mirror `db/sql/1611_doc_photo_shots.sql`). Null = untagged.
 - Set by `doc_set_file_shot(p_file, p_shot)` only: the caller must be the person who uploaded the version (the shape of
   `doc_mark_file`, 0555), the shot must be one of the `shot_types` of the slot's effective photo_rules (422
   `unknown_shot`; null clears the tag), audited as `document_file_shot` with before and after. `doc_attach_file` is

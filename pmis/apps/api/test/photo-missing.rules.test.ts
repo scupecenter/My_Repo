@@ -50,7 +50,7 @@ describe("N-100 blocking photo minimum", () => {
 
 import { shotTypes, shotsMissing, shotsRequired } from "../src/documents/photo-missing.rules";
 
-describe("N-100 named shots (1222)", () => {
+describe("N-100 named shots (1611)", () => {
   it("reads the shot list and the flag only when well formed", () => {
     expect(shotTypes({ shot_types: ["wide", "close"] })).toEqual(["wide", "close"]);
     expect(shotTypes({ shot_types: ["wide", 3, ""] })).toEqual(["wide"]);

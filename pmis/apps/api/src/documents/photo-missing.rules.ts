@@ -6,7 +6,7 @@ export interface PhotoFileLike {
   mime_type: string | null;
   is_current: boolean;
   superseded_by: string | null;
-  /** N-100 (1222): the named shot of this version; null / absent = untagged. */
+  /** N-100 (1611): the named shot of this version; null / absent = untagged. */
   shot_type?: string | null;
 }
 
@@ -32,14 +32,14 @@ export function blocksSend(rules: unknown): boolean {
   return typeof rules === 'object' && rules !== null && (rules as { blocks_send?: unknown }).blocks_send === true;
 }
 
-/** N-100 (1222): the named shots of the effective photo_rules (shot_types), or an empty list. */
+/** N-100 (1611): the named shots of the effective photo_rules (shot_types), or an empty list. */
 export function shotTypes(rules: unknown): string[] {
   if (typeof rules !== 'object' || rules === null) return [];
   const list = (rules as { shot_types?: unknown }).shot_types;
   return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
 }
 
-/** N-100 (1222): every named shot must be present (photo_rules.shots_required). Off when absent. */
+/** N-100 (1611): every named shot must be present (photo_rules.shots_required). Off when absent. */
 export function shotsRequired(rules: unknown): boolean {
   return typeof rules === 'object' && rules !== null && (rules as { shots_required?: unknown }).shots_required === true;
 }
@@ -47,7 +47,7 @@ export function shotsRequired(rules: unknown): boolean {
 const isPhoto = (f: PhotoFileLike) => f.is_current && !f.superseded_by && typeof f.mime_type === 'string' && f.mime_type.toLowerCase().startsWith('image/');
 
 /**
- * N-100 (1222): the named shots no current photo is tagged with yet, in the order the type names them. Null when the type
+ * N-100 (1611): the named shots no current photo is tagged with yet, in the order the type names them. Null when the type
  * does not ask for its shots (shots_required off or no shot list): the count minimum alone applies then.
  */
 export function shotsMissing(rules: unknown, files: PhotoFileLike[]): string[] | null {
@@ -63,12 +63,12 @@ export function shotsMissing(rules: unknown, files: PhotoFileLike[]): string[] |
  * version the slot was built from, else the type's own) ask for a minimum AND carry blocks_send (off by default). A slot built before the option was
  * turned on keeps the rules of its own version, so it is not stopped. A task accepted under the historical-load waiver is never stopped.
  */
-export interface PhotoGap { doc_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; min_count: number; missing: number; /** 1222: the named shots still missing (shots_required); absent when the count alone gates. */ missing_shots?: string[] }
+export interface PhotoGap { doc_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; min_count: number; missing: number; /** 1611: the named shots still missing (shots_required); absent when the count alone gates. */ missing_shots?: string[] }
 
 export interface PhotoGapRow {
   doc_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; spec: Record<string, unknown> | null; dt_photo_rules: unknown;
   historical: boolean; mime_type: string | null; is_current: boolean | null; superseded_by: string | null; slot_id: string;
-  /** 1222: the named shot of this file (document_files.shot_type). */
+  /** 1611: the named shot of this file (document_files.shot_type). */
   shot_type: string | null;
 }
 
@@ -84,7 +84,7 @@ export function photoGapsFromRows(rows: PhotoGapRow[]): PhotoGap[] {
     if (head.historical) continue;
     const rules = (head.spec?.photo_rules ?? head.dt_photo_rules) as unknown;
     if (!blocksSend(rules)) continue;
-    // 1222: with shots_required the named shots gate (each one needs a current photo tagged with it); the count minimum,
+    // 1611: with shots_required the named shots gate (each one needs a current photo tagged with it); the count minimum,
     // when the type also sets one, still applies. Without shots_required the count alone gates, as before.
     const missingShots = shotsMissing(rules, files);
     const min = photoMinCount(rules);

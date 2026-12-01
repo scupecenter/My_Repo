@@ -44,7 +44,7 @@ export interface DocumentFileDto {
   /** 0555: this version is the signed and the stamped copy (markers set by the person who uploaded it); absent when never marked. */
   signed?: boolean;
   stamped?: boolean;
-  /** N-100 (1222): the named shot of this version (one of the slot's photo_shots); null = untagged. */
+  /** N-100 (1611): the named shot of this version (one of the slot's photo_shots); null = untagged. */
   shot_type: string | null;
 }
 
@@ -84,7 +84,7 @@ export interface DocumentSlotDto {
   /** D6 (0.15.564): the minimum photos the type asks for (photo_rules.min_count) and how many are still missing; null when it asks for none. Informs only. */
   photo_min_count: number | null;
   photos_missing: number | null;
-  /** N-100 (1222): the named shots of the type (photo_rules.shot_types) and, when it asks for them (shots_required, off by default), the ones no current photo is tagged with yet; null when it names or asks for none. Informs only. */
+  /** N-100 (1611): the named shots of the type (photo_rules.shot_types) and, when it asks for them (shots_required, off by default), the ones no current photo is tagged with yet; null when it names or asks for none. Informs only. */
   photo_shots: string[] | null;
   shots_missing: string[] | null;
 }
@@ -149,7 +149,7 @@ interface FileRow {
   unknown_capture_date: boolean;
   superseded_by: string | null;
   withdrawn_at: Date | null;
-  /** 1222: the named shot of this version; null = untagged. */
+  /** 1611: the named shot of this version; null = untagged. */
   shot_type: string | null;
   ord?: number;
 }
@@ -715,7 +715,7 @@ export class DocumentsService {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const replaces = typeof body?.replaces_file_group_id === 'string' && body.replaces_file_group_id !== '' ? body.replaces_file_group_id : null;
     if (replaces !== null && !uuidSchema.safeParse(replaces).success) throw problems.validation([{ path: '/replaces_file_group_id', code: 'invalid', message: 'Not a uuid.' }]);
-    // N-100 (1222): an optional shot tag on a photo upload; it must be one the document type names (photo_rules.shot_types).
+    // N-100 (1611): an optional shot tag on a photo upload; it must be one the document type names (photo_rules.shot_types).
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     if (shot !== null && (slot.kind !== 'photo' || !(slot.photo_shots ?? []).includes(shot))) {
       throw problems.validation([{ path: '/shot_type', code: 'unknown_shot', message: 'Not a shot this document names.' }]);
@@ -778,7 +778,7 @@ export class DocumentsService {
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_mark_file(${fileId}::uuid, ${flag(body.signed)}::boolean, ${flag(body.stamped)}::boolean)`));
     }
-    // 1222: the shot tag goes on after the upload (same pattern as the markers above; doc_attach_file is unchanged)
+    // 1611: the shot tag goes on after the upload (same pattern as the markers above; doc_attach_file is unchanged)
     if (shot !== null) {
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_set_file_shot(${fileId}::uuid, ${shot})`));
     }
@@ -871,7 +871,8 @@ export class DocumentsService {
   }
 
   private async downloadBlank(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
-    void regions;
+    // A blank form has no site or region: it needs the download right on Documents in at least one region (second layer over row-level security).
+    if (regions !== null && regions.length === 0) throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot use documents.' });
     const rows = await this.db.tx.$queryRaw<{ id: string; doc_type_id: string; code: string; original_name: string; storage_key: string; mime_type: string; ext: string; size_bytes: bigint; sha256: string }[]>(Prisma.sql`
       SELECT b.id::text AS id, b.doc_type_id::text AS doc_type_id, dt.code, b.original_name, b.storage_key, b.mime_type, b.ext, b.size_bytes, b.sha256
       FROM document_blank_forms b JOIN document_types dt ON dt.id = b.doc_type_id WHERE b.id = ${id}::uuid`);

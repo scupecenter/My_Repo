@@ -51,7 +51,7 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type MineTab = { order: string[]; hidden: string[]; version: number };
+type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
 type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
@@ -121,11 +121,11 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const tab = String(params.tab);
     if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
-    const b = (await request.json()) as { order: string[]; hidden: string[]; version: number };
+    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
     if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
     const cur = mineOf()[tab];
     if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
-    const next = { order: b.order, hidden: b.hidden, version: (cur?.version ?? 0) + 1 };
+    const next = { order: b.order, hidden: b.hidden, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
     mineOf()[tab] = next;
     return HttpResponse.json({ tab, ...next });
   }),
@@ -404,6 +404,15 @@ export const dashboardHandlers = [
           { role_id: '00000000-0000-4000-8000-000000000303', name_en: 'Finance Officer', name_ar: 'مسؤول المالية', count: 5, oldest_days: 12, buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 1 }, { key: 'over_30', count: 0 }] },
         ],
       },
+    });
+  }),
+  http.get(`${B}/dashboard/alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
+      failed_jobs: { count: 0, names: [] },
+      link_health: { links: 0, orphan_rows: 0 },
+      team_certs: { expired: 0, soon: 2, lead_days: 30 },
     });
   }),
   http.get(`${B}/dashboard/sparklines`, () => {
