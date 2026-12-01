@@ -73,6 +73,20 @@ describe('AI screen', () => {
     expect(screen.getByTestId('ai-search-answer-source-0')).toBeInTheDocument();
   });
 
+  it('the quality tab answers with the flagged sites', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.data_quality = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-quality'));
+    await u.click(await screen.findByTestId('ai-quality-run'));
+    const answer = await screen.findByTestId('ai-quality-answer');
+    expect(answer).toHaveTextContent('Possible duplicate');
+    expect(screen.getByTestId('ai-quality-answer-source-0')).toHaveAttribute('href', `/sites/${siteMeta(0).id}`);
+  });
+
   it('feature switch off: the door refuses', async () => {
     const u = userEvent.setup();
     await signIn('pm');

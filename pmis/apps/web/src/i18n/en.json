@@ -10937,7 +10937,7 @@
   "ai": {
     "title": "AI",
     "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
-    "tab": { "draft": "Draft text", "summarize": "Summary", "search": "Search" },
+    "tab": { "draft": "Draft text", "summarize": "Summary", "search": "Search", "quality": "Data quality" },
     "empty_sites": "No sites match.",
     "site_search": "Search a site by code or name",
     "sources": "Sources",
@@ -10946,7 +10946,8 @@
       "run": "Draft"
     },
     "summarize": { "run": "Summarize" },
-    "search": { "question": "Ask about sites in plain words", "run": "Search" }
+    "search": { "question": "Ask about sites in plain words", "run": "Search" },
+    "quality": { "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.", "run": "Check data quality" }
   },
   "guide": {
     "title": "Short guide",

@@ -40,3 +40,8 @@ export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: str
 export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
   mutationFn: (body) => api.post('/ai/search', { body }),
 });
+
+/** POST /ai/data-quality (deterministic candidate findings among visible sites; the model writes the suggestions; the flagged sites are the sources). */
+export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: 'sites' }>({
+  mutationFn: (body) => api.post('/ai/data-quality', { body }),
+});
