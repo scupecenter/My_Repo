@@ -31,7 +31,7 @@ Jira: log work on an issue, remaining estimate. ClickUp: timer plus manual entry
 2. New table `timesheet_weeks` (id, person, week_start, state, submitted_at, decided_by, decided_at, note, version) with RLS.
 3. New table `document_signoffs` (id, file_id, slot_id, region_id, signer, role_label, signed_at, sha256_at_signing, stamp_ref, void_at, void_reason) with RLS, insert-only plus void.
 4. New ui.features sections `time_tracking` and `doc_signoff` (patch of ui_features_seed and ui_features_validate, same pattern as migration 1076). Default off.
-5. New grants/permissions: `time.view_team` (approver view of reports' entries) and `doc.sign` (may sign). None exists today.
+5. New grants/permissions: `time.view` (approver view of reports' entries) and `doc.sign` (may sign). None exists today.
 6. Security/sandbox: PDF stamping runs a PDF library on stored files (new dependency or a worker step); re-auth endpoint at signing.
 Migration numbers: scan again above 1443 before writing any.
 

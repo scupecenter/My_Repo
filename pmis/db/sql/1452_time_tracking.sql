@@ -5,7 +5,7 @@
 --   2. timesheet_weeks: one row per person and week once the week is submitted (submitted, approved or returned).
 --   3. Write doors, definer-owned: time_entry_set, time_week_submit, time_week_decide. The app role can only SELECT.
 --   4. ui.features gets the section time_tracking (patched in place like 1076), default OFF. Every door refuses while it is off.
---   5. Rights: reading follows RLS (a person sees their own rows; a holder of the grant time.view_team sees the rows of the regions of that grant).
+--   5. Rights: reading follows RLS (a person sees their own rows; a holder of the grant time.view sees the rows of the regions of that grant).
 --      Deciding a week needs the existing approvals.approve right in the region of the task of the entries; no existing right widens.
 -- Additive. SAFE TO REPEAT.
 
@@ -44,13 +44,13 @@ ALTER TABLE public.timesheet_weeks FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.time_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.time_entries FORCE ROW LEVEL SECURITY;
 
--- A person reads their own rows. A holder of time.view_team reads the rows of the regions of that grant (NULL regions = all regions).
+-- A person reads their own rows. A holder of time.view reads the rows of the regions of that grant (NULL regions = all regions).
 CREATE OR REPLACE FUNCTION public.time_team_can_read(p_region integer) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN RETURN false; END IF;
-  regs := public.wf_actor_regions('time', 'view_team');
+  regs := public.wf_actor_regions('time', 'view');
   RETURN regs IS NULL OR p_region = ANY (regs);
 END $$;
 
