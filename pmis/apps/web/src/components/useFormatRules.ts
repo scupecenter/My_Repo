@@ -26,7 +26,7 @@ export function useFormatRules<T>(tbl: TableApi, cols: { id: string; label: stri
     formatCols,
     rowRule: (r) => (live?.length ? rowRule(live, (col) => valueOf(r, col), now) : undefined),
     cellRule: (r, col) => { if (!live?.length) return undefined; const x = valueOf(r, col); return cellRule(live, col, x.v, now, x.shown); },
-    text: (rule, t) => t('fmt.rule_hint', { rule: ruleText(rule, formatCols, t) }),
+    text: (rule, t) => t(tbl.rulesAreDefault ? 'fmt.rule_hint_default' : 'fmt.rule_hint', { rule: ruleText(rule, formatCols, t) }),
     style: (rule, cell) => (rule ? { ...TONE_STYLE[rule.tone], ...(cell ? { borderInlineStart: '3px solid currentColor' } : {}) } : undefined),
   };
 }

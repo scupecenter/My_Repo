@@ -20663,6 +20663,24 @@ export interface components {
         UiCharts: {
             tones?: string[];
         };
+        /** @description 0.15.1006 (TA-8). One conditional formatting rule, the same shape as a person's own rule of a table. */
+        UiFormatRule: {
+            id: string;
+            col: string;
+            /** @enum {string} */
+            op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead";
+            value?: string | number;
+            /** @enum {string} */
+            tone: "red" | "amber" | "green" | "blue" | "grey";
+            /** @enum {string} */
+            scope?: "cell" | "row";
+        };
+        /** @description 0.15.1006 (TA-8). The shared default rules per table (Settings > Screens > Table formatting). The key is the screen key of the table; at most 20 rules per table and 200 tables. A person's own rules win over it. */
+        UiTableFormat: {
+            tables?: {
+                [key: string]: components["schemas"]["UiFormatRule"][];
+            };
+        };
         DataHubBatch: {
             /** Format: uuid */
             id: string;
@@ -20818,6 +20836,7 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
+            table_format: components["schemas"]["UiTableFormat"];
             my_day: components["schemas"]["UiMyDay"];
         };
         UiFeaturesPatch: {
@@ -20833,6 +20852,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            table_format?: components["schemas"]["UiTableFormat"];
             my_day?: components["schemas"]["UiMyDay"];
         };
         UiFeaturesSetting: {

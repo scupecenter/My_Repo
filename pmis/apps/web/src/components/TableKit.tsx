@@ -42,6 +42,7 @@ import {
   isDensity,
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
+import { useUiFeatures } from "@/api/uiFeatures";
 import { Tip } from "./Tip";
 
 export const SEL_W = 36;
@@ -58,6 +59,9 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
   const eff = useMemo(() => (prefs.unpinned ? defs.map((d) => (d.pinned ? { ...d, pinned: false } : d)) : defs), [prefs.unpinned, defs]);
   // W8 item 4: the user's own density and Display options win; unset ones follow Settings > Display
   const defaults = useTableDisplayDefaults();
+  // TA-8 layer 2: the shared default rules of this table (Settings > Screens > Tables); the person's own rules win
+  const tf = useUiFeatures().table_format?.tables;
+  const sharedRules = useMemo(() => cleanRules(tf?.[screen]), [tf, screen]);
   const density: Density = prefs.density ?? defaults.density;
   const display: Display = { ...defaults, ...prefs.display, density };
   // Auto-fit widths (measured from the header and the loaded rows). They only fill in where the user has not dragged a width, and are never stored.
@@ -102,7 +106,9 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     /** Back to the defaults of Settings > Display (the columns keep their order and widths) */
     resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.rules ? { rules: p.rules } : {}) })),
     /** the person's conditional formatting rules (Layout panel); an empty list removes them */
-    rules: prefs.rules,
+    rules: prefs.rules ?? sharedRules,
+    /** true while the rules shown are the shared default of the table, not the person's own */
+    rulesAreDefault: !prefs.rules && !!sharedRules,
     setRules: (rules: FormatRule[]) => set((p) => { const rest: Prefs = { ...p }; delete rest.rules; return rules.length ? { ...rest, rules } : rest; }),
     reset: () =>
       set((p) => ({ order: [], hidden: [], width: {}, ...(p.rules ? { rules: p.rules } : {}) })),

@@ -25,6 +25,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
   polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
   records: { recent_max: 6 },
+  table_format: { tables: {} },
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
 };
 

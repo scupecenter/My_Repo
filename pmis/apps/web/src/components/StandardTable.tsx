@@ -129,14 +129,14 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               <Fragment key={id}>
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
-                data-fmt-row={rowFmt?.tone} title={rowFmt ? t('fmt.rule_hint', { rule: ruleText(rowFmt, formatCols, t) }) : undefined}
+                data-fmt-row={rowFmt?.tone} title={rowFmt ? t(tbl.rulesAreDefault ? 'fmt.rule_hint_default' : 'fmt.rule_hint', { rule: ruleText(rowFmt, formatCols, t) }) : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false), ...(rowFmt ? TONE_STYLE[rowFmt.tone] : {}) }}
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
                   const x = liveRules?.length ? fmtOf(r, c.id) : undefined;
                   const cf = x ? cellRule(liveRules, c.id, x.v, fmtNow, x.shown) : undefined;
-                  return <div key={c.id} role="cell" data-col={c.id} data-fmt={cf?.tone} title={cf ? t('fmt.rule_hint', { rule: ruleText(cf, formatCols, t) }) : undefined}
+                  return <div key={c.id} role="cell" data-col={c.id} data-fmt={cf?.tone} title={cf ? t(tbl.rulesAreDefault ? 'fmt.rule_hint_default' : 'fmt.rule_hint', { rule: ruleText(cf, formatCols, t) }) : undefined}
                     className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={{ ...p.style, ...(cf ? { ...TONE_STYLE[cf.tone], borderInlineStart: '3px solid currentColor' } : {}) }}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>

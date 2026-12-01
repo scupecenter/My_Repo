@@ -1382,7 +1382,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-picked={g["data-picked"]}
                       onClick={() => !tmp && setRecord(r.id)}
                       data-fmt-row={rowFmt(r)?.tone}
-                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
+                      title={rowFmt(r) ? t(tbl.rulesAreDefault ? "fmt.rule_hint_default" : "fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
@@ -1406,7 +1406,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             data-col={c.id}
                             className={`min-w-0 px-2 ${p.className}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t(tbl.rulesAreDefault ? "fmt.rule_hint_default" : "fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}

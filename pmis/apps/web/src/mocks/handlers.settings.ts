@@ -18,6 +18,7 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import { cleanRules } from '@/lib/condFormat';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -1884,6 +1885,18 @@ export const settingsHandlers = [
         if (tn !== undefined) {
           if (!Array.isArray(tn) || tn.some((x) => typeof x !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(x))) errs.push({ path: `${path}/tones`, code: 'invalid' });
           else if (tn.length < 4 || tn.length > 12) errs.push({ path: `${path}/tones`, code: 'out_of_range' });
+        }
+      } else if (name === 'table_format') {
+        for (const k of Object.keys(o)) if (k !== 'tables') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const tb = o.tables as Record<string, unknown> | undefined;
+        if (tb !== undefined) {
+          if (!tb || typeof tb !== 'object' || Array.isArray(tb)) errs.push({ path: `${path}/tables`, code: 'invalid' });
+          else for (const [tk, rules] of Object.entries(tb)) {
+            if (!/^[A-Za-z0-9_.:/-]{1,80}$/.test(tk)) errs.push({ path: `${path}/tables`, code: 'invalid' });
+            else if (!Array.isArray(rules)) errs.push({ path: `${path}/tables/${tk}`, code: 'invalid' });
+            else if (rules.length > 20) errs.push({ path: `${path}/tables/${tk}`, code: 'out_of_range' });
+            else if (cleanRules(rules)?.length !== rules.length && rules.length > 0) errs.push({ path: `${path}/tables/${tk}`, code: 'invalid' });
+          }
         }
       } else errs.push({ path, code: 'unknown_key' });
     }

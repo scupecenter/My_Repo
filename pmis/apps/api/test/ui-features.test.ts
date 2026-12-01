@@ -45,6 +45,7 @@ const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
+const TF_SEED = { tables: {} };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
@@ -61,7 +62,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
-      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
+      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -99,11 +100,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await put(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' }, etag(res));
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED });
     const back = await put(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     }, etag(both));
@@ -122,7 +123,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.inbox).toEqual(INBOX);
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.inbox).toEqual(INBOX);
-    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -168,7 +169,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections).toMatchObject({ polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES } });
     expect(ok.body.sections.data_hub.change_days).toBe(30);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
-    const back = await put(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, table_format: TF_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
@@ -195,5 +196,23 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     try { await db.query("SET ROLE pmis_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
+  });
+
+  it('the table_format default (1004): rules validated, saved with a reason and If-Match, audited, other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const rule = { id: 'r1', col: 'due_date', op: 'days_past', value: 7, tone: 'red', scope: 'row' };
+    const bad = await put(admin, { sections: { table_format: { tables: {
+      'bad key!': [rule], t1: [{ ...rule, op: 'nope' }], t2: [{ id: 'x', col: 'c', op: 'gt', tone: 'red' }], t3: Array.from({ length: 21 }, (_, i) => ({ ...rule, id: `r${i}` })), t4: 'x',
+    }, extra: 1 } }, reason: 'Bad rules' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/table_format/extra:unknown_key', '/sections/table_format/tables:invalid', '/sections/table_format/tables/t1:invalid', '/sections/table_format/tables/t2:invalid', '/sections/table_format/tables/t3:out_of_range', '/sections/table_format/tables/t4:invalid']));
+    expect((await put(admin, { sections: { table_format: { tables: { t1: [rule] } } } }, etag(cur))).status).toBe(422);   // a reason is needed
+    const ok = await put(admin, { sections: { table_format: { tables: { 'tasks.grid': [rule, { id: 'r2', col: 'status', op: 'empty', tone: 'amber', scope: 'cell' }] } } }, reason: 'Late tasks in red' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.table_format.tables['tasks.grid']).toHaveLength(2);
+    expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
+    const rows = await db.query("SELECT after FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
+    expect(rows.rows[0].after.table_format.tables['tasks.grid']).toHaveLength(2);
+    expect((await put(admin, { sections: { table_format: TF_SEED }, reason: 'Back to the default' }, etag(ok))).status).toBe(200);
   });
 });

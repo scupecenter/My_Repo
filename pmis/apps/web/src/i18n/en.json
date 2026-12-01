@@ -7862,7 +7862,19 @@
     "op_notempty": "is not empty",
     "op_days_past": "is more than {{value}} days past",
     "op_days_ahead": "is due within {{value}} days",
-    "rule_hint": "Rule: {{rule}}"
+    "rule_hint": "Rule: {{rule}}",
+    "rule_hint_default": "Table default rule: {{rule}}",
+    "default_hint": "These rules are the default of this table. Change them to use your own list; remove them all to go back to the default.",
+    "default_set": "Set as the table default",
+    "default_remove": "Remove the table default",
+    "default_set_title": "Set these rules as the table default",
+    "default_remove_title": "Remove the table default",
+    "default_set_note": "Everyone who has no rules of their own will see these rules on this table. People with their own rules keep them.",
+    "default_remove_note": "The table goes back to no default rules. People's own rules do not change.",
+    "defaults_title": "Table formatting defaults",
+    "defaults_note": "The default colouring rules of each table. A person's own rules win over the default. Set a default from the Layout panel of the table.",
+    "defaults_none": "No table has a default yet.",
+    "defaults_count": "{{count}} rules"
   },
   "chartv": {
     "title": "Chart",

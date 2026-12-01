@@ -1,6 +1,9 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import { api } from '@/api/client';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderApp } from '@/test/utils';
+import { renderApp, signIn } from '@/test/utils';
+import { SettingsRoutes } from '@/pages/settings/Settings';
 import { StandardTable, type StdCol } from './StandardTable';
 
 /** R3-40: the person's own conditional formatting rules colour the cells and rows of a StandardTable (synthetic rows, rules kept with the column prefs). */
@@ -43,5 +46,45 @@ describe('conditional formatting in a StandardTable', () => {
     await screen.findByTestId('ft-row-a');
     expect(screen.getByTestId('ft-row-a').getAttribute('data-fmt-row')).toBe('amber');
     expect(screen.getByTestId('ft-row-b').getAttribute('data-fmt-row')).toBe('red');
+  });
+
+  describe('shared default per table (TA-8 layer 2)', () => {
+    const putDefault = async (rules: unknown[], version: number) =>
+      api.put('/settings/ui-features', { version, body: { sections: { table_format: { tables: rules.length ? { 'fmt-test': rules } : {} } }, reason: 'Test default' } });
+    const DEF = { id: 'd1', col: 'qty', op: 'gt', value: 10, tone: 'red', scope: 'cell' };
+
+    it('applies the table default when the person has no rules, names it in the tooltip, and the person\'s own rules win', async () => {
+      await signIn('pm');
+      const cur = await api.get<{ version: number }>('/settings/ui-features');
+      await putDefault([DEF], cur.version);
+      table();
+      await waitFor(() => expect(document.querySelectorAll('[data-fmt="red"]').length).toBe(1));
+      expect(document.querySelector('[data-fmt="red"]')!.getAttribute('title')).toMatch(/default/i);
+      expect(document.querySelector('[data-fmt="red"]')).toHaveTextContent('40');
+    });
+
+    it('a person\'s own list replaces the default (not added to it)', async () => {
+      await signIn('pm');
+      const cur = await api.get<{ version: number }>('/settings/ui-features');
+      await putDefault([DEF], cur.version);
+      const me = await api.get<{ user: { id: string } }>('/me');
+      localStorage.setItem(`pmis.table.fmt-test.${me.user.id}`, JSON.stringify({ rules: [{ id: 'm1', col: 'qty', op: 'lt', value: 5, tone: 'amber', scope: 'cell' }] }));
+      table();
+      await screen.findByTestId('ft-row-a');
+      await waitFor(() => expect(document.querySelectorAll('[data-fmt="amber"]').length).toBe(1));
+      expect(document.querySelectorAll('[data-fmt="red"]').length).toBe(0);
+      expect(document.querySelector('[data-fmt="amber"]')!.getAttribute('title')).not.toMatch(/default/i);
+    });
+
+    it('the Settings card lists the table default and removes it with a reason', async () => {
+      await signIn('pm');
+      const cur = await api.get<{ version: number }>('/settings/ui-features');
+      await putDefault([DEF], cur.version);
+      renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/tables' });
+      fireEvent.click(await screen.findByTestId('fmt-default-del-fmt-test'));
+      fireEvent.change(await screen.findByTestId('fmt-defaults-dialog-reason'), { target: { value: 'No longer needed' } });
+      fireEvent.click(screen.getByTestId('fmt-defaults-dialog-submit'));
+      await waitFor(() => expect(screen.getByTestId('fmt-defaults-none')).toBeInTheDocument());
+    });
   });
 });

@@ -5,6 +5,7 @@ import { useSaveTableDisplay, useTableDisplaySetting } from '@/api/display';
 import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
+import { TableFormatCard } from '@/components/TableFormatDefaults';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
@@ -37,6 +38,7 @@ export function DisplaySettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   return (
+    <div className="space-y-4">
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
         <h2 className="font-bold">{t('tstd.settings_title')}</h2>
@@ -72,5 +74,7 @@ export function DisplaySettings() {
           onSubmit={(reason) => save.mutate({ defaults: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </section>
+    <TableFormatCard />
+    </div>
   );
 }
