@@ -1,4 +1,4 @@
--- 1631 (data intake DI-5, contract 0.15.1631): dedupe suggestions for sites, contractors and people. Read only: it lists pairs of records that look like one, with the score and
+-- 1641 (data intake DI-5, contract 0.15.1641): dedupe suggestions for sites, contractors and people. Read only: it lists pairs of records that look like one, with the score and
 -- the reason (same: equal after alias_norm; same_code: a Site ID equal without separators; similar: trigram similarity from the `review` threshold of imports.match (0931) up to 90).
 -- It merges nothing, links nothing and changes no record. Who may merge is not decided here: a merge is a separate step that is not built yet. Same right as the review queue (templates edit for all regions).
 -- Similar names are compared only inside a block (the first three letters of the normalised name) to keep the work bounded; a pair is listed once.
