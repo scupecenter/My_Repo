@@ -26,3 +26,11 @@ On the site Timeline, show how the site's register records wait for each other, 
 ## Checklist when built
 
 Covered and excluded places with reasons in the PR body, EN/AR keys, API and web tests, HANDOVER line, contract bullet under "## Versions", Arabic changelog fragment, docs line. Fresh migration/contract number scan against every open PR head right before the build; the next free number at last report is 1473 (item 29 holds 1472).
+
+## Grouping consolidation (item 28, staged, no DB)
+
+The four grouping mechanisms of the site timeline area: the pipeline order of `buildGantt`, the task grid's stages, the streams, and the CW/TE/O&M views.
+
+- Stage 1 (built, web only): one shared graph builder `taskGraph` (`lib/criticalPath.ts`). The Timeline, Network and Tasks layouts all group and order by the task grid's stages and read the same graph (nodes from the live tasks, edges from the workflow's `task_predecessors`, the stage graph rolled up once, the critical path and stages from the same pass). No behaviour change beyond na/skipped tasks never taking part in the graph.
+- Stage 2 (planned): the Timeline's rows come from the grid's stage list (one row source) while the dates stay the pipeline's baseline/planned/actual; the sequential "each stage waits for the one before it" fallback stays only for sites whose task Gantt is off.
+- Stage 3 (planned, needs a contract look): streams and views become filters over the one grouping instead of their own groupings; board swimlanes keep their own meaning (they group sites, not tasks) and are out of scope.

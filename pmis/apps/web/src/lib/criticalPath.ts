@@ -131,6 +131,7 @@ export function taskGraph(stages: TaskGridStage[], edges: CpEdge[]): TaskGraph {
   const nodes: CpNode[] = [];
   for (const st of stages) {
     for (const x of st.tasks) {
+      if (x.state === 'na' || x.state === 'skipped') continue; // the graph reads the live tasks, like the task-edges endpoint
       map.set(x.task_code, st.code);
       nodes.push({ code: x.task_code, start: x.sla?.start_date ?? null, end: x.actual_date ?? x.planned_date ?? x.sla?.due_date ?? null });
     }

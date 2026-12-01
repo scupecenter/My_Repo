@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
-import { criticalPath, criticalStages, rollUpStageEdges, type CpNode } from '@/lib/criticalPath';
+import { taskGraph } from '@/lib/criticalPath';
 import { buildGantt, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { SiteTaskGantt } from './SiteTaskGantt';
@@ -24,16 +24,8 @@ function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: 
   const grid = useSiteTasks(site.id, null, true);
   const rolled: Rolled | null = useMemo(() => {
     if (!grid.data || !edgesQ.data) return null;
-    const stageOf = new Map<string, string>();
-    const nodes: CpNode[] = [];
-    for (const st of grid.data.stages ?? []) {
-      for (const x of st.tasks) {
-        stageOf.set(x.task_code, st.code);
-        nodes.push({ code: x.task_code, start: x.sla?.start_date ?? null, end: x.actual_date ?? x.planned_date ?? x.sla?.due_date ?? null });
-      }
-    }
-    const of = (c: string) => stageOf.get(c) ?? null;
-    return { edges: rollUpStageEdges(edgesQ.data.edges, of), crit: criticalStages(edgesQ.data.edges, of, criticalPath(nodes, edgesQ.data.edges)) };
+    const g = taskGraph(grid.data.stages ?? [], edgesQ.data.edges);
+    return { edges: g.stageEdges, crit: g.criticalStageSet };
   }, [grid.data, edgesQ.data]);
   return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} />;
 }

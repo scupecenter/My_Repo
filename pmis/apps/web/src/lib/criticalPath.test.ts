@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { criticalPath, criticalStages, rollUpStageEdges } from './criticalPath';
+import { criticalPath, criticalStages, rollUpStageEdges, taskGraph } from './criticalPath';
 
 const n = (code: string, start: string | null, end: string | null) => ({ code, start, end });
 
@@ -73,5 +73,32 @@ describe('criticalStages (item 28)', () => {
     const nodes = [{ code: 'A1', start: '2026-01-01', end: '2026-01-10' }, { code: 'C1', start: '2026-01-11', end: '2026-01-20' }];
     const cp = criticalPath(nodes, [{ from: 'A1', to: 'C1' }, { from: 'C1', to: 'A1' }]);
     expect(criticalStages([{ from: 'A1', to: 'C1' }], stageOf, cp).size).toBe(0);
+  });
+});
+
+describe('taskGraph (item 28, the one grouping mechanism)', () => {
+  const stages = [
+    { code: 'A', name_en: 'Stage A', tasks: [
+      { task_code: 'A1', name_en: 'a1', state: 'approved', actual_date: '2026-12-02', planned_date: '2026-12-02' },
+      { task_code: 'A2', name_en: 'a2', state: 'na', planned_date: '2026-12-03' },
+    ] },
+    { code: 'B', name_en: 'Stage B', tasks: [
+      { task_code: 'B1', name_en: 'b1', state: 'entry', planned_date: '2026-12-06' },
+    ] },
+  ];
+  it('builds the stage map and nodes from the live tasks only, and rolls the edges and the critical stages up once', () => {
+    const g = taskGraph(stages, [{ from: 'A1', to: 'B1' }, { from: 'A2', to: 'B1' }]);
+    expect(g.stageOf('A1')).toBe('A');
+    expect(g.stageOf('A2')).toBeNull(); // na tasks take no part
+    expect(g.nodes.map((x) => x.code)).toEqual(['A1', 'B1']);
+    expect(g.stageEdges).toEqual([{ from: 'A', to: 'B' }]);
+    expect(g.cp.tasks.B1).toBeDefined();
+    expect(g.criticalStageSet).toEqual(new Set(['A', 'B']));
+  });
+  it('two layouts over the same grid read the same graph', () => {
+    const a = taskGraph(stages, [{ from: 'A1', to: 'B1' }]);
+    const b = taskGraph(stages, [{ from: 'A1', to: 'B1' }]);
+    expect(a.cp).toEqual(b.cp);
+    expect(a.stageEdges).toEqual(b.stageEdges);
   });
 });
