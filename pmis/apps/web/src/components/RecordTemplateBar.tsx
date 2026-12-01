@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
-import { useRecordTemplateOps, useRecordTemplates, useSharedTemplateOps, useSharedTemplates } from '@/api/recordTemplates';
+import { useRecordTemplateOps, useRecordTemplates, useSharedTemplateOps, useSharedTemplates, type SharedRecordTemplate } from '@/api/recordTemplates';
 import { useUiFeaturesSetting } from '@/api/uiFeatures';
 import { useRegisterRecords } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
@@ -28,6 +28,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
   const sharedOn = useUiFeaturesSetting().data?.sections?.shared_templates?.enabled === true;
   const admin = sharedOn && canEditDisplayDefaults(me);
   const [reason, setReason] = useState('');
+  const [picked, setPicked] = useState<SharedRecordTemplate | null>(null);
   const [sharing, setSharing] = useState(false);
   const [name, setName] = useState('');
   const [naming, setNaming] = useState(false);
@@ -35,13 +36,14 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
     const recs = (prev.data?.pages.flatMap((p) => p.items) ?? []).slice(0, 20);
     if (!tpls.data?.length && !shared.data?.length && !recs.length) return null;
     return (
+      <span className="flex flex-wrap items-center gap-2">
       <label className="flex flex-wrap items-center gap-2 text-sm" data-testid="start-from">
         <span className="text-mute">{t('recTpl.start_from')}</span>
         <select className="input w-auto py-1" value="" data-testid="start-from-select" aria-label={t('recTpl.start_from')}
           onChange={(e) => {
             const v = e.target.value; if (!v) return;
             const tp = tpls.data?.find((x) => `t:${x.id}` === v) ?? shared.data?.find((x) => `s:${x.id}` === v);
-            if (tp) { onApply(tp.data, tp.record_type); return; }
+            if (tp) { onApply(tp.data, tp.record_type); setPicked(v.startsWith('s:') ? (shared.data?.find((x) => `s:${x.id}` === v) ?? null) : null); return; }
             const r = recs.find((x) => `r:${x.id}` === v);
             if (r) onApply(copyableData(def, r.data), r.record_type ?? null);
           }}>
@@ -51,6 +53,13 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
           {!!recs.length && <optgroup label={t('recTpl.previous')}>{recs.map((r) => <option key={r.id} value={`r:${r.id}`}>{recordName(def, r)}</option>)}</optgroup>}
         </select>
       </label>
+        {picked && (
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="copy-to-mine" title={t('recTpl.copy_to_mine_hint')} disabled={ops.save.isPending}
+            onClick={() => ops.save.mutate({ register_key: key, name: picked.name, record_type: picked.record_type ?? null, data: picked.data }, {
+              onSuccess: () => { setPicked(null); toast(t('recTpl.copied'), 'ok'); },
+              onError: (e) => toast(e.status === 409 ? t('recTpl.exists') : t('common.error'), 'err') })}>{t('recTpl.copy_to_mine')}</button>
+        )}
+      </span>
     );
   }
   const save = () => {

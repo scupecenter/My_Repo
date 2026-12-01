@@ -8396,7 +8396,16 @@
     "shared_saved": "Shared template saved",
     "shared_hidden": "Shared template hidden",
     "hide_shared": "Hide shared: {{name}}",
-    "hide_hint": "Hide this shared template (needs a reason above). It stays stored."
+    "hide_hint": "Hide this shared template (needs a reason above). It stays stored.",
+    "admin_register": "Register",
+    "admin_none": "No shared templates for this register.",
+    "rename": "Rename",
+    "renamed": "Shared template renamed",
+    "rename_hint": "Change the name of this shared template (needs a reason above).",
+    "hide": "Hide",
+    "copy_to_mine": "Copy to my templates",
+    "copy_to_mine_hint": "Keep this shared template as a personal one you can change.",
+    "copied": "Copied to your templates"
   },
   "homeScreen": {
     "title": "Home screen",
