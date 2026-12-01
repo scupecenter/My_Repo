@@ -50,6 +50,7 @@ import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerCheck
 import { ColumnChecklist } from "@/components/ColumnChecklist";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { fmtNum, setDashFormat } from "@/lib/dashFormat";
+import { rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
@@ -312,6 +313,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
+  // 0.15.1380 (grid Excel c1, XL-4): the range selection of the list (click, then shift-click), copied as spreadsheet text.
+  // Paste and fill-down land with c2/c3 on the same save path as the one-cell edit.
+  const [sel, setSel] = useState<{ a: { r: number; c: number }; b: { r: number; c: number } } | null>(null);
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
   const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
@@ -868,6 +872,40 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     }
   };
 
+  // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
+  // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
+  const rangeEdit = tbl.display.rangeedit;
+  const rect: CellRect | null = sel
+    ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) }
+    : null;
+  const inRect = (r: number, c: number) => rect !== null && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
+  // The display text of a cell, as the grid shows it (the grid number format of b3 included); the clipboard carries this text.
+  const cellText = (ri: number, ci: number): string => {
+    const r = items[ri], col = tbl.cols[ci];
+    if (!r || !col) return "";
+    const id = col.id;
+    if (id === "rowno") return String(ri + 1);
+    if (id === "site") return r.site_code ?? "";
+    if (id === "region") return rname(r.region_id as number | null);
+    if (id === "type") return r.record_type ? r.record_type.toUpperCase() : "";
+    if (id === "state") return t(`regState.${r.state}`);
+    if (id.startsWith("f:")) {
+      const fc = fieldCols.find((x) => `f:${x.code}` === id);
+      if (!fc) return "";
+      const v = r.data[fc.code];
+      if (fc.type === "number" && typeof v === "number" && Number.isFinite(v)) return fmtNum(v);
+      if ((fc.type as string) === "percentage" && typeof v === "number" && Number.isFinite(v)) return `${Math.max(0, Math.min(100, v))}%`;
+      const txt = showValue(fc, v, i18n.language, t);
+      return txt === "-" ? "" : txt;
+    }
+    return "";
+  };
+  const copyRange = (e: React.ClipboardEvent<HTMLElement>) => {
+    if (!rangeEdit || !rect || editing) return;
+    e.clipboardData.setData("text/plain", toTsv(rectCells(items, tbl.cols.length, rect, cellText)));
+    e.preventDefault();
+  };
+
   return (
     <div data-testid={`page-register-${key}`}>
       <PageHeader title={name} />
@@ -1022,6 +1060,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <LayoutPanel
             testid="register-view"
             totals={menus?.totals !== false}
+            ranged={layout === "list"}
             views={{ value: view === "grid" ? "grid" : layout, options: viewOptions, onChange: pickView }}
             options={view === "vertical" && layout === "chart" ? (
               <>
@@ -1436,6 +1475,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <div
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
+              onCopy={copyRange}
+              onKeyDown={(e) => { if (e.key === "Escape" && sel) setSel(null); }}
             >
               <HeaderRow
                 api={tbl}
@@ -1489,7 +1530,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-current={cur || undefined}
                       data-zebra={g["data-zebra"]}
                       data-picked={g["data-picked"]}
-                      onClick={() => !tmp && setRecord(r.id)}
+                      onClick={(e) => {
+                        // c1: a shift-click extends the range selection; it does not open the record
+                        if (e.shiftKey && rangeEdit) return;
+                        if (!tmp) setRecord(r.id);
+                      }}
                       data-fmt-row={rowFmt(r)?.tone}
                       title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
@@ -1507,7 +1552,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           />
                         )}
                       </div>
-                      {tbl.cols.map((c) => {
+                      {tbl.cols.map((c, ci) => {
                         const p = pin(c, true, tbl.cols);
                         const matched = c.id.startsWith("f:") ? cellFmt(c.id, r) : undefined;
                         const vis = c.id.startsWith("f:") ? cellVisual(c.id, r, matched) : {};
@@ -1515,7 +1560,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""}`}
+                            data-selected={rangeEdit && inRect(i, ci) ? "true" : undefined}
+                            onMouseDown={(e) => {
+                              if (!rangeEdit || e.button !== 0) return;
+                              // c1: click anchors the selection, shift-click extends it; the text selection of a shift-click is suppressed
+                              if (e.shiftKey && sel) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
+                              else setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
+                            }}
+                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""} ${rangeEdit && inRect(i, ci) ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}
                             data-fmt={matched?.tone}
                             data-scale={vis.scale?.id}
                             title={matched ? t("fmt.rule_hint", { rule: ruleText(matched, formatCols, t) }) : undefined}
@@ -1580,6 +1632,21 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
             </div>
+            {rangeEdit && rect && (rect.r1 > rect.r0 || rect.c1 > rect.c0) && (
+              <div className="flex items-center gap-3 border-t border-line px-3 py-1 text-xs text-mute" role="status" data-testid="reg-range-foot">
+                <span data-testid="reg-range-count">{t("registers.range_cells", { count: (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1) })}</span>
+                <button
+                  type="button"
+                  className="btn px-2 py-0 text-xs"
+                  data-testid="reg-range-copy"
+                  title={t("registers.range_copy_tip")}
+                  aria-label={t("registers.range_copy")}
+                  onClick={() => void navigator.clipboard.writeText(toTsv(rectCells(items, tbl.cols.length, rect, cellText)))}
+                >
+                  {t("registers.range_copy")}
+                </button>
+              </div>
+            )}
           </div>
           )}
           {layout !== "list" && list.isError && (
