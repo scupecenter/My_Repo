@@ -22266,6 +22266,7 @@ export interface components {
             /** @enum {string} */
             recipients?: "matrix" | "responsible" | "both";
             repeat_days?: number;
+            overdue_days?: number;
         };
         ExpiryRadarCandidate: {
             register_key: string;
@@ -40674,6 +40675,7 @@ export interface operations {
                         /** @enum {string} */
                         recipients?: "matrix" | "responsible" | "both";
                         repeat_days?: number;
+                        overdue_days?: number;
                     }[];
                 };
             };

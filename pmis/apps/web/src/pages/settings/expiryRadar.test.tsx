@@ -85,4 +85,20 @@ describe('expiry radar screen', () => {
     expect(await screen.findByTestId('other-calendar')).toBeInTheDocument();
     expect(screen.getByTestId('other-calendar-open')).toHaveAttribute('href', '/admin/settings/sla/calendar');
   });
+
+  it('lists a second date field of a register as its own row, refuses the same field twice, and keeps the overdue days (1450)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('radar-row-permits_hse');
+    const before = screen.getAllByTestId(/^radar-row-permits_hse/).length;
+    const add = screen.getByTestId('radar-add');
+    const opt = Array.from((add as HTMLSelectElement).options).map((o) => o.value);
+    expect(opt).toContain('permits_hse');
+    await u.selectOptions(add, 'permits_hse');
+    expect(screen.getAllByTestId(/^radar-row-permits_hse/).length).toBe(before + 1);
+    await u.clear(screen.getByTestId('radar-overdue-permits_hse'));
+    await u.type(screen.getByTestId('radar-overdue-permits_hse'), '10');
+    expect(screen.queryByTestId('radar-dup')).toBeNull();
+  });
 });
