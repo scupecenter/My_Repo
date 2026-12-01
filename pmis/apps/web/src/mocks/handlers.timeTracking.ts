@@ -15,13 +15,17 @@ const TASKS: TimeTask[] = [
 interface Week { state: TimeWeek['state']; note: string | null }
 const weeks = new Map<string, Week>();
 const entries = new Map<string, TimeEntry>();
-let timer: { task_id: string; started_at: string } | null = null;
+const timer = null;
+const teamWeeks: { person_id: string; display_name: string; week_start: string; state: 'submitted' | 'approved' | 'returned'; minutes: number }[] = [
+  { person_id: 'b2000000-0000-4000-8000-000000000001', display_name: 'Demo Person A', week_start: '2026-11-28', state: 'submitted', minutes: 1860 },
+  { person_id: 'b2000000-0000-4000-8000-000000000002', display_name: 'Demo Person B', week_start: '2026-11-28', state: 'submitted', minutes: 2100 },
+];
 
 const cfg = (): UiTimeTracking => ({ ...TIME_TRACKING_SEED, ...(getUiFeaturesSection('time_tracking') as Partial<UiTimeTracking> | undefined) });
 const weekOf = (day: string) => [...weeks.keys()].find((s) => weekDays(s).includes(day));
 const off = () => problem(404, 'not_found', 'Time tracking is switched off');
 
-export function resetTimeTrackingMock() { weeks.clear(); entries.clear(); timer = null; }
+export function resetTimeTrackingMock() { weeks.clear(); entries.clear(); }
 
 export const timeTrackingHandlers = [
   http.get(`${B}/time/week`, ({ request }) => {
@@ -59,24 +63,19 @@ export const timeTrackingHandlers = [
     weeks.set(week_start, { state: 'submitted', note: null });
     return HttpResponse.json({ week_start, state: 'submitted', note: null, tasks: TASKS, entries: [...entries.values()].filter((e) => days.includes(e.day)), timer } satisfies TimeWeek);
   }),
-  http.post(`${B}/time/timer/start`, async ({ request }) => {
+  http.get(`${B}/time/team`, () => {
     const g = guard(); if (g) return g;
-    const c = cfg(); if (!c.enabled || !c.allow_timer) return off();
-    if (timer) return problem(409, 'timer_running', 'A timer is already running');
-    const { task_id } = (await request.json()) as { task_id: string };
-    timer = { task_id, started_at: new Date().toISOString() };
-    return HttpResponse.json(timer);
+    if (!cfg().enabled) return off();
+    return HttpResponse.json({ items: [...teamWeeks] });
   }),
-  http.post(`${B}/time/timer/stop`, () => {
+  http.post(`${B}/time/week/decide`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const c = cfg(); if (!c.enabled || !c.allow_timer) return off();
-    if (!timer) return problem(409, 'no_timer', 'No timer is running');
-    const minutes = Math.max(1, Math.round((Date.now() - Date.parse(timer.started_at)) / 60_000));
-    const day = new Date().toISOString().slice(0, 10);
-    const key = `${timer.task_id}|${day}`;
-    const prev = entries.get(key);
-    entries.set(key, { task_id: timer.task_id, day, minutes: (prev?.minutes ?? 0) + minutes, note: prev?.note ?? null, billable: prev?.billable ?? false });
-    timer = null;
-    return HttpResponse.json({ minutes });
+    if (!cfg().enabled) return off();
+    const b = (await request.json()) as { person_id: string; week_start: string; approve: boolean; note?: string };
+    const row = teamWeeks.find((r) => r.person_id === b.person_id && r.week_start === b.week_start && r.state === 'submitted');
+    if (!row) return problem(404, 'not_found', 'No such submitted week');
+    if (!b.approve && !(b.note ?? '').trim()) return problem(422, 'validation_failed', 'Say why the week is returned', { errors: [{ path: '/note', code: 'required' }] });
+    row.state = b.approve ? 'approved' : 'returned';
+    return HttpResponse.json({ person_id: b.person_id, week_start: b.week_start, state: row.state });
   }),
 ];

@@ -66,3 +66,17 @@ describe('Time tracking settings (ENG-12)', () => {
     expect(screen.getByTestId('tts-save')).not.toBeDisabled();
   });
 });
+
+describe('Team weeks (ENG-12)', () => {
+  it('lists submitted weeks, returning needs a reason, approving locks the row', async () => {
+    await signIn('pm');
+    await turnOn();
+    renderApp(<Timesheet />, { route: '/my-work/timesheet' });
+    const row = await screen.findByTestId('tt-team-b2000000-0000-4000-8000-000000000001', {}, { timeout: 10_000 });
+    expect(row).toHaveAttribute('data-state', 'submitted');
+    fireEvent.click(screen.getByTestId('tt-team-return-b2000000-0000-4000-8000-000000000001'));
+    expect(await screen.findByTestId('tt-team-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('tt-team-approve-b2000000-0000-4000-8000-000000000001'));
+    await waitFor(() => expect(screen.queryByTestId('tt-team-approve-b2000000-0000-4000-8000-000000000001')).toBeNull());
+  });
+});

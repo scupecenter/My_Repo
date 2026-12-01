@@ -55,5 +55,24 @@ function useWeekMutation<V, R = unknown>(start: string, fn: (v: V) => Promise<R>
 export const useSaveTimeEntry = (start: string) =>
   useWeekMutation(start, (v: { task_id: string; day: string; minutes: number; note?: string; billable?: boolean }) => api.put<TimeEntry>('/time/entries', { body: v }));
 export const useSubmitTimeWeek = (start: string) => useWeekMutation(start, () => api.post<TimeWeek>('/time/week/submit', { body: { week_start: start } }));
-export const useStartTimer = (start: string) => useWeekMutation(start, (task_id: string) => api.post('/time/timer/start', { body: { task_id } }));
-export const useStopTimer = (start: string) => useWeekMutation(start, () => api.post<{ minutes: number }>('/time/timer/stop', { body: {} }));
+
+/** The timer runs on this device only (no server state): start remembers the task and the time, stop turns the elapsed minutes into a normal entry for today. */
+const TIMER_KEY = 'pmis.time.timer';
+export interface RunningTimer { task_id: string; started_at: string }
+export function readTimer(): RunningTimer | null {
+  try { const v = JSON.parse(localStorage.getItem(TIMER_KEY) ?? 'null') as RunningTimer | null; return v && typeof v.task_id === 'string' && typeof v.started_at === 'string' ? v : null; } catch { return null; }
+}
+export function startTimer(task_id: string): void { try { localStorage.setItem(TIMER_KEY, JSON.stringify({ task_id, started_at: new Date().toISOString() })); } catch { /* storage unavailable */ } }
+export function clearTimer(): void { try { localStorage.removeItem(TIMER_KEY); } catch { /* nothing to clear */ } }
+/** Whole minutes since the timer started, at least 1. */
+export const timerMinutes = (t: RunningTimer, now = Date.now()): number => Math.max(1, Math.round((now - Date.parse(t.started_at)) / 60_000));
+
+export interface TeamWeek { person_id: string; display_name: string; week_start: string; state: 'submitted' | 'approved' | 'returned'; minutes: number }
+export const useTimeTeam = (enabled = true) => useQuery({ queryKey: ['time-team'], enabled, retry: false, queryFn: () => api.get<{ items: TeamWeek[] }>('/time/team') });
+export function useDecideTimeWeek() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { person_id: string; week_start: string; approve: boolean; note?: string }) => api.post('/time/week/decide', { body: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['time-team'] }),
+  });
+}

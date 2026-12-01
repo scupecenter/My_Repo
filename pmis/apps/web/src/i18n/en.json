@@ -10922,7 +10922,11 @@
     "state_open": "Open",
     "state_submitted": "Submitted",
     "state_approved": "Approved",
-    "state_returned": "Returned"
+    "state_returned": "Returned",
+    "team_title": "Timesheets of your team",
+    "return_note": "Reason, when returning",
+    "approve": "Approve",
+    "return": "Return"
   },
   "tts": {
     "title": "Time tracking",

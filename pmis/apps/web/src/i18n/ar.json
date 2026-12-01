@@ -11023,7 +11023,11 @@
     "state_open": "مفتوح",
     "state_submitted": "مُرسل",
     "state_approved": "معتمد",
-    "state_returned": "مُعاد"
+    "state_returned": "مُعاد",
+    "team_title": "سجلات ساعات فريقك",
+    "return_note": "السبب عند الإعادة",
+    "approve": "اعتماد",
+    "return": "إعادة"
   },
   "tts": {
     "title": "تتبع الوقت",

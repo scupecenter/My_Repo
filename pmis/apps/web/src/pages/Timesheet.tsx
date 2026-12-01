@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fmtHours, shiftWeek, useSaveTimeEntry, useStartTimer, useStopTimer, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
+import { clearTimer, useDecideTimeWeek, useTimeTeam, fmtHours, readTimer, shiftWeek, startTimer, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -20,7 +20,8 @@ export function Timesheet() {
   const [offset, setOffset] = useState(0);
   const start = shiftWeek(weekStartOf(today(), cfg.week_start), offset);
   const q = useTimeWeek(start, cfg.enabled);
-  const save = useSaveTimeEntry(start), submit = useSubmitTimeWeek(start), startT = useStartTimer(start), stopT = useStopTimer(start);
+  const save = useSaveTimeEntry(start), submit = useSubmitTimeWeek(start);
+  const [timer, setTimer] = useState(readTimer);
   const [task, setTask] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -34,6 +35,13 @@ export function Timesheet() {
   const dayTotal = (day: string) => w.entries.filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0);
   const total = w.entries.reduce((a, e) => a + e.minutes, 0);
   const dayName = (d: string) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const stop = () => {
+    if (!timer) return;
+    const minutes = timerMinutes(timer), d = today();
+    const total = cell(timer.task_id, d) + minutes;
+    clearTimer(); setTimer(null);
+    run(save.mutateAsync({ task_id: timer.task_id, day: d, minutes: total, note: cfg.require_note ? note : undefined }).then(() => toast(t('tt.timer_stopped', { minutes }))));
+  };
   const onCell = (id: string, day: string, raw: string) => {
     const hours = Number(raw.replace(',', '.'));
     if (raw.trim() === '' && cell(id, day) === 0) return;
@@ -56,10 +64,10 @@ export function Timesheet() {
         {w.note && <p className="text-sm text-lateInk" data-testid="tt-return-note">{w.note}</p>}
         {cfg.allow_timer && (
           <div className="flex flex-wrap items-center gap-2" data-testid="tt-timer">
-            {w.timer ? (
+            {timer ? (
               <>
-                <span className="text-sm" data-testid="tt-timer-running">{t('tt.timer_running', { task: w.tasks.find((x) => x.id === w.timer!.task_id)?.code ?? '' })}</span>
-                <button type="button" className="btn" data-testid="tt-timer-stop" onClick={() => run(stopT.mutateAsync().then((r) => toast(t('tt.timer_stopped', { minutes: r.minutes }))))}><Square size={14} aria-hidden /> {t('tt.stop')}</button>
+                <span className="text-sm" data-testid="tt-timer-running">{t('tt.timer_running', { task: w.tasks.find((x) => x.id === timer.task_id)?.code ?? '' })}</span>
+                <button type="button" className="btn" data-testid="tt-timer-stop" onClick={() => stop()}><Square size={14} aria-hidden /> {t('tt.stop')}</button>
               </>
             ) : (
               <>
@@ -67,7 +75,7 @@ export function Timesheet() {
                   <option value="">{t('tt.pick_task')}</option>
                   {w.tasks.map((x) => <option key={x.id} value={x.id}>{x.code} {x.title}</option>)}
                 </select>
-                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task} onClick={() => run(startT.mutateAsync(task))}><Play size={14} aria-hidden /> {t('tt.start')}</button>
+                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task} onClick={() => { startTimer(task); setTimer(readTimer()); }}><Play size={14} aria-hidden /> {t('tt.start')}</button>
               </>
             )}
           </div>
@@ -104,6 +112,38 @@ export function Timesheet() {
           {locked && <span className="text-xs text-mute">{t('tt.locked')}</span>}
         </div>
       </section>
+      <TeamWeeks />
     </>
+  );
+}
+
+/** Submitted weeks of other people that the caller may see (the grant time.view; the database filters the rows) and may approve or return (approvals.approve). */
+function TeamWeeks() {
+  const { t } = useTranslation();
+  const q = useTimeTeam(), decide = useDecideTimeWeek();
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const rows = q.data?.items ?? [];
+  if (rows.length === 0) return null;
+  const act = (r: (typeof rows)[number], approve: boolean) => { setErr(null); decide.mutateAsync({ person_id: r.person_id, week_start: r.week_start, approve, note: note[r.person_id] }).catch((e) => setErr(errText(e, t))); };
+  return (
+    <section className="card mt-4 space-y-2 p-4" data-testid="tt-team">
+      <h2 className="font-bold">{t('tt.team_title')}</h2>
+      <ul className="space-y-2 text-sm">
+        {rows.map((r) => (
+          <li key={`${r.person_id}-${r.week_start}`} className="flex flex-wrap items-center gap-2" data-testid={`tt-team-${r.person_id}`} data-state={r.state}>
+            <span className="font-semibold">{r.display_name}</span><span>{r.week_start}</span><span>{fmtHours(r.minutes)}</span><span className="chip">{t(`tt.state_${r.state}`)}</span>
+            {r.state === 'submitted' && (
+              <>
+                <input type="text" className="input w-48" aria-label={t('tt.return_note')} placeholder={t('tt.return_note')} data-testid={`tt-team-note-${r.person_id}`} value={note[r.person_id] ?? ''} onChange={(e) => setNote({ ...note, [r.person_id]: e.target.value })} />
+                <button type="button" className="btn btn-accent" data-testid={`tt-team-approve-${r.person_id}`} onClick={() => act(r, true)}>{t('tt.approve')}</button>
+                <button type="button" className="btn" data-testid={`tt-team-return-${r.person_id}`} onClick={() => act(r, false)}>{t('tt.return')}</button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {err && <p role="alert" className="text-lateInk" data-testid="tt-team-error">{err}</p>}
+    </section>
   );
 }
