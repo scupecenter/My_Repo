@@ -307,3 +307,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard default card width and headings (Settings > Dashboard, migration 1365).** No table or column: the tab JSON in `settings` (`dashboard_settings_json`) gains optional `half` and `sections`. Validated in `admin_save_dashboard_settings` with the order/hidden rules. Read by `effectiveLayout` (dashboardLayout.ts) with the personal layout of 1290 on top and Reset returning to it. Rights and audit unchanged.
 
 **Dashboard number size (DB-P2, web only).** `dashPrefs.number_size` (browser storage, with density) sets `data-dash-numsize` on the Dashboard page; `appearance.css` scales the `tnum` figures of cards. No API, table, setting or permission.
+
+**Dashboard TV mode (DB-P3, web only).** `dashPrefs.tv_zoom`, `tv_rotate`, `tv_rotate_seconds` (browser storage) drive the `?tv=1` zoom in Shell and the tab rotation in Dashboard.tsx. No API, table, setting or permission.
