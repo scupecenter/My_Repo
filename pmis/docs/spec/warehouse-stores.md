@@ -1,6 +1,6 @@
 # Warehouse stores, part 1 (WH-10)
 
-Migration 1540 (mirror `db/sql/1540_wh_stores.sql`), API 0.15.1540. Additive. Owner decision (relayed 2026-12-01): a store is a new table linked to regions, not a reuse of site or region.
+Migration 1540 (mirror `db/sql/1540_wh_stores.sql`), API 0.15.1540. Additive. Design: a store is a new table linked to regions, not a reuse of site or region.
 
 ## Built in this step
 - Table `wh_stores` (code unique ignoring case, names EN/AR, `region_id` required, `is_active`, `version`). RLS: read by region (`app_region_read`). Never deleted, only switched off. KEEP in the data reset (patched in place).
