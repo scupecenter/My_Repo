@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 23 (local): 61 converted, 37 still raw = 32 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 23 pages/dashboards to convert.
+Status as of batch 24 (local): 64 converted, 34 still raw = 29 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 20 pages/dashboards to convert.
 
 ## Excluded by the owner plan (5)
 
@@ -29,17 +29,18 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Convertible (planned) | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Convertible (planned) | The documents status matrix (sites x document types): dynamic columns from the chosen types with per-user saved visibility (kit useTablePrefs + ColumnMenu cover this), status chips as cells, not-required marking through the normal dialog. Dynamic columns are supported since b16. |
 
-## Remaining, to convert (23 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid)
+## Remaining, to convert (20 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid)
 
 
 dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashboardPhase.tsx, pages/dashboardPsTable.tsx, pages/dashboardScorecard.tsx
 
-other pages (18): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/Delegation.tsx, pages/ManualItems.tsx, pages/NewSite.tsx, pages/Profiles.tsx, pages/Reconciliation.tsx, pages/RegisterBatch.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Users.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx, pages/library/Forms.tsx
+other pages (15): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/ManualItems.tsx, pages/NewSite.tsx, pages/Reconciliation.tsx, pages/RegisterBatch.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx, pages/library/Forms.tsx
 
-## Converted (61, batches 4-22)
+## Converted (64, batches 4-24)
 
 components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
+pages (batch 24): Users (batch 24: all four tables - the main users list keeps its screen-owned status/role/+Filter row and its server search moves into the table toolbar via query/onQuery with users-search preserved, row checkboxes are a first action column with an sr-only header, and the Deleted/Email-changes/Phone-changes tabs are StandardTables with their wrapper testids users-deleted/email-changes/phone-changes unchanged), Profiles (batch 24: the profiles list, and the module x action grant matrix inside the profile dialog - dynamic action columns with the column-all checkbox in the header via the b16 head prop, row-all and grant checkboxes unchanged as grant-row-*/grant-col-*/grant-*; the screen owns the grid search, so the table search is off and grant columns export as yes/no), Delegation (batch 24: the delegations list, state tabs stay above as screen chrome)
 pages/logs: ActivityReport, JobRuns, MailDelivery, OnlineSessions
 pages/settings: AlertRules, Calendar, CompanyDocumentTypes, CompanyOnboardingItems, CustomRegisters, DashboardSettings, DataReset, DocumentLibrary, ExportSchedules, FormTemplates, GecolHlcCounts, GoalsSettings, IssueTaskMap, ItemColumns, KanbanWip, MatrixCoverage, Notifications, NumberSequences, OutboundSettings, RecycleBin, RegisterColumns, RegisterLinksPanel, RegisterStatePanel, Rules, Lists (batch 22: catalogues master with row select via onOpen/activeId; values editor with drag/drop via rowHandlers + grip) SequenceSettings, SiteMasterColumns, SlaRuleAdmin (batch 19: row checkboxes as a first action column with an sr-only header; the original header has no select-all), SlaRules, SlaTasksPanel, StreamColumns, StructureByTemplate (both tables), SystemHealth, TaskSourceRules, TeamScopeMatch, WeightSets, WorkflowStructure (migration preview and log)
 pages/settings/studio: StudioColumns, StudioLists (batch 21: sortable headers via the b16 head prop + new additive ariaSort prop; search box hidden, the Studio page owns studio-search; screen-owned sort and reorder untouched)

@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import { useDeactivateUser, useDeletedUsers, useDeleteUser, usePurgeUser, useRestoreUser } from '@/api/settings';
 import type { DeletedUser, User } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { AssignDialog } from '@/components/AssignDialog';
 import { InvitationsTab } from '@/components/InvitationsTab';
@@ -69,29 +70,25 @@ function DeletedTab() {
   const me = useMe(true);
   const [act, setAct] = useState<Act | null>(null);
   const items = q.data ?? [];
+  const cols: StdCol<DeletedUser>[] = [
+    { id: 'name', label: t('users.name'), w: 220, pinned: true, text: (d) => `${d.display_name} ${d.employee_id ?? ''}`,
+      cell: (d) => <span className="inline-flex items-baseline gap-1">{d.display_name}{d.employee_id && <IdBadge employeeId={d.employee_id} />}</span> },
+    { id: 'reason', label: t('common.reason'), w: 200, text: (d) => d.delete_reason ?? '', cell: (d) => <span className="text-mute">{d.delete_reason}</span> },
+    { id: 'by', label: t('users.deleted_by'), w: 170, text: (d) => d.deleted_by?.display_name ?? '', cell: (d) => d.deleted_by?.display_name },
+    { id: 'at', label: t('users.deleted_at'), w: 120, text: (d) => d.deleted_at?.slice(0, 10) ?? '', cell: (d) => <span className="mono text-xs">{d.deleted_at?.slice(0, 10)}</span> },
+    { id: 'actions', label: '', w: 240, action: true, multi: true, text: () => '', cell: (d) => (
+      <div className="text-end">
+        <button className="btn" data-testid={`user-restore-${d.employee_id}`} disabled={d.can_restore === false} title={d.restore_blocked_reason ? t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason }) : undefined} onClick={() => setAct({ kind: 'restore', deleted: d })}><RotateCcw size={14} />{t('users.restore')}</button>
+        {isAdmin(me.data) && <button className="btn ms-2 text-lateInk" data-testid={`user-purge-${d.employee_id}`} onClick={() => setAct({ kind: 'purge', deleted: d })}><Eraser size={14} />{t('users.purge')}</button>}
+        {d.can_restore === false && <div className="mt-1 text-xs text-lateInk" data-testid={`restore-blocked-${d.employee_id}`}>{t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason ?? '' })}</div>}
+      </div>) },
+  ];
   return (
-    <div className="card overflow-x-auto" data-testid="users-deleted">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2 text-start">{t('users.deleted_by')}</th><th className="p-2 text-start">{t('users.deleted_at')}</th><th className="p-2" /></tr></thead>
-        <tbody>
-          {items.map((d) => (
-            <tr key={d.id} className="border-b border-line" data-testid={`deleted-row-${d.employee_id}`}>
-              <td className="p-2"><span className="inline-flex items-baseline gap-1">{d.display_name}{d.employee_id && <IdBadge employeeId={d.employee_id} />}</span></td>
-              <td className="p-2 text-mute">{d.delete_reason}</td>
-              <td className="p-2">{d.deleted_by?.display_name}</td>
-              <td className="mono p-2 text-xs">{d.deleted_at?.slice(0, 10)}</td>
-              <td className="p-2 text-end">
-                <button className="btn" data-testid={`user-restore-${d.employee_id}`} disabled={d.can_restore === false} title={d.restore_blocked_reason ? t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason }) : undefined} onClick={() => setAct({ kind: 'restore', deleted: d })}><RotateCcw size={14} />{t('users.restore')}</button>
-                {isAdmin(me.data) && <button className="btn ms-2 text-lateInk" data-testid={`user-purge-${d.employee_id}`} onClick={() => setAct({ kind: 'purge', deleted: d })}><Eraser size={14} />{t('users.purge')}</button>}
-                {d.can_restore === false && <div className="mt-1 text-xs text-lateInk" data-testid={`restore-blocked-${d.employee_id}`}>{t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason ?? '' })}</div>}
-              </td>
-            </tr>
-          ))}
-          {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="deleted-empty">{t('users.deleted_empty')}</td></tr>}
-        </tbody>
-      </table>
+    <>
+      <StandardTable<DeletedUser> screen="users-deleted" testid="users-deleted" ariaLabel={t('users.tab_deleted')} cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `deleted-row-${d.employee_id}`}
+        loading={q.isLoading} empty={t('users.deleted_empty')} exportName="users-deleted" noun="items" />
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
-    </div>
+    </>
   );
 }
 
@@ -104,30 +101,28 @@ function EmailChangesTab() {
   const [act, setAct] = useState<{ r: EmailChangeRequestAdmin; decision: 'approve' | 'reject' } | null>(null);
   const [check, setCheck] = useState('');
   const items = q.data?.items ?? [];
+  const k = (r: EmailChangeRequestAdmin) => r.user.employee_id ?? r.user.id;
   if (q.isError) return <p className="card p-4 text-mute" data-testid="email-changes-forbidden">{errText(q.error, t)}</p>;
   // 0.12.6 (Q158): an unverified address is approved only with the documented identity check
   const needsCheck = !!act && act.decision === 'approve' && !act.r.verified_at;
+  const cols: StdCol<EmailChangeRequestAdmin>[] = [
+    { id: 'name', label: t('users.name'), w: 210, pinned: true, text: (r) => `${r.user.display_name} ${r.user.employee_id ?? ''}`,
+      cell: (r) => <span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span> },
+    { id: 'old', label: t('emailChange.old'), w: 210, text: (r) => r.old_email, cell: (r) => <span className="text-mute" dir="ltr">{r.old_email}</span> },
+    { id: 'new', label: t('emailChange.new'), w: 210, text: (r) => r.new_email, cell: (r) => <span className="font-semibold" dir="ltr">{r.new_email}</span> },
+    { id: 'verified', label: t('emailChange.verified'), w: 110, text: (r) => (r.verified_at ? t('emailChange.verified_yes') : t('emailChange.verified_no')),
+      cell: (r) => <span className="text-xs" data-testid={`email-change-verified-${k(r)}`}>{r.verified_at ? t('emailChange.verified_yes') : t('emailChange.verified_no')}</span> },
+    { id: 'requested', label: t('emailChange.requested'), w: 150, text: (r) => fmtDateTime(r.requested_at, i18n.language), cell: (r) => <span className="text-xs">{fmtDateTime(r.requested_at, i18n.language)}</span> },
+    { id: 'actions', label: '', w: 210, action: true, text: () => '', cell: (r) => (
+      <div className="text-end"><span className="inline-flex gap-1">
+        <button className="btn" data-testid={`email-change-approve-${k(r)}`} onClick={() => setAct({ r, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
+        <button className="btn" data-testid={`email-change-reject-${k(r)}`} onClick={() => setAct({ r, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
+      </span></div>) },
+  ];
   return (
-    <div className="card overflow-x-auto" data-testid="email-changes">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('emailChange.old')}</th><th className="p-2 text-start">{t('emailChange.new')}</th><th className="p-2 text-start">{t('emailChange.verified')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
-        <tbody>
-          {items.map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`email-change-row-${r.user.employee_id ?? r.user.id}`}>
-              <td className="p-2"><span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span></td>
-              <td className="p-2 text-mute" dir="ltr">{r.old_email}</td>
-              <td className="p-2 font-semibold" dir="ltr">{r.new_email}</td>
-              <td className="p-2 text-xs" data-testid={`email-change-verified-${r.user.employee_id ?? r.user.id}`}>{r.verified_at ? t('emailChange.verified_yes') : t('emailChange.verified_no')}</td>
-              <td className="p-2 text-xs">{fmtDateTime(r.requested_at, i18n.language)}</td>
-              <td className="p-2 text-end"><span className="inline-flex gap-1">
-                <button className="btn" data-testid={`email-change-approve-${r.user.employee_id ?? r.user.id}`} onClick={() => setAct({ r, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
-                <button className="btn" data-testid={`email-change-reject-${r.user.employee_id ?? r.user.id}`} onClick={() => setAct({ r, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
-              </span></td>
-            </tr>
-          ))}
-          {q.isSuccess && !items.length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="email-changes-empty">{t('emailChange.empty')}</td></tr>}
-        </tbody>
-      </table>
+    <>
+      <StandardTable<EmailChangeRequestAdmin> screen="email-changes" testid="email-changes" ariaLabel={t('emailChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `email-change-row-${k(r)}`}
+        loading={q.isLoading} empty={t('emailChange.empty')} exportName="email-changes" noun="items" />
       {act && (
         <FormDialog open onClose={() => { decide.reset(); setAct(null); setCheck(''); }} testid="email-change-dialog" busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
           title={t(act.decision === 'approve' ? 'emailChange.approve_title' : 'emailChange.reject_title', { name: act.r.user.display_name })} submitLabel={t(`emailChange.${act.decision}`)}
@@ -145,7 +140,7 @@ function EmailChangesTab() {
           )}
         </FormDialog>
       )}
-    </div>
+    </>
   );
 }
 
@@ -157,28 +152,25 @@ function PhoneChangesTab() {
   const decide = useDecidePhoneChange();
   const [act, setAct] = useState<{ r: PhoneChangeRequestAdmin; decision: 'approve' | 'reject' } | null>(null);
   const items = q.data?.items ?? [];
+  const k = (r: PhoneChangeRequestAdmin) => r.user.employee_id ?? r.user.id;
   const shown = (v: string | null) => v ?? t('profile.phone_none');
   if (q.isError) return <p className="card p-4 text-mute" data-testid="phone-changes-forbidden">{errText(q.error, t)}</p>;
+  const cols: StdCol<PhoneChangeRequestAdmin>[] = [
+    { id: 'name', label: t('users.name'), w: 210, pinned: true, text: (r) => `${r.user.display_name} ${r.user.employee_id ?? ''}`,
+      cell: (r) => <span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span> },
+    { id: 'old', label: t('phoneChange.old'), w: 170, text: (r) => shown(r.old_phone), cell: (r) => <span className="text-mute" dir="ltr">{shown(r.old_phone)}</span> },
+    { id: 'new', label: t('phoneChange.new'), w: 170, text: (r) => shown(r.new_phone), cell: (r) => <span className="font-semibold" dir="ltr">{shown(r.new_phone)}</span> },
+    { id: 'requested', label: t('emailChange.requested'), w: 150, text: (r) => fmtDateTime(r.requested_at, i18n.language), cell: (r) => <span className="text-xs">{fmtDateTime(r.requested_at, i18n.language)}</span> },
+    { id: 'actions', label: '', w: 210, action: true, text: () => '', cell: (r) => (
+      <div className="text-end"><span className="inline-flex gap-1">
+        <button className="btn" data-testid={`phone-change-approve-${k(r)}`} onClick={() => setAct({ r, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
+        <button className="btn" data-testid={`phone-change-reject-${k(r)}`} onClick={() => setAct({ r, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
+      </span></div>) },
+  ];
   return (
-    <div className="card overflow-x-auto" data-testid="phone-changes">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('phoneChange.old')}</th><th className="p-2 text-start">{t('phoneChange.new')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
-        <tbody>
-          {items.map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`phone-change-row-${r.user.employee_id ?? r.user.id}`}>
-              <td className="p-2"><span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span></td>
-              <td className="p-2 text-mute" dir="ltr">{shown(r.old_phone)}</td>
-              <td className="p-2 font-semibold" dir="ltr">{shown(r.new_phone)}</td>
-              <td className="p-2 text-xs">{fmtDateTime(r.requested_at, i18n.language)}</td>
-              <td className="p-2 text-end"><span className="inline-flex gap-1">
-                <button className="btn" data-testid={`phone-change-approve-${r.user.employee_id ?? r.user.id}`} onClick={() => setAct({ r, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
-                <button className="btn" data-testid={`phone-change-reject-${r.user.employee_id ?? r.user.id}`} onClick={() => setAct({ r, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
-              </span></td>
-            </tr>
-          ))}
-          {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="phone-changes-empty">{t('phoneChange.empty')}</td></tr>}
-        </tbody>
-      </table>
+    <>
+      <StandardTable<PhoneChangeRequestAdmin> screen="phone-changes" testid="phone-changes" ariaLabel={t('phoneChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `phone-change-row-${k(r)}`}
+        loading={q.isLoading} empty={t('phoneChange.empty')} exportName="phone-changes" noun="items" />
       {act && (
         <FormDialog open onClose={() => { decide.reset(); setAct(null); }} testid="phone-change-dialog" busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
           title={t(act.decision === 'approve' ? 'phoneChange.approve_title' : 'phoneChange.reject_title', { name: act.r.user.display_name })} submitLabel={t(`emailChange.${act.decision}`)}
@@ -187,7 +179,7 @@ function PhoneChangesTab() {
           {act.decision === 'approve' && <p className="text-sm text-mute">{t('phoneChange.approve_note')}</p>}
         </FormDialog>
       )}
-    </div>
+    </>
   );
 }
 
@@ -217,11 +209,33 @@ export function Users() {
   const items = users.data?.items ?? [];
   const chosen = Object.values(sel);
   const toggle = (u: User) => setSel((s) => { const n = { ...s }; if (n[u.id]) delete n[u.id]; else n[u.id] = u; return n; });
+  const eid = (u: User) => u.employee_id ?? u.id;
+  const cols: StdCol<User>[] = [
+    { id: 'sel', label: t('rowActions.select'), w: 50, action: true, text: () => '',
+      head: <span className="sr-only">{t('rowActions.select')}</span>,
+      cell: (u) => <input type="checkbox" aria-label={t('users.select', { name: u.display_name })} data-testid={`user-select-${eid(u)}`} checked={!!sel[u.id]} onChange={() => toggle(u)} /> },
+    { id: 'name', label: t('users.name'), w: 220, pinned: true, text: (u) => `${u.display_name} ${u.employee_id ?? ''}`,
+      cell: (u) => <span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span> },
+    { id: 'email', label: t('users.email'), w: 220, text: (u) => u.email, cell: (u) => <span className="text-mute" dir="ltr">{u.email}</span> },
+    { id: 'dept', label: t('users.department'), w: 170, text: (u) => (u.department ? (ar && u.department.name_ar) || u.department.name_en : ''),
+      cell: (u) => <span data-testid={`user-dept-${eid(u)}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</span> },
+    { id: 'status', label: t('users.status'), w: 140, text: (u) => t(`userStatus.${u.status}`),
+      cell: (u) => <span className={`chip ${STATUS_TONE[u.status]}`} data-testid={`user-status-${eid(u)}`}>{t(`userStatus.${u.status}`)}</span> },
+    { id: 'flags', label: t('users.flags'), w: 170, action: true, multi: true, text: () => '',
+      cell: (u) => <span className="inline-flex flex-wrap gap-1"><LocalBadges user={u} /><TwoFactorBadge user={u} /><MfaBadge user={u} /></span> },
+    { id: 'actions', label: '', w: 300, action: true, multi: true, text: () => '', cell: (u) => (
+      <div className="text-end"><span className="inline-flex gap-1">
+        <Link className="btn" data-testid={`user-open-${eid(u)}`} to={`/admin/users/${u.id}`}>{t('users.open')}</Link>
+        {(u.status === 'suspended' || u.status === 'disabled')
+          ? <button className="btn" data-testid={`user-reactivate-${eid(u)}`} onClick={() => setAct({ kind: 'reactivate', user: u })}><RotateCcw size={14} />{t('users.reactivate')}</button>
+          : <button className="btn" data-testid={`user-deactivate-${eid(u)}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'deactivate', user: u })}><UserX size={14} />{t('users.deactivate')}</button>}
+        <button className="btn" data-testid={`user-delete-${eid(u)}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'delete', user: u })}><Trash2 size={14} />{t('users.delete')}</button>
+      </span></div>) },
+  ];
   return (
     <div data-testid="page-users">
       {online ? <OnlineNow embedded /> : listView === 'invitations' ? <InvitationsTab /> : listView === 'email_changes' ? <EmailChangesTab /> : listView === 'phone_changes' ? <PhoneChangesTab /> : listView === 'departments' ? <Departments /> : <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="input max-w-64" data-testid="users-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}
@@ -233,37 +247,14 @@ export function Users() {
         </select>
         <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="flex-1" />
-        {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t('users.count', { count: items.length })}</span>}
         {canCreate && <button className="btn" data-testid="users-invite" onClick={() => setInviting(true)}><Mail size={16} />{t('invite.open')}</button>}
         {canCreate && <button className="btn" data-testid="users-new" onClick={() => setCreating(true)}><UserRoundPlus size={16} />{t('newUser.open')}</button>}
         <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
       </div>
-      {deleted ? <DeletedTab /> : <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-start text-mute"><tr>
-            <th className="w-10 p-2" /><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('users.department')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('users.flags')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody data-testid="users-list">
-            {items.map((u) => (
-              <tr key={u.id} className="border-b border-line hover:bg-hover" data-testid={`user-row-${u.employee_id ?? u.id}`}>
-                <td className="p-2"><input type="checkbox" aria-label={t('users.select', { name: u.display_name })} data-testid={`user-select-${u.employee_id ?? u.id}`} checked={!!sel[u.id]} onChange={() => toggle(u)} /></td>
-                <td className="p-2"><span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span></td>
-                <td className="p-2 text-mute" dir="ltr">{u.email}</td>
-                <td className="p-2" data-testid={`user-dept-${u.employee_id ?? u.id}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</td>
-                <td className="p-2"><span className={`chip ${STATUS_TONE[u.status]}`} data-testid={`user-status-${u.employee_id ?? u.id}`}>{t(`userStatus.${u.status}`)}</span></td>
-                <td className="p-2"><span className="inline-flex flex-wrap gap-1"><LocalBadges user={u} /><TwoFactorBadge user={u} /><MfaBadge user={u} /></span></td>
-                <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  <Link className="btn" data-testid={`user-open-${u.employee_id ?? u.id}`} to={`/admin/users/${u.id}`}>{t('users.open')}</Link>
-                  {(u.status === 'suspended' || u.status === 'disabled')
-                    ? <button className="btn" data-testid={`user-reactivate-${u.employee_id ?? u.id}`} onClick={() => setAct({ kind: 'reactivate', user: u })}><RotateCcw size={14} />{t('users.reactivate')}</button>
-                    : <button className="btn" data-testid={`user-deactivate-${u.employee_id ?? u.id}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'deactivate', user: u })}><UserX size={14} />{t('users.deactivate')}</button>}
-                  <button className="btn" data-testid={`user-delete-${u.employee_id ?? u.id}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'delete', user: u })}><Trash2 size={14} />{t('users.delete')}</button></span></td>
-              </tr>
-            ))}
-            {users.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="users-empty">{t('users.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>}
+      {deleted ? <DeletedTab /> : (
+        <StandardTable<User> screen="users" testid="users-list" ariaLabel={t('users.title')} cols={cols} rows={items} rowId={(u) => u.id} rowTestId={(u) => `user-row-${eid(u)}`}
+          query={f.q} onQuery={(v) => setF({ ...f, q: v })} searchTestId="users-search" loading={users.isLoading} empty={t('users.empty')} exportName="users" noun="items" />
+      )}
       </>}
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
