@@ -7978,6 +7978,17 @@
     "ask_admin": "Changing a Site ID needs a System Admin with that permission.",
     "note_cancelled_exists": "A cancelled site with the Site ID {{code}} exists."
   },
+  "changeSiteCode": {
+    "title": "Change the Site ID of {{code}}",
+    "new_code": "New Site ID",
+    "note": "The links of the site (tasks, records, documents) stay with it. The change is audited with your reason. A code held only by cancelled sites is allowed.",
+    "saved": "Site ID changed to {{code}}.",
+    "clash": "An active site already holds this Site ID ({{code}}).",
+    "stale": "The site changed meanwhile. Reload and try again.",
+    "invalid": "This Site ID is not valid.",
+    "required": "Enter the new Site ID.",
+    "forbidden": "You cannot change a Site ID."
+  },
   "timing": {
     "late": "+{{count}} wd late",
     "left": "{{count}} wd left",
