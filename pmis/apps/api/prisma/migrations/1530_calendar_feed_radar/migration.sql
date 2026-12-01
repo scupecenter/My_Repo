@@ -1,5 +1,5 @@
--- 1460_calendar_feed_radar: item 13 (feed from radar) (item 13 of the approved list), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
--- Mirror: apps/api/prisma/migrations/1460_calendar_feed_radar/migration.sql (kept byte-identical in db/sql/1460_calendar_feed_radar.sql).
+-- 1530_calendar_feed_radar: item 13 (feed from radar) (item 13 of the approved list), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
+-- Mirror: apps/api/prisma/migrations/1530_calendar_feed_radar/migration.sql (kept byte-identical in db/sql/1530_calendar_feed_radar.sql).
 --
 -- Additive, OFF by default. One more switch in ui.features calendar_feed: expiry_radar (false). While it is off the feed is byte-for-byte what 1444 gives.
 --   * When it is on, every register listed in expiry.radar (and only while expiry.radar.enabled is not false) adds one dated line per record: the date field named in the setting.
