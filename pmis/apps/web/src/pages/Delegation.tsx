@@ -103,7 +103,7 @@ export function Delegation() {
       <div role="tablist" className="mb-3 flex flex-wrap gap-1">
         {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
       </div>
-      <StandardTable<DelegRow> screen="delegations" testid="deleg-list" ariaLabel={t('deleg.title')} cols={cols} rows={list.data ?? []} rowId={(d) => d.id} rowTestId={(d) => `deleg-row-${key(d)}`}
+      <StandardTable<DelegRow> screen="delegations" testid="deleg-list" export={false} ariaLabel={t('deleg.title')} cols={cols} rows={list.data ?? []} rowId={(d) => d.id} rowTestId={(d) => `deleg-row-${key(d)}`}
         loading={list.isLoading} empty={t('deleg.empty')} exportName="delegations" noun="items" />
       {dlg === 'grant' && <GrantDialog onClose={() => setDlg(null)} />}
       {dlg && dlg !== 'grant' && (

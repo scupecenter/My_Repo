@@ -33,11 +33,13 @@ export type StdCol<T> = {
   head?: ReactNode;
 };
 
-export function StandardTable<T>({ screen, testid, search = true, cols, rows, rowId, rowTestId, rowAttrs, rowHandlers, rowClass, group, views, filter, rowExpand, headTestId, ariaSort, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
+export function StandardTable<T>({ screen, testid, search = true, export: allowExport = true, cols, rows, rowId, rowTestId, rowAttrs, rowHandlers, rowClass, group, views, filter, rowExpand, headTestId, ariaSort, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
   screen: string;
   testid: string;
   /** false hides the search box of the toolbar (the screen or its parent owns search; rows arrive already filtered) */
   search?: boolean;
+  /** false removes the CSV export button: like-for-like preservation for a screen that had no export before the conversion. The org disable_export lock still gates every export that is shown. */
+  export?: boolean;
   cols: StdCol<T>[];
   rows: T[];
   rowId: (r: T) => string;
@@ -107,7 +109,7 @@ export function StandardTable<T>({ screen, testid, search = true, cols, rows, ro
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
-      exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
+      exporter={allowExport ? <ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} /> : undefined}
       more={more} />
   );
   if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;

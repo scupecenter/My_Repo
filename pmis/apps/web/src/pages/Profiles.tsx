@@ -130,7 +130,7 @@ export function Profiles() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
-      <StandardTable<PermissionProfile> screen="profiles" testid="profiles-list" ariaLabel={t('profiles.title')} cols={cols} rows={list.data ?? []} rowId={(p) => p.id} rowTestId={(p) => `profile-row-${p.code}`}
+      <StandardTable<PermissionProfile> screen="profiles" testid="profiles-list" export={false} ariaLabel={t('profiles.title')} cols={cols} rows={list.data ?? []} rowId={(p) => p.id} rowTestId={(p) => `profile-row-${p.code}`}
         loading={list.isLoading} empty={t('profiles.empty')} exportName="profiles" noun="items" />
       {copy && <ProfileForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <ProfileForm key={dlg === 'new' ? 'new' : dlg.id} profile={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}

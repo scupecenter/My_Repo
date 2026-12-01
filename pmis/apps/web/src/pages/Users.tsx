@@ -85,7 +85,7 @@ function DeletedTab() {
   ];
   return (
     <>
-      <StandardTable<DeletedUser> screen="users-deleted" testid="users-deleted" ariaLabel={t('users.tab_deleted')} cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `deleted-row-${d.employee_id}`}
+      <StandardTable<DeletedUser> screen="users-deleted" testid="users-deleted" export={false} ariaLabel={t('users.tab_deleted')} cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `deleted-row-${d.employee_id}`}
         loading={q.isLoading} empty={t('users.deleted_empty')} exportName="users-deleted" noun="items" />
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
     </>
@@ -121,7 +121,7 @@ function EmailChangesTab() {
   ];
   return (
     <>
-      <StandardTable<EmailChangeRequestAdmin> screen="email-changes" testid="email-changes" ariaLabel={t('emailChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `email-change-row-${k(r)}`}
+      <StandardTable<EmailChangeRequestAdmin> screen="email-changes" testid="email-changes" export={false} ariaLabel={t('emailChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `email-change-row-${k(r)}`}
         loading={q.isLoading} empty={t('emailChange.empty')} exportName="email-changes" noun="items" />
       {act && (
         <FormDialog open onClose={() => { decide.reset(); setAct(null); setCheck(''); }} testid="email-change-dialog" busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
@@ -169,7 +169,7 @@ function PhoneChangesTab() {
   ];
   return (
     <>
-      <StandardTable<PhoneChangeRequestAdmin> screen="phone-changes" testid="phone-changes" ariaLabel={t('phoneChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `phone-change-row-${k(r)}`}
+      <StandardTable<PhoneChangeRequestAdmin> screen="phone-changes" testid="phone-changes" export={false} ariaLabel={t('phoneChange.tab')} cols={cols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `phone-change-row-${k(r)}`}
         loading={q.isLoading} empty={t('phoneChange.empty')} exportName="phone-changes" noun="items" />
       {act && (
         <FormDialog open onClose={() => { decide.reset(); setAct(null); }} testid="phone-change-dialog" busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
@@ -252,7 +252,7 @@ export function Users() {
         <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
       </div>
       {deleted ? <DeletedTab /> : (
-        <StandardTable<User> screen="users" testid="users-list" ariaLabel={t('users.title')} cols={cols} rows={items} rowId={(u) => u.id} rowTestId={(u) => `user-row-${eid(u)}`}
+        <StandardTable<User> screen="users" testid="users-list" export={false} ariaLabel={t('users.title')} cols={cols} rows={items} rowId={(u) => u.id} rowTestId={(u) => `user-row-${eid(u)}`}
           query={f.q} onQuery={(v) => setF({ ...f, q: v })} searchTestId="users-search" loading={users.isLoading} empty={t('users.empty')} exportName="users" noun="items" />
       )}
       </>}
