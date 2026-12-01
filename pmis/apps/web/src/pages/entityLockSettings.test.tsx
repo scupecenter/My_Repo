@@ -54,7 +54,7 @@ describe('The lock button of a site or a document', () => {
   });
 });
 
-/** Item 22 (0.15.1446): the one list of every open lock under the two switches. */
+/** Item 22 (0.15.1490): the one list of every open lock under the two switches. */
 describe('Settings > Documents > Locks > all open locks', () => {
   it('lists the locks of every system and filters by system', async () => {
     server.use(http.get(`${API_BASE}/entity-locks/overview`, () => HttpResponse.json({ items: [

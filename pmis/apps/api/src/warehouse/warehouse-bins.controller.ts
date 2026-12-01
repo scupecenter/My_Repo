@@ -4,7 +4,7 @@ import { etagHeader } from "../common/etag";
 import { oneParam, type Query as Q } from "../common/query";
 import { WarehouseBinsService } from "./warehouse-bins.service";
 
-/** Contract tag `warehouse`, 0.15.1448 (migration 1447): bin or shelf per item per store, its setting (off by default) and the top level of an item. */
+/** Contract tag `warehouse`, 0.15.1491 (migration 1491): bin or shelf per item per store, its setting (off by default) and the top level of an item. */
 @Controller()
 export class WarehouseBinsController {
   constructor(private readonly svc: WarehouseBinsService) {}

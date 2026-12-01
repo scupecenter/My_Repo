@@ -1,7 +1,7 @@
--- Migration 1446 (item 22, unified Locks page; owner approval relayed by the project lead 2026-12-01 17:58). Additive, no table, no new right.
---   1. locks_overview(): ONE read-only list over the three lock systems: register locks (0103: record and column), entity locks (0565/1444: record and
+-- Migration 1490 (item 22, unified Locks page; owner approval relayed by the project lead 2026-12-01 17:58). Additive, no table, no new right.
+--   1. locks_overview(): ONE read-only list over the three lock systems: register locks (0103: record and column), entity locks (0565/1470: record and
 --      column) and the sequencing locks of sites (0085: the sites whose workflow locks are switched OFF). System Admin only. Enforcement is unchanged.
---   2. ent_lock_check (1444) answers "locked" only to a caller who can see the target. For a target the caller cannot see it returns, and the writer's
+--   2. ent_lock_check (1470) answers "locked" only to a caller who can see the target. For a target the caller cannot see it returns, and the writer's
 --      own visibility check answers 404 as before, so a lock no longer reveals that a site or document exists (the check still runs first).
 
 CREATE OR REPLACE FUNCTION ent_lock_check(p_kind text, p_id uuid, p_data jsonb) RETURNS void

@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-/** Settings > Registers > Warehouse bins (migration 1447, item 10): the switch for the bin or shelf of an item in one store. Off by default. System Admin only. */
+/** Settings > Registers > Warehouse bins (migration 1491, item 10): the switch for the bin or shelf of an item in one store. Off by default. System Admin only. */
 export function WarehouseBinsSettings() {
   const { t } = useTranslation();
   const toast = useToast();

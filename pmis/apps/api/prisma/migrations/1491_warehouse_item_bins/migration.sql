@@ -1,4 +1,4 @@
--- Migration 1447 (item 10, bin/shelf per item per store; Ahmed approved option B at 18:05:45 and the exact grant list at 18:10:42 EET, relayed by the project lead).
+-- Migration 1491 (item 10, bin/shelf per item per store; Ahmed approved option B at 18:05:45 and the exact grant list at 18:10:42 EET, relayed by the project lead).
 -- Additive. OFF by default (setting warehouse.bins.enabled).
 --   1. warehouse_item_bins(item_id, site_id, region_id, bin_location, version, updated_at, updated_by): one text per item per store. A store is the site that holds the stock
 --      (the same key as warehouse_site_qty). RLS enabled and forced, region rules of the site-bound tables (app_region_check) for read and write. Composite FK to
@@ -23,7 +23,7 @@ CREATE TABLE warehouse_item_bins (
   PRIMARY KEY (item_id, site_id),
   CONSTRAINT warehouse_item_bins_site_fkey FOREIGN KEY (site_id, region_id) REFERENCES sites (id, region_id) ON DELETE CASCADE
 );
-COMMENT ON TABLE warehouse_item_bins IS '1447: where an item sits in one store (bin or shelf text), per item per site. Written only by warehouse_item_bin_save (definer). Off by default: setting warehouse.bins.enabled.';
+COMMENT ON TABLE warehouse_item_bins IS '1491: where an item sits in one store (bin or shelf text), per item per site. Written only by warehouse_item_bin_save (definer). Off by default: setting warehouse.bins.enabled.';
 CREATE INDEX warehouse_item_bins_site_idx ON warehouse_item_bins (site_id);
 
 ALTER TABLE warehouse_item_bins ENABLE ROW LEVEL SECURITY;
@@ -34,7 +34,7 @@ CREATE POLICY rls_update ON warehouse_item_bins FOR UPDATE USING (app_region_che
 CREATE POLICY rls_delete ON warehouse_item_bins FOR DELETE USING (app_region_check(region_id));
 
 ALTER TABLE warehouse_reorder_limits ADD COLUMN IF NOT EXISTS max_level numeric(14,3) CHECK (max_level IS NULL OR max_level >= 0);
-COMMENT ON COLUMN warehouse_reorder_limits.max_level IS '1447: optional top stock level; the suggested order quantity is max_level minus the available stock (a suggestion only).';
+COMMENT ON COLUMN warehouse_reorder_limits.max_level IS '1491: optional top stock level; the suggested order quantity is max_level minus the available stock (a suggestion only).';
 
 -- 2. the setting
 CREATE OR REPLACE FUNCTION wh_bins_enabled() RETURNS boolean
@@ -67,7 +67,7 @@ BEGIN
   before := jsonb_build_object('enabled', coalesce((cur ->> 'enabled')::boolean, false));
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('warehouse.bins.enabled', jsonb_build_object('version', v + 1, 'enabled', p_enabled),
-          'Bin or shelf per item per store (migration 1447). Off by default.', public.app_actor(), now())
+          'Bin or shelf per item per store (migration 1491). Off by default.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('warehouse_bins_setting_update', 'setting', 'warehouse.bins.enabled', before, jsonb_build_object('enabled', p_enabled), btrim(p_reason));
   RETURN public.wh_bins_settings_json();

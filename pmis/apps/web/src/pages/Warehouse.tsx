@@ -68,7 +68,7 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
-  // item 10 (migration 1447): the bin per store, only while the setting is on
+  // item 10 (migration 1491): the bin per store, only while the setting is on
   const allBins = useWarehouseBins();
   const binsOn = allBins.data?.enabled === true;
   const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');

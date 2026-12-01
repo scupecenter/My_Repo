@@ -376,7 +376,7 @@ export class WarehouseService {
     return rows[0];
   }
 
-  /** Item 4 (0.15.1447): the serial numbers of one item, for per-serial QR labels. Read only; the region rows policies of warehouse_serials apply. At most 2000, by serial. */
+  /** Item 4 (0.15.1492): the serial numbers of one item, for per-serial QR labels. Read only; the region rows policies of warehouse_serials apply. At most 2000, by serial. */
   async listSerials(auth: AuthContext, rawId: string): Promise<{ items: { id: string; serial_no: string; status: string | null; site_code: string | null }[]; truncated: boolean }> {
     await this.access.requireModuleView(auth, "warehouse");
     const id = parse(uuidSchema, rawId);

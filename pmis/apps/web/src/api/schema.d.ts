@@ -13079,7 +13079,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Serial numbers of one item (0.15.1447)
+         * Serial numbers of one item (0.15.1492)
          * @description For per-serial QR labels. Needs the Warehouse view right; rows follow the region rules of the serials. At most 2000, ordered by serial; `truncated` says more exist.
          */
         get: operations["listWarehouseItemSerials"];
@@ -13099,7 +13099,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Bin or shelf per item per store (0.15.1448)
+         * Bin or shelf per item per store (0.15.1491)
          * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
          */
         get: operations["listWarehouseBins"];
@@ -13120,7 +13120,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or clear the bin of an item in one store (0.15.1448)
+         * Set or clear the bin of an item in one store (0.15.1491)
          * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
          */
         put: operations["saveWarehouseBin"];
@@ -13140,7 +13140,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Optional top stock level of an item (0.15.1448)
+         * Optional top stock level of an item (0.15.1491)
          * @description Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.
          */
         put: operations["saveWarehouseReorderMax"];
@@ -13158,10 +13158,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether bins per store are on (0.15.1448, System Admin) */
+        /** Whether bins per store are on (0.15.1491, System Admin) */
         get: operations["getWarehouseBinsSetting"];
         /**
-         * Switch bins per store on or off (0.15.1448, System Admin)
+         * Switch bins per store on or off (0.15.1491, System Admin)
          * @description A reason and If-Match (the version) are required. Audited.
          */
         put: operations["saveWarehouseBinsSetting"];
@@ -13180,8 +13180,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every open lock in one list (0.15.1446)
-         * @description System Admin only. Register locks (0103), entity locks (0565, 1444) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.
+         * Every open lock in one list (0.15.1490)
+         * @description System Admin only. Register locks (0103), entity locks (0565, 1470) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.
          */
         get: operations["getLocksOverview"];
         put?: never;
