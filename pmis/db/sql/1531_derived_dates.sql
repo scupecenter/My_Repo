@@ -62,4 +62,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('derived_dates_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section derived_dates added to ui.features, all off'),
-        'Item 14 (migration 1461): derived dates and template tokens, off by default, the person can always override. (migration 1461, contract 0.15.1461).');
+        'Item 14 (migration 1531): derived dates and template tokens, off by default, the person can always override. (migration 1461, contract 0.15.1461).');
