@@ -8408,6 +8408,8 @@
     "filter": "عرض",
     "all": "كل التصنيفات مجمّعة",
     "record_in": "سجل في {{register}}",
+    "task_item": "مهمة",
+    "document_item": "خانة مستند",
     "empty_label": "لا توجد سجلات بعد.",
     "more": "عرض أول {{count}} من كل نوع.",
     "c_red": "أحمر",

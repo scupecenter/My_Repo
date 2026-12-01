@@ -8320,6 +8320,8 @@
     "filter": "Show",
     "all": "All labels, grouped",
     "record_in": "Record in {{register}}",
+    "task_item": "Task",
+    "document_item": "Document slot",
     "empty_label": "No records yet.",
     "more": "Showing the first {{count}} of each kind.",
     "c_red": "Red",
