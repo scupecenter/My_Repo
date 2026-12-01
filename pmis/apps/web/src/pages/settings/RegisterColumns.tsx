@@ -14,7 +14,6 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
-import { LinkHealthPanel } from './LinkHealthPanel';
 import { LinkDerivePanel } from './LinkDerivePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
@@ -89,7 +88,6 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
-      <LinkHealthPanel />
       <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
