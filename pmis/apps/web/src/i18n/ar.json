@@ -5757,7 +5757,10 @@
     "button_hint": "ملصق QR (اطبع أو انسخ الرابط)",
     "copy_hint": "نسخ العنوان",
     "bulk": "ملصقات QR",
-    "column": "QR"
+    "column": "QR",
+    "serial_labels": "ملصقات الأرقام التسلسلية",
+    "no_serials": "لا توجد أرقام تسلسلية لهذا الصنف بعد.",
+    "serials_truncated": "تظهر أول 2000 رقم تسلسلي فقط."
   },
   "siteqr": {
     "title": "رمز QR للموقع {{code}}",

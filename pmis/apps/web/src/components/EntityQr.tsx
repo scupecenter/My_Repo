@@ -2,7 +2,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Copy, Check, Printer, QrCode as QrIcon, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api, type ApiError } from '@/api/client';
 import { QrCode } from '@/components/TwoFactor';
+import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 
 /** One printable label: the QR of a page address, a big code, the names in both languages and optional extra lines (owner, region, expiry, bin ...). */
@@ -24,9 +26,9 @@ export interface QrStrings { title: string; note: string; button_hint: string; s
  * The shared label sheet. One label is the large sheet of the site QR; several labels are a printable grid (bulk). Nothing is stored or sent: the codes
  * are drawn in the browser. `prefix` keeps the test ids (`site-qr` for the site, `entity-qr` for the others).
  */
-export function QrLabelButton({ labels, prefix, strings, trigger }: { labels: QrLabel[]; prefix: string; strings: QrStrings; trigger?: ReactNode }) {
+export function QrLabelButton({ labels, prefix, strings, trigger, initialOpen = false, onClosed }: { labels: QrLabel[]; prefix: string; strings: QrStrings; trigger?: ReactNode; initialOpen?: boolean; onClosed?: () => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const one = labels.length === 1 ? labels[0]! : null;
@@ -34,7 +36,7 @@ export function QrLabelButton({ labels, prefix, strings, trigger }: { labels: Qr
     try { await navigator.clipboard.writeText(labels.map((l) => l.url).join('\n')); setCopied(true); setFailed(false); } catch { setFailed(true); }
   };
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setCopied(false); setFailed(false); } }}>
+    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setCopied(false); setFailed(false); onClosed?.(); } }}>
       <Tip text={strings.button_hint}>
         <Dialog.Trigger asChild>
           {trigger ?? <button type="button" className="btn px-2" data-testid={`${prefix}-open`} aria-label={strings.button_hint}><QrIcon size={16} /></button>}
@@ -86,10 +88,33 @@ export function QrLabelButton({ labels, prefix, strings, trigger }: { labels: Qr
 }
 
 /** One label (or many) for a record that is not a site: company, register record, warehouse item or serial. */
-export function EntityQrButton({ labels, trigger, testid = 'entity-qr' }: { labels: QrLabel[]; trigger?: ReactNode; testid?: string }) {
+export function EntityQrButton({ labels, trigger, testid = 'entity-qr', initialOpen, onClosed }: { labels: QrLabel[]; trigger?: ReactNode; testid?: string; initialOpen?: boolean; onClosed?: () => void }) {
   const { t } = useTranslation();
   return (
-    <QrLabelButton labels={labels} prefix={testid} trigger={trigger}
+    <QrLabelButton labels={labels} prefix={testid} trigger={trigger} initialOpen={initialOpen} onClosed={onClosed}
       strings={{ title: labels.length === 1 ? t('entity_qr.title', { code: labels[0]!.code }) : t('entity_qr.title_many', { count: labels.length }), note: t('entity_qr.note'), button_hint: t('entity_qr.button_hint'), scan: t('entity_qr.scan'), qr_label: (code) => t('entity_qr.qr_label', { code }) }} />
+  );
+}
+
+/** Item 4: one label per serial number of a serial-tracked item (read from the item's serial list when pressed). */
+export function SerialLabelsButton({ item }: { item: { id: string; code: string; name_en?: string | null; name_ar?: string | null } }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [labels, setLabels] = useState<QrLabel[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try {
+      const r = await api.get<{ items: { id: string; serial_no: string; status?: string | null; site_code?: string | null }[]; truncated: boolean }>(`/warehouse/items/${item.id}/serials`);
+      if (r.items.length === 0) { toast(t('entity_qr.no_serials'), 'err'); return; }
+      if (r.truncated) toast(t('entity_qr.serials_truncated'), 'err');
+      setLabels(r.items.map((x) => ({ url: entityLink('warehouse_serial', { code: x.serial_no }), code: x.serial_no, name: item.name_en, name_ar: item.name_ar, lines: [item.code, x.site_code ?? ''].filter(Boolean) })));
+    } catch (e) { toast((e as ApiError).message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button type="button" className="btn" disabled={busy} data-testid={`wh-serial-labels-${item.code}`} onClick={() => void load()}>{t('entity_qr.serial_labels')}</button>
+      {labels && <EntityQrButton testid="serial-qr" labels={labels} initialOpen onClosed={() => setLabels(null)} trigger={<span hidden />} />}
+    </>
   );
 }
