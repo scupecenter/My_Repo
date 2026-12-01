@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1492 (2026-12-01): the unified filter tree on Master export views (FR-9 follow-up; no migration). Additive. `ExportView.filter` (a `FilterTree` object): the export of a current view hands it to the list endpoint of the source as its F3 `filter` parameter, compiled on the server beside the quick parameters of `filters`; the caller's regions, row security and field rules apply as on the screen, and a bad tree answers the list's 422 (`unknown_field`, `invalid_operator`, `invalid_value`, `too_deep`, `too_many`). The `view` of an export schedule (`ExportScheduleInput.spec.view`) takes the same optional `filter`, checked when the schedule starts. The Export Info sheet names the tree. No table, no grant, role or permission change.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -25298,7 +25299,7 @@ components:
           properties:
             parts: { type: array, maxItems: 40, items: { type: string } }
             regions: { type: array, minItems: 1, maxItems: 7, items: { type: integer, minimum: 1, maximum: 99 } }
-            view: { type: object, description: '0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts).' }
+            view: { type: object, description: '0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts); it takes the same optional `filter` tree (0.15.1492).' }
             pack: { type: string, enum: [weekly], description: '0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).' }
             format: { type: string, enum: [xlsx, pdf], description: '0.15.861. File form of the weekly pack (default xlsx); needs pack.' }
         enabled: { type: boolean }
@@ -26619,6 +26620,9 @@ components:
       properties:
         source: { $ref: '#/components/schemas/ExportPartKey' }
         filters: { type: object, additionalProperties: true, description: 'The list query parameters of the screen, as sent to its list endpoint. Applied together with B3 scope.' }
+        filter:
+          $ref: '#/components/schemas/FilterTree'
+          description: '0.15.1492: the F3 filter tree of the screen, handed to the list endpoint of `source` as its `filter` parameter and compiled there beside the quick parameters of `filters`.'
         columns: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/ExportColumnCode' }, description: 'Column codes of `source` from `GET /exports/parts?include_columns=true`, in screen order (the visible columns of the screen). A code that does not belong to `source` is 422 `validation_failed` with the path of the item; a column the caller cannot read is omitted.' }
         sort: { type: string, description: 'Sort expression of the list endpoint.' }
     MasterExport:
