@@ -53,7 +53,8 @@ import { fmtNum, setDashFormat } from "@/lib/dashFormat";
 import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
 import { pastedValue } from "@/lib/rangePaste";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, rangeShare, rowRule, ruleKindOf, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
+import { numCellText } from "@/lib/registerCellText";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -773,7 +774,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   useAutoFit(tbl, label, items, fitText, i18n.language);
   // Conditional formatting rules (decision 2026-11-28): the listed fields a rule can look at, and the rule a cell or a row meets
-  const fmtKind = (ty: string): RuleKind => (ty === "number" || (ty as string) === "percentage" ? "number" : ty === "date" ? "date" : ty === "list" || ty === "yes_no" ? "list" : "text");
+  const fmtKind = (ty: string): RuleKind => ruleKindOf(ty);
   const formatCols: FormatCol[] = fieldCols.map((c) => ({
     id: `f:${c.code}`, label: fieldLabel(c, i18n.language), kind: fmtKind(c.type),
     ...(c.type === "list" && c.options?.length ? { options: c.options.map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) } : {}),
@@ -893,8 +894,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       const fc = fieldCols.find((x) => `f:${x.code}` === id);
       if (!fc) return "";
       const v = r.data[fc.code];
-      if (fc.type === "number" && typeof v === "number" && Number.isFinite(v)) return fmtNum(v);
-      if ((fc.type as string) === "percentage" && typeof v === "number" && Number.isFinite(v)) return `${Math.max(0, Math.min(100, v))}%`;
+      const num = numCellText(fc.type, v);
+      if (num !== null) return num;
       const txt = showValue(fc, v, i18n.language, t);
       return txt === "-" ? "" : txt;
     }
