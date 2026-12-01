@@ -327,7 +327,10 @@ export function HeaderRow({
   colTestId,
   labelNode,
   tall,
+  ariaSort,
 }: {
+  /** aria-sort of a sortable column header (the screen owns the sort state); nothing set when omitted */
+  ariaSort?: (id: string) => "ascending" | "descending" | "none" | undefined;
   /** Custom content of a column header (totals, a button); the plain label still names the column in menus and for assistive tech. */
   labelNode?: (id: string) => ReactNode;
   /** The header grows to its content (a header with more than one line). */
@@ -386,6 +389,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            aria-sort={ariaSort?.(c.id)}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}

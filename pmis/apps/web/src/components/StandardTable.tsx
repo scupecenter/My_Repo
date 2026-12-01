@@ -33,9 +33,11 @@ export type StdCol<T> = {
   head?: ReactNode;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowHandlers, rowClass, group, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
+export function StandardTable<T>({ screen, testid, search = true, cols, rows, rowId, rowTestId, rowAttrs, rowHandlers, rowClass, group, views, filter, rowExpand, headTestId, ariaSort, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, ariaLabel, children }: {
   screen: string;
   testid: string;
+  /** false hides the search box of the toolbar (the screen or its parent owns search; rows arrive already filtered) */
+  search?: boolean;
   cols: StdCol<T>[];
   rows: T[];
   rowId: (r: T) => string;
@@ -62,6 +64,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   filter?: ReactNode;
   /** a test id for the header cell of a column */
   headTestId?: (id: string) => string | undefined;
+  /** aria-sort of a sortable column header (the screen owns the sort state) */
+  ariaSort?: (id: string) => 'ascending' | 'descending' | 'none' | undefined;
   /** a panel opened in place under a row (an inline edit); null for the rows that have none */
   rowExpand?: (r: T) => ReactNode;
   primary?: ReactNode;
@@ -97,7 +101,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <TableToolbar testid={`${testid}-toolbar`} kind="grid"
       views={views}
       filter={filter}
-      search={<SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} />}
+      search={search ? <SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} /> : undefined}
       extra={extra}
       count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
@@ -113,7 +117,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       <div className="card overflow-x-auto" role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} labelNode={cols.some((c) => c.head) ? (id) => byId.get(id)?.head : undefined} tall={cols.some((c) => c.head)} />
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} labelNode={cols.some((c) => c.head) ? (id) => byId.get(id)?.head : undefined} tall={cols.some((c) => c.head)} ariaSort={ariaSort} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r, ri) => {
             const id = rowId(r), on = id === activeId;

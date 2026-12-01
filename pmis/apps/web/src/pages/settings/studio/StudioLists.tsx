@@ -2,9 +2,10 @@ import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from '
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
-import type { G, M, P } from '../wf/model';
+import type { P } from '../wf/model';
 import type { Ctx } from './studioCtx';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
@@ -138,25 +139,26 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
     }),
   });
 
-  const th = (key: string, label: string, cls = '') => (
-    <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} className={`px-2 py-2 text-start font-semibold ${cls}`}>
-      <button type="button" className="inline-flex items-center gap-1 hover:underline" data-testid={`studio-sort-${key}`} onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))}>
-        {label}{sort.key === key && <span aria-hidden>{sort.dir === 1 ? '▲' : '▼'}</span>}
-      </button>
-    </th>
+  const sortHead = (key: string, label: string) => (
+    <button type="button" className="inline-flex items-center gap-1 hover:underline" data-testid={`studio-sort-${key}`} onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))}>
+      {label}{sort.key === key && <span aria-hidden>{sort.dir === 1 ? '▲' : '▼'}</span>}
+    </button>
   );
+  const ariaSortOf = (id: string) => (sort.key === id ? (sort.dir === 1 ? 'ascending' as const : 'descending' as const) : 'none' as const);
   const pen = (k: 'task' | 'milestone' | 'gate', code: string) => (
     <button type="button" className="btn min-h-9 min-w-9 px-2" aria-label={t('studioLists.open_form', { code })} title={t('studioLists.open_form', { code })} data-testid={`studio-pen-${code}`} onClick={() => onOpen(k, code)}><Pencil size={14} aria-hidden /></button>
   );
   const tabs: ListKind[] = ['tasks', 'milestones', 'gates'];
   const total = { tasks: c.placements.filter((p) => p.is_active !== false).length, milestones: c.milestones.filter((m) => m.is_active !== false).length, gates: c.gates.filter((g) => g.is_active !== false).length };
-  const names = (k: 'tasks' | 'milestones' | 'gates', code: string, en: string, ar: string | null | undefined) => (<>
-    <td className="px-1 py-1"><Cell testid={`studio-en-${code}`} label={t('wfe.name_en')} dir="ltr" wide disabled={dis} why={why} saved={en} value={val(k, code, 'name_en', en)} onSet={(v) => setEdit(k, code, 'name_en', v, en)} /></td>
-    <td className="px-1 py-1"><Cell testid={`studio-ar-${code}`} label={t('wfe.name_ar')} dir="rtl" wide disabled={dis} why={why} saved={ar ?? ''} value={val(k, code, 'name_ar', ar ?? '')} onSet={(v) => setEdit(k, code, 'name_ar', v, ar ?? '')} /></td>
-  </>);
+  const nameEnCell = (k: 'tasks' | 'milestones' | 'gates', code: string, en: string) => (
+    <Cell testid={`studio-en-${code}`} label={t('wfe.name_en')} dir="ltr" wide disabled={dis} why={why} saved={en} value={val(k, code, 'name_en', en)} onSet={(v) => setEdit(k, code, 'name_en', v, en)} />
+  );
+  const nameArCell = (k: 'tasks' | 'milestones' | 'gates', code: string, ar: string | null | undefined) => (
+    <Cell testid={`studio-ar-${code}`} label={t('wfe.name_ar')} dir="rtl" wide disabled={dis} why={why} saved={ar ?? ''} value={val(k, code, 'name_ar', ar ?? '')} onSet={(v) => setEdit(k, code, 'name_ar', v, ar ?? '')} />
+  );
   const numCell = (k: 'tasks' | 'gates', code: string, field: 'sla_min' | 'sla_max' | 'weight', saved: number | undefined, label: string, off?: boolean) => (
-    <td className="px-1 py-1"><Cell testid={`studio-${field}-${code}`} label={label} number dir="ltr" disabled={dis || !!off} why={off ? t('studioLists.no_rule') : why} saved={saved === undefined ? '' : String(saved)}
-      value={String(val(k, code, field, saved ?? '') )} onSet={(v) => { const x = num(v); if (v === '') return; if (x !== undefined) setEdit(k, code, field, x, saved); }} /></td>
+    <Cell testid={`studio-${field}-${code}`} label={label} number dir="ltr" disabled={dis || !!off} why={off ? t('studioLists.no_rule') : why} saved={saved === undefined ? '' : String(saved)}
+      value={String(val(k, code, field, saved ?? '') )} onSet={(v) => { const x = num(v); if (v === '') return; if (x !== undefined) setEdit(k, code, field, x, saved); }} />
   );
   const msName = (code: string) => { const m = c.milestones.find((x) => x.code === code); return m ? c.nm(m) : code; };
 
@@ -194,66 +196,64 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       {!c.can.edit && <p className="text-sm text-mute" data-testid="studio-lists-readonly">{why}</p>}
 
       <div className="overflow-x-auto">
-        {kind === 'tasks' && (
-          <table className="w-full text-sm" data-testid="studio-table-tasks">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
-            <tbody>
-              {taskRows.map((p) => {
-                const it = c.sw.get(p.task_code);
-                const list = orderOf(p.stage_code); const i = list.indexOf(p.task_code);
-                const byOrder = sort.key === 'order' && sort.dir === 1 && !ms && !q;
-                return (
-                  <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`} className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
-                    <td className="px-1 py-1">
-                      <span className="flex items-center gap-1">
-                        <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></button>
-                        <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.down', { code: p.task_code })} data-testid={`studio-down-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i < 0 || i >= list.length - 1} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, 1)}><ArrowDown size={14} aria-hidden /></button>
-                      </span>
-                    </td>
-                    <td className="mono px-2 py-1 text-xs" dir="ltr">{p.task_code}</td>
-                    <td className="px-2 py-1 text-xs text-mute"><span className="mono" dir="ltr">{p.stage_code}</span> {msName(p.stage_code)}</td>
-                    {names('tasks', p.task_code, p.name_en ?? '', p.name_ar)}
-                    {numCell('tasks', p.task_code, 'sla_min', it?.sla?.min_working_days, t('wfe.sla_min'), !it?.sla)}
-                    {numCell('tasks', p.task_code, 'sla_max', it?.sla?.max_working_days, t('wfe.sla_max'), !it?.sla)}
-                    {numCell('tasks', p.task_code, 'weight', it?.counts_in_weight ? Number(it.weight_value) : undefined, t('studioLists.weight'), !it?.counts_in_weight)}
-                    <td className="px-1 py-1 text-end">{pen('task', p.task_code)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {kind === 'tasks' && taskRows.length > 0 && (
+          <StandardTable screen="studio-tasks" testid="studio-table-tasks" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_tasks')} noun="items" exportName="studio-tasks"
+            rowClass={(p) => `${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}
+            cols={[
+              { id: 'order', label: t('studioLists.order'), w: 100, action: true, text: () => '', head: sortHead('order', t('studioLists.order')),
+                cell: (p) => {
+                  const list = orderOf(p.stage_code); const i = list.indexOf(p.task_code);
+                  const byOrder = sort.key === 'order' && sort.dir === 1 && !ms && !q;
+                  return (
+                    <span className="flex items-center gap-1">
+                      <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></button>
+                      <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.down', { code: p.task_code })} data-testid={`studio-down-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i < 0 || i >= list.length - 1} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, 1)}><ArrowDown size={14} aria-hidden /></button>
+                    </span>
+                  );
+                } },
+              { id: 'code', label: t('studioLists.code'), w: 110, pinned: true, text: (p) => p.task_code, head: sortHead('code', t('studioLists.code')), cell: (p) => <span className="mono text-xs" dir="ltr">{p.task_code}</span> },
+              { id: 'ms', label: t('studio.milestone'), w: 170, text: (p) => `${p.stage_code} ${msName(p.stage_code)}`, head: sortHead('ms', t('studio.milestone')),
+                cell: (p) => <span className="text-xs text-mute"><span className="mono" dir="ltr">{p.stage_code}</span> {msName(p.stage_code)}</span> },
+              { id: 'name', label: t('wfe.name_en'), w: 230, action: true, text: () => '', head: sortHead('name', t('wfe.name_en')), cell: (p) => nameEnCell('tasks', p.task_code, p.name_en ?? '') },
+              { id: 'name_ar', label: t('wfe.name_ar'), w: 230, action: true, text: () => '', cell: (p) => nameArCell('tasks', p.task_code, p.name_ar) },
+              { id: 'sla_min', label: t('wfe.sla_min'), w: 110, action: true, text: () => '', head: sortHead('sla_min', t('wfe.sla_min')), cell: (p) => numCell('tasks', p.task_code, 'sla_min', c.sw.get(p.task_code)?.sla?.min_working_days, t('wfe.sla_min'), !c.sw.get(p.task_code)?.sla) },
+              { id: 'sla_max', label: t('wfe.sla_max'), w: 110, action: true, text: () => '', head: sortHead('sla_max', t('wfe.sla_max')), cell: (p) => numCell('tasks', p.task_code, 'sla_max', c.sw.get(p.task_code)?.sla?.max_working_days, t('wfe.sla_max'), !c.sw.get(p.task_code)?.sla) },
+              { id: 'weight', label: t('studioLists.weight'), w: 110, action: true, text: () => '', head: sortHead('weight', t('studioLists.weight')),
+                cell: (p) => { const it = c.sw.get(p.task_code); return numCell('tasks', p.task_code, 'weight', it?.counts_in_weight ? Number(it.weight_value) : undefined, t('studioLists.weight'), !it?.counts_in_weight); } },
+              { id: 'pen', label: '', w: 60, action: true, text: () => '', cell: (p) => <span className="block text-end">{pen('task', p.task_code)}</span> },
+            ]}
+            rows={taskRows} rowId={(p) => p.task_code} rowTestId={(p) => `studio-trow-${p.task_code}`} />
         )}
-        {kind === 'milestones' && (
-          <table className="w-full text-sm" data-testid="studio-table-milestones">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="w-12" /></tr></thead>
-            <tbody>
-              {msRows.map((m: M) => (
-                <tr key={m.code} data-testid={`studio-mrow-${m.code}`} className={`border-b border-line ${m.is_active === false ? 'opacity-60' : ''} ${c.edited.has(m.code) ? 'bg-waitBg/30' : ''}`}>
-                  <td className="px-2 py-1 text-xs text-mute" dir="ltr">{(msIdx.get(m.code) ?? 0) + 1}</td><td className="mono px-2 py-1 text-xs" dir="ltr">{m.code}</td>
-                  {names('milestones', m.code, m.name_en, m.name_ar)}
-                  <td className="px-2 py-1 text-xs text-mute" dir="ltr">{c.placements.filter((p) => p.stage_code === m.code && p.is_active !== false).length}</td>
-                  <td className="px-1 py-1 text-end">{pen('milestone', m.code)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {kind === 'milestones' && msRows.length > 0 && (
+          <StandardTable screen="studio-milestones" testid="studio-table-milestones" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_milestones')} noun="items" exportName="studio-milestones"
+            rowClass={(m) => `${m.is_active === false ? 'opacity-60' : ''} ${c.edited.has(m.code) ? 'bg-waitBg/30' : ''}`}
+            cols={[
+              { id: 'order', label: '#', w: 60, text: (m) => String((msIdx.get(m.code) ?? 0) + 1), head: sortHead('order', '#'), cell: (m) => <span className="text-xs text-mute" dir="ltr">{(msIdx.get(m.code) ?? 0) + 1}</span> },
+              { id: 'code', label: t('studioLists.code'), w: 130, pinned: true, text: (m) => m.code, head: sortHead('code', t('studioLists.code')), cell: (m) => <span className="mono text-xs" dir="ltr">{m.code}</span> },
+              { id: 'name', label: t('wfe.name_en'), w: 230, action: true, text: () => '', head: sortHead('name', t('wfe.name_en')), cell: (m) => nameEnCell('milestones', m.code, m.name_en) },
+              { id: 'name_ar', label: t('wfe.name_ar'), w: 230, action: true, text: () => '', cell: (m) => nameArCell('milestones', m.code, m.name_ar) },
+              { id: 'tasks_n', label: t('studioLists.tasks_n'), w: 90, text: (m) => String(c.placements.filter((p) => p.stage_code === m.code && p.is_active !== false).length),
+                cell: (m) => <span className="text-xs text-mute" dir="ltr">{c.placements.filter((p) => p.stage_code === m.code && p.is_active !== false).length}</span> },
+              { id: 'pen', label: '', w: 60, action: true, text: () => '', cell: (m) => <span className="block text-end">{pen('milestone', m.code)}</span> },
+            ]}
+            rows={msRows} rowId={(m) => m.code} rowTestId={(m) => `studio-mrow-${m.code}`} />
         )}
-        {kind === 'gates' && (
-          <table className="w-full text-sm" data-testid="studio-table-gates">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.after_ms'))}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_min')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_max')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.conditions')}</th><th className="w-12" /></tr></thead>
-            <tbody>
-              {gateRows.map((g: G) => (
-                <tr key={g.code} data-testid={`studio-grow-${g.code}`} className={`border-b border-line ${g.is_active === false ? 'opacity-60' : ''} ${c.edited.has(g.code) ? 'bg-waitBg/30' : ''}`}>
-                  <td className="px-2 py-1 text-xs text-mute"><Diamond size={12} aria-hidden className="me-1 inline" /><span className="mono" dir="ltr">{g.from_milestone}</span> {msName(g.from_milestone)}</td><td className="mono px-2 py-1 text-xs" dir="ltr">{g.code}</td>
-                  {names('gates', g.code, g.name_en, g.name_ar)}
-                  {numCell('gates', g.code, 'sla_min', g.sla_min_wd ?? undefined, t('wfe.sla_min'))}
-                  {numCell('gates', g.code, 'sla_max', g.sla_max_wd ?? undefined, t('wfe.sla_max'))}
-                  <td className="px-2 py-1 text-xs text-mute"><span className="chip bg-hover text-ink" data-testid={`studio-gate-conds-${g.code}`}>{(g.conditions ?? []).length}</span></td>
-                  <td className="px-1 py-1 text-end">{pen('gate', g.code)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {kind === 'gates' && gateRows.length > 0 && (
+          <StandardTable screen="studio-gates" testid="studio-table-gates" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_gates')} noun="items" exportName="studio-gates"
+            rowClass={(g) => `${g.is_active === false ? 'opacity-60' : ''} ${c.edited.has(g.code) ? 'bg-waitBg/30' : ''}`}
+            cols={[
+              { id: 'order', label: t('studioLists.after_ms'), w: 180, text: (g) => `${g.from_milestone} ${msName(g.from_milestone)}`, head: sortHead('order', t('studioLists.after_ms')),
+                cell: (g) => <span className="text-xs text-mute"><Diamond size={12} aria-hidden className="me-1 inline" /><span className="mono" dir="ltr">{g.from_milestone}</span> {msName(g.from_milestone)}</span> },
+              { id: 'code', label: t('studioLists.code'), w: 130, pinned: true, text: (g) => g.code, head: sortHead('code', t('studioLists.code')), cell: (g) => <span className="mono text-xs" dir="ltr">{g.code}</span> },
+              { id: 'name', label: t('wfe.name_en'), w: 230, action: true, text: () => '', head: sortHead('name', t('wfe.name_en')), cell: (g) => nameEnCell('gates', g.code, g.name_en) },
+              { id: 'name_ar', label: t('wfe.name_ar'), w: 230, action: true, text: () => '', cell: (g) => nameArCell('gates', g.code, g.name_ar) },
+              { id: 'sla_min', label: t('wfe.sla_min'), w: 110, action: true, text: () => '', cell: (g) => numCell('gates', g.code, 'sla_min', g.sla_min_wd ?? undefined, t('wfe.sla_min')) },
+              { id: 'sla_max', label: t('wfe.sla_max'), w: 110, action: true, text: () => '', cell: (g) => numCell('gates', g.code, 'sla_max', g.sla_max_wd ?? undefined, t('wfe.sla_max')) },
+              { id: 'conds', label: t('wfe.conditions'), w: 110, text: (g) => String((g.conditions ?? []).length),
+                cell: (g) => <span className="text-xs text-mute"><span className="chip bg-hover text-ink" data-testid={`studio-gate-conds-${g.code}`}>{(g.conditions ?? []).length}</span></span> },
+              { id: 'pen', label: '', w: 60, action: true, text: () => '', cell: (g) => <span className="block text-end">{pen('gate', g.code)}</span> },
+            ]}
+            rows={gateRows} rowId={(g) => g.code} rowTestId={(g) => `studio-grow-${g.code}`} />
         )}
         {((kind === 'tasks' && !taskRows.length) || (kind === 'milestones' && !msRows.length) || (kind === 'gates' && !gateRows.length)) && <p className="p-6 text-center text-sm text-mute" data-testid="studio-list-empty">{t('studio.no_match')}</p>}
       </div>
