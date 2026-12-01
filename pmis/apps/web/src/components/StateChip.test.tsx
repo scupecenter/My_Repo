@@ -18,7 +18,7 @@ describe('FR-4 StateChip', () => {
     render(<StateChip kind="done" label="done label" colour="#123456" />);
     const el = screen.getByText('done label');
     expect(el.style.background).toBeTruthy();
-    expect(el.style.color).toBe('#ffffff');
+    expect(el.style.color).toBe('rgb(255, 255, 255)'); // jsdom reports an inline hex colour normalized to rgb()
   });
   it('the fixed table maps the record states and an unknown code is neutral', () => {
     expect(kindOfState('entry')).toBe('open');
