@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -97,9 +98,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {admin && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-mute">{t('siteIdentity.region')}</span>
-                <select className="input" data-testid="site-identity-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
-                  {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-                </select>
+                <ChooserSelect testid="site-identity-region_id" label={t('siteIdentity.region')} value={form.region_id} options={(regions.data ?? []).map((r) => ({ value: r.id, label: regionName(r.id) }))} onChange={(v) => set('region_id', v)} />
                 {errText('region_id') && <span className="text-xs text-lateInk" role="alert" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
               </label>
             )}
