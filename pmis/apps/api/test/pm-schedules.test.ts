@@ -134,3 +134,38 @@ describe("pm schedule template placeholders (ENG-4 follow-up)", () => {
     expect(fillTemplate({}, { site: "", date: "", owner: "" })).toEqual({});
   });
 });
+
+describe("pm schedule due after the previous draft is closed (ENG-4 follow-up, migration 1474)", () => {
+  it("validates after_close_days, waits while the last draft is open, and generate answers 409 meanwhile", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/pm-schedules");
+    // the schedules the earlier tests of this file left behind are kept and put back at the end
+    const keep = (cur.body.schedules as Record<string, unknown>[]).map((x) => ({ id: x.id, name_en: x.name_en, name_ar: x.name_ar, register_key: x.register_key, site_id: x.site_id, data: x.data, every: x.every, unit: x.unit, next_due: x.next_due, active: x.active }));
+    const sched = (over: Record<string, unknown> = {}) => ({
+      id: "gecol-after-close", name_en: "After close", name_ar: null, register_key: "gecol", site_id: g.site.id, data: GECOL, every: 1, unit: "month", next_due: "2026-01-01", active: true, ...over,
+    });
+    const put = (schedules: unknown[], etag: string) => admin.api.call("put", "/settings/pm-schedules", { reason: "pm after close test", schedules }, { "If-Match": etag });
+    const etag0 = cur.headers.etag as string;
+    for (const bad of [0, 366, 1.5]) {
+      const r = await put([...keep, sched({ after_close_days: bad })], etag0);
+      expect(r.status).toBe(422);
+      expect((r.body.errors as { code: string; path: string }[]).map((e) => `${e.path}:${e.code}`)).toContain(`/schedules/${keep.length + 1}/after_close_days:invalid`);
+    }
+    expect((await admin.api.call("put", "/settings/pm-schedules", { reason: "pm after close test", schedules: [...keep, sched({ after_close_days: "7" })] }, { "If-Match": etag0 })).status).toBe(422);
+    const saved = await put([...keep, sched({ after_close_days: 7 })], etag0);
+    expect(saved.status).toBe(200);
+    expect((saved.body.schedules as { id: string; after_close_days?: number }[]).find((x) => x.id === "gecol-after-close")?.after_close_days).toBe(7);
+    // the first draft follows next_due; then the schedule waits while that draft is open
+    const gen = await g.entry.api.call("post", "/pm-schedules/gecol-after-close/generate");
+    expect([200, 201]).toContain(gen.status);
+    const listed = await admin.api.call("get", "/settings/pm-schedules");
+    const row = (listed.body.schedules as { id: string; waiting?: boolean; due_now?: boolean; due_from?: string | null }[]).find((x) => x.id === "gecol-after-close");
+    expect(row?.waiting).toBe(true);
+    expect(row?.due_now).toBe(false);
+    expect(row?.due_from ?? null).toBeNull();
+    expect((await g.entry.api.call("post", "/pm-schedules/gecol-after-close/generate")).status).toBe(409);
+    // clear the schedule back to what it was
+    expect((await put(keep, listed.headers.etag as string)).status).toBe(200);
+  });
+});
