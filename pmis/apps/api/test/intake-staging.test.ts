@@ -53,6 +53,11 @@ describe('data intake review queue', () => {
     const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
     expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+    // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
+    const learned = await admin.api.call('get', '/import-aliases?kind=site');
+    expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
+    const again = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [writtenSame] });
+    expect(again.body).toMatchObject({ staged: 0, already_known: 1 });
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'intake.accept' AND entity_id = $1`, [byValue(writtenSame).id])).toHaveLength(1);
     expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0]!.name).toBe(`Hilltop Relay ${tag}`);
 
@@ -85,5 +90,100 @@ describe('data intake review queue', () => {
     expect((await viewer.api.call('get', '/import-intake')).status).toBe(403);
     expect((await viewer.api.call('post', '/import-intake/stage', { kind: 'site', values: ['x'] })).status).toBe(403);
     expect((await viewer.api.call('post', '/import-intake/decide', { action: 'reject', ids: [id], reason: 'not mine' })).status).toBe(403);
+  });
+
+  it('lists look-alike sites read only, for the holders of the right', async () => {
+    const admin = await plainAdmin(app, db);
+    const a = await makeSite(db, 3, { prefix: 'DI5A' });
+    const b = await makeSite(db, 3, { prefix: 'DI5B' });
+    const nm = `Dedupe Ridge Tower ${Date.now()}`;
+    await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [a.id, nm]);
+    await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [b.id, nm.toUpperCase().replace(/ /g, '  ')]);
+    const before = (await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n;
+    const r = await admin.api.call('get', '/import-intake/duplicates?kind=site&limit=500');
+    expect(r.status).toBe(200);
+    const pair = r.body.pairs.find((p: { a_id: string; b_id: string }) => [p.a_id, p.b_id].sort().join() === [a.id, b.id].sort().join());
+    expect(pair).toMatchObject({ why: 'same', score: 100 });
+    expect((await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n).toBe(before);
+    expect((await admin.api.call('get', '/import-intake/duplicates?kind=contractor')).status).toBe(200);
+    expect((await admin.api.call('get', '/import-intake/duplicates?kind=nonsense')).status).toBe(422);
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    expect((await viewer.api.call('get', '/import-intake/duplicates')).status).toBe(403);
+  });
+
+  it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
+    const admin = await plainAdmin(app, db);
+    const owner = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    const mk = async (tag: string) => ({ keep: await makeSite(db, 3, { prefix: `${tag}K` }), dup: await makeSite(db, 3, { prefix: `${tag}D` }) });
+    const set = async (on: boolean) => {
+      const cur = await admin.api.call('get', '/settings/imports/merge');
+      return admin.api.call('put', '/settings/imports/merge', { templates_owner: on, reason: 'test the merge door' }, { 'If-Match': `"${cur.body.version}"` });
+    };
+    expect((await set(true)).status).toBe(200);
+    expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: true, can_merge: true, can_edit: false });
+    expect((await viewer.api.call('get', '/settings/imports/merge')).body.can_merge).toBe(false);
+    expect((await viewer.api.call('get', '/settings/site-merge/log')).status).toBe(403);
+
+    const one = await mk('DM1');
+    const ok = await owner.api.call('post', '/settings/site-merge', { keep: one.keep.id, duplicate: one.dup.id, reason: 'same site entered twice' });
+    expect(ok.status).toBe(200);
+    expect((await q<{ merged_into_site_id: string; is_active: boolean }>(db, `SELECT merged_into_site_id, is_active FROM sites WHERE id = $1`, [one.dup.id]))[0]).toMatchObject({ merged_into_site_id: one.keep.id, is_active: false });
+    expect((await owner.api.call('get', '/settings/site-merge/log')).body.items.some((x: { duplicate_id: string }) => x.duplicate_id === one.dup.id)).toBe(true);
+
+    expect((await set(false)).status).toBe(200);
+    const two = await mk('DM2');
+    expect((await owner.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the setting is off' })).status).toBe(403);
+    expect((await owner.api.call('get', `/settings/site-merge/preview?keep=${two.keep.id}&duplicate=${two.dup.id}`)).status).toBe(403);
+    expect((await viewer.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'not allowed' })).status).toBe(403);
+    expect((await admin.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the admin always may' })).status).toBe(200);
+    expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
+    await set(true);
+  });
+
+  it('keeps the rules of the file inbox in a setting that only the System Admin changes, with a reason', async () => {
+    const admin = await plainAdmin(app, db);
+    const owner = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const cur = await admin.api.call('get', '/settings/imports/inbox');
+    expect(cur.status).toBe(200);
+    expect(cur.body).toMatchObject({ enabled: true, min_score: 2, can_edit: true });
+    const rules = [{ kind: 'site', words: ['site', 'موقع'] }];
+    const put = (who: typeof admin, body: Record<string, unknown>, v: unknown) => who.api.call('put', '/settings/imports/inbox', body, { 'If-Match': `"${v}"` });
+    expect((await put(owner, { enabled: true, min_score: 2, rules, reason: 'not an admin' }, cur.body.version)).status).toBe(403);
+    expect((await put(admin, { enabled: true, min_score: 2, rules: [{ kind: 'asset', words: ['x'] }], reason: 'bad kind here' }, cur.body.version)).status).toBe(422);
+    const ok = await put(admin, { enabled: true, min_score: 3, rules, reason: 'only exact headers' }, cur.body.version);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ min_score: 3, rules });
+    expect((await owner.api.call('get', '/settings/imports/inbox')).body.can_edit).toBe(false);
+    const back = await put(admin, { enabled: true, min_score: 2, rules: cur.body.rules, reason: 'restore the rules' }, ok.body.version);
+    expect(back.status).toBe(200);
+  });
+
+  it('merges a duplicate contractor into the one that stays: the references and the aliases move, the duplicate is hidden, and a clash refuses', async () => {
+    const admin = await plainAdmin(app, db);
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    const tag = `CM${Date.now()}`;
+    const mk = async (name: string) => (await q<{ id: string }>(db, `INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name]))[0]!.id;
+    const keep = await mk(`${tag} Keep Co`), dup = await mk(`${tag} Dup Co`);
+    await q(db, `INSERT INTO external_teams (party_id, name) VALUES ($1, 'Crew A'), ($2, 'Crew B')`, [keep, dup]);
+    await q(db, `INSERT INTO entity_aliases (kind, alias, target_id, label, is_active) VALUES ('contractor', public.alias_norm($1), $2, $3, true)`, [`dupco ${tag}`, dup, `${tag} Dup Co`]);
+    expect((await viewer.api.call('get', `/settings/contractor-merge/preview?keep=${encodeURIComponent(`${tag} Keep Co`)}&duplicate=${encodeURIComponent(`${tag} Dup Co`)}`)).status).toBe(403);
+    const pv = await admin.api.call('get', `/settings/contractor-merge/preview?keep=${encodeURIComponent(`${tag} Keep Co`)}&duplicate=${encodeURIComponent(`${tag} Dup Co`)}`);
+    expect(pv.status).toBe(200);
+    expect(pv.body).toMatchObject({ ok: true, aliases: 1 });
+    expect(pv.body.moves.some((m: { table: string; rows: number }) => m.table.includes('external_teams') && m.rows === 1)).toBe(true);
+    expect((await admin.api.call('post', '/settings/contractor-merge', { keep: keep, duplicate: keep, reason: 'same one twice' })).status).toBe(422);
+    const ok = await admin.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: 'entered twice' });
+    expect(ok.status).toBe(200);
+    expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [keep]))[0]!.n).toBe('2');
+    expect((await q<{ is_active: boolean; merged_into_party_id: string }>(db, `SELECT is_active, merged_into_party_id FROM external_parties WHERE id = $1`, [dup]))[0]).toMatchObject({ is_active: false, merged_into_party_id: keep });
+    expect((await q<{ target_id: string }>(db, `SELECT target_id FROM entity_aliases WHERE kind = 'contractor' AND alias = public.alias_norm($1)`, [`dupco ${tag}`]))[0]!.target_id).toBe(keep);
+    expect((await admin.api.call('get', '/settings/contractor-merge/log')).body.items.some((x: { duplicate_id: string }) => x.duplicate_id === dup)).toBe(true);
+    expect((await admin.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: 'already hidden' })).status).toBe(422);
+    // a team name both use: the merge refuses and nothing moves
+    const k2 = await mk(`${tag} K2`), d2 = await mk(`${tag} D2`);
+    await q(db, `INSERT INTO external_teams (party_id, name) VALUES ($1, 'Same Crew'), ($2, 'Same Crew')`, [k2, d2]);
+    expect((await admin.api.call('post', '/settings/contractor-merge', { keep: k2, duplicate: d2, reason: 'team clash' })).status).toBe(422);
+    expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [d2]))[0]!.n).toBe('1');
   });
 });

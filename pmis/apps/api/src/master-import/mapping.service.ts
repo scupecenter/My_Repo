@@ -8,6 +8,9 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import type { UploadedFile } from '../templates/upload.interceptor';
+import { readFreeLayout } from './free-layout';
+import { classifyTable, type InboxConfig, type InboxTablePlan } from './inbox-classify';
 
 /**
  * Q207: the template mapping screen (the task fields the stream templates and the Master sheet carry), and Q8 / Q10: the role and region aliases the
@@ -125,14 +128,14 @@ export class MappingService {
     if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor or user.' }]);
     const items = kind === 'region'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM region_aliases a JOIN regions r ON r.id = a.region_id ORDER BY r.id, a.alias`)
       : kind === 'role'
         ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at
+          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM role_aliases a LEFT JOIN roles ro ON ro.id = a.role_id ORDER BY a.label`)
         : await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, a.source
           FROM entity_aliases a CROSS JOIN LATERAL (
             SELECT s.site_code::text AS code, s.name::text AS name FROM sites s WHERE a.kind = 'site' AND s.id = a.target_id
             UNION ALL SELECT e.name::text, e.name::text FROM external_parties e WHERE a.kind = 'contractor' AND e.id = a.target_id
@@ -179,11 +182,49 @@ export class MappingService {
       SELECT intake_stage(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb, ${b.batch ?? null}::text) AS r`);
   }
 
+  /**
+   * POST /import-intake/inbox (DI-7): a spreadsheet is read by the free layout reader, each table is classified by the rules of imports.inbox and its names go to the
+   * review queue (intake_stage, templates edit for all regions). dry=true only shows the plan. Nothing is linked or accepted here.
+   */
+  async intakeInbox(auth: AuthContext, file: UploadedFile | undefined, dry: boolean, batch: string | undefined): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the spreadsheet as the form field "file".' }]);
+    const cfgRows = await this.db.tx.$queryRaw<{ j: InboxConfig & { enabled: boolean } }[]>(Prisma.sql`SELECT imports_inbox_cfg() AS j`);
+    const cfg = cfgRows[0]!.j;
+    if (!cfg.enabled) throw problems.validation([{ path: '/file', code: 'disabled', message: 'The file inbox is switched off in Settings, Imports.' }]);
+    const read = readFreeLayout(file.originalname, file.buffer);
+    if (!read.ok) throw problems.validation([{ path: '/file', code: read.reason, message: read.detail }]);
+    const plans: InboxTablePlan[] = read.sheets.flatMap((s) => s.tables.map((t) => classifyTable(t, cfg)));
+    const batchName = (batch ?? file.originalname).slice(0, 80);
+    const staged: Record<string, unknown>[] = [];
+    if (!dry) {
+      for (const k of ['site', 'contractor', 'user'] as const) {
+        const values = plans.filter((p) => p.kind === k && !p.skipped_reason).flatMap((p) => p.values).slice(0, 500);
+        if (!values.length) continue;
+        staged.push({ kind: k, ...(await this.call<Record<string, unknown>>(Prisma.sql`
+          SELECT intake_stage(${k}::text, ${JSON.stringify(values)}::jsonb, ${batchName}::text) AS r`)) });
+      }
+    }
+    return {
+      dry, batch: batchName,
+      tables: plans.map((p) => ({ sheet: p.sheet, header_row: p.header_row, kind: p.kind, column: p.column, score: p.score, names: p.values.length, rows: p.rows, skipped_reason: p.skipped_reason })),
+      staged,
+    };
+  }
+
   /** POST /import-intake/decide : accept (an entity alias and the decision, nothing else) or reject rows; no ids means every pre-selected row. */
   async intakeDecide(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.access.requireModuleView(auth, 'templates');
     const b = parse(decideBody, raw);
     return this.call<Record<string, unknown>>(Prisma.sql`
       SELECT intake_decide(${b.action}::text, ${b.ids ?? null}::uuid[], ${b.reason}::text, ${b.target ?? null}::text, ${b.batch ?? null}::text) AS r`);
+  }
+
+  /** GET /import-intake/duplicates?kind=&limit= : pairs of sites, contractors or people that look like one record (DI-5). Read only: nothing is merged. */
+  async intakeDuplicates(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT data_dedupe_suggestions(${oneParam(q, 'kind') ?? 'site'}::text, ${Number.isFinite(limit) ? Math.trunc(limit) : 100}::int) AS r`);
   }
 }
