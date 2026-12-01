@@ -1,6 +1,6 @@
 # Warehouse serial control and valuation (items 8 and 9), migration 1361, contract 0.15.1361
 
-Source: the consolidated proposals of Dec 1 2026 (items 8 and 9), approved by the owner. Scope: Warehouse only.
+Source: the consolidated proposals of Dec 1 2026 (items 8 and 9). Scope: Warehouse only.
 
 ## Item 8, serial control
 - `warehouse_serials` already exists and `serial_no` is globally unique (index `warehouse_serials_serial_no_key`), which is stricter than (item, serial). It stays as it is. No new constraint, no new column.
