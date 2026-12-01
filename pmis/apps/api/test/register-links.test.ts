@@ -104,7 +104,7 @@ describe('register links (migration 0409)', () => {
   });
 });
 
-describe('link suggestions (migration 1624)', () => {
+describe('link suggestions (migration 1625)', () => {
   it('ranks the exact number first, then the same site, and returns at most three', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
