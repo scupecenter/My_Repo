@@ -5,7 +5,7 @@
 --   2. record_locks: one open lock per record (kind + id); lock and unlock are both kept in the row. No grant for the application role.
 --   3. record_lock_set(): System Admin only (no new right is created), reason required, step-up, audited. A record must exist.
 --   4. record_lock_guard(): one trigger function on the writing table of each kind (sites, external_parties, task_instances, snags, document_slots). While the switch is on and
---      the record is locked it refuses UPDATE and DELETE with register_locked (403). System Admins, system jobs (no signed-in actor) and seeding are exempt, like the register locks.
+--      the record is locked it refuses UPDATE and DELETE with register_locked (403). System Admins and system jobs and seeding (no signed-in actor) are exempt, like the register locks.
 --   5. Kinds that already have their own lock stay on it and are not in this table: register_record (register locks, 0103) and warehouse_item (item locks, 0565).
 --      The kind `user` is not lockable here: sign-in and session bookkeeping update the row of a person.
 -- No existing role, row-level rule or grant changes. No existing function changes.
@@ -143,7 +143,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN
     s := public.record_locks_json();
     IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0])
-       AND public.app_actor() IS NOT NULL AND NOT public.app_is_seeding() AND NOT public.app_actor_is_system_admin() THEN
+       AND public.app_actor() IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
       PERFORM public.wf_err('register_locked', jsonb_build_object('detail', 'This record is locked. Only a System Admin can change it, or it must be unlocked first.'));
     END IF;
   END IF;
