@@ -4370,6 +4370,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit-log/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The archived prefix of the Audit Log (migration 1844)
+         * @description The rows the retention purge moved out of the Audit Log, newest first. System Admin only; every read is itself audited. Filter by `from`, `to`, `action`, `q` (entity id, request id or module) and a cursor.
+         */
+        get: operations["listAuditArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit-log/field-changes": {
         parameters: {
             query?: never;
@@ -7224,8 +7244,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retention of the System Log and the security log
-         * @description 0.15.1709: the Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix before deleting it.
+         * Retention of the System Log, the security log and the Audit Log
+         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
          */
         get: operations["getLogRetention"];
         /**
@@ -27706,12 +27726,54 @@ export interface components {
             columns?: components["schemas"]["NotificationPolicyColumn"][];
             matrix: components["schemas"]["NotificationPolicyRow"][];
         };
+        AuditArchiveEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            actor?: components["schemas"]["UserRef"] | null;
+            on_behalf_of?: components["schemas"]["UserRef"] | null;
+            action: string;
+            entity_type: string;
+            entity_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            module_key?: string | null;
+            before?: Record<string, never> | null;
+            after?: Record<string, never> | null;
+            reason?: string | null;
+            is_admin_override: boolean;
+            ip?: string | null;
+            user_agent?: string | null;
+            request_id?: string | null;
+            /** Format: uuid */
+            session_id?: string | null;
+            auth_method?: string | null;
+            mfa?: boolean | null;
+            stepup_verified?: boolean | null;
+            via?: string | null;
+            /** Format: uuid */
+            batch_id?: string | null;
+            /** Format: uuid */
+            batch_row?: string | null;
+            device?: Record<string, never> | null;
+            job_name?: string | null;
+            /**
+             * Format: date-time
+             * @description When the retention purge archived the row.
+             */
+            archived_at: string;
+        };
         LogRetention: {
             /** @default 365 */
             system_log_days: number;
             /** @default 730 */
             security_log_days: number;
-            /** @default 365 */
+            /**
+             * @description Migration 1844: the expired prefix is archived before the purge.
+             * @default 365
+             */
             audit_log_days: number;
             version: number;
             /** Format: date-time */
@@ -38020,6 +38082,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    listAuditArchive: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                action?: string;
+                q?: string;
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of archived rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AuditArchiveEntry"][];
+                        page: components["schemas"]["PageInfo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listFieldChanges: {
