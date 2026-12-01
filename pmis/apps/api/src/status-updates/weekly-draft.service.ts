@@ -13,7 +13,7 @@ interface StoppedDto {
 }
 
 /**
- * 0.15.825 (item B5 of the A/B review; owner approval 2026-11-26, build ordered 2026-11-28): the weekly status DRAFT of one site,
+ * 0.15.825 (item B5 of the A/B review): the weekly status DRAFT of one site,
  * assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open
  * issues and the computed stopped-at row (0.15.87). Read only: nothing is stored and nothing is sent; the engineer edits the text
  * before any use. Reads follow the Sites regions of the caller, like GET /status-updates; a site the caller may not see is a 404 (B3).
