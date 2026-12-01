@@ -615,6 +615,16 @@ const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOG
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+/** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
+const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, max_days: 90, max_per_user: 5, version: 1, updated_at: null, updated_by: null };
+const TOKEN_SCOPES = ['sites:read', 'registers:read', 'dashboard:read', 'reports:read', 'warehouse:read', 'as_built:read'];
+type TokRow = { id: string; owner_id: string; name: string; prefix: string; scopes: string[]; expires_at: string; created_at: string; last_used_at: string | null; revoked_at: string | null; revoke_reason: string | null };
+const tokRows: TokRow[] = [];
+const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
+const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
+  revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
+
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 export const settingsHandlers = [
@@ -635,6 +645,64 @@ export const settingsHandlers = [
     Object.assign(threadCfg, { enabled: b.enabled as boolean, notify_parent_author: b.notify_parent_author as boolean, version: threadCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = { ...threadCfg, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ 0.15.731: personal API tokens
+  http.get(`${B}/settings/api-tokens`, () => { const g = needAdmin(); if (g) return g; const j = tokView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/api-tokens`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; max_days?: unknown; max_per_user?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'max_days', 'max_per_user', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.max_days !== 'number' || !Number.isInteger(b.max_days) || b.max_days < 1 || b.max_days > 365) errs.push({ path: '/max_days', code: 'invalid' });
+    if (typeof b.max_per_user !== 'number' || !Number.isInteger(b.max_per_user) || b.max_per_user < 1 || b.max_per_user > 50) errs.push({ path: '/max_per_user', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, tokCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const v = viewer()!;
+    Object.assign(tokCfg, { enabled: b.enabled, max_days: b.max_days, max_per_user: b.max_per_user, version: tokCfg.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = tokView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/me/api-tokens`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const all = new URL(request.url).searchParams.get('all') === '1';
+    if (all && !isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const me = uid(viewer()?.employee_id ?? '9999');
+    return HttpResponse.json({ enabled: tokCfg.enabled, max_days: tokCfg.max_days, scopes: TOKEN_SCOPES, items: [...tokRows].reverse().filter((k) => all || k.owner_id === me).map(tokDto) });
+  }),
+  http.post(`${B}/me/api-tokens`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ name?: unknown; scopes?: unknown; days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['name', 'scopes', 'days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 80) errs.push({ path: '/name', code: 'invalid' });
+    if (!Array.isArray(b.scopes) || b.scopes.length === 0 || !b.scopes.every((x) => TOKEN_SCOPES.includes(x as string))) errs.push({ path: '/scopes', code: 'not_allowed' });
+    if (typeof b.days !== 'number' || !Number.isInteger(b.days) || b.days < 1 || b.days > tokCfg.max_days) errs.push({ path: '/days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!stepUpValid()) return stepUp();
+    if (!tokCfg.enabled) return problem(409, 'invalid_transition', 'API tokens are switched off.');
+    const me = uid(viewer()?.employee_id ?? '9999');
+    if (tokRows.filter((k) => k.owner_id === me && !k.revoked_at && new Date(k.expires_at) > new Date()).length >= tokCfg.max_per_user) return problem(409, 'invalid_transition', 'The limit of active tokens is reached.');
+    const now = new Date();
+    const secret = `pmt_mock${now.getTime()}Xq9`;
+    const row: TokRow = { id: `tk-${tokRows.length + 1}-${now.getTime()}`, owner_id: me, name: (b.name as string).trim(), prefix: secret.slice(0, 8), scopes: b.scopes as string[],
+      expires_at: new Date(now.getTime() + (b.days as number) * 86_400_000).toISOString(), created_at: now.toISOString(), last_used_at: null, revoked_at: null, revoke_reason: null };
+    tokRows.push(row);
+    return HttpResponse.json({ token: tokDto(row), secret }, { status: 201 });
+  }),
+  http.post(`${B}/me/api-tokens/:id/revoke`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const me = uid(viewer()?.employee_id ?? '9999');
+    const r = tokRows.find((x) => x.id === params.id && (x.owner_id === me || isAdmin()));
+    if (!r) return problem(404, 'not_found', 'No such token');
+    if (r.revoked_at) return problem(409, 'invalid_transition', 'The token is already ended.');
+    r.revoked_at = new Date().toISOString(); r.revoke_reason = (b.reason ?? '').trim();
+    return HttpResponse.json(tokDto(r));
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
@@ -2276,7 +2344,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
