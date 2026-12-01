@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // SL-11, the tracked metric for native selects, like RAW_TABLE_BASELINE for tables: how many hand-written <select> elements the Settings screens still have.
 // The number may only go down. Data-driven choices use ui/ChooserSelect (one Chooser); when you move one, lower RAW_SELECT_BASELINE_SETTINGS.
 export const RAW_SELECT_BASELINE_SETTINGS = 127; // measured on this branch after batch 1 (130 before)
-export const RAW_SELECT_BASELINE_COMPONENTS = 70; // src/components (90 before the SL-11 component batches; 80 after batch 2)
+export const RAW_SELECT_BASELINE_COMPONENTS = 60; // src/components (90 before the SL-11 component batches; 80 after batch 2, 70 after batch 3)
 export const RAW_SELECT_BASELINE_PAGES = 75; // src/pages outside settings (not started)
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') && !p.endsWith('.test.tsx') ? [p] : []; });
 
