@@ -1,5 +1,5 @@
 -- 0926: the personal sidebar object gains two lists, `settings_favs` (Settings pages the person starred, at most 30) and `settings_recent` (the Settings pages
--- opened lately, newest first, at most 8). Approved by Ahmed 2026-11-29 (SL-8, personal pref stored on the server). Additive: ui_nav_check is patched in
+-- opened lately, newest first, at most 8). SL-8, a personal preference stored on the server. Additive: ui_nav_check is patched in
 -- place (owner and grants stay), a stored sidebar without the keys is unchanged. No table, no new setting, no permission or role change; the value lives
 -- in users.ui_prefs (already classified for the reset plan) and goes through the same audited self-service door as the other sidebar keys.
 -- Mirror of this file: apps/api/prisma/migrations/0926_settings_nav/migration.sql (kept byte-identical).
