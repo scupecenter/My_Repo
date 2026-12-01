@@ -23,6 +23,21 @@ describe('Site page > Dismantle tab', () => {
     expect(screen.getByTestId('site-dismantle-open')).toHaveAttribute('href', '/registers/dismantle');
   });
 
+  it('draws a Gantt bar per record that has work dates, with the RFD diamond and today, and skips records without dates', async () => {
+    await signIn('reviewer');
+    server.use(http.get(`${API_BASE}/registers/dismantle/records`, () => page([
+      { id: 'r1', register_key: 'dismantle', state: 'approved', version: 1, record_type: 'CW', data: { rfd_date: '2026-09-15', work_start_date: '2026-09-20', work_end_date: '2026-09-24' } },
+      { id: 'r2', register_key: 'dismantle', state: 'entry', version: 1, record_type: 'TE', data: { rfd_date: '2026-10-05' } },
+    ])));
+    renderApp(<SiteDismantle siteId="site-1" />);
+    expect(await screen.findByTestId('dismantle-gantt')).toBeInTheDocument();
+    expect(screen.getByTestId('dismantle-gantt-bar-r1')).toBeInTheDocument();
+    expect(screen.getByTestId('dismantle-gantt-rfd-r1')).toBeInTheDocument();
+    expect(screen.getByTestId('dismantle-gantt-today')).toBeInTheDocument();
+    expect(screen.queryByTestId('dismantle-gantt-bar-r2')).toBeNull();
+    expect(screen.getAllByTestId('site-dismantle-row')).toHaveLength(2);
+  });
+
   it('says so when the site has none, and when the register is not open to the caller', async () => {
     await signIn('reviewer');
     server.use(http.get(`${API_BASE}/registers/dismantle/records`, () => page([])));
