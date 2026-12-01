@@ -2728,6 +2728,7 @@
     "range_cells": "{{count}} خلايا",
     "range_copy": "نسخ",
     "range_copy_tip": "نسخ الخلايا المحددة كنص جدولي (Ctrl+C)",
+    "range_done": "حُفظت {{done}} خلية وتُخطيت {{skipped}} (غير قابلة للتعديل)",
     "triage_send": "تأكيد القرار",
     "inline_saved": "تم الحفظ. يمكنك التراجع خلال 8 ثوان.",
     "inline_undone": "تم التراجع عن التعديل.",
