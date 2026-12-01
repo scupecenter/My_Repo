@@ -1,4 +1,30 @@
 {
+  "signoff": {
+    "title": "التوقيع الإلكتروني",
+    "empty": "لم يُوقَّع بعد.",
+    "level": "المستوى {{level}}",
+    "sign_level": "توقيع المستوى {{level}}",
+    "signed": "تم التوقيع.",
+    "revoked_badge": "مُلغى",
+    "view_copy": "عرض النسخة الموقعة",
+    "revoke": "إلغاء التوقيع",
+    "revoke_title": "إلغاء التوقيع",
+    "revoke_note": "يُحفَظ الإلغاء مع سببه؛ التوقيعات للإضافة فقط.",
+    "revoke_event": "أُلغي المستوى {{level}}",
+    "settings_title": "التوقيع الإلكتروني",
+    "settings_note": "يوقّع نسخة من المستند: يحصل ملف PDF على ختم بالمستوى والموقّع والوقت؛ ويحصل أي نوع آخر على شهادة من صفحة واحدة. الملف الأصلي لا يتغير أبداً. يوقّع المستوى 1 أولاً، والمستوى 2 يوقّعه شخص آخر؛ والمهمة ذات مستويات الاعتماد الأقل تحتاج توقيعات أقل. الصورة لا تُوقَّع. متوقف افتراضياً.",
+    "enabled": "مفعّل",
+    "steps": "مستويات التوقيع",
+    "steps_1": "1، توقيع واحد",
+    "steps_2": "2، المستوى 2 بشخص آخر",
+    "corner": "زاوية الختم",
+    "corner_bottom_right": "أسفل اليمين",
+    "corner_bottom_left": "أسفل اليسار",
+    "page": "صفحة الختم",
+    "page_last": "الصفحة الأخيرة",
+    "page_first": "الصفحة الأولى",
+    "confirm_note": "يُدقَّق التغيير مع سببك."
+  },
   "a11y": {
     "skip_to_content": "تخطَّ إلى المحتوى الرئيسي",
     "page_loaded": "تم تحميل الصفحة"
@@ -1629,6 +1655,7 @@
     "section_documents_types": "أنواع المستندات",
     "section_documents_forms": "قوالب النماذج",
     "section_documents_search": "فهرس البحث",
+    "section_documents_signoff": "التوقيع الإلكتروني",
     "section_documents_archive": "الأرشيف",
     "section_documents_numbering": "الترقيم",
     "section_data_counts": "أعداد GECOL / HLC",

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,8 @@ vi.mock('@/api/documents', () => ({
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 
+const renderQc = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
 const slot = (canUpload: boolean): DocumentSlot => ({
   id: 's1', doc_code: 'D1', name_en: 'Doc', name_ar: null, kind: 'file', mandatory: true, conditional: false, status: canUpload ? 'uploaded' : 'approved',
   formats: ['pdf'], max_size_mb: 20, max_files: 3, can_upload: canUpload,
@@ -27,7 +30,7 @@ const slot = (canUpload: boolean): DocumentSlot => ({
 
 describe('open and replace on a stored document', () => {
   it('Open shows the file; Replace uploads the next version of that file', async () => {
-    render(<SlotList slots={[slot(true)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
+    renderQc(<SlotList slots={[slot(true)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
     await userEvent.click(screen.getByTestId('file-open-f1'));
     expect(open).toHaveBeenCalledWith('f1', 'application/pdf');
     const f = new File(['x'], 'b.pdf', { type: 'application/pdf' });
@@ -35,7 +38,7 @@ describe('open and replace on a stored document', () => {
     expect(upload).toHaveBeenCalledWith(expect.objectContaining({ replaceGroup: 'g1' }));
   });
   it('an approved slot still opens but offers no replace (the workflow keeps it)', () => {
-    render(<SlotList slots={[slot(false)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
+    renderQc(<SlotList slots={[slot(false)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
     expect(screen.getByTestId('file-open-f1')).toBeInTheDocument();
     expect(screen.queryByTestId('file-replace-f1')).toBeNull();
   });

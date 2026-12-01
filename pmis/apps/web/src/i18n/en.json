@@ -1,4 +1,30 @@
 {
+  "signoff": {
+    "title": "Electronic sign-off",
+    "empty": "Not signed yet.",
+    "level": "Level {{level}}",
+    "sign_level": "Sign level {{level}}",
+    "signed": "Signed.",
+    "revoked_badge": "Revoked",
+    "view_copy": "View the signed copy",
+    "revoke": "Revoke the sign-off",
+    "revoke_title": "Revoke the sign-off",
+    "revoke_note": "The revoke is kept with its reason; the sign-offs are insert-only.",
+    "revoke_event": "Revoked level {{level}}",
+    "settings_title": "Electronic sign-off",
+    "settings_note": "Signs a copy of a document: a PDF gains a stamp with the level, the signer and the time; any other type gains a one-page certificate. The original file never changes. Level 1 signs first, level 2 is signed by another person; a task with fewer approval levels needs fewer sign-offs. A photo is not signed. Off by default.",
+    "enabled": "On",
+    "steps": "Sign-off levels",
+    "steps_1": "1, one sign-off",
+    "steps_2": "2, level 2 by another person",
+    "corner": "Stamp corner",
+    "corner_bottom_right": "Bottom right",
+    "corner_bottom_left": "Bottom left",
+    "page": "Stamp page",
+    "page_last": "Last page",
+    "page_first": "First page",
+    "confirm_note": "The change is audited with your reason."
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -1628,6 +1654,7 @@
     "section_documents_types": "Document types",
     "section_documents_forms": "Form templates",
     "section_documents_search": "Search index",
+    "section_documents_signoff": "Sign-off",
     "section_documents_archive": "Archive",
     "section_documents_numbering": "Numbering",
     "section_data_counts": "GECOL / HLC counts",

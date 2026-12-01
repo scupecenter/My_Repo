@@ -102,6 +102,15 @@ const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
+
+// ENG-15 (1453): electronic document sign-off, off by default. The mock rows keep the document and the signer for the order rules; the answer strips them.
+const SO = { enabled: false, steps: 2 as 1 | 2, corner: 'bottom_right', page: 'last', version: 0 };
+const soPublic = () => ({ enabled: SO.enabled, steps: SO.steps });
+const soJson = () => ({ ...soPublic(), corner: SO.corner, page: SO.page, version: SO.version, updated_at: null, updated_by: null });
+interface SoRow { id: string; event: 'sign' | 'revoke'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
+const SO_ROWS: SoRow[] = [];
+const soRow = (r: SoRow) => ({ id: r.id, event: r.event, level: r.level, revokes_id: r.revokes_id, signer_name: r.signer_name, signer_employee_id: r.signer_employee_id, reason: r.reason, copy_kind: r.copy_kind, created_at: r.created_at });
+const SO_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
@@ -1910,6 +1919,82 @@ export const settingsHandlers = [
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
+  }),
+
+  // ------------------------------------------------------------------ document sign-off (ENG-15, 1453)
+  http.get(`${B}/signoff-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(soPublic()); }),
+  http.get(`${B}/settings/document-signoff`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(soJson(), tag(SO.version)); }),
+  http.put(`${B}/settings/document-signoff`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SO.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; steps?: number; corner?: string; page?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    if (![1, 2].includes(Number(b.steps))) return fields({ path: '/steps', code: 'invalid' });
+    if (!['bottom_right', 'bottom_left'].includes(String(b.corner))) return fields({ path: '/corner', code: 'invalid' });
+    if (!['first', 'last'].includes(String(b.page))) return fields({ path: '/page', code: 'invalid' });
+    Object.assign(SO, { enabled: b.enabled, steps: Number(b.steps) as 1 | 2, corner: String(b.corner), page: String(b.page), version: SO.version + 1 });
+    return HttpResponse.json(soJson(), tag(SO.version));
+  }),
+  http.get(`${B}/documents/signoffs`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return HttpResponse.json({ enabled: false });
+    const u = new URL(request.url), kind = u.searchParams.get('kind'), ref = u.searchParams.get('ref');
+    if (kind !== 'file' && kind !== 'generated') return fields({ path: '/kind', code: 'invalid' });
+    if (!ref) return fields({ path: '/ref', code: 'invalid' });
+    const rows = SO_ROWS.filter((r) => r.doc_kind === kind && r.doc_ref === ref);
+    const revoked = new Set(rows.filter((r) => r.event === 'revoke').map((r) => r.revokes_id));
+    const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const l1 = active.find((r) => r.level === 1), l2 = active.find((r) => r.level === 2);
+    const myId = me().id;
+    const next = !l1 ? 1 : SO.steps >= 2 && !l2 && l1.signer_id !== myId ? 2 : null;
+    return HttpResponse.json({
+      enabled: true, steps: SO.steps, can_sign: true, next_level: next,
+      signoffs: rows.map((r) => ({ ...soRow(r), revoked: revoked.has(r.id), may_revoke: r.event === 'sign' && !revoked.has(r.id) && (isAdmin() || r.signer_id === myId) && !(r.level === 1 && l2) })),
+    });
+  }),
+  http.post(`${B}/documents/signoffs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ doc_kind?: 'file' | 'generated'; doc_ref?: string; level?: number }>(request);
+    if ((b.doc_kind !== 'file' && b.doc_kind !== 'generated') || !b.doc_ref || ![1, 2].includes(Number(b.level))) return fields({ path: '/doc_ref', code: 'invalid' });
+    const mine = SO_ROWS.filter((r) => r.doc_kind === b.doc_kind && r.doc_ref === b.doc_ref);
+    const revoked = new Set(mine.filter((r) => r.event === 'revoke').map((r) => r.revokes_id));
+    const active = mine.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const l1 = active.find((r) => r.level === 1), l2 = active.find((r) => r.level === 2);
+    if (Number(b.level) === 1 && l1) return problem(409, 'invalid_transition', 'Level 1 is already signed.');
+    if (Number(b.level) === 2) {
+      if (!l1) return problem(409, 'invalid_transition', 'Level 1 signs first.');
+      if (l2) return problem(409, 'invalid_transition', 'Level 2 is already signed.');
+      if (l1.signer_id === me().id) return problem(409, 'invalid_transition', 'Level 2 is signed by another person.');
+    }
+    const row = { id: crypto.randomUUID(), event: 'sign' as const, doc_kind: b.doc_kind, doc_ref: b.doc_ref, level: Number(b.level) as 1 | 2, revokes_id: null, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: null, copy_kind: 'stamped' as const, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.post(`${B}/documents/signoffs/revocations`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ signoff_id?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const tgt = SO_ROWS.find((x) => x.id === b.signoff_id && x.event === 'sign');
+    if (!tgt) return problem(404, 'not_found', 'The sign-off does not exist.');
+    const revoked = new Set(SO_ROWS.filter((x) => x.event === 'revoke').map((x) => x.revokes_id));
+    if (revoked.has(tgt.id)) return problem(409, 'invalid_transition', 'Already revoked.');
+    if (tgt.level === 1 && SO_ROWS.some((x) => x.event === 'sign' && x.doc_kind === tgt.doc_kind && x.doc_ref === tgt.doc_ref && x.level === 2 && !revoked.has(x.id))) return problem(409, 'invalid_transition', 'Revoke level 2 first.');
+    const row = { id: crypto.randomUUID(), event: 'revoke' as const, doc_kind: tgt.doc_kind, doc_ref: tgt.doc_ref, level: tgt.level, revokes_id: tgt.id, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: b.reason!.trim(), copy_kind: null, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.get(`${B}/documents/signoffs/:id/copy`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The signed copy does not exist or is not visible to you.');
+    return new HttpResponse(SO_PDF, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="signoff-${row.id.slice(0, 8)}.pdf"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
   }),
 
   // ------------------------------------------------------------------ freeze

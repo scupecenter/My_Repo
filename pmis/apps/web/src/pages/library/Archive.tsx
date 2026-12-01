@@ -12,6 +12,7 @@ import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
+import { SignoffToggle } from '@/components/SignoffPanel';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
@@ -141,6 +142,7 @@ function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: b
 /** One row of the Archive list. */
 function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
   const gate = useDownloadGate();
+  const [signoff, setSignoff] = useState<{ kind: 'file' | 'generated'; docRef: string } | null>(null);
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const ar = i18n.language === 'ar';
@@ -169,15 +171,20 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
           {r.file_group_id && <Tip text={t('lib.history')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></button></Tip>}
           {r.form_id && (r.status === 'due' || r.status === 'generated' || r.status === 'rejected') && (
             <Tip text={t('lib.generate')}><Link className="btn px-1.5 py-0.5" aria-label={t('lib.generate')} data-testid={`lib-row-generate-${r.key}`} to={`/library/forms?form=${r.form_id}&site=${r.site_id}&site_code=${encodeURIComponent(r.site_code)}`}><FilePlus2 size={14} /></Link></Tip>)}
+          {r.file_id && !(r.mime_type ?? '').startsWith('image/') && <SignoffToggle kind="file" docRef={r.file_id} testid={`lib-row-signoff-${r.key}`} onOpen={setSignoff} />}
+          {!r.file_id && r.generated_id && <SignoffToggle kind="generated" docRef={r.generated_id} testid={`lib-row-signoff-${r.key}`} onOpen={setSignoff} />}
         </span>
       );
     }
   };
   return (
-    <div role="row" data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
-      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
-      {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
-    </div>
+    <>
+      <div role="row" data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
+        style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
+        {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
+      </div>
+      {signoff && <div role="row" className="border-b border-line px-2 py-1" data-testid={`lib-row-signoff-panel-${r.key}`}><SignoffPanel kind={signoff.kind} docRef={signoff.docRef} testid={`lib-row-signoff-panel-${r.key}`} /></div>}
+    </>
   );
 }
 

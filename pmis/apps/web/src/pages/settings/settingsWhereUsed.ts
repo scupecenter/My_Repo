@@ -32,6 +32,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'documents/archive': { en: 'What is moved to the archive and when, shown in the document archive.', ar: 'ما يُنقل إلى الأرشيف ومتى، ويظهر في أرشيف المستندات.' },
   'documents/media': { en: 'The photo and file rules (types and sizes) used by uploads.', ar: 'قواعد الصور والملفات (الأنواع والأحجام) المستخدمة في الرفع.' },
   'documents/numbering': { en: 'The numbers given to documents and records when they are created.', ar: 'الأرقام الممنوحة للمستندات والسجلات عند إنشائها.' },
+  'documents/signoff': { en: 'The electronic sign-off of documents: the switch, the number of levels and where the stamp lands on the signed copy.', ar: 'التوقيع الإلكتروني للمستندات: المفتاح وعدد المستويات ومكان الختم على النسخة الموقعة.' },
   'documents/search': { en: 'The text search index of documents, used by the document search.', ar: 'فهرس البحث النصي للمستندات، ويستخدمه بحث المستندات.' },
   'data/start': { en: 'The project start checklist: the standard set-up steps of a new project, read from what exists now, each opening the screen that owns it.', ar: 'قائمة بدء المشروع: خطوات الإعداد القياسية لمشروع جديد، مقروءة من الموجود حالياً، وكل خطوة تفتح الشاشة المالكة لها.' },
   'data/imports': { en: 'The import screens for registers and sites, and the duplicate checks of an import.', ar: 'شاشات الاستيراد للسجلات والمواقع وفحوص التكرار فيه.' },

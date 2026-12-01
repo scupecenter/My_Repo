@@ -10,6 +10,7 @@ import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, u
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
+import { SignoffToggle } from './SignoffPanel';
 import { RecordVideo } from './RecordVideo';
 import { useToast } from './Toast';
 
@@ -76,13 +77,14 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
   if (!row?.generated_id) return null;
   const id = row.generated_id;
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
+    <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
       <span className="chip bg-waitBg text-waitInk">{t('docs.generated_copy')}</span>
       {row.doc_number && <span className="mono">{row.doc_number}</span>}
       <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
       <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
       <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
-    </p>
+      <SignoffToggle kind="generated" docRef={id} testid={`slot-generated-signoff-${slot.id}`} panelClass="basis-full" />
+    </div>
   );
 }
 
@@ -130,6 +132,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
+      {!old && !(f.mime_type ?? '').startsWith('image/') && <SignoffToggle kind="file" docRef={f.id} testid={`file-signoff-${f.id}`} panelClass="basis-full" />}
       {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
     </li>
   );
