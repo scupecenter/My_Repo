@@ -5412,6 +5412,12 @@
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
   },
+  "rchk": {
+    "rollup": "Checklist progress",
+    "count": "{{done}} of {{total}} done ({{pct}}%)",
+    "weight": "weight {{n}}",
+    "weight_label": "Weight (1 to 100)"
+  },
   "tchk": {
     "tab": "Checklist",
     "title": "Checklist",
@@ -9934,6 +9940,11 @@
     "records_recent_max": "Recent records remembered per screen",
     "charts_tones": "Chart and timeline colours",
     "charts_tone_n": "Colour {{n}}",
+    "checklists_title": "Checklist roll-up",
+    "checklists_note": "A record's checklist shows the percent done. Tick a kind to count each item by its weight; the others count every item once.",
+    "checklists_kind_task": "Tasks",
+    "checklists_kind_snag": "Snags",
+    "checklists_kind_register_record": "Register records",
     "my_day_title": "\"My day\" strip",
     "dd_title": "Derived dates",
     "dd_note": "Dates a form can work out from other dates. Everything is off until you switch it on. A date you type yourself is never replaced.",

@@ -602,6 +602,52 @@ export const dashboardHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  // ---------------------------------------------------------------- UX-6 step 1: the checklist of a snag or a register record (the same edit right as the task above)
+  http.get(`${B}/checklists/:kind/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const k = `${params.kind}:${params.id}`;
+    const items = (S().checklists[k] ??= []) as (CheckItem & { weight?: number })[];
+    const wk = ((db().cfg.uiFeatures?.sections as Record<string, { weighted_kinds?: string[] }> | undefined)?.checklists?.weighted_kinds ?? []) as string[];
+    const weighted = wk.includes(params.kind as string);
+    const w = (i: { weight?: number }) => (weighted ? (i.weight ?? 1) : 1);
+    const tot = items.reduce((a, i) => a + w(i), 0), dn = items.filter((i) => i.done).reduce((a, i) => a + w(i), 0);
+    return HttpResponse.json({ kind: params.kind, entity_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length, total: items.length,
+      pct: tot ? Math.round((dn * 1000) / tot) / 10 : null, weighted, items: items.map((i) => ({ ...i, weight: i.weight ?? 1 })) });
+  }),
+  http.post(`${B}/checklists/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const b = (await request.json()) as { label?: string; weight?: number };
+    const label = (b.label ?? '').trim();
+    if (!label || label.length > 200) return fields('/label', 'invalid_length');
+    const list = (S().checklists[`${params.kind}:${params.id}`] ??= []) as (CheckItem & { weight?: number })[];
+    if (list.length >= 50) return fields('/label', 'too_many');
+    const it = { id: crypto.randomUUID(), position: list.length, label, weight: b.weight ?? 1, done: false, done_by: null, done_at: null };
+    list.push(it);
+    return HttpResponse.json(it, { status: 201 });
+  }),
+  http.patch(`${B}/checklists/:kind/:id/:iid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const it = (S().checklists[`${params.kind}:${params.id}`] ?? []).find((x) => x.id === params.iid);
+    if (!it) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { done?: boolean };
+    it.done = b.done === true;
+    it.done_by = it.done ? { id: me().id, display_name: me().display_name } : null;
+    it.done_at = it.done ? new Date().toISOString() : null;
+    return HttpResponse.json({ weight: 1, ...it });
+  }),
+  http.delete(`${B}/checklists/:kind/:id/:iid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const list = S().checklists[`${params.kind}:${params.id}`] ?? [];
+    const at = list.findIndex((x) => x.id === params.iid);
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    list.splice(at, 1);
+    list.forEach((x, n) => { x.position = n; });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // ---------------------------------------------------------------- Q122
   http.get(`${B}/tasks/:id/delay-periods`, ({ params }) => {
     const g = guard(); if (g) return g;

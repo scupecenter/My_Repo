@@ -9,6 +9,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
 import { RecordVideo } from './RecordVideo';
+import { RecordChecklistPanel } from './RecordChecklist';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
@@ -110,6 +111,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         ))}
         {!photos.length && <li className="text-mute">{t('snags.no_photos')}</li>}
       </ul>
+      <div className="mt-2"><RecordChecklistPanel kind="snag" entityId={snag.id} /></div>
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {shots.length > 0 && (

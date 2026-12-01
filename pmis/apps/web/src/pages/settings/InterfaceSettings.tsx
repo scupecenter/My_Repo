@@ -191,6 +191,22 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/charts/tones" />
         </fieldset>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-checklists">
+        <div>
+          <h2 className="font-bold">{t('ui.checklists_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.checklists_note')}</p>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          {(['task', 'snag', 'register_record'] as const).map((k) => {
+            const cur = v.checklists?.weighted_kinds ?? [];
+            return (
+              <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid={`ui-checklists-${k}`} checked={cur.includes(k)}
+                onChange={(e) => set('checklists', { weighted_kinds: e.target.checked ? [...cur, k] : cur.filter((x) => x !== k) })} />{t(`ui.checklists_kind_${k}`)}</label>
+            );
+          })}
+        </div>
+        <FieldErr errs={errs} path="/sections/checklists/weighted_kinds" />
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
