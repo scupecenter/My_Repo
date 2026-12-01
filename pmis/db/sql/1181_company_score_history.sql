@@ -67,11 +67,12 @@ BEGIN
   RETURN public.company_score_freeze_write(p_period, p_rows, p_reason);
 END $$;
 
--- The frozen rows of one company (newest first) or of one month (best rank first). Read only.
+-- The frozen rows of one company (newest first) or of one month (best rank first). Read only; needs the Contractors view right.
 CREATE OR REPLACE FUNCTION company_score_history_json(p_party uuid DEFAULT NULL, p_period date DEFAULT NULL, p_limit integer DEFAULT 24) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- Companies are not region data: the rows are readable by whoever may view the Contractors module (the same right the API checks), or a System Admin.
+  IF public.app_actor() IS NULL OR NOT public.app_has_permission(public.app_actor(), 'contractors', 'view') THEN RAISE EXCEPTION 'no right to view company scores' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('party_id', h.party_id, 'name', p.name, 'period', to_char(h.period, 'YYYY-MM'), 'total', h.total, 'base', h.base, 'rank', h.rank,
             'rank_of', h.rank_of, 'factors', h.factors, 'adjustment', h.adjustment, 'frozen_at', h.frozen_at) ORDER BY h.period DESC, h.rank NULLS LAST, p.name)
      FROM (SELECT * FROM public.company_score_history x WHERE (p_party IS NULL OR x.party_id = p_party) AND (p_period IS NULL OR x.period = p_period)
