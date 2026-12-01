@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { PmSchedulesService } from "../src/registers/pm-schedules.service";
+import { fillTemplate, PmSchedulesService } from "../src/registers/pm-schedules.service";
 import { GECOL, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
@@ -120,5 +120,17 @@ describe("pm schedules (contract 0.15.161)", () => {
     expect(rows.find((x) => x.id === "auto-no")?.last_record_id).toBeUndefined();
     expect(rows.find((x) => x.id === "auto-no")?.last_skipped_at).toBeTruthy();
     await admin.api.call("put", "/settings/pm-schedules/auto", { reason: "pm timer test off", enabled: false }, { "If-Match": on.headers.etag as string });
+  });
+});
+
+describe("pm schedule template placeholders (ENG-4 follow-up)", () => {
+  it("fills {site} {date} {owner} in text values only and leaves everything else as it is", () => {
+    const out = fillTemplate({ title: "Check {site} on {date} ({owner}) {site}", n: 3, flag: true, note: "no placeholder", nested: { x: "{site}" } }, { site: "TRP-001", date: "2026-12-01", owner: "Sara" });
+    expect(out.title).toBe("Check TRP-001 on 2026-12-01 (Sara) TRP-001");
+    expect(out.n).toBe(3);
+    expect(out.flag).toBe(true);
+    expect(out.note).toBe("no placeholder");
+    expect(out.nested).toEqual({ x: "{site}" });
+    expect(fillTemplate({}, { site: "", date: "", owner: "" })).toEqual({});
   });
 });
