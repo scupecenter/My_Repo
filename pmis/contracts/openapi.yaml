@@ -523,6 +523,7 @@ info:
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
+    - 0.15.1382 (2026-12-01): the color scales and data bars of the register grids (batch 4, decision 2026-11-28). `SavedViewColumns.rules` gains two display ops: `scale` (a two-tone gradient across the column's value range; the optional `tone2` carries the high tone and is required with `scale`) and `databar` (an in-cell bar in the rule's tone). Column visuals, not conditions: they take no `value` and their `scope` stays `cell`. Display only. No table, path, permission, role or visibility change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -39888,9 +39889,10 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, scale, databar] }
               value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
+              tone2: { type: string, enum: [red, amber, green, blue, grey], description: '0.15.1382: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.' }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:
       type: object
