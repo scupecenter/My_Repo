@@ -66,8 +66,9 @@ export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
 // ---------------------------------------------------------------- 0.15.98: the follow-up sections (procurement and materials)
 export type DashboardOps = S['DashboardOps'];
 /** Read only. The same region filter and unified filter tree as the dashboard extras. */
-export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
-  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, filter: q.filter });
+export const useDashboardOps = (q: DashboardQuery, enabled = true, asOf = '') => {
+  // DB-P10b: `asOf` rebuilds the invoices, pending warehouse, stale, change request and finance sections for an earlier day (only read while a comparison is chosen)
+  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, filter: q.filter, ref_date: asOf });
   return useQuery({
     queryKey: ['dashboard-ops', query],
     staleTime: 30_000,
