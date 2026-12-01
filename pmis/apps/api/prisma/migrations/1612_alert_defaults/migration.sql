@@ -1,5 +1,5 @@
--- 1593_alert_defaults: two additions to the automation centre (contract 0.15.1593). Notifications only, additive.
--- Mirror: db/sql/1593_alert_defaults.sql (kept identical to prisma/migrations/1593_alert_defaults/migration.sql).
+-- 1612_alert_defaults: two additions to the automation centre (contract 0.15.1612). Notifications only, additive.
+-- Mirror: db/sql/1612_alert_defaults.sql (kept identical to prisma/migrations/1612_alert_defaults/migration.sql).
 --
 --   data_gaps  {min_sites 1..100000, optional default 1}  weekly data-completeness reminder: fires once a week for every region that has at least `min_sites`
 --              active sites with a data gap (a delivery scenario that is not set, or a task with no actual date that a later task of the site already has).

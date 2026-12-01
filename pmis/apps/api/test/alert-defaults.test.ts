@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1593: the data_gaps rule kind (weekly data-completeness reminder) and the default rules the daily run puts in place once.
+ * Migration 1612: the data_gaps rule kind (weekly data-completeness reminder) and the default rules the daily run puts in place once.
  * The run itself is not asserted on globally (other suites share the database); only this suite's rules are checked.
  */
 let app: NestExpressApplication;
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 const PATH = '/settings/alert-rules';
 
-describe('alert defaults (1593)', () => {
+describe('alert defaults (1612)', () => {
   it('validates data_gaps params: only min_sites, 1..100000', async () => {
     const ok = (await db.query(`SELECT alert_rule_params_errs('data_gaps', '{"min_sites": 3}'::jsonb) AS e`)).rows[0].e as unknown[];
     expect(ok).toHaveLength(0);
