@@ -10714,7 +10714,7 @@ export interface paths {
          * The two-factor policy for System Admin accounts (0.15.908)
          * @description 0.15.908 (migration 0908). System Admin only (403 `action_forbidden` otherwise). While `enabled` is on, a System Admin without two-factor cannot sign in with a
          *     password alone (401 `mfa_required`), the same door as the global `require_mfa` setting (which stays as it is). Off in the database so an upgrade changes nothing;
-         *     fresh installs leave it off (owner decision 2026-11-30). The MFA exemption rules of 0143 still count.
+         *     fresh installs leave it off. The MFA exemption rules of 0143 still count.
          */
         get: operations["getMfaAdmins"];
         /**
