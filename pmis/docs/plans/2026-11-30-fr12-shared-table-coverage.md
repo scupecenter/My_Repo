@@ -3,6 +3,14 @@
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
 Status as of batch 24 (local): 64 converted, 34 still raw = 29 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 20 pages/dashboards to convert.
 
+## Held for review (batch 24, NOT for publication until cleared)
+
+| Change | Prior behavior | New behavior added by the shared table | Evidence |
+| --- | --- | --- | --- |
+| pages/Profiles.tsx grant matrix (profile dialog, profile-grid) | Raw table in a scroll region; the only tools were the screen-owned grid search and start-from row (profile-grid-tools). No count, no column menu, no layout prefs, no export. | StandardTable toolbar still renders with search={false}: TableCount (profile-grid-count), LayoutPanel (profile-grid-layout, per-user persisted density/display), ColumnMenu (per-user persisted hide/reorder/resize under screen key "profile-grants" - an action column can be hidden while editing grants), ExportCsvButton (profile-grid-export, name profile-grants) exporting module name+key plus yes/no per action for the dialog's current draft checkbox state (unsaved edits included). | Prior: git show 76535fa8:pmis/apps/web/src/pages/Profiles.tsx lines 83-99. New: pmis/apps/web/src/pages/Profiles.tsx lines 99-100 + StandardTable.tsx lines 100-112 (bar renders count/layout/columns/exporter regardless of search={false}). |
+
+Note: batch 24 also added the standard toolbar export to the admin lists Users (names, e-mails, department, status), users-deleted, email-changes (old and new e-mail addresses), phone-changes (phone numbers), profiles (list) and delegations (who holds which delegated rights) - the same standard toolbar as the other 61 converted screens, flagged here because these are admin/PII lists. None of these screens is in the owner exclusion set (Roles, SecurityLog, Matrix, AuditLog, DataQuality); Profiles/Users/Delegation were in the in-scope enumeration from the start.
+
 ## Excluded by the owner plan (5)
 
 | File | Reason |
