@@ -31,8 +31,11 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
+    - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
     - 0.15.1457 (2026-12-01): ENG-9b, shared record templates managed by an administrator (migration 1457, mirror `db/sql/1457_shared_record_templates.sql`). Additive, off by default. New table `shared_record_templates` and three routines (`shared_tpl_list`, `shared_tpl_save`, `shared_tpl_archive`). `GET /record-templates/shared?register_key=` (people who can read the register; empty while off), `POST /record-templates/shared` and `POST /record-templates/shared/{id}/archive` (System Admin or an all-regions delegate of `admin.settings`, reason, audited). The interface features setting gains the section `shared_templates` (`enabled`, false by default). Names unique per register among the active ones (409 `duplicate`), at most 50 active per register (422), values at most 20 KB. The personal templates of 0.15.621 are unchanged.
+    - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -75,6 +78,7 @@ info:
     - 0.15.731 (2026-11-28): prefill of a new record from the site's latest record (B3; migration 0776, mirror `db/sql/775_prefill_from_last.sql`). Additive. `register_fields` gains `prefill_from_last` (false = off; seeded true on the team columns `external_team`): on a NEW record the register form fills a flagged column from the latest record of the chosen site and marks it prefilled, exactly like an admin default - a convenience of the screen only, editable, never applied by the server (a template import or an API call stays as sent), and a changed site re-reads its latest record. The contractor of the record (`external_party_id`) follows the same rule on the registers whose form picks it. New `PUT /registers/{register_key}/fields/{code}/prefill-from-last` (`setRegisterFieldPrefill`, System Admin or a delegate of `fields.edit`, reason, optional If-Match, audited `register_field_prefill`); `RegisterField` and `RegisterColumn` gain `prefill_from_last`. The `site` / `site_code` URL parameters of a new record now work on every register (they were a Procurement-shortage special case) and the site page offers a New record menu of the site-scoped registers. Setting the flag never changes a record. No permission, visibility or grant change.
     - 0.15.1004 (2026-11-28): the outstanding-advances money tile of the Finance hub (B4; migration 0816, mirror `db/sql/816_finance_hub_outstanding.sql`). Additive and read only. New `GET /finance-hub/outstanding` (`getFinanceHubOutstanding`): the open (unsettled) advances grouped by custodian and site, one row each with the count and the money still in the field; the counted rows are the rows the register screen would show the caller, and each row's amount covers only the advances whose amounts `fin_amounts_visible` shows the caller (null when none), so no amount leaks. The `finance_hub` section of ui.features gains the widget `outstanding` (seeded on); Settings > Screens > Finance hub switches it. No table, no permission, visibility or grant change.
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
+    - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
@@ -200,6 +204,7 @@ info:
     - 0.15.435 (2026-11-28): the health index bands are editable (Settings review gap 8, approved by the owner 2026-11-27; migration 0574, mirror `db/sql/573_health_bands.sql`). Additive. (1) `GET /settings/dashboard/health-bands` (`getHealthBands`, needs `dashboard.view`) and `PUT /settings/dashboard/health-bands` (`setHealthBands`, `admin.settings` edit for all regions, reason, If-Match, audited as `health_bands_update` with before and after): the existing setting `dashboard.health_bands` (green from this score, amber from this score, red below; default 85 and 70). Whole numbers: green 1 to 100, amber 0 to 99, green above amber (422 `invalid`, `invalid_order`). The bands colour the live health index from the save on; the stored weekly and month-end snapshots are not rewritten. No new table.
     - 0.15.593 (2026-11-28): the warehouse stock card of the dashboard (migration 0885, mirror `db/sql/885_dash_stock_card.sql`). Additive. `GET /dashboard/warehouse-stock` (`getDashboardWarehouseStock`, `dashboard.view` and `warehouse.view`): per item group the quantities received, issued and returned in a period (`from`, `to`, default the last 30 days) and the stock on hand, reserved and available today, with issued and returned split by region. The card code `warehouse_stock` joins the dashboard settings catalogue. No table or setting.
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
+    - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
@@ -218,7 +223,10 @@ info:
     - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1234_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
+    - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
+    - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
+    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
@@ -256,6 +264,7 @@ info:
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
     - 0.15.959 (2026-11-30): one Pipeline card and the treemap inside Region health (DB-M; migration 0959, mirror `db/sql/958_dash_pipeline_merge.sql`). The dashboard cards `sites_treemap` and `pipeline_funnel` (0802) leave the Settings > Dashboard catalogue: the funnel is a style of the Pipeline card (Rings, Track, Flow, List, Funnel; Rings by default, List on a phone; the existing pipeline-variant setting A or B still picks the default) and the treemap is a style of the Region health card. No endpoint, field or permission changes. A saved layout that names a removed card is ignored by the screen.
     - 0.15.958 (2026-11-30): a dashboard card per discipline (DB-K, DB-X; migration 0958, mirror `db/sql/957_dash_kpi_disciplines.sql`). Additive. The card code `kpi_disciplines` joins the dashboard settings catalogue (Settings > Dashboard shows, hides and orders it like the other cards). No endpoint, field or permission changes: the card reads GET /dashboard (streams) and GET /dashboard/ops (procurement, power and fiber). A tile counts the sites that reached the last stage of the stream, out of the sites the stream applies to, never summed weights.
+    - 0.15.957 (2026-11-29): a `scan` register column type (decision 5 item 2; migration 0957, mirror `db/sql/956_register_scan_column.sql`; builds on 0.15.956). Additive. `RegisterColumnType` gains `scan`: a text column whose record form shows the camera scan button next to the input; `RegisterField.scan` (true) tells the form. Values are plain text. No new table, no permission change.
     - 0.15.956 (2026-11-29): a currency code per currency column (decision 5 item 2; migration 0956, mirror `db/sql/955_register_currency_code.sql`; builds on 0.15.955). Additive. Register column create and patch take `currency` (three capitals or null), `RegisterColumn.currency` returns it. A label the API returns for screens and exports; values stay plain numbers. No new table, no permission change.
     - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
@@ -9404,6 +9413,75 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/alert-rules/{id}/dry-run:
+    get:
+      tags: [settings]
+      operationId: getAlertRuleDryRun
+      summary: What an alert rule would send now, nothing is sent (0.15.1478)
+      description: |
+        0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+      x-db-path: alert_rule_dry_run_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rule_id, would_fire, notifications, targets]
+                properties:
+                  rule_id: { type: string, format: uuid }
+                  would_fire: { type: integer }
+                  notifications: { type: integer }
+                  targets:
+                    type: array
+                    items:
+                      type: object
+                      required: [period_key, target]
+                      properties:
+                        period_key: { type: string }
+                        target: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/alert-rules/{id}/log:
+    get:
+      tags: [settings]
+      operationId: getAlertRuleLog
+      summary: The log of one alert rule (0.15.1478)
+      description: |
+        0.15.1478 (migration 1478): System Admin. The last 50 runs and the last 50 firings of the rule, newest first.
+      x-db-path: alert_rule_log_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs, fires]
+                properties:
+                  runs:
+                    type: array
+                    items:
+                      type: object
+                      required: [run_at, fired]
+                      properties:
+                        run_at: { type: string, format: date-time }
+                        fired: { type: integer }
+                  fires:
+                    type: array
+                    items:
+                      type: object
+                      required: [fired_at, period_key, target]
+                      properties:
+                        fired_at: { type: string, format: date-time }
+                        period_key: { type: string }
+                        target: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/alert-rules/runs:
     get:
       tags: [settings]
@@ -10277,6 +10355,59 @@ paths:
         '200': {description: Saved.}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-score/freeze:
+    post:
+      tags: [registers]
+      operationId: freezeCompanyScore
+      summary: Freeze the score of every active company as one month
+      description: K7 (migration 1181). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
+      x-db-path: admin_company_score_freeze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period, reason]
+              properties:
+                period: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: 'Frozen: `period`, `written`, `skipped`.'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistoryOfMonth
+      summary: The ranking as frozen for one month
+      description: K7 (migration 1181). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
+      parameters:
+      - {name: period, in: query, required: true, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
+      responses:
+        '200':
+          description: The frozen ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /companies/{party_id}/score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistory
+      summary: Frozen monthly scores of one company with the trend
+      description: K7 (migration 1181). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: months, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 60, default: 24}}
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/company-score:
     get:
       tags: [settings]
@@ -13262,6 +13393,117 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/access-explanation:
+    get:
+      tags: [settings]
+      operationId: getAccessExplanation
+      summary: Why a user holds a (module, action) grant (0.15.899)
+      description: |
+        The sources that grant the action to the user, in plain rows: System Admin membership, each active assignment whose profile grants match (role, profiles,
+        grants, regions), and each effective delegation that covers it (grantor, grants, regions, full). A user asks about themself; asking about someone else needs
+        System Admin (403 `action_forbidden`). N-092, read-only part (migration 0899).
+      x-db-path: access_explain
+      parameters:
+      - { name: user_id, in: query, required: true, schema: { type: string, format: uuid } }
+      - { name: module, in: query, required: true, schema: { type: string } }
+      - { name: action, in: query, required: true, schema: { type: string, description: 'A PermissionAction value, e.g. view, edit, administer.' } }
+      responses:
+        '200':
+          description: The explanation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessExplanation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/access-review:
+    get:
+      tags: [settings]
+      operationId: getAccessReview
+      summary: Who can use a module, with which actions (System Admin only) (0.15.899)
+      description: |
+        Every active user with at least one action in the module (or System Admin membership), with the actions. Read-only; it reports, it changes nothing.
+        N-092, read-only part (migration 0899).
+      x-db-path: access_review
+      parameters:
+      - { name: module, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The review.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessReview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/view-log-settings:
+    get:
+      tags: [settings]
+      operationId: getViewLogSettings
+      summary: Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)
+      description: |
+        The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
+      x-db-path: view_log_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setViewLogSettings
+      summary: Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
+        Audited `security_view_log_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_view_log
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ViewLogSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/view-log:
+    get:
+      tags: [settings]
+      operationId: getViewLog
+      summary: The who-viewed log rows (System Admin only) (0.15.899)
+      description: |
+        The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
+        N-092, read-only part (migration 0899).
+      x-db-path: security_view_log
+      parameters:
+      - { name: entity_type, in: query, required: false, schema: { type: string, enum: [staff, site, audit] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/security-pages-access:
     get:
       tags: [settings]
@@ -15731,6 +15973,76 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warranty-default-months:
+    get:
+      tags: [settings]
+      operationId: getWarrantyDefaultMonths
+      summary: The default warranty months by contractor and scope (0.15.1366)
+      description: |
+        0.15.1366 (GR-4). The setting `warranty.default_months`: rows of {contractor, scope, months}. `contractor` is a record of the Contractors register (or null), `scope` a scope flag of Settings > Workflow > Scope flags (or null),
+        `months` a whole number 1 to 240. Empty by default (nothing is prefilled). `version` is 0 until the first save and moves on every save (the ETag). Reads need `warranty_dlp` view (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The table.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyDefaultMonths'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWarrantyDefaultMonths
+      summary: Save the default warranty months (reason, If-Match, audited)
+      description: |
+        0.15.1366. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` (months, contractor, an empty row, more than 200 rows),
+        `unknown_scope` (not an active scope flag), `duplicate` (the same contractor and scope twice). One audit row with before and after values and the reason. No record is changed.
+      x-db-path: admin_save_warranty_default_months
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WarrantyDefaultMonthsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyDefaultMonths'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warranty-dlp/default-months:
+    get:
+      tags: [registers]
+      operationId: lookupWarrantyDefaultMonths
+      summary: The default months for a site and contractor (0.15.1366)
+      description: |
+        0.15.1366 (GR-4). The months the table gives a new Warranty / DLP record for this site (its scope flags) and contractor. Order: contractor and scope, scope only, contractor only, then `months: null`. With several matching scope rows the flag first in the
+        Scope flags order wins. Reads need `warranty_dlp` view and the site in the caller's regions.
+      x-db-path: warranty_default_months_for
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: contractor, in: query, required: false, schema: {type: string, format: uuid}, description: 'The Contractors register record (entity id).'}
+      responses:
+        '200':
+          description: The months, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyDefaultMonthsLookup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/curve-source:
     get:
       tags: [settings]
@@ -23657,7 +23969,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -23742,7 +24054,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record]}
+                  kind: {type: string, enum: [site, register_record, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -23771,7 +24083,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record]}
+                  kind: {type: string, enum: [site, register_record, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -24821,7 +25133,7 @@ components:
       required: [kind, ref_id]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [site, register_record]}
+        kind: {type: string, enum: [site, register_record, task, document]}
         ref_id: {type: string, format: uuid}
         context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
     SiteMergeSite:
@@ -30949,8 +31261,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}.' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -30967,7 +31279,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -31625,7 +31937,7 @@ components:
     # ---------------------------------------------------------- register columns admin (0.15.13)
     RegisterColumnType:
       type: string
-      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, child_list]
+      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, scan, child_list]
     RegisterColumnAutoNumber:
       type: object
       description: 'Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`).'
@@ -31821,6 +32133,7 @@ components:
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
         type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item] }
+        scan: { type: boolean, description: 'A `scan` column (0.15.957): the form shows the scan button next to the text input.' }
         locked: { type: boolean, description: 'Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes.' }
         required: { type: boolean }
         read_only: { type: boolean, description: 'Field-level rule for the caller.' }
@@ -33310,6 +33623,71 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    AccessExplanation:
+      type: object
+      description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
+      required: [user, module, action, allowed, sources]
+      properties:
+        user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        module: { type: string }
+        action: { type: string }
+        allowed: { type: boolean, description: The same answer `app_has_permission` gives. }
+        sources:
+          type: array
+          items:
+            type: object
+            description: 'One granting source: `system_admin` (System Admins group), `assignment` (role, profiles, grants, regions) or `delegation` (grantor, grants, regions, full).'
+    AccessReview:
+      type: object
+      description: '0.15.899. The active users with at least one action in a module (migration 0899).'
+      required: [module, users]
+      properties:
+        module: { type: string }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, system_admin, actions]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              system_admin: { type: boolean }
+              actions: { type: array, items: { type: string } }
+    ViewLogSettings:
+      type: object
+      description: '0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899).'
+      required: [entity_types, allowed_types, version, can_edit]
+      properties:
+        entity_types: { type: array, items: { type: string, enum: [staff, site, audit] }, description: 'Empty by default: nothing is recorded.' }
+        allowed_types: { type: array, items: { type: string }, description: The values the setting accepts. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    ViewLogSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [entity_types]
+          properties:
+            entity_types: { type: array, items: { type: string, enum: [staff, site, audit] } }
+    ViewLog:
+      type: object
+      description: '0.15.899. The recent who-viewed rows (migration 0899).'
+      required: [rows, entity_types]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [at, actor, entity_type]
+            properties:
+              at: { type: string, format: date-time }
+              actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              entity_type: { type: string, description: 'staff, site or audit.' }
+              entity_id: { type: [string, 'null'] }
+              site_id: { type: [string, 'null'], format: uuid }
+              region_id: { type: [integer, 'null'] }
+        entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
@@ -34548,6 +34926,38 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    WarrantyDefaultMonthsInput:
+      type: object
+      required: [rows]
+      additionalProperties: false
+      properties:
+        rows:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [contractor, scope, months]
+            additionalProperties: false
+            properties:
+              contractor: { type: [string, 'null'], format: uuid }
+              scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
+              months: { type: integer, minimum: 1, maximum: 240 }
+    WarrantyDefaultMonths:
+      description: '0.15.1366. The setting warranty.default_months (empty by default).'
+      allOf:
+      - $ref: '#/components/schemas/WarrantyDefaultMonthsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WarrantyDefaultMonthsLookup:
+      type: object
+      required: [months, source]
+      properties:
+        months: { type: [integer, 'null'] }
+        source: { type: [string, 'null'], enum: [contractor_scope, scope, contractor, null] }
     ForecastWindow:
       description: '0.15.431. The setting dashboard.forecast_window_weeks (default 4).'
       allOf:
@@ -36840,7 +37250,7 @@ components:
       required: [id, entity_type, entity_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        entity_type: {type: string, enum: [site, register_record]}
+        entity_type: {type: string, enum: [site, register_record, task, document]}
         entity_id: {type: string, format: uuid, description: 'The site id, or the record entity id (stable across versions).'}
         register_key: {type: [string, 'null']}
         site_id: {type: [string, 'null'], format: uuid}
