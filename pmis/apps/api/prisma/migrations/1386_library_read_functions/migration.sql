@@ -9,7 +9,7 @@
 --      text stays inside the function (SECURITY DEFINER, which reads text_norm); the row policy (region read) still applies to the caller;
 --      only the number, the site, a short snippet and the total come back.
 
--- 1. the files past their retention (read only, the caller's own rights)
+-- 1. the files past their retention (read only, the caller's own rights; a file under a legal hold, 1370, is never listed)
 CREATE OR REPLACE FUNCTION library_disposal_due_json(p_limit integer DEFAULT 200) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE lim integer := greatest(1, least(coalesce(p_limit, 200), 500)); out jsonb;
@@ -27,7 +27,7 @@ BEGIN
     JOIN public.document_types dt ON dt.id = s.doc_type_id
     JOIN public.library_retention r ON r.doc_type_id = dt.id AND r.retain_months IS NOT NULL
     LEFT JOIN public.sites si ON si.id = s.site_id
-    WHERE f.withdrawn_at IS NULL
+    WHERE f.withdrawn_at IS NULL AND public.doc_legal_hold_on_file(f.id, f.slot_id) IS NULL
   ), past AS (SELECT * FROM due WHERE due_at <= now())
   SELECT jsonb_build_object('total', (SELECT count(*) FROM past),
     'items', coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT * FROM past ORDER BY due_at, file_id LIMIT lim) x), '[]'::jsonb)) INTO out;

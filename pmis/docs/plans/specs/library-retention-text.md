@@ -14,6 +14,6 @@ Migrations: 1385 (settings and columns), 1386 (read functions and their EXECUTE 
 - Generated forms on the site page: the site Documents tab already lists each generated form with its number and status (SiteLifecycle). The Related records panel is register-record based; a generated form belongs to a task, not a register record, so it has no entry there. Not built.
 
 ## Not built, held or elsewhere
-- Legal hold (19) and classification (20): another agent. When holds exist, `library_disposal_due_json` must exclude held files.
+- Legal hold (19) and classification (20): another agent. `library_disposal_due_json` excludes a file under a legal hold through `doc_legal_hold_on_file(file, slot)` (migration 1370).
 - Re-hashing the stored bytes to verify a file: needs the storage service in the request path.
 - Restricted classes through view grants: a new grant, spec only.
