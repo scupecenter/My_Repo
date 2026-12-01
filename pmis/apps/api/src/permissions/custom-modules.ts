@@ -3,7 +3,7 @@ import type { DbService } from '../db/db.service';
 import type { ModuleDef } from './catalogue';
 
 /** The rights a custom register's module offers (the same list as every register: the grid editor shows it like any other module). */
-const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'sign_documents'];
 
 /**
  * Migration 0592: the permission modules of the custom registers. The module key of a custom register is its register key; the module catalogue in code lists the built-in modules,
