@@ -8249,6 +8249,15 @@
     "version": "Version {{v}}"
   },
   "capset": {
+    "bp_title": "Plan by person",
+    "bp_note": "Shows the hours each person can work against the hours of the tasks they hold. Off by default. Tasks nobody has claimed are shown apart.",
+    "bp_enabled": "Show the by person view",
+    "bp_hours_per_day": "Hours per working day",
+    "bp_default_hours": "Default weekly hours",
+    "bp_people": "Weekly hours of people who differ",
+    "bp_add": "Add a person",
+    "bp_hours": "Weekly hours",
+    "bp_remove": "Remove",
     "title": "Capacity planning",
     "note": "The crews of each region, their skills and the person-days a task needs. The Capacity screen compares them with the open tasks, week by week. Nothing here changes a task.",
     "week": "Working week",
@@ -8288,6 +8297,14 @@
     "confirm": "Save the capacity planning settings? It is audited."
   },
   "capacity": {
+    "view_regions": "By region and skill",
+    "view_people": "By person",
+    "people_empty": "The by person view is off",
+    "people_empty_hint": "Turn it on in Settings, Screens, Capacity planning.",
+    "person": "Person",
+    "person_tip": "{{demand}} h of tasks, {{capacity}} h available",
+    "unassigned": "Unclaimed tasks (hours)",
+    "people_none": "No one holds an open task in this period",
     "title": "Capacity planning",
     "subtitle": "Crew days against the open tasks, per region and skill, week by week.",
     "empty": "Nothing to plan yet",

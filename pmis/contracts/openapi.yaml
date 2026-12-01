@@ -11141,6 +11141,27 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /capacity/people:
+    get:
+      tags: [insights]
+      operationId: getCapacityPeople
+      summary: The weekly hours of each person against the effort of the open tasks they hold (ENG-16)
+      description: 'Capacity = weekly hours of the person (own entry, else the default) x utilization. Demand = open tasks the person has claimed (open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the effort of the task definition in hours. Unclaimed tasks are one separate row, never split over people. Empty with `enabled` false while `by_person.enabled` is off. Needs `view` on `sites` and `reports`, region scoped; a region-limited caller sees only people who hold tasks in those regions. No permission change.'
+      x-db-path: task_instances
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema: { $ref: '#/components/schemas/RegionId' }
+      responses:
+        '200':
+          description: The plan by person.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityPeople'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/capacity-plan:
     get:
       tags: [settings]
@@ -27405,7 +27426,7 @@ components:
     CapacityPlanSettings:
       type: object
       description: '0.15.595. Setting `capacity.plan` (migration 0666).'
-      required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, version, can_edit]
+      required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, by_person, people, version, can_edit]
       properties:
         skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
         crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
@@ -27413,6 +27434,8 @@ components:
         days_per_week: { type: integer, minimum: 1, maximum: 7 }
         utilization_pct: { type: integer, minimum: 10, maximum: 100 }
         horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        by_person: { $ref: '#/components/schemas/CapacityByPerson' }
+        people: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityPerson' } }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -27429,6 +27452,57 @@ components:
             days_per_week: { type: integer, minimum: 1, maximum: 7 }
             utilization_pct: { type: integer, minimum: 10, maximum: 100 }
             horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+            by_person: { $ref: '#/components/schemas/CapacityByPerson' }
+            people: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityPerson' } }
+    CapacityByPerson:
+      type: object
+      additionalProperties: false
+      description: 'ENG-16. The by-person view of /capacity. Off by default. Efforts stay in person-days; hours = person_days x hours_per_day.'
+      required: [enabled, hours_per_day, default_weekly_hours]
+      properties:
+        enabled: { type: boolean, default: false }
+        hours_per_day: { type: number, minimum: 1, maximum: 24, default: 8 }
+        default_weekly_hours: { type: number, minimum: 1, maximum: 168, default: 40 }
+    CapacityPerson:
+      type: object
+      additionalProperties: false
+      required: [user_id, weekly_hours]
+      properties:
+        user_id: { type: string, format: uuid }
+        weekly_hours: { type: number, minimum: 0, maximum: 168, description: The weekly hours of a person who differs from the default. }
+    CapacityHoursCell:
+      type: object
+      required: [capacity_hours, demand_hours, load_pct, status]
+      properties:
+        capacity_hours: { type: number }
+        demand_hours: { type: number }
+        load_pct: { type: [integer, 'null'], description: 'Null when the person has no capacity.' }
+        status: { type: string, enum: [none, ok, tight, over] }
+    CapacityPeople:
+      type: object
+      required: [enabled, weeks, people, unassigned, undated_tasks]
+      properties:
+        enabled: { type: boolean, description: 'False while by_person.enabled is off; the other fields are then empty.' }
+        weeks: { type: array, items: { type: string, format: date }, description: The Monday of each week. }
+        undated_tasks: { type: integer }
+        unassigned:
+          type: object
+          description: Open tasks nobody has claimed. Their hours are not split over the people who could take them.
+          required: [unestimated, demand_hours]
+          properties:
+            unestimated: { type: array, items: { type: integer } }
+            demand_hours: { type: array, items: { type: number } }
+        people:
+          type: array
+          items:
+            type: object
+            required: [person, weekly_hours, configured, unestimated, cells]
+            properties:
+              person: { $ref: '#/components/schemas/UserRef' }
+              weekly_hours: { type: number }
+              configured: { type: boolean, description: 'True when the person has an own entry; false when the default applies.' }
+              unestimated: { type: array, items: { type: integer }, description: 'Per week: claimed tasks with no effort entry.' }
+              cells: { type: array, items: { $ref: '#/components/schemas/CapacityHoursCell' } }
     CapacityCell:
       type: object
       required: [capacity_days, demand_days, load_pct, status]

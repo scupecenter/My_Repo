@@ -186,9 +186,9 @@ function initLoginPage() {
     version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
   };
 }
-type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
+type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; by_person: { enabled: boolean; hours_per_day: number; default_weekly_hours: number }; people: { user_id: string; weekly_hours: number }[]; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
 function initCapacityPlan(): CapacityState {
-  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, version: 1, updated_at: null, updated_by: null };
+  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, by_person: { enabled: false, hours_per_day: 8, default_weekly_hours: 40 }, people: [], version: 1, updated_at: null, updated_by: null };
 }
 /** 0.15.595: the capacity planning settings (older saved mock states have none). */
 export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());

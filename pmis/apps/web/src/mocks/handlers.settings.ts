@@ -914,7 +914,7 @@ export const settingsHandlers = [
   http.put(`${B}/settings/capacity-plan`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ skills?: { code: string; name_en: string; name_ar: string }[]; crews?: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts?: { task_code: string; skill: string; person_days: number }[]; days_per_week?: number; utilization_pct?: number; horizon_weeks?: number; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['skills', 'crews', 'efforts', 'days_per_week', 'utilization_pct', 'horizon_weeks', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['skills', 'crews', 'efforts', 'days_per_week', 'utilization_pct', 'horizon_weeks', 'by_person', 'people', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     const skills = Array.isArray(b.skills) ? b.skills : null, crews = Array.isArray(b.crews) ? b.crews : null, efforts = Array.isArray(b.efforts) ? b.efforts : null;
     if (!skills || skills.length > 30 || !skills.every((s) => /^[a-z0-9_]{2,30}$/.test(s.code) && s.name_en?.trim()) || new Set(skills.map((s) => s.code)).size !== skills.length) errs.push({ path: '/skills', code: 'invalid' });
     const codes = (skills ?? []).map((s) => s.code);
@@ -923,14 +923,20 @@ export const settingsHandlers = [
     if (!Number.isInteger(b.days_per_week) || b.days_per_week! < 1 || b.days_per_week! > 7) errs.push({ path: '/days_per_week', code: 'invalid' });
     if (!Number.isInteger(b.utilization_pct) || b.utilization_pct! < 10 || b.utilization_pct! > 100) errs.push({ path: '/utilization_pct', code: 'invalid' });
     if (!Number.isInteger(b.horizon_weeks) || b.horizon_weeks! < 1 || b.horizon_weeks! > 26) errs.push({ path: '/horizon_weeks', code: 'invalid' });
+    const bp = (b as { by_person?: { enabled?: unknown; hours_per_day?: unknown; default_weekly_hours?: unknown } }).by_person ?? { enabled: false, hours_per_day: 8, default_weekly_hours: 40 };
+    if (typeof bp.enabled !== 'boolean') errs.push({ path: '/by_person', code: 'invalid' });
+    if (typeof bp.hours_per_day !== 'number' || bp.hours_per_day < 1 || bp.hours_per_day > 24) errs.push({ path: '/by_person/hours_per_day', code: 'invalid' });
+    if (typeof bp.default_weekly_hours !== 'number' || bp.default_weekly_hours < 1 || bp.default_weekly_hours > 168) errs.push({ path: '/by_person/default_weekly_hours', code: 'invalid' });
+    const ppl = (b as { people?: { user_id: string; weekly_hours: number }[] }).people ?? [];
+    if (!Array.isArray(ppl) || ppl.length > 500 || !ppl.every((x) => typeof x.user_id === 'string' && typeof x.weekly_hours === 'number' && x.weekly_hours >= 0 && x.weekly_hours <= 168) || new Set(ppl.map((x) => x.user_id)).size !== ppl.length) errs.push({ path: '/people', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, capacityPlan().version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const cur = capacityPlan();
-    const nxt = { skills: skills!, crews: crews!, efforts: efforts!, days_per_week: b.days_per_week!, utilization_pct: b.utilization_pct!, horizon_weeks: b.horizon_weeks! };
-    if (JSON.stringify(nxt) === JSON.stringify({ skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks }))
+    const nxt = { skills: skills!, crews: crews!, efforts: efforts!, days_per_week: b.days_per_week!, utilization_pct: b.utilization_pct!, horizon_weeks: b.horizon_weeks!, by_person: bp as typeof cur.by_person, people: ppl };
+    if (JSON.stringify(nxt) === JSON.stringify({ skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks, by_person: cur.by_person, people: cur.people }))
       return problem(409, 'invalid_transition', 'These are already the capacity planning settings.');
     const v = viewer()!;
     Object.assign(cur, { ...nxt, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
@@ -960,6 +966,22 @@ export const settingsHandlers = [
         skills: codes.map((s) => { const k = c.skills.find((x) => x.code === s); return { skill: s, name_en: k?.name_en ?? s, name_ar: k?.name_ar ?? '', cells: weeks.map((_, i) => cell(cap.get(s) ?? 0, i === 1 ? dem.get(s) ?? 0 : 0)) }; }) };
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
+  }),
+  // ENG-16: the mock holds two claimed tasks per effort entry for the first configured person in week 2, as the plan does for region 1.
+  http.get(`${B}/capacity/people`, () => {
+    const g = guard(); if (g) return g;
+    const c = capacityPlan();
+    if (!c.by_person.enabled) return HttpResponse.json({ enabled: false, weeks: [], people: [], unassigned: { unestimated: [], demand_hours: [] }, undated_tasks: 0 });
+    const monday = new Date(`${tripoliToday()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
+    const demand = c.efforts.reduce((a, e) => a + 2 * e.person_days * c.by_person.hours_per_day, 0);
+    const people = c.people.map((p, n) => {
+      const cap = Math.round(p.weekly_hours * c.utilization_pct) / 100;
+      const cells = weeks.map((_, i) => { const d = i === 1 && n === 0 ? demand : 0; const l = cap === 0 ? null : Math.round((d / cap) * 100);
+        return { capacity_hours: cap, demand_hours: d, load_pct: l, status: (cap === 0 && d === 0 ? 'none' : l === null || l > 100 ? 'over' : l > 85 ? 'tight' : 'ok') as 'none' | 'ok' | 'tight' | 'over' }; });
+      return { person: { id: p.user_id, display_name: `Person ${n + 1}`, employee_id: String(1001 + n) }, weekly_hours: p.weekly_hours, configured: true, unestimated: weeks.map(() => 0), cells };
+    });
+    return HttpResponse.json({ enabled: true, weeks, people, unassigned: { unestimated: weeks.map(() => 0), demand_hours: weeks.map(() => 0) }, undated_tasks: 0 });
   }),
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders

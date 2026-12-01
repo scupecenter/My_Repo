@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { CapacityPlanDto, CapacityPlanSettingsDto, CapacityService } from './capacity.service';
+import { CapacityPeopleDto, CapacityPlanDto, CapacityPlanSettingsDto, CapacityService } from './capacity.service';
 
 /** Contract 0.15.595 (migration 0666): GET /capacity/plan (the weekly load per region and skill), GET and PUT /settings/capacity-plan (crews, skills, efforts). */
 @Controller()
@@ -13,6 +13,11 @@ export class CapacityController {
   @Get('capacity/plan')
   plan(@Query() q: Record<string, unknown>): Promise<CapacityPlanDto> {
     return this.svc.plan(q);
+  }
+
+  @Get('capacity/people')
+  people(@Query() q: Record<string, unknown>): Promise<CapacityPeopleDto> {
+    return this.svc.people(q);
   }
 
   @Get('settings/capacity-plan')
