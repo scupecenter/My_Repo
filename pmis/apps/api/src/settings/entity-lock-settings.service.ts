@@ -19,7 +19,7 @@ interface KindJson {
 }
 
 /**
- * Migration 1462 (ENG-10): whether sites and documents can be locked. The settings locks.site.enabled and locks.document.enabled, both off by default.
+ * Migration 1470 (ENG-10): whether sites and documents can be locked. The settings locks.site.enabled and locks.document.enabled, both off by default.
  * System Admin only; the write needs a reason and If-Match (the version of that kind) and is audited by the database.
  */
 @Injectable()

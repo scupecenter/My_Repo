@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1462 (ENG-10): locks of sites (record and column) and of document slots, off by default. Region 6 belongs to this suite.
+ * Migration 1470 (ENG-10): locks of sites (record and column) and of document slots, off by default. Region 6 belongs to this suite.
  * Settings: System Admin only, reason and If-Match; while a kind is off no lock is taken and nothing is enforced; locks already taken apply again when it is switched on.
  */
 let app: NestExpressApplication;

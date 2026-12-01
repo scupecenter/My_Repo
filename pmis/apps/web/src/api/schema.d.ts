@@ -270,7 +270,11 @@ export interface paths {
         get?: never;
         /**
          * Save the OCR settings of scanned documents (System Admin)
+<<<<<<< HEAD
          * @description 0.15.1445 (migration 1445, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
+=======
+         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
+>>>>>>> 7bb2f862d2 (chore: renumber ENG-10/ENG-14 migrations to 1470/1471 (1462/1463 taken by #1548/#1550))
          */
         put: operations["putDocumentOcrSettings"];
         post?: never;
@@ -6014,8 +6018,13 @@ export interface paths {
             cookie?: never;
         };
         /**
+<<<<<<< HEAD
          * What an alert rule would send now, nothing is sent (0.15.1478)
          * @description 0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+=======
+         * Whether sites and documents can be locked (0.15.1470)
+         * @description 0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
+>>>>>>> 7bb2f862d2 (chore: renumber ENG-10/ENG-14 migrations to 1470/1471 (1462/1463 taken by #1548/#1550))
          */
         get: operations["getAlertRuleDryRun"];
         put?: never;
@@ -6034,8 +6043,13 @@ export interface paths {
             cookie?: never;
         };
         /**
+<<<<<<< HEAD
          * The log of one alert rule (0.15.1478)
          * @description 0.15.1478 (migration 1478): System Admin. The last 50 runs and the last 50 firings of the rule, newest first.
+=======
+         * Switch locks of sites or documents on or off (0.15.1470)
+         * @description 0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
+>>>>>>> 7bb2f862d2 (chore: renumber ENG-10/ENG-14 migrations to 1470/1471 (1462/1463 taken by #1548/#1550))
          */
         get: operations["getAlertRuleLog"];
         put?: never;
@@ -17505,11 +17519,19 @@ export interface components {
             snippet?: string | null;
         };
         DocumentSearchIndex: {
+<<<<<<< HEAD
             /** @description 0.15.1445: files whose text was read by OCR. */
             ocr?: number;
             /** @description 0.15.1445: files OCR could not read anything from (not tried again). */
             ocr_none?: number;
             /** @description 0.15.1445: empty or unsupported PDFs and images within the size cap that wait for OCR. */
+=======
+            /** @description 0.15.1471: files whose text was read by OCR. */
+            ocr?: number;
+            /** @description 0.15.1471: files OCR could not read anything from (not tried again). */
+            ocr_none?: number;
+            /** @description 0.15.1471: empty or unsupported PDFs and images within the size cap that wait for OCR. */
+>>>>>>> 7bb2f862d2 (chore: renumber ENG-10/ENG-14 migrations to 1470/1471 (1462/1463 taken by #1548/#1550))
             ocr_pending?: number;
             ocr_settings?: components["schemas"]["DocumentOcrSettings"];
             indexed: number;
@@ -54646,7 +54668,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+<<<<<<< HEAD
                         /** @description 0.15.1444: whether locks of sites and documents are switched on in Settings. */
+=======
+                        /** @description 0.15.1470: whether locks of sites and documents are switched on in Settings. */
+>>>>>>> 7bb2f862d2 (chore: renumber ENG-10/ENG-14 migrations to 1470/1471 (1462/1463 taken by #1548/#1550))
                         enabled?: {
                             site?: boolean;
                             document?: boolean;
