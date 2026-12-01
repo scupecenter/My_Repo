@@ -216,7 +216,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scope_flags, public.scope_flag_state FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.scope_flags, public.scope_flag_state FROM pmis_app;
     FOREACH f IN ARRAY ARRAY['scope_flags_json()', 'admin_save_scope_flags(jsonb,text,integer)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
