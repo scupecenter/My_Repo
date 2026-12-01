@@ -29,3 +29,7 @@ Display only. The editor is shown with the same guard as the other Settings > Sc
 
 ## Rollout
 Web only. Nothing changes for a table until an administrator saves a default.
+
+## Follow-up
+
+After FR-12 (the table-kit conversion) lands, move the column lists of the remaining screens (sites-menu tables, warehouse tables, site-documents, site-activity, site-dispatch, site-dismantle, site-scope-tasks, site-master-sources) to module level and register them statically. Until then they are listed after they have been opened once in the browser.
