@@ -37,6 +37,11 @@ export function seedLists(): ListCatalogue[] {
       [{ register_key: 'quality', field_code: 'severity' }]),
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
+    // B2 (migration 1418): the fixed-code lists of the warehouse supplier-return statuses and quarantine-exit kinds.
+    cat('WhSupplierReturnStatus', 'Supplier return status', 'حالة المرتجع إلى المورّد', { critical: true, status: 'confirmed' },
+      [val('sent', ++seq, { label_en: 'Sent', label_ar: 'أُرسل' }), val('replaced', ++seq, { label_en: 'Replaced', label_ar: 'استُبدل' }), val('credited', ++seq, { label_en: 'Credited', label_ar: 'أُصدر إشعار دائن' }), val('rejected', ++seq, { label_en: 'Rejected', label_ar: 'رُفض' }), val('closed', ++seq, { label_en: 'Closed', label_ar: 'مغلق' })]),
+    cat('WhQuarantineExitKind', 'Quarantine exit kind', 'نوع مخرج الحجر', { critical: true, status: 'confirmed' },
+      [val('repaired', ++seq, { label_en: 'Repaired back to stock', label_ar: 'أُصلح وعاد إلى المخزون' }), val('written_off', ++seq, { label_en: 'Written off', label_ar: 'شُطب' }), val('returned_to_supplier', ++seq, { label_en: 'Returned to supplier', label_ar: 'أُعيد إلى المورّد' })]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
       [{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]),
