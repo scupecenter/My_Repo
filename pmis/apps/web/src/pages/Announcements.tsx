@@ -1,4 +1,5 @@
 import { Megaphone, TriangleAlert } from 'lucide-react';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -54,7 +55,7 @@ function NewAnnouncementDialog({ onClose }: { onClose: () => void }) {
         { title: title.trim(), body, audience: all ? { all: true } : { all: false, user_ids: users.map((u) => u.id), group_ids: gs, role_ids: rs, department_ids: ds } },
         { onSuccess: (a) => { toast(t('annNew.sent', { count: a.recipient_count })); onClose(); } })}>
       <p className="flex gap-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" role="note" data-testid="ann-warning"><TriangleAlert size={16} className="mt-0.5 shrink-0" /><span>{t('annNew.warning')}</span></p>
-      <label className="block text-sm font-semibold">{t('annNew.field_title')}<input className="input mt-1 font-normal" data-testid="ann-title" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('annNew.field_title')}<PlainInput type="text" code="title" value={title} onChange={setTitle} extra={{ id: 'ann-title', testid: 'ann-title', className: 'input mt-1 font-normal', maxLength: TITLE_MAX }} /></label>
       <label className="block text-sm font-semibold">{t('annNew.field_body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="ann-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       <div className="space-y-2 rounded-md border border-line p-3">
         <div className="text-sm font-semibold">{t('annNew.audience')}</div>

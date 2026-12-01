@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
@@ -11,7 +12,6 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
-import { DateInput } from '@/components/DateInput';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -33,7 +33,7 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
       <label className="block text-sm font-semibold">{t('cover.action')}
         <select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
           {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</select></label>
-      {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<input className="input mt-1 font-normal" data-testid="cover-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
+      {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<PlainInput type="text" code="note" value={note} onChange={setNote} extra={{ id: 'cover-note', testid: 'cover-note', className: 'input mt-1 font-normal' }} /></label>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.on_behalf_note')}</p>
     </FormDialog>
   );
@@ -114,10 +114,10 @@ export function Absence() {
               {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
           {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="text-sm font-semibold">{t('absence.to')}<DateInput className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('absence.from')}<PlainInput type="date" code="from" value={from} onChange={setFrom} extra={{ id: 'absence-from', testid: 'absence-from', className: 'input mt-1 font-normal' }} /></label>
+            <label className="text-sm font-semibold">{t('absence.to')}<PlainInput type="date" code="to" value={to} onChange={setTo} extra={{ id: 'absence-to', testid: 'absence-to', className: 'input mt-1 font-normal' }} /></label>
           </div>
-          <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('absence.note')}<PlainInput type="text" code="note" value={note} onChange={setNote} extra={{ id: 'absence-note', testid: 'absence-note', className: 'input mt-1 font-normal', maxLength: 500 }} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
           <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
         </section>
