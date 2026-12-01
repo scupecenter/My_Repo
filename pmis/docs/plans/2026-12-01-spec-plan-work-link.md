@@ -46,7 +46,7 @@ Migrations: 1533 (table, column, RLS, reset plan), 1534 (doors, settings patches
 - Changing approval, SLA or milestone rules. Creating tasks. Any AI feature.
 - Cost, hours or crew planning (ENG-16 is separate).
 
-## Open questions
-1. Is "the engineer enters data for what was done" the task submit itself (recommended: one entry, no duplication), or a separate end-of-day form on the Plan?
-2. "Site stays open to the assigned engineer for the whole stage": does this mean the site must stay on his My Work list, or that edit rights stay on? Both are driven by assignment today; confirm nothing else is meant.
-3. Work types: one per stage of each stream (default proposed), or a custom list (Settings) from day one? Equipment installations are the TE stream by this reading.
+## Decisions (answered 2026-12-01, relayed by Main)
+1. The engineer's end-of-day entry is the existing task submit. One entry, no separate form; done tasks deduct from the Plan through the task link.
+2. A site stays open to the assigned engineer by assignment only: the My Work list and the edit rights both follow the active assignment until the stage tasks are done (rule VIS-1). Nothing is added.
+3. Default work types: one per stage of each stream (equipment installations are the TE stream). The list is editable in Settings from day one.
