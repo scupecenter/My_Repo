@@ -4883,6 +4883,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/outstanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The outstanding-advances money tile of the Finance hub (0.15.1004, B4)
+         * @description 0.15.1004 (B4). Read only. The open (unsettled) advances of the `financial_advances` register grouped by custodian and site: the count of open advances and the money still in the field (the open balance of each). The counted rows are exactly the rows the register screen would show the caller (same module and region visibility, latest version only); each row's `open_amount` covers only the advances whose amounts `fin_amounts_visible` shows the caller and is null when there is no such advance in the row, so the tile never leaks an amount. `rows` is null when the caller cannot view the register's module. It writes nothing.
+         */
+        get: operations["getFinanceHubOutstanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -14044,6 +14064,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/weekly-status-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly status draft of one site, assembled from current data (0.15.825, B5)
+         * @description Assembles the draft from the current and next milestone, the task progress, the open issues and the computed stopped-at row (0.15.87), with the text in English and Arabic. Read only: nothing is stored and nothing is sent; the engineer edits the text before any use. Needs `view` on `sites` in the region of the site; 404 for a site the caller may not see (B3).
+         */
+        get: operations["getSiteWeeklyStatusDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status-updates/{update_id}": {
         parameters: {
             query?: never;
@@ -21781,9 +21821,32 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
+                outstanding: boolean;
             };
             settle_warn_days: number;
             aging_days: number[];
+        };
+        FinanceHubOutstandingRow: {
+            /**
+             * Format: uuid
+             * @description The custodian of the advances (null when the advance names none).
+             */
+            custodian_user_id: string | null;
+            custodian_name: string | null;
+            /** Format: uuid */
+            site_id: string | null;
+            site_code: string | null;
+            site_name: string | null;
+            site_name_ar: string | null;
+            /** @description Open (unsettled) advances of this custodian on this site that the register screen would show the caller. */
+            open_count: number;
+            /** @description Total open balance of the advances fin_amounts_visible shows the caller amounts of; null when that is none. */
+            open_amount: number | null;
+        };
+        FinanceHubOutstanding: {
+            /** @description One row per custodian and site with open advances; null when the caller cannot view the financial_advances module (0.15.802, B4). */
+            rows: components["schemas"]["FinanceHubOutstandingRow"][] | null;
+            currency: string;
         };
         FinanceHubSummary: {
             /** @description Null when the caller cannot view the financial_advances module. */
@@ -21853,6 +21916,11 @@ export interface components {
             all_cards?: boolean;
             remember?: boolean;
         };
+        /** @description 0.15.1075: DB-P14: keyboard navigation between dashboard cards and a still dashboard (Settings > Screens > Dashboard). */
+        UiDashKeyboard: {
+            card_keys?: boolean;
+            still?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21901,6 +21969,7 @@ export interface components {
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
+            dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -21920,6 +21989,7 @@ export interface components {
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
+            dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -28270,6 +28340,72 @@ export interface components {
              */
             week_start: string;
             items: components["schemas"]["RegionHealth"][];
+        };
+        /** @description 0.15.825 (B5): the assembled weekly status draft of one site. A draft only: nothing is stored or sent. */
+        SiteWeeklyStatusDraft: {
+            site: {
+                /** Format: uuid */
+                id: string;
+                site_code: string;
+                name: string;
+                name_ar: string | null;
+                region_id: number;
+            };
+            /**
+             * Format: date
+             * @description The Sunday that opens the current working week.
+             */
+            week_start: string;
+            /** Format: date */
+            week_end: string;
+            milestone_current: components["schemas"]["SiteWeeklyDraftMilestone"] | null;
+            milestone_next: components["schemas"]["SiteWeeklyDraftMilestone"] | null;
+            progress: {
+                /** @description Approved tasks that count toward the milestones. */
+                done_tasks: number;
+                /** @description Applicable tasks that count toward the milestones. */
+                total_tasks: number;
+                /** @description done over total, one decimal; null while nothing is applicable. */
+                progress_pct: number | null;
+            };
+            open_issues: components["schemas"]["SiteWeeklyDraftIssue"][];
+            /** @description The computed stopped-at row of the site (0.15.87), null when the site is not stopped. */
+            stopped_at: components["schemas"]["SiteWeeklyDraftStopped"] | null;
+            /** @description The assembled draft text in English, marked DRAFT; the engineer edits it before any use. */
+            text_en: string;
+            /** @description The assembled draft text in Arabic, marked as a draft. */
+            text_ar: string;
+        };
+        SiteWeeklyDraftMilestone: {
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            stream_code: string | null;
+        };
+        SiteWeeklyDraftIssue: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            status: "open" | "in_progress";
+            /** Format: date */
+            raised_date: string;
+            /** @description Calendar days since the issue was raised. */
+            age_days: number;
+            /** @description The owner name or free-text owner. */
+            owner: string | null;
+        };
+        SiteWeeklyDraftStopped: {
+            task_code: string;
+            task_name_en: string;
+            task_name_ar: string | null;
+            stage_name: string | null;
+            /** @enum {string} */
+            why: "late" | "rejected" | "suspended";
+            working_days_elapsed: number | null;
+            category: string;
+            blocker_reason: string | null;
+            open_blocking_tasks: number;
         };
         NotificationPreference: {
             kind: components["schemas"]["NotificationKind"];
@@ -38094,6 +38230,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceBudgetReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFinanceHubOutstanding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceHubOutstanding"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -54908,6 +55065,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getSiteWeeklyStatusDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assembled draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteWeeklyStatusDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     editStatusUpdate: {

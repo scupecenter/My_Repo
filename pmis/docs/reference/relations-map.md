@@ -5,6 +5,7 @@ Where a link is missing or typed by hand, section 4 lists it as a proposal (the 
 The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
 
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
+2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
 
 ## 1. Two kinds of link
 
@@ -81,6 +82,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Dashboard permits section, status count (N-001 fix) | Permit records, sites | read only, computed | none | follows the dashboard permits view; no setting of its own |
 | Alert rules (Settings > Security > Alerts) | Any register with a date field: permits (`valid_to`), contractors (`contract_end`, team `safety_cert_expiry`), invoices (`due_date`), C4 calibration due when it exists | notification kind (0700) | `date_approaching` {register_key, date_field, days_before} | once per record and date for approved records from today to N days ahead; past dates do not fire; the form lists date fields from `register_fields`, so a new date field needs no code |
 | Matrix (Settings > Workflow > Matrix coverage and the Matrix screen) | every module of an active register vs the permission profiles | notice kind `module_no_grants` (0702) and `modules_without_grants` on `GET /matrix/coverage` | System Admins | one bell notice per admin and module the first time a module has no grant in any profile; a badge on both screens; grants nothing, seeds stay empty |
+| Finance hub, money tile (B4, 0816) | Financial advances (advances), sites, users | read-only aggregate | `finance_hub_outstanding()`, widget `outstanding` of the `finance_hub` setting | open advances per custodian and site with the money still in the field; the register's own module/region visibility and `fin_amounts_visible` amounts rule; writes nothing |
 | Data quality report (Settings > Data > Quality) | Sites, tasks, document slots, the orphan report of 4.5 | read-only report, setting `data_quality.report` (0476) | five closed checks | writes nothing; the regions of the person; names what is wrong, never a value |
 | Invoices | Procurement record | register link | `procurement_record_id` | checked in entry (0407); picker `invoices/order-options`; listed in `record_related` |
 | Invoices | Contractor company | register link | `supplier_party_id` | optional, checked against active `external_parties` (0407); fills `supplier` when empty; picker `invoices/supplier-options` |
@@ -292,3 +294,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Dashboard Compare with (Settings > Screens > Dashboard, migration 1074).** No table or column. `ui.features.dash_compare_all` {`all_cards`, `remember`} is display only. The chips read the earlier dashboard response that N-066 already requests; no new endpoint.
 **Dashboard calculation reads partial credit once (1360).** No table, column, grant or setting. The function text of the callers of `progress_partial_credit()` (today `dash_build_items`) is patched so the call is a scalar sub-select; `dash_overview` and every reader of it (`GET /dashboard`, export, snapshots, project status) give the same figures. The setting `progress.partial_credit` and its Settings page are unchanged.
+
+**Dashboard keyboard and still page (Settings > Screens > Dashboard, migration 1075).** No table or column. `ui.features.dash_keyboard` {`card_keys`, `still`} is display only. It reuses the reduced-motion rule of styles/motion.css and `motionReduced()` (EChart), and the J / K keys of the shortcuts help.

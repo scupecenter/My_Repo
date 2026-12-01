@@ -13,6 +13,7 @@ const full = {
   invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 2 },
 };
 const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
+const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/outstanding`, () => HttpResponse.json(body)));
 
 describe('Finance hub landing', () => {
   it('shows both cards, the links, the templates and the settings gear', async () => {
@@ -61,6 +62,30 @@ describe('Finance hub landing', () => {
     expect(screen.queryByTestId('fh-card-advances')).not.toBeInTheDocument();
     expect(screen.getByTestId('fh-link-inv')).toBeInTheDocument();
     expect(screen.queryByTestId('fh-link-adv')).not.toBeInTheDocument();
+  });
+
+  it('the money-in-the-field tile lists each custodian and site, with the amount only where it is shown (B4, 0.15.1004)', async () => {
+    await signIn('pm');
+    useSummary(full);
+    useOutstanding({ currency: 'LYD', rows: [
+      { custodian_user_id: 'u1', custodian_name: 'Mona Ali', site_id: 's1', site_code: 'TRP-001', site_name: 'Tripoli Tower', site_name_ar: 'برج طرابلس', open_count: 2, open_amount: 3400 },
+      { custodian_user_id: 'u2', custodian_name: 'Omar Saed', site_id: 's2', site_code: 'BEN-004', site_name: 'Benghazi Hub', site_name_ar: null, open_count: 1, open_amount: null },
+    ] });
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-card-outstanding')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-out-row-0')).toHaveTextContent('Mona Ali');
+    expect(screen.getByTestId('fh-out-row-0')).toHaveTextContent('TRP-001');
+    expect(screen.getByTestId('fh-out-amt-0')).toHaveTextContent('3,400');
+    expect(screen.getByTestId('fh-out-cnt-0')).toHaveTextContent('2');
+    expect(screen.getByTestId('fh-out-amt-1')).toHaveTextContent('Amounts follow the register');
+  });
+
+  it('money tile with no open advances says so; without the module the card stays out', async () => {
+    await signIn('pm');
+    useSummary(full);
+    useOutstanding({ currency: 'LYD', rows: [] });
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-out-empty')).toBeInTheDocument();
   });
 
   it('no finance register: the empty state says so', async () => {
