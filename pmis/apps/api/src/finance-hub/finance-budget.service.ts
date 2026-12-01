@@ -23,7 +23,7 @@ interface BudgetsJson { budgets: { currency: string; lines: BudgetLine[] }; upda
 const AMOUNT = Prisma.sql`CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric ELSE 0 END`;
 
 /**
- * Budget and cost tracking (0.15.593, migration 0673): the planned budget per site and per contractor or supplier (the setting
+ * Budget and cost tracking (0.15.673, migration 0673): the planned budget per site and per contractor or supplier (the setting
  * `finance.budgets`, edited in Settings) against the actual cost read from the Invoices register (amount of every current invoice that is not
  * Cancelled; paid = state Paid; by the invoice's site and by its supplier company `supplier_party_id`, read only). Nothing is written by the report.
  * Rows follow the caller's regions of the Invoices register, like the Finance hub card.

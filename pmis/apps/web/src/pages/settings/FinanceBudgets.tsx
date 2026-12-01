@@ -12,7 +12,7 @@ import { fieldErrors } from '@/lib/fields';
 type Line = FinanceBudgets['lines'][number] & { label?: string };
 
 /**
- * Settings, Screens, Finance hub: the planned budgets per site and per contractor or supplier (contract 0.15.593, migration 0673). The Finance hub
+ * Settings, Screens, Finance hub: the planned budgets per site and per contractor or supplier (contract 0.15.673, migration 0673). The Finance hub
  * compares them with the actual cost of the Invoices register. Read only unless the caller can edit; saving needs a reason and is audited.
  */
 export function FinanceBudgets() {
