@@ -121,7 +121,7 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
 /** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
-export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string;
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string;
   /** a number control keeps the text as typed (a screen that holds the text, so a half-typed 0.0 is not turned into 0) */
   raw?: boolean };
 
@@ -144,7 +144,7 @@ export type PlainOption = { value: string; label: string };
 export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list'; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
   if (type === 'longtext' || type === 'yes_no' || type === 'list') {
     const e = extra ?? {};
-    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required };
+    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'data-input': e['data-input'], autoComplete: e.autoComplete };
     if (type === 'yes_no') return <input type="checkbox" {...attrs} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
     if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}>{(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     return <textarea className={e.className ?? 'input'} {...attrs} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
